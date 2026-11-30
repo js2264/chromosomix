@@ -145,6 +145,7 @@ import { el, fmt } from './dom'
 import type { LaneMark } from './LaneControls'
 import { LANE_MIN_SIZE } from './trackControls'
 import { getPlotOptions } from './plotOptions'
+import { noteDrawnLimits } from './drawnLimits'
 import { scaleFont, scaleLength } from './textScale'
 
 export type { LaneEdge }
@@ -359,6 +360,13 @@ export interface MetaAxes {
 interface EdgeState {
   /** The value axis each lane was drawn against, by the lane's own entry id. */
   limits: Map<string, { min: number; max: number }>
+  /**
+   * The axis each *track* was drawn against, by its entry id — which is the
+   * lane's for every member but an overlaid one scaled on its own data. What
+   * the Tracks card's limits row is told (`ui/drawnLimits.ts`), from a screen
+   * paint only.
+   */
+  drawn: Map<string, { min: number; max: number }>
   /** The line each lane's handle sits on, by the lane's own entry id. */
   gripRows: Map<string, number>
   /** Every limit box on this edge, with the tracks it belongs to. */
@@ -381,6 +389,7 @@ interface EdgeState {
 function emptyEdgeState(): EdgeState {
   return {
     limits: new Map(),
+    drawn: new Map(),
     gripRows: new Map(),
     ranges: [],
     names: [],
@@ -1071,6 +1080,9 @@ export class AnnotationLanes {
       if (lanes.length === 0) continue
       this.drawn += lanes.length
       this.state[edge] = this.paintEdge(ctx, edge, geometry, lanes, built.groups, this.dpr)
+      // What each track is drawn against on screen, for its row on the Tracks
+      // card (§8.8) — this paint's, never an export's or a copied lane's.
+      for (const [id, pair] of this.state[edge].drawn) noteDrawnLimits(id, pair)
     }
     // Wherever corners are mounted, whether or not the names are in them: with
     // the name column off nothing was written for a corner, so this is what
@@ -1532,6 +1544,7 @@ export class AnnotationLanes {
             scaleOf(member.style),
             unitOf(member.style),
           )
+          state.drawn.set(member.id, limits)
           const paint = {
             colour: member.style.colour,
             mode: member.style.mode,
@@ -1759,7 +1772,10 @@ export class AnnotationLanes {
         // ceiling nudge on a chart moves a stored `[0, 1]` nobody chose. The
         // **committed** pair, never the one under a drag — a half-finished
         // gesture is not a decision.
-        if (glyphAxis !== undefined) state.limits.set(entry.id, glyphAxis)
+        if (glyphAxis !== undefined) {
+          state.limits.set(entry.id, glyphAxis)
+          state.drawn.set(entry.id, glyphAxis)
+        }
         const ink = featureColouring(set, entry.kind, features.colourBy, entry.style.colour, features.nameColours)
         const paint = {
           colour: entry.style.colour,

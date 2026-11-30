@@ -64,6 +64,7 @@ import { LANE_EDGES, hasAMovableAxis, overlayShapeOf, type AnnotationEntry } fro
 import type { AnnotationClient } from '../annotations/worker/client'
 import { LABEL_MIN_SPAN_BP, MAX_CATEGORICAL_TICKS } from '../constants'
 import {
+  KEY_FONT,
   drawKey,
   formatCount,
   keyContent,
@@ -5812,7 +5813,7 @@ export class MatrixPanel {
     const plot = this.heatmap.plotRect
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     const style = {
-      font: 'system-ui, sans-serif',
+      font: KEY_FONT,
       textColor: readPageText(this.canvas),
       background: FIGURE_BACKGROUND,
       borderColor: palette.labelColor,

@@ -174,6 +174,14 @@ export function keyContent(
   }
 }
 
+/**
+ * The family a figure's key is written in — the map's, and the model's beside
+ * it on a deck (`structure/figureKey.ts`), so the two keys of one figure read
+ * alike. A page writes Helvetica whatever it is told; this is what the boxes
+ * are measured with.
+ */
+export const KEY_FONT = 'system-ui, sans-serif'
+
 /** How the key is drawn, in CSS pixels, so screen and export agree. */
 export const KEY_METRICS = {
   /** The bar's length, in CSS pixels: short, because the numbers carry the scale. */

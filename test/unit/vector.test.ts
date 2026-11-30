@@ -122,6 +122,16 @@ describe('escapeText', () => {
     expect(escapeText('−3')).toBe('-3')
   })
 
+  // A model coloured by the reader's marks lists them on its key, each named
+  // with the glyph of its kind — which read `? IV:1,200,001` on the page.
+  it('spells out the glyphs a mark is named with', () => {
+    expect(escapeText('│ IV:1,200,001')).toBe('| IV:1,200,001')
+    expect(escapeText('─ IV:1')).toBe('- IV:1')
+    expect(escapeText('┼ IV:1')).toBe('+ IV:1')
+    expect(escapeText('▭ IV:1-2')).toBe('[] IV:1-2')
+    expect(escapeText('◤ IV:1 × IV:2')).toBe('^ IV:1 \\327 IV:2')
+  })
+
   // The one character in an ordinary figure that Latin-1 has no byte for: every
   // track writes its range as `0 – 130`.
   it('finds WinAnsi’s typography, en dash included', () => {

@@ -4754,6 +4754,22 @@ where it was unavailable while there was nothing to go back to — and a line un
 *auto · min – max* or *clipped · min – max*. It was a lit `auto` word, which made one column carry
 two drawings of *let the data set the range*: lit when on here, greyed when on beside the map. A reader who learned either learned nothing about the other.
 
+**On autoscale the boxes and the line are the pair the lane is drawn against**, and follow it as the
+view moves — the range the lane's own name reads, as the Map card's clip boxes are the scale its map
+resolved. The lanes report the pair as they draw, beside a map and in the 1D browser, from the
+screen's paint and never an export's (`ui/drawnLimits.ts`), and the row rewrites itself when it moves,
+leaving alone a box with the caret in it. A track drawn in two places against two pairs — above an
+off-diagonal stretch and beside it, or on a companion off the chain — shows the pair of the lane drawn
+last, which is the one the reader is moving. The row used to be seeded once from the file's whole
+range, a bigWig header's, and never moved: the linear tracks example's ATAC read `0.113 – 1406` in its
+boxes and `auto · 0.113 – 1406` under them for a whole session, beside a lane reading `0 – 86.5` and
+`0 – 21.6` a pan later — the card's pair never the one in force, and a ceiling typed into it
+starting from a floor of 0.113 that auto, which anchors a one-signed track at zero, never drew. The
+file's range is still the seed for a track no lane has drawn — hidden, or still reading — so that
+leaving auto starts somewhere sensible, and the line then says `auto` alone, claiming no range for a
+picture that is not there. Pressing `⇅` says `auto` alone too, until the lane is drawn on what auto
+finds. A clipped row is the reader's pair wherever the view goes, and does not move.
+
 Two constraints are permanent and are why this is a shared module rather than a shared file. Every
 mark must be placed through `laneRect`/`laneText`, so a right-hand lane's quarter turn is
 `render/lane.ts`'s business and nothing else's. And anything a lane *draws* lands in the exported
@@ -8104,7 +8120,10 @@ draws it: a map's cells the one image of that map, its axes, lanes, key and capt
 paths and text; the tracks, the browser as lead and a model paths and text throughout. One
 composition lays both out (`panels/deckFigure.ts`) — every cell the size of the largest, the same
 air between — so the two files cannot disagree about where a cell stands; the PNG rasterises each
-cell and places it, the page places each cell's own drawing. The deck adds nothing of its own but the
+cell and places it, the page places each cell's own drawing. **Each cell is cut at its own edge in
+both**: the PNG's cell is a canvas of the cell's size, and the page draws each cell under the clip of
+its rectangle. Without it a model zoomed past its cell was cut at the frame in the PNG and ran out of
+it in the PDF — over the air between cells, onto the map beside it, off the page. The deck adds nothing of its own but the
 page under them, which is white in either theme (§7.2): each cell carries its own caption, key and
 frame, as on screen, and an empty cell stays empty. The PDF used to be the PNG on a page, so six panels' axes and track names left as
 pixels in the one file meant to be a drawing. A PDF's file name carries no resolution; a PNG's
@@ -15905,7 +15924,31 @@ cell's edge, and on screen the cell's own border says where the cut is; exported
 model floated on the page with a straight side sliced off it for no visible reason. Every export of a
 model draws it — the deck's figure, the card's PNG and PDF, the card's copy — as pixels on a raster
 and as a path on a page of paths, inset by half its width so the whole of the line is on the page.
+**On a page the cut is a clip**: the painter draws the model under its box's rectangle
+(`drawStructure`), as the GPU's canvas cuts it on the PNG, and a deck's page draws every cell under
+its own (§16.5). Without it every bead and band past the cell was still on the page — over the cells
+beside it on a deck's PDF, and off the model's own page, where an editor shows it.
 The right-click *Copy this* is the model alone, and carries no frame (§7.2).
+
+**An exported model carries its key** (§25.5), where the cell has it, in the bottom-left corner,
+under the same *legend* switch the screen's answers to: a ramp's title over its two ends with the
+ramp between them, as the map's figure key draws one (`render/legend.ts`'s `drawKey`, in its font),
+and a key of categories as a title over a disc and a name a row — the sequences, a set's names, the
+homologues, the reader's marks — in the screen's columns: one to seven rows, two from eight, three
+from seventeen, the marks always one. The rows are the screen's in its order and to its caps (48
+sequences or marks, 24 levels of anything else, every name of a set), and faint where the screen's
+are: a ghosted sequence, a hidden mark, a homologue not drawn. Where the rows would stand over more
+than 55% of the picture's height — the screen's key's own cap, past which it scrolls and paper cannot
+— they take another column while the picture has the width; a name too long for its column is cut
+with an ellipsis. A key that is
+a sentence — *no marks yet…*, *choose a model to compare with* — is the screen telling the reader
+what to do next, and a figure carries none. The cell's key is DOM, its swatches pickers and a track's
+ends boxes to type into, so neither picture had it: a model coloured by ATAC, by its sequences or by
+a compartment call left as colours nobody could name, on a deck whose map beside it carried its own
+key into the same figure. `structure/figureKey.ts` decides the content from what the cell's key is
+painted from and draws it, once for the PNG, the PDF, the copy and a deck's cell of either. The page
+spells the glyphs a mark is named with in the characters its font has (`│` as `|`, `▭` as `[]`, `◤`
+as `^`), where they printed as `?`. *Copy this* carries no key (§7.2).
 
 **A model leaves as a bed3d** — `chrom start end x y z`, the haplotype column for a phased one, a
 `#` line naming the row, its framing and when it was made, six decimals — from the **bed3d**

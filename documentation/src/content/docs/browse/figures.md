@@ -42,7 +42,8 @@ With [maps side by side](/browse/deck/), the deck's bar has a save button, **Sav
 figure, laid out as it is on screen**, for a PNG at 300 dpi, and a copy button for the same picture;
 <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it too. Once a cell beside the first map has a picture of its own,
 the **Export** card and <kbd>S</kbd> save the whole deck in the card's format and resolution. In its
-PDF each cell keeps its own caption, key and frame.
+PDF each cell keeps its own caption, key and frame, and is cut at its own edge, as in the PNG: a 3D
+model zoomed past its cell stops at the cell's frame.
 
 ## Copy this: one object alone
 
