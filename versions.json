@@ -270,6 +270,13 @@
   ],
   "pulls": [
     {
+      "number": 188,
+      "commit": "f7d97a2",
+      "title": "Follow autoscale in a track's limits row, carry the 3D key into the model's figures, and cut deck cells at their edge in the PDF",
+      "branch": "js/beautiful-johnson-aogc94",
+      "date": "2026-11-30T15:58:55Z"
+    },
+    {
       "number": 184,
       "commit": "ff2c382",
       "title": "Curate the genomes: curate a metagenome's binning, with each genome's layout inside it (dev feature, §33)",
