@@ -112,6 +112,32 @@ describe('the painter', () => {
     // An unphased file has one haplotype, so asking for it draws everything.
     expect(one.length).toBe(both.length)
   })
+
+  it('cuts the model at its box, as the GPU’s canvas does (§25.7)', async () => {
+    // Zoomed far past the box, so most of the model lies outside it.
+    const near = view()
+    const zoomed = view({ camera: { ...near.camera, distance: near.camera.distance / 8 } })
+    const content = await contentOf(zoomed)
+    // The box, corner by corner in page space (y runs up), as the clip every
+    // mark after it is drawn under — and nothing drawn before it but the paper.
+    const clip = content.indexOf('0 300 m\n400 300 l\n400 0 l\n0 0 l\nh\nW n')
+    expect(clip).toBeGreaterThan(-1)
+    expect(content.slice(0, clip).match(/^f$/gm) ?? []).toHaveLength(1)
+    // …and let go only at the end, so every mark after it, the labels too, is
+    // cut there: walked as a stack from the clip, nothing is painted once the
+    // `Q` that closes the clip's own level has gone by.
+    const after = content.slice(clip).split('\n')
+    let depth = 0
+    let closed = -1
+    after.forEach((op, at) => {
+      if (closed >= 0) return
+      if (op === 'q') depth++
+      else if (op === 'Q' && --depth < 0) closed = at
+    })
+    expect(closed).toBeGreaterThan(0)
+    expect(after.slice(0, closed).some((op) => op === 'f')).toBe(true)
+    expect(after.slice(closed).filter((op) => /^(f|f\*|S|sh|Do)$|Tj$|\/Sh\d+ sh$/.test(op))).toEqual([])
+  })
 })
 
 /**

@@ -103,6 +103,14 @@ import {
   type StructureView,
 } from '../structure/painter'
 import {
+  KEY_LEVEL_ROWS,
+  KEY_MARK_ROWS,
+  KEY_SEQUENCE_ROWS,
+  drawFigureKey,
+  figureKeyOf,
+} from '../structure/figureKey'
+import { KEY_FONT } from '../render/legend'
+import {
   beadsAt,
   beadsIn,
   buildStructure,
@@ -835,7 +843,31 @@ export class StructurePanel implements DeckCell {
    */
   private drawVector(ctx: CanvasRenderingContext2D, box: { width: number; height: number }, view: StructureView): void {
     drawStructure(ctx, box, view, this.palette())
+    this.drawKeyInto(ctx, box, view)
     drawCellFrame(ctx, box, readCanvasPalette(this.el).plotBorderColor, CELL_FRAME_WIDTH)
+  }
+
+  /**
+   * The corner key, onto a figure of the model (§25.7): what the cell's key
+   * says, drawn where the cell has it, under the same *legend* switch — the
+   * PNG, the PDF and a deck's cell of either. The cell's key is DOM, so
+   * neither picture had it: a model coloured by a track or by its sequences
+   * left as colours nobody could name, beside a map that carried its own.
+   */
+  private drawKeyInto(ctx: CanvasRenderingContext2D, box: { width: number; height: number }, view: StructureView): void {
+    if (!getPlotOptions().legend) return
+    const style = this.style()
+    const manual = this.props.manual?.()
+    const key = figureKeyOf(view.colours.key, {
+      colourBy: style.colourBy,
+      ghosted: style.ghosted,
+      haplotype: style.haplotype,
+      marks: style.colourBy === STRUCTURE_COLOUR_MARKS && manual !== undefined ? manual.marks : null,
+    })
+    if (key === null) return
+    const palette = this.palette()
+    // The map's figure key's font and edge, so the two keys of a deck read alike.
+    drawFigureKey(ctx, box, key, { font: KEY_FONT, ink: palette.ink, paper: palette.background, border: palette.ink })
   }
 
   /** The model as the GPU draws it, framed, at a dpi: the PNG, the clipboard and the deck's PNG. */
@@ -848,6 +880,15 @@ export class StructurePanel implements DeckCell {
     // The cell's edge, which is what says where a model zoomed past it is cut
     // (§25.7) — at the map's plot border's weight at this resolution.
     const ctx = out?.getContext('2d') ?? null
+    const view = this.view()
+    if (out !== null && ctx !== null && view !== null) {
+      // The key, in the cell's own CSS pixels scaled to this canvas, as the
+      // snapshot writes its names.
+      ctx.save()
+      ctx.setTransform(out.width / width, 0, 0, out.height / height, 0, 0)
+      this.drawKeyInto(ctx, { width, height }, view)
+      ctx.restore()
+    }
     if (out !== null && ctx !== null) {
       drawCellFrame(
         ctx,
@@ -2629,7 +2670,7 @@ export class StructurePanel implements DeckCell {
     const structure = this.structure
     const style = this.style()
     if (key.title === 'sequence' && structure !== null) {
-      for (const level of key.levels.slice(0, 48)) this.keyEl.append(this.sequenceChip(structure, style, level))
+      for (const level of key.levels.slice(0, KEY_SEQUENCE_ROWS)) this.keyEl.append(this.sequenceChip(structure, style, level))
       return
     }
     if (style.colourBy.startsWith(STRUCTURE_COLOUR_NAMES)) {
@@ -2637,7 +2678,7 @@ export class StructurePanel implements DeckCell {
       for (const level of key.levels) this.keyEl.append(this.nameChip(id, level))
       return
     }
-    for (const level of key.levels.slice(0, 24)) {
+    for (const level of key.levels.slice(0, KEY_LEVEL_ROWS)) {
       const chip = el(
         'button',
         { class: 'structure-key-level', type: 'button', title: `Show only ${level.label}; click again for all` },
@@ -2919,7 +2960,7 @@ export class StructurePanel implements DeckCell {
       )
       return
     }
-    for (const mark of marks.slice(0, 48)) this.keyEl.append(this.markChip(mark))
+    for (const mark of marks.slice(0, KEY_MARK_ROWS)) this.keyEl.append(this.markChip(mark))
   }
 
   /** One mark's row on the key — see {@link paintMarksKey}. */

@@ -25,6 +25,7 @@ import {
   type FeatureStyle,
 } from '../annotations/fields'
 import { glyphExtentOfRow } from '../render/features'
+import { formatLimit } from '../render/tracks'
 import { featureColouring, rampStops } from '../render/featureInk'
 import {
   COLOUR_BY,
@@ -49,6 +50,7 @@ import { COLORMAP_NAMES } from '../render/colormaps'
 import { MOD_INK, readPalette } from '../render/alignments'
 import { modLabel } from '../annotations/bam/basemods'
 import { modCodesOf, onModCodes } from './modCodes'
+import { drawnLimitsOf, onDrawnLimits } from './drawnLimits'
 import { button, el, trimNumber } from './dom'
 import { iconButton } from './icons'
 
@@ -294,13 +296,26 @@ export function opacityField(store: AnnotationStore, entry: AnnotationEntry): HT
  * Auto, or a pair of numbers — and the centre the lane grows from.
  *
  * Auto means *what is in view*, recomputed as the view moves, which is the
- * behaviour a reader expects from a genome browser. The boxes are seeded from
- * the lane's own known range so switching to manual starts somewhere sensible
- * rather than at zero — and seeded through the same trimming the colour clip
- * uses, capped at three decimals. A bigWig header hands back a `float32`
- * widened to a double, so the faithful value of a seed is
- * `0.03999999910593033`, and nothing past the third place of that survives
- * being drawn in a lane forty pixels tall.
+ * behaviour a reader expects from a genome browser. **In auto the boxes and the
+ * line under them follow the pair the lane is drawn against** — the range the
+ * lane's own name reads, `0 – 86.5` over the window on screen — as the map's
+ * clip boxes follow the scale its renderer resolved (`ui/ClipRange.ts`): the
+ * lanes report it as they draw (`ui/drawnLimits.ts`), and this row rewrites
+ * itself when it moves, leaving alone a box with the caret in it. They were
+ * seeded once from the file's whole range, out of a bigWig's header, and never
+ * moved: `auto · 0.113 – 1406` beside a lane drawn from 0 to 86.5, the card's
+ * pair never the one in force, and a ceiling nudged from the box started from a
+ * number that was not on screen. The file's range is still the seed for a track
+ * no lane has drawn yet — hidden, or still reading — so that leaving auto starts
+ * somewhere sensible rather than at zero, and the line then says `auto` alone,
+ * claiming no range for a picture that is not there.
+ *
+ * A drawn pair is written as the lane writes it under its name, to three
+ * figures, so the row and the lane read one number. A typed pair and the seed
+ * go through the trimming the colour clip uses, capped at three decimals. A
+ * bigWig header hands back a `float32` widened to a double, so the faithful
+ * value of a seed is `0.03999999910593033`, and nothing past the third place of
+ * that survives being drawn in a lane forty pixels tall.
  *
  * **The two ends are the lane's two edges, foot then head** (§8.8): the first
  * box is the value drawn at the lane's foot — its bottom in the 1D browser —
@@ -323,12 +338,17 @@ export function limitsField(store: AnnotationStore, entry: AnnotationEntry): HTM
   // means leaving auto starts on the picture that was already on screen, rather
   // than on `0 to 1` and a lane of full-height bars (§8.17).
   const seed = entry.fileExtent ?? glyphExtentOfRow(entry) ?? { min: 0, max: 1 }
-  const pair = limits.auto ? seed : limits
+  const drawnNow = drawnLimitsOf(entry.id)
+  const pair = limits.auto ? (drawnNow ?? seed) : limits
   const [first, last] = flip ? [pair.max, pair.min] : [pair.min, pair.max]
+  // A drawn pair is written as the lane writes it under its name, so the row
+  // and the lane read one number — `0 – 95.6` in both, not `95.59` beside
+  // `95.6`; a typed pair, or the seed, as the clip writes a bound.
+  const write = limits.auto && drawnNow !== undefined ? formatLimit : (value: number) => trimNumber(value, 3)
   const min = el('input', {
     class: 'input input-num',
     type: 'number',
-    value: trimNumber(first, 3),
+    value: write(first),
     title: 'The value at the foot of the lane. Above the last box, the track is drawn flipped.',
   })
   const centre = el('input', {
@@ -343,7 +363,7 @@ export function limitsField(store: AnnotationStore, entry: AnnotationEntry): HTM
   const max = el('input', {
     class: 'input input-num',
     type: 'number',
-    value: trimNumber(last, 3),
+    value: write(last),
     title: 'The value at the head of the lane. Below the first box, the track is drawn flipped.',
   })
   /**
@@ -380,7 +400,10 @@ export function limitsField(store: AnnotationStore, entry: AnnotationEntry): HTM
       return
     }
     const turned = on ? flip : far < near
-    paintAuto(on, near, far)
+    // Back to auto says `auto` alone until the lane is drawn on it: the pair
+    // in the boxes is the clip being let go of, not the range auto will find,
+    // and the lane reports that one on its next frame.
+    paintAuto(on, on ? null : { near, far })
     store.restyle(entry.id, {
       limits: { auto: on, min: Math.min(near, far), max: Math.max(near, far) },
       ...(turned === flip ? {} : { flip: turned }),
@@ -395,13 +418,35 @@ export function limitsField(store: AnnotationStore, entry: AnnotationEntry): HTM
    * — which leaves the caret in the box, and a rebuild while a control in the
    * list has the caret is deliberately deferred.
    */
-  const paintAuto = (on: boolean, near: number, far: number): void => {
+  const paintAuto = (
+    on: boolean,
+    ends: { near: number; far: number } | null,
+    writeEnd: (value: number) => string = (value) => trimNumber(value, 3),
+  ): void => {
     auto.disabled = on
     auto.title = on
       ? 'Back to the data’s own range, which is what this lane is on.'
       : 'Back to the data’s own range, rescaling to what is on screen as the view moves.'
-    const pair = `${trimNumber(near, 3)} – ${trimNumber(far, 3)}`
+    if (ends === null) {
+      note.textContent = on ? 'auto' : 'clipped'
+      return
+    }
+    const { near, far } = ends
+    const pair = `${writeEnd(near)} – ${writeEnd(far)}`
     note.textContent = `${on ? 'auto' : 'clipped'} · ${pair}${far < near ? ' · flipped' : ''}`
+  }
+
+  /**
+   * The pair the lane was just drawn against, into the boxes and the line —
+   * foot then head, as they were seeded — while the row is on auto. A box
+   * with the caret in it is left as the reader has it: rewriting it under
+   * them eats what they are typing.
+   */
+  const follow = (drawn: { min: number; max: number }, turned: boolean): void => {
+    const [foot, head] = turned ? [drawn.max, drawn.min] : [drawn.min, drawn.max]
+    if (document.activeElement !== min) min.value = formatLimit(foot)
+    if (document.activeElement !== max) max.value = formatLimit(head)
+    paintAuto(true, { near: foot, far: head }, formatLimit)
   }
 
   for (const box of [min, max]) {
@@ -423,21 +468,37 @@ export function limitsField(store: AnnotationStore, entry: AnnotationEntry): HTM
     store.restyle(entry.id, { centre: text === '' ? undefined : value })
   })
 
-  paintAuto(limits.auto, Number(min.value), Number(max.value))
+  if (limits.auto && drawnNow !== undefined) paintAuto(true, { near: first, far: last }, formatLimit)
+  else paintAuto(limits.auto, limits.auto ? null : { near: Number(min.value), far: Number(max.value) })
 
-  return el(
+  const field = el(
     'div',
     {
       class: 'field field-block',
       title:
-        'Auto rescales to whatever is on screen, as the view moves. A one-signed track is ' +
-        'anchored at zero; a signed one is made symmetric so no change sits in the middle. ' +
-        'The middle box is the centre the lane grows from.',
+        'Auto rescales to whatever is on screen, as the view moves, and the boxes follow it. A ' +
+        'one-signed track is anchored at zero; a signed one is made symmetric so no change sits ' +
+        'in the middle. The middle box is the centre the lane grows from.',
     },
     el('span', { class: 'field-label', text: 'limits' }),
     el('div', { class: 'ann-limits' }, min, centre, max, auto),
     note,
   )
+  // Told whenever the lane is drawn against a new pair. A card rebuilt is a
+  // new row, and the old one's listener goes with it on the next report, as
+  // the mod-code picker's does; and the store is asked rather than `entry`,
+  // which is the row as it was built — a bound typed since makes it clipped.
+  const stop = onDrawnLimits((ids) => {
+    if (!field.isConnected) {
+      stop()
+      return
+    }
+    const live = store.byId(entry.id) ?? entry
+    if (!ids.has(entry.id) || !live.style.limits.auto) return
+    const drawn = drawnLimitsOf(entry.id)
+    if (drawn !== undefined) follow(drawn, live.style.flip)
+  })
+  return field
 }
 
 // ---------------------------------------------------------------------------

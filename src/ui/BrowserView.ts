@@ -322,6 +322,7 @@ import { contigIndexOf } from '../genome/naming'
 import { rampCss, TRACK_TINT_RAMP } from '../structure/colour'
 import { ideogramSwitch, pictureRow } from './ideogramSwitch'
 import { drawKey, KEY_METRICS, measureKey } from '../render/legend'
+import { noteDrawnLimits } from './drawnLimits'
 import { colormapCss } from '../render/colormaps'
 
 /** Gap between two stacked lanes, in CSS pixels. Same as beside the map. */
@@ -893,6 +894,12 @@ export class BrowserView {
    * they point at has to be the box the text was measured into.
    */
   private nameHits: NameHit[] = []
+  /**
+   * The axis each track was drawn against in the last frame, by entry id —
+   * what its row on the Tracks card is told while it is on autoscale (§8.8,
+   * `ui/drawnLimits.ts`). Filled by every paint, reported by the screen's.
+   */
+  private drawnPairs = new Map<string, { min: number; max: number }>()
   /** A Tab out of a lane's box, waiting for the paint of what it committed (§26.8). */
   private tabbing: { from: EditorAt; step: 1 | -1 } | null = null
   /** This frame's on-lane controls, in the order the layer holds them. */
@@ -2714,9 +2721,13 @@ export class BrowserView {
     this.nameHits = []
     this.marks = []
     this.gripRows.clear()
+    this.drawnPairs.clear()
     this.measuredGutter = 0
     const groups = this.groupRanges()
     for (const lane of this.lanes) this.paintLane(ctx, lane, groups, palette)
+    // The pair each track is drawn against, for its row on the Tracks card —
+    // the screen's, and never a saved figure's.
+    if (chrome) for (const [id, pair] of this.drawnPairs) noteDrawnLimits(id, pair)
     // What the labels just drawn would have needed. Used by the *next* frame,
     // which is the only order available: the width depends on the text and the
     // text is measured by drawing it.
@@ -3303,6 +3314,7 @@ export class BrowserView {
         const laneFrame = bands?.[at] ?? frame
         const extent = extentFor(member, profile.extent, groups)
         const limits = resolveLimits(member.style.limits, extent, scaleOf(member.style), unitOf(member.style))
+        this.drawnPairs.set(member.id, limits)
         const paint = {
           colour: member.style.colour,
           mode: member.style.mode,
@@ -3469,6 +3481,7 @@ export class BrowserView {
       const fixed = hasAMovableAxis(entry.kind) ? barLimitsOf(entry.style.limits) : undefined
       const axis = fixed ?? glyphExtentOf(entry.kind, set, layout) ?? undefined
       const axisLimits = dragged === null || axis === undefined ? fixed : scaledTo(axis, dragged)
+      if (axis !== undefined) this.drawnPairs.set(entry.id, axis)
       const ink = featureColouring(set, entry.kind, features.colourBy, entry.style.colour, features.nameColours)
       const paint = {
         colour: entry.style.colour,

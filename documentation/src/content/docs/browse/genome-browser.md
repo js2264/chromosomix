@@ -79,7 +79,9 @@ A track of values — a bigWig, bedGraph, wig or bedMethyl, a BAM's depth — is
 
 **scale** is linear or `log₂`, where a value at or below zero leaves a gap. **limits** sets the
 lane's foot, an optional centre the bars grow from (1 for a ratio) and its head; a head below the
-foot turns the track upside down, as **flip** does.
+foot turns the track upside down, as **flip** does. On autoscale the two boxes, and the line under
+them, show the range the lane is drawn on now — the one its name reads — and follow it as you move,
+so typing a bound starts from what is on screen; once a bound is typed they stay as you set them.
 
 A track of features — genes, peaks, a BED, bigBed or VCF — draws blocks, or transcripts as exons on
 a thin line, thick where they code. Zoomed far out, the lane counts them.

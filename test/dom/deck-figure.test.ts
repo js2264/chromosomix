@@ -26,6 +26,7 @@ import { PanelDeck } from '@/panels/PanelDeck'
 import type { MatrixPanel } from '@/ui/MatrixPanel'
 import { MatrixPanel as RealMatrixPanel } from '@/ui/MatrixPanel'
 import { ManualStore } from '@/annotations/manual'
+import { getPlotOptions, setPlotOptions } from '@/ui/plotOptions'
 import type { VectorPage } from '@/ui/vector'
 import type { MatrixResult } from '@/worker/protocol'
 import { setUpDom, type DomTeardown } from '../support/dom'
@@ -326,6 +327,39 @@ describe('the deck’s PDF', () => {
     expect(content).toContain(`${Number((105 + gap).toFixed(3))} 45 m`)
   })
 
+  it('cuts each cell at its own edge, as the PNG’s canvas of the cell’s size does', async () => {
+    // A cell drawing past its box on every side — a model zoomed past its cell.
+    const spilling: CellFigure = {
+      width: 100,
+      height: 50,
+      raster: () => null,
+      vector: (ctx) => {
+        ctx.fillStyle = '#336699'
+        ctx.fillRect(-40, -40, 300, 200)
+        ctx.font = '11px sans-serif'
+        ctx.fillText('first', 5, 30)
+      },
+    }
+    const page = vectorDeck([spilling, pathCell(100, 50, 'second')], 2, '#ffffff')
+    const content = await contentOf(await bytesOf(page))
+    // The page is 50 tall and its y runs up: each cell's rectangle, corner by
+    // corner, as the clip its drawing is made under.
+    const clip = (x: number): string => {
+      const right = Number((x + 100).toFixed(3))
+      return `${x} 50 m\n${right} 50 l\n${right} 0 l\n${x} 0 l\nh\nW n`
+    }
+    const second = Number((100 + 100 * DECK_FIGURE_GAP).toFixed(3))
+    const first = content.indexOf(clip(0))
+    const next = content.indexOf(clip(second))
+    expect(first).toBeGreaterThan(-1)
+    expect(next).toBeGreaterThan(first)
+    // The spill is drawn after its cell's clip and before the clip is let go.
+    const spill = content.indexOf('(first) Tj')
+    expect(spill).toBeGreaterThan(first)
+    expect(content.lastIndexOf('\nQ\n', next)).toBeGreaterThan(spill)
+    expect(content.indexOf('(second) Tj')).toBeGreaterThan(next)
+  })
+
   it('holds a map’s cells as one image the size of its plot, and the rest as paths and text', async () => {
     const panel = map()
     const now = new Date(2026, 9, 1, 12, 0, 0)
@@ -389,6 +423,45 @@ describe('saving the deck', () => {
     expect(latin1(bytes)).not.toContain('/Subtype /Image')
     expect(content).toMatch(/^h$/m)
     expect(content).toContain('(chr1) Tj')
+    // …and its key, as the cell has it: what its colours are (§25.7).
+    expect(content).toContain('(sequence) Tj')
     deck.destroy()
+  })
+
+  it('leaves the model’s key off its figure where the legend switch is off, as on screen', async () => {
+    const lead = leadPanel()
+    const deck = new PanelDeck({
+      onMapsChange: () => {},
+      memoryKey: () => 'deck-figure-test-legend',
+      leadName: () => 'lead.cool',
+      leadLabel: () => 'lead.cool',
+      structure: {
+        store: () => fakeStore([structureEntry()]) as never,
+        manual: () => new ManualStore(`deck-figure-marks-${Math.random()}`),
+        contacts: () => null,
+        onGoTo: () => {},
+        onDrop: () => {},
+        onDropUrl: () => {},
+      },
+    })
+    document.body.appendChild(deck.el)
+    const view = document.createElement('div')
+    view.appendChild(document.createElement('div')).className = 'view-head'
+    deck.frame(view)
+    deck.setLead(lead.panel)
+    deck.add({ kind: 'structure' })
+
+    const before = getPlotOptions().legend
+    setPlotOptions({ legend: false })
+    try {
+      const saved = savePicker()
+      expect(await lead.state.exporter?.save('pdf', 600)).toBe(true)
+      const content = await contentOf(new Uint8Array(await saved.blobs[0].arrayBuffer()))
+      expect(content).toContain('(chr1) Tj')
+      expect(content).not.toContain('(sequence) Tj')
+    } finally {
+      setPlotOptions({ legend: before })
+      deck.destroy()
+    }
   })
 })

@@ -178,8 +178,8 @@ export function rasterDeck(
 
 /**
  * The deck as one vector page — the PDF. Each cell is drawn as its own PDF
- * would draw it, at its place, so the only raster on the page is each map's
- * cells.
+ * would draw it, at its place and cut at its edge, so the only raster on the
+ * page is each map's cells and nothing a cell draws reaches its neighbour.
  */
 export function vectorDeck(
   figures: ReadonlyArray<CellFigure | null>,
@@ -198,6 +198,17 @@ export function vectorDeck(
         // leaves behind are not the next cell's.
         ctx.save()
         ctx.setTransform(1, 0, 0, 1, 0, 0)
+        // **Cut at the cell's edge**, as the PNG is: there each cell is drawn on
+        // a canvas of its own size, and whatever it draws past that is not on
+        // the canvas. A page has no such edge, so a model zoomed past its cell
+        // ran out of its frame here — over the gap, over the map beside it, off
+        // the page — while the PNG of the same deck cut it at the frame. The
+        // cell's own rectangle is the clip, and its drawing starts on an empty
+        // path, as on a canvas of its own.
+        ctx.beginPath()
+        ctx.rect(0, 0, figure.width, figure.height)
+        ctx.clip()
+        ctx.beginPath()
         try {
           figure.vector(ctx)
         } catch {

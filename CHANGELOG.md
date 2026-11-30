@@ -484,6 +484,25 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A track's limits on autoscale say the range its lane is drawn on (§8.8).** The Tracks card's
+  limits row was seeded once with the file's whole range, from a bigWig's header, and never moved:
+  the linear tracks example's ATAC row read `0.113 – 1406` in its boxes and `auto · 0.113 – 1406`
+  under them for a whole session, beside a lane reading `0 – 86.5`, then `0 – 21.6` a pan later. The
+  boxes and the line now follow the pair the lane is drawn against as the view moves, beside a map
+  and in the 1D browser, leaving alone a box with the caret in it — so a ceiling typed there starts
+  from the floor on screen. A track no lane has drawn yet keeps the file's range in its boxes as a
+  place to start, and its line says `auto` alone.
+- **A 3D model's PNG and PDF carry its colour key (§25.7).** The key in the cell's corner is part of
+  the page rather than of the picture, so neither file had it: a model coloured by a track, by its
+  sequences or by a compartment call left as colours nobody could name. Every figure of a model — the
+  card's PNG, PDF and copy, and a deck's cell of either — now draws the key where the cell has it,
+  with its title and rows, a ghosted sequence or a hidden mark faint, drawn as the map's own key is
+  and under the same *legend* switch. *Copy this* on the model's right-click menu is still the model
+  alone.
+- **A deck's PDF cuts each cell at its edge (§16.5, §25.7).** A model zoomed past its cell ran out of
+  its frame on the page — over the air between cells, onto the map beside it, off the page — where the
+  PNG cut it at the cell. Every cell is now drawn under its own rectangle, and a model's own PDF is
+  cut at its edge too.
 - **The line under a pooled map counts every sequence on it (§5.2).** Where a window is too wide to
   read bin for bin, the contigs too small for a cell share one, labelled with the first of them —
   and the line under the map counted one sequence a cell, measuring the first alone: a MAG of 59

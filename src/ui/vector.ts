@@ -1201,6 +1201,14 @@ const SPELLED = new Map<number, string>([
   [0x2212, '-'],
   [0x2032, "'"],
   [0x2033, '"'],
+  // The glyphs a reader's mark is named with (`annotations/manual.ts`'s
+  // `describeMark`) — a line, a box, an arrowhead — which a model's key lists
+  // under *colour by manual annotations* (§25.7): `? IV:1,200,001` otherwise.
+  [0x2502, '|'],
+  [0x2500, '-'],
+  [0x253c, '+'],
+  [0x25ad, '[]'],
+  [0x25e4, '^'],
 ])
 
 const SPACE_LIKE = new Set([
