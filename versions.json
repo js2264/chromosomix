@@ -1,6 +1,13 @@
 {
-  "latest": "a005821",
+  "latest": "54a777a",
   "versions": [
+    {
+      "commit": "54a777a",
+      "version": "0.21.0",
+      "date": "2026-12-01T11:53:23+01:00",
+      "subject": "Publish the command line as an image, ghcr.io/js2264/chromosomix:<version> (#189)",
+      "tag": ""
+    },
     {
       "commit": "a005821",
       "version": "0.21.0",
@@ -135,13 +142,6 @@
       "tag": ""
     },
     {
-      "commit": "6f5a354",
-      "version": "0.21.0",
-      "date": "2026-11-06T19:50:55+01:00",
-      "subject": "Read remote maps in 256 KiB chunks; skip circularity check for sequences >10 Mb (#166)",
-      "tag": ""
-    },
-    {
       "commit": "f2ac3bb",
       "version": "0.21.0",
       "date": "2026-11-05T22:54:58+01:00",
@@ -269,13 +269,6 @@
     }
   ],
   "pulls": [
-    {
-      "number": 189,
-      "commit": "cb598c1",
-      "title": "Publish the command line as an image, ghcr.io/js2264/chromosomix:<version>",
-      "branch": "js/fervent-hawking-80q92n",
-      "date": "2026-12-01T09:32:55Z"
-    },
     {
       "number": 184,
       "commit": "ff2c382",
