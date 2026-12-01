@@ -14,6 +14,13 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
+- **The command line in a container: `ghcr.io/js2264/chromosomix:<version>` (§22.5).** Every
+  release is also an image, for `linux/amd64` and `linux/arm64`, holding that release's `chromosomix`
+  on Node.js 24 with `ps` beside it, so a Nextflow or Snakemake step can run a task with no Node.js
+  and no network on its node: `container 'ghcr.io/js2264/chromosomix:<version>'`. It is the npm
+  package of the release, installed; the release builds it, runs a task in it offline as a user it
+  does not know, and only then pushes it. `latest` is the newest release's. A release made before
+  this one gets its image by running the *Image* workflow by hand with its tag.
 - **Tabs are reordered by dragging them along the strip (§5.6).** A press on a tab that travels
   carries it: the tab follows the pointer, the others close up behind it and open a gap where it will
   land, and letting go moves it there — Escape puts it back. Moving a tab does not select it, so a

@@ -369,6 +369,20 @@ jobs:
         if: steps.decide.outputs.publish == 'yes'
         run: npm publish --access public --provenance
 
+  # The command line in a container, ghcr.io/js2264/chromosomix:<version>
+  # (SPECS §22.5): image.yml, which packs the tag as the job above does,
+  # rather than waiting on it, so a release npm skips still gets its image.
+  # It writes one thing, to the registry, and nothing to the release.
+  image:
+    name: the command line's image
+    needs: version
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+
   collect:
     name: attach to the release
     needs: [build, standalone]
