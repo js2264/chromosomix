@@ -270,6 +270,13 @@
   ],
   "pulls": [
     {
+      "number": 189,
+      "commit": "cb598c1",
+      "title": "Publish the command line as an image, ghcr.io/js2264/chromosomix:<version>",
+      "branch": "js/fervent-hawking-80q92n",
+      "date": "2026-12-01T09:32:55Z"
+    },
+    {
       "number": 184,
       "commit": "ff2c382",
       "title": "Curate the genomes: curate a metagenome's binning, with each genome's layout inside it (dev feature, §33)",
