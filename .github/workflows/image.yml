@@ -1,0 +1,166 @@
+name: Image
+
+# chromosomix's command line in a container (SPECS §22.5):
+# ghcr.io/js2264/chromosomix:<version>, for linux/amd64 and linux/arm64, so a
+# pipeline whose steps run in containers — Nextflow's, Snakemake's — can run
+# its tasks with no Node.js and no network on the node.
+#
+# Built from the tarball `npm pack` makes at the release's tag, which is what
+# the npm job of release.yml publishes: packed again here rather than handed
+# over, so this workflow can run alone. Tested before it is pushed: the
+# version is the tag's, and a task runs with no network as a user the image
+# does not know, which is how Nextflow runs it.
+#
+# release.yml calls it for every release tag. Run it by hand, with a tag, to
+# build the image of a release made before this workflow existed or to build
+# one again; it touches neither the release nor npm. The Dockerfile and the
+# test's map are this workflow's own commit's, so a tag from before the
+# Dockerfile builds too.
+#
+# `latest` is the newest release's: a tag push of a release moves it, a run by
+# hand never does, so building an older release again cannot move it back.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The release tag to build the image of (e.g. v0.22.0)'
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to build the image of (e.g. v0.21.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: build, test and push the image
+    runs-on: ubuntu-latest
+    # The arm64 half runs under QEMU, conda's solve and npm's install included.
+    timeout-minutes: 60
+    # One build per tag at a time, whichever trigger started it: two would
+    # push the same tag in a race.
+    concurrency:
+      group: image-${{ inputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      # The Dockerfile, its .dockerignore and the test's map: this commit's.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The release, at its tag, to pack.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          path: release
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: release/package-lock.json
+
+      # As release.yml's first job refuses one: a tag `npm version` did not
+      # make would be an image of another version under this one's name.
+      - name: The tag is package.json's version
+        working-directory: release
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error title=Not a release tag::$TAG is on a commit whose package.json says $version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      # `prepack` builds the package and refuses a wrong shape (SPECS §22.3),
+      # as it does for the npm job. The tarball lands beside the Dockerfile,
+      # the only file .dockerignore lets into the context.
+      - name: Pack the release
+        working-directory: release
+        run: |
+          npm ci
+          npm pack --pack-destination "$GITHUB_WORKSPACE"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Built for this runner, to test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: chromosomix:test
+          cache-from: type=gha,scope=image
+          cache-to: type=gha,mode=max,scope=image
+
+      # As Nextflow runs a step: the runner's uid, which the image does not
+      # know; the work directory mounted and current; the script run by bash
+      # with no entrypoint's help; `ps` there to measure it; and no network.
+      - name: The image is the release's command line, and runs a task offline
+        run: |
+          set -euo pipefail
+          docker run --rm chromosomix:test chromosomix --version | tee version.txt
+          read -r _ built _ < version.txt
+          if [ "$built" != "$VERSION" ]; then
+            echo "::error::The image runs chromosomix $built, and the tag is $VERSION."
+            exit 1
+          fi
+          mkdir -p work
+          cp demo/ecoli/Ecoli.mcool work/
+          docker run --rm --network none -u "$(id -u):$(id -g)" \
+            -v "$PWD/work:$PWD/work" -w "$PWD/work" --entrypoint /bin/bash chromosomix:test \
+            -ue -c 'ps -p $$ > /dev/null && chromosomix expected Ecoli.mcool::/resolutions/5000 --out . --quiet'
+          test -s work/Ecoli_5000.expected.ps.tsv
+
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/chromosomix
+          # No `latest` from the action: the tags below say when (see the header).
+          flavor: |
+            latest=false
+          tags: |
+            type=semver,pattern={{version}},value=${{ inputs.tag }}
+            type=raw,value=latest,enable=${{ github.event_name == 'push' && !contains(inputs.tag, '-') }}
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pushed, for linux/amd64 and linux/arm64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=gha,scope=image
+          cache-to: type=gha,mode=max,scope=image
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Where it is
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### The command line's image"
+            echo
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

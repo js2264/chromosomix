@@ -21,6 +21,22 @@ npx chromosomix@<version> insulation sample.cool --out results/
 
 Keep the four lines of `chromosomix --version` in the log ([Installing the command line](/cli/install/)).
 
+## Or run each step in the release's image
+
+Where steps run in containers, the release's image has the command line in it, so the nodes need neither Node.js nor a network ([In a container](/cli/install/#in-a-container)). In a Nextflow process:
+
+```groovy
+container "ghcr.io/js2264/chromosomix:${params.chromosomix}"
+```
+
+and in a Snakemake rule, run with `--software-deployment-method apptainer`:
+
+```python
+container: f"docker://ghcr.io/js2264/chromosomix:{CHROMOSOMIX}"
+```
+
+The step then calls `chromosomix` itself rather than `npx chromosomix@<version>`.
+
 ## Know the file names before the run
 
 Outputs are named by a fixed rule ([Running a task](/cli/running/)):

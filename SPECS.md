@@ -13491,6 +13491,35 @@ Each check asserts the notices are there — the package's (§22.3), the archive
 desktop renderer's (§15) and the standalone page's (§19) — because a notice that stopped being
 written leaves a build that looks exactly like one that succeeded.
 
+### 22.5 The image: the command line where a pipeline runs it
+
+**A pipeline whose steps run in containers cannot use the package as it is.** Nextflow, Snakemake
+and the clusters under them give each step an image and run it as a user the image does not know,
+often on a node with no network: `npx chromosomix@<version>` there needs a Node.js the image may not
+have (22.12 or newer, `engines`) and a registry the node may not reach. chromosomix has no conda
+recipe, so the images built from one — BioContainers', Seqera Containers' — cannot carry it. So
+every release is also an image, **`ghcr.io/js2264/chromosomix:<version>`**, which holds that
+release's command line and nothing it would fetch when it runs.
+
+**It is the package, installed.** `Dockerfile` puts Node.js 24 and `procps-ng` — the `ps` Nextflow
+runs in every step's container to measure it — from conda-forge on micromamba's base, then runs
+`npm install -g` on the tarball `npm pack` makes at the tag: the same build, the same shape check
+(§22.3) and the same three runtime dependencies (§22.2) as the version npm publishes, with its
+notices (§22.4) inside it. The context is that tarball alone (`.dockerignore`), so the checkout's
+demo data never reaches a layer. The environment is on `PATH` without the entrypoint, because
+Apptainer and Singularity skip it.
+
+**Built by `image.yml`, which `release.yml` calls for every release tag** and which runs alone for
+a tag, to build the image of a release made before it existed or to build one again, without
+touching the release or npm. It packs the tag itself rather than taking the npm job's tarball, so a
+release that job skips — a version already published, run again — still gets its image. Before it pushes,
+it refuses an image whose `chromosomix --version` is not the tag's, and runs a task as Nextflow
+would — the runner's uid, the work directory mounted, `bash` with no entrypoint, no network — and
+refuses one that writes nothing. Then it pushes for `linux/amd64` and `linux/arm64`. **`latest` is
+the newest release's**: a release's tag push moves it, a run by hand never does, so building an
+older release again cannot move it back. A pipeline names the version, as it names the package's
+(the documentation's *In a pipeline*).
+
 ## 23. The console: what this window has done
 
 The Analysis drawer carries a **copy CLI command** button under a finished result

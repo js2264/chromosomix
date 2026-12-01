@@ -1,0 +1,4 @@
+# The image is built from the release's tarball alone (Dockerfile): the rest of
+# the checkout, its demo data and node_modules, never enters the context.
+*
+!chromosomix-*.tgz
