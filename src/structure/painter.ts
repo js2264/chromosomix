@@ -208,12 +208,18 @@ interface Placed {
 }
 
 /**
- * Draw the view into a box.
+ * Draw the view into a box, and nothing outside it.
  *
  * The context is asked for nothing outside `VectorTarget`'s subset: `arc`,
- * `moveTo`, `lineTo`, `bezierCurveTo`, `fill`, `stroke`, `setLineDash`,
- * `fillText` and the colour and width properties. That is the whole of the
- * contract with the PDF.
+ * `moveTo`, `lineTo`, `bezierCurveTo`, `rect`, `clip`, `fill`, `stroke`,
+ * `setLineDash`, `fillText` and the colour and width properties. That is the
+ * whole of the contract with the PDF.
+ *
+ * **The box is the picture's edge**, as the GPU's canvas is the screen's: a
+ * model zoomed past its cell is cut there (§25.7). On a canvas of the box's
+ * size that is free; on a page it is a clip, without which every bead and
+ * band past the cell was still drawn — off the model's own page, where an
+ * editor shows it, and over the cells beside it on a deck's.
  */
 export function drawStructure(
   ctx: CanvasRenderingContext2D,
@@ -225,6 +231,10 @@ export function drawStructure(
   ctx.save()
   ctx.fillStyle = palette.background
   ctx.fillRect(0, 0, box.width, box.height)
+  ctx.beginPath()
+  ctx.rect(0, 0, box.width, box.height)
+  ctx.clip()
+  ctx.beginPath()
 
   // The depth slab, as the adapter's two clipping planes: what lies further
   // than `half` either side of the centre of rotation, along the line of

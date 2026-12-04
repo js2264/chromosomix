@@ -183,8 +183,10 @@ The **export** row at the foot of the **3D structure** card has a resolution, a 
 and a copy button, which copies a PNG. **PNG** is the picture as your graphics card lit it;
 **PDF (vector)** draws the same picture, beads, sticks and tube as shaded paths and names as text.
 Both keep the gaps, centre, ruler, marks, telomeres, measurements, depth slab and fog, on white,
-framed by a thin rule. Beside maps, the model is also a cell of the deck's figure
-([Figures and export](/browse/figures/)).
+framed by a thin rule, and cut at the cell's edge. Both carry the key, in the corner the cell has it:
+a colour scale with its two ends, or the sequences, names or marks with their colours, a ghosted one
+faint — unless the map's **legend** switch is off. Beside maps, the model is also a cell of the
+deck's figure ([Figures and export](/browse/figures/)).
 
 ### The model itself: bed3d
 

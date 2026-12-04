@@ -1,6 +1,6 @@
 ---
 title: "Installing the command line"
-description: "Install the chromosomix command from npm, pin the release a pipeline runs, and check which build you have."
+description: "Install the chromosomix command from npm or run it in its container, pin the release a pipeline runs, and check which build you have."
 ---
 
 The `chromosomix` command runs the tasks of the **Analysis** panel from a shell, with the same parameters and results. It needs Node.js 22.12 or later:
@@ -36,6 +36,23 @@ npx chromosomix@<version> insulation sample.cool --window 10 --out results/
 ```
 
 Releases are listed on [GitHub](https://github.com/js2264/chromosomix/releases) and [npm](https://www.npmjs.com/package/chromosomix).
+
+## In a container
+
+Every release is also an image, with Node.js and the command line of that release in it, for `linux/amd64` and `linux/arm64`. It needs neither Node.js nor a network where it runs:
+
+```sh
+docker run --rm -v "$PWD:$PWD" -w "$PWD" ghcr.io/js2264/chromosomix:<version> \
+    chromosomix insulation sample.mcool::/resolutions/10000 --window 10 --out results/
+```
+
+Apptainer and Singularity run the same image:
+
+```sh
+apptainer exec docker://ghcr.io/js2264/chromosomix:<version> chromosomix tasks
+```
+
+`latest` is the newest release, but a pipeline should name the version. The tags are listed on [GitHub](https://github.com/js2264/chromosomix/pkgs/container/chromosomix).
 
 ## Check which build you have
 

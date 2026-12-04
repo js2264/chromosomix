@@ -1554,6 +1554,30 @@ emptied box hands the tab back to its file's name, Escape abandons, and Tab comm
 the next tab's name (§26.8). A middle-click closes one,
 and the last is emptied rather than closed, since a window with no tab has nothing to drop a file on.
 
+**A tab is moved by carrying it along the strip** (`TabStrip`'s `TabDrag`). A press on a tab is a
+click until the pointer has travelled five pixels — the card headings' threshold (§26.6) — and then
+the tab itself follows the pointer sideways, lifted over its neighbours by a shadow and kept inside
+the row, while the row stands it wherever it would land: the others close up behind it and open a
+gap ahead of it, at the place among them whose middles are left of the pointer, and the gap is the
+answer to *where will it go*. Held near either end of a strip too long for the window, it scrolls the
+strip. Letting go moves it there; Escape, or letting go where it started, leaves the strip as it was.
+A tab carried is **not selected** — the click that ends the carry is swallowed — because selecting a
+tab that was remembered and not yet opened reads its file, and moving one is not asking for that;
+the tab in front stays in front wherever it now stands. Nothing is opened or navigated: the same
+tabs are open and the same one is on screen, so the address bar is already right, and what changes
+is the order the strip is written down in, which is the order a reload, a remembered workspace and
+a saved one bring the tabs back in. While a tab is in the hand, the strip's rebuilds — a track
+finishing in another tab, a name committed by the press itself — are held and drawn on the drop, and
+the landing is reported as the tab it landed after, which is still a neighbour in a list that
+changed meanwhile. Pointer events rather than the browser's drag and drop, because a tab is mostly
+its label, the label is a `<button>`, and Firefox does not start a drag from a button; and nothing
+else in the app takes a tab, so nothing is lost by it. Not from the ×, nor from a rename's box, where
+a drag selects text, nor with a finger, whose sideways swipe scrolls the strip. The palette's **Move
+this tab left** and **Move this tab right** are the keyboard's road to the same move, and the touch
+screen's, one place at a time and greyed at either end; no key is bound to them, since the browser
+keeps Control-Shift with Page Up and Page Down for its own tabs. The label's tooltip says the gesture
+is there once there is another tab to move past.
+
 Four things are per *window* rather than per session, because they are preferences about this window
 rather than facts about a file: the theme, the fold and width of each column, and where the reader
 has moved its cards (§26.6). The theme's cycle
@@ -4732,6 +4756,22 @@ boxes, the `⇅` mark every autoscale in the app wears — never greyed, here as
 where it was unavailable while there was nothing to go back to — and a line under them reading
 *auto · min – max* or *clipped · min – max*. It was a lit `auto` word, which made one column carry
 two drawings of *let the data set the range*: lit when on here, greyed when on beside the map. A reader who learned either learned nothing about the other.
+
+**On autoscale the boxes and the line are the pair the lane is drawn against**, and follow it as the
+view moves — the range the lane's own name reads, as the Map card's clip boxes are the scale its map
+resolved. The lanes report the pair as they draw, beside a map and in the 1D browser, from the
+screen's paint and never an export's (`ui/drawnLimits.ts`), and the row rewrites itself when it moves,
+leaving alone a box with the caret in it. A track drawn in two places against two pairs — above an
+off-diagonal stretch and beside it, or on a companion off the chain — shows the pair of the lane drawn
+last, which is the one the reader is moving. The row used to be seeded once from the file's whole
+range, a bigWig header's, and never moved: the linear tracks example's ATAC read `0.113 – 1406` in its
+boxes and `auto · 0.113 – 1406` under them for a whole session, beside a lane reading `0 – 86.5` and
+`0 – 21.6` a pan later — the card's pair never the one in force, and a ceiling typed into it
+starting from a floor of 0.113 that auto, which anchors a one-signed track at zero, never drew. The
+file's range is still the seed for a track no lane has drawn — hidden, or still reading — so that
+leaving auto starts somewhere sensible, and the line then says `auto` alone, claiming no range for a
+picture that is not there. Pressing `⇅` says `auto` alone too, until the lane is drawn on what auto
+finds. A clipped row is the reader's pair wherever the view goes, and does not move.
 
 Two constraints are permanent and are why this is a shared module rather than a shared file. Every
 mark must be placed through `laneRect`/`laneText`, so a right-hand lane's quarter turn is
@@ -8083,7 +8123,10 @@ draws it: a map's cells the one image of that map, its axes, lanes, key and capt
 paths and text; the tracks, the browser as lead and a model paths and text throughout. One
 composition lays both out (`panels/deckFigure.ts`) — every cell the size of the largest, the same
 air between — so the two files cannot disagree about where a cell stands; the PNG rasterises each
-cell and places it, the page places each cell's own drawing. The deck adds nothing of its own but the
+cell and places it, the page places each cell's own drawing. **Each cell is cut at its own edge in
+both**: the PNG's cell is a canvas of the cell's size, and the page draws each cell under the clip of
+its rectangle. Without it a model zoomed past its cell was cut at the frame in the PNG and ran out of
+it in the PDF — over the air between cells, onto the map beside it, off the page. The deck adds nothing of its own but the
 page under them, which is white in either theme (§7.2): each cell carries its own caption, key and
 frame, as on screen, and an empty cell stays empty. The PDF used to be the PNG on a page, so six panels' axes and track names left as
 pixels in the one file meant to be a drawing. A PDF's file name carries no resolution; a PNG's
@@ -10497,7 +10540,22 @@ diamond mean that then reads as structure. It emits **A/B segments** from E1's s
 because the interval is what gets cited and thresholding a bigWig elsewhere is a second tool for one
 comparison against zero. *Saddle*, which follows from the two above, is drawn by the same run —
 *draw the saddle*, on by default, over 50 *quantile groups* of E1 — with its AA, BB and AB strengths
-under it. The task is absent on a metacool: a bacterial MAG has domains and no compartments.
+under it. **Under *cis only* it is one saddle over every ticked sequence by default** (*saddles*,
+`saddleScope`: *one over every sequence*, `pooled`, or *one per sequence*, `each`; offered only there,
+with more than one ticked, since the other two modes decompose one square and draw one saddle of it):
+each sequence's bins are grouped at the quantiles of **its own** E1, and every pair of groups' cells
+summed and counted over all of them before the mean is taken — the per-sequence saddles' sums added
+up, which is `cooltools.saddle` over the regions of its view, each region's track cut at its own
+quantiles — so a cell weighs every contact in it and chromosome 19 does not count as much as
+chromosome 1. Its own quantiles rather than the genome's, because E1's scale is its sequence's: the
+correlation's eigenvector is a unit vector, so a short chromosome's values are larger for the same
+checkerboard and genome-wide quantiles would fill the end groups with its bins, and cooltools' is
+scaled by √|λ|, so a chromosome whose checkerboard is faint would be squeezed into the middle ones.
+Each sequence is phased on its own, and one whose E1 the signal did not sign would lay its A on the
+others' B: the pooled saddle's *unphased* counts them, beside its corners, and the drawer says so.
+It is *Saddle · genome-wide*, or *Saddle · 20 of 21 sequences* with some unticked, where one per
+sequence is *Saddle · chr1*. The
+task is absent on a metacool: a bacterial MAG has domains and no compartments.
 
 **On a bacterial chromosome the expectation can be taken along both arms** — *decay along both
 arms*, the map's own reading of §7.5, within a window along them (50 bins by default, the whole
@@ -10526,7 +10584,7 @@ phasing signal is a gene model, else **a track** — any loaded or computed lane
 assumed (§18.2) — else a FASTA's GC content. Circular sequences are divided by their decay measured
 the short way round, which is version 2 of the task; version 3 is ranked by eigenvalue alone,
 reports r as drawn and decomposes cooltools' matrix by default; version 4 divides that matrix by
-cooltools' own expectation.
+cooltools' own expectation; version 5 draws one saddle over every sequence under cis only by default.
 
 **What the eigenvectors are taken of is a choice** — *method*, **cooltools' by default**
 (`eigs_cis`), which is what the field computes today; the other, *Lieberman-Aiden 2009*
@@ -11711,7 +11769,8 @@ SciPy, a window any track lacks left out of every pair as deepTools leaves it, a
 deepTools, whose zoom-level means are measured apart; cis and trans per sequence, on a chicken map
 of macro- and microchromosomes, against cooltools' `expected_cis` and `expected_trans` sums, the
 ratio to indifference against NumPy over them; the compartment call's saddle against
-`cooltools.saddle` over chromosomix's own E1, cut into its groups by cooltools' `digitize`; the
+`cooltools.saddle` over chromosomix's own E1, cut into its groups by cooltools' `digitize`, one
+chromosome at a time and pooled over all of them; the
 fraction of signal in features against pyBigWig's exact sums and NumPy, the whole track's own read
 from a zoom level and measured apart; and signal by group against pyBigWig's exact stretch means,
 rank for rank in each group, and its summaries and tests against NumPy's and SciPy's; the chain the
@@ -13434,6 +13493,35 @@ laptop; the stamp is now the Overview tab's footer, and the Licences tab holds t
 Each check asserts the notices are there — the package's (§22.3), the archived pin's (§21), the
 desktop renderer's (§15) and the standalone page's (§19) — because a notice that stopped being
 written leaves a build that looks exactly like one that succeeded.
+
+### 22.5 The image: the command line where a pipeline runs it
+
+**A pipeline whose steps run in containers cannot use the package as it is.** Nextflow, Snakemake
+and the clusters under them give each step an image and run it as a user the image does not know,
+often on a node with no network: `npx chromosomix@<version>` there needs a Node.js the image may not
+have (22.12 or newer, `engines`) and a registry the node may not reach. chromosomix has no conda
+recipe, so the images built from one — BioContainers', Seqera Containers' — cannot carry it. So
+every release is also an image, **`ghcr.io/js2264/chromosomix:<version>`**, which holds that
+release's command line and nothing it would fetch when it runs.
+
+**It is the package, installed.** `Dockerfile` puts Node.js 24 and `procps-ng` — the `ps` Nextflow
+runs in every step's container to measure it — from conda-forge on micromamba's base, then runs
+`npm install -g` on the tarball `npm pack` makes at the tag: the same build, the same shape check
+(§22.3) and the same three runtime dependencies (§22.2) as the version npm publishes, with its
+notices (§22.4) inside it. The context is that tarball alone (`.dockerignore`), so the checkout's
+demo data never reaches a layer. The environment is on `PATH` without the entrypoint, because
+Apptainer and Singularity skip it.
+
+**Built by `image.yml`, which `release.yml` calls for every release tag** and which runs alone for
+a tag, to build the image of a release made before it existed or to build one again, without
+touching the release or npm. It packs the tag itself rather than taking the npm job's tarball, so a
+release that job skips — a version already published, run again — still gets its image. Before it pushes,
+it refuses an image whose `chromosomix --version` is not the tag's, and runs a task as Nextflow
+would — the runner's uid, the work directory mounted, `bash` with no entrypoint, no network — and
+refuses one that writes nothing. Then it pushes for `linux/amd64` and `linux/arm64`. **`latest` is
+the newest release's**: a release's tag push moves it, a run by hand never does, so building an
+older release again cannot move it back. A pipeline names the version, as it names the package's
+(the documentation's *In a pipeline*).
 
 ## 23. The console: what this window has done
 
@@ -15868,7 +15956,31 @@ cell's edge, and on screen the cell's own border says where the cut is; exported
 model floated on the page with a straight side sliced off it for no visible reason. Every export of a
 model draws it — the deck's figure, the card's PNG and PDF, the card's copy — as pixels on a raster
 and as a path on a page of paths, inset by half its width so the whole of the line is on the page.
+**On a page the cut is a clip**: the painter draws the model under its box's rectangle
+(`drawStructure`), as the GPU's canvas cuts it on the PNG, and a deck's page draws every cell under
+its own (§16.5). Without it every bead and band past the cell was still on the page — over the cells
+beside it on a deck's PDF, and off the model's own page, where an editor shows it.
 The right-click *Copy this* is the model alone, and carries no frame (§7.2).
+
+**An exported model carries its key** (§25.5), where the cell has it, in the bottom-left corner,
+under the same *legend* switch the screen's answers to: a ramp's title over its two ends with the
+ramp between them, as the map's figure key draws one (`render/legend.ts`'s `drawKey`, in its font),
+and a key of categories as a title over a disc and a name a row — the sequences, a set's names, the
+homologues, the reader's marks — in the screen's columns: one to seven rows, two from eight, three
+from seventeen, the marks always one. The rows are the screen's in its order and to its caps (48
+sequences or marks, 24 levels of anything else, every name of a set), and faint where the screen's
+are: a ghosted sequence, a hidden mark, a homologue not drawn. Where the rows would stand over more
+than 55% of the picture's height — the screen's key's own cap, past which it scrolls and paper cannot
+— they take another column while the picture has the width; a name too long for its column is cut
+with an ellipsis. A key that is
+a sentence — *no marks yet…*, *choose a model to compare with* — is the screen telling the reader
+what to do next, and a figure carries none. The cell's key is DOM, its swatches pickers and a track's
+ends boxes to type into, so neither picture had it: a model coloured by ATAC, by its sequences or by
+a compartment call left as colours nobody could name, on a deck whose map beside it carried its own
+key into the same figure. `structure/figureKey.ts` decides the content from what the cell's key is
+painted from and draws it, once for the PNG, the PDF, the copy and a deck's cell of either. The page
+spells the glyphs a mark is named with in the characters its font has (`│` as `|`, `▭` as `[]`, `◤`
+as `^`), where they printed as `?`. *Copy this* carries no key (§7.2).
 
 **A model leaves as a bed3d** — `chrom start end x y z`, the haplotype column for a phased one, a
 `#` line naming the row, its framing and when it was made, six decimals — from the **bed3d**
