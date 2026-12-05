@@ -268,5 +268,13 @@
       "tag": ""
     }
   ],
-  "pulls": []
+  "pulls": [
+    {
+      "number": 190,
+      "commit": "0d372f9",
+      "title": "Follow the project's conventions: Dependabot, widgets on PyPI, Node 22.12 CI, dependency review, AGENTS.md, MultiQC parent",
+      "branch": "js/brave-goodall-oexvj3",
+      "date": "2026-12-05T20:05:23Z"
+    }
+  ]
 }
