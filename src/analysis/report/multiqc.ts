@@ -7,13 +7,27 @@
  * a row each: the general statistics (`summary_mqc.tsv`), the resolution ladder
  * as a table (`resolutions_mqc.tsv`), the count 80 % of bins reach against the
  * bin size (`resolution_mqc.json`) and P(s) (`ps_mqc.json`). Their ids start
- * `chromosomix_`, so MultiQC files every sample's under one section.
+ * `chromosomix_`, so MultiQC files every sample's under one section, and all
+ * four name `chromosomix` as their parent, so MultiQC files those sections
+ * under one heading — one module in its report and its menu, as a tool's own
+ * module is, rather than three beside every other tool's. The ids, and so
+ * every anchor and every column of the General Statistics, are as they were.
  *
  * Numbers, as the report is: no column carries a colour scale that would read
  * as a pass or a fail.
  */
 
 import type { CurveOutput, TableOutput, TaskResult } from '../types'
+
+/** The heading MultiQC files every section of the report under (`parent_id`). */
+export const MULTIQC_PARENT = {
+  parent_id: 'chromosomix',
+  parent_name: 'chromosomix',
+  parent_description: 'The map report of each library, by chromosomix mapreport.',
+} as const
+
+/** The parent, as the commented header of a custom-content TSV writes it. */
+const PARENT_LINES = Object.entries(MULTIQC_PARENT).map(([key, value]) => `# ${key}: '${value}'`)
 
 function table(result: TaskResult, id: string): TableOutput | undefined {
   return result.outputs.find((output): output is TableOutput => output.kind === 'table' && output.id === id)
@@ -47,6 +61,7 @@ export function multiqcSummary(result: TaskResult, sample: string): string {
     ['finest_reached80', 'Contacts 80 % of finest bins reach', finest?.reached80 as number | undefined],
   ]
   const header = [
+    ...PARENT_LINES,
     "# id: 'chromosomix_mapreport_summary'",
     "# section_name: 'chromosomix map report'",
     "# description: 'The library, counted from the contact map by chromosomix mapreport.'",
@@ -67,6 +82,7 @@ export function multiqcLadder(result: TaskResult, sample: string): string {
   const ladder = table(result, 'report-resolutions')
   const columns = ladder?.columns.filter((column) => column.key !== 'binsize') ?? []
   return [
+    ...PARENT_LINES,
     "# id: 'chromosomix_mapreport_resolutions'",
     "# section_name: 'Resolutions, coarsest to finest'",
     "# description: 'Contact ends per bin at each bin size: a contact counts once at each of its two bins. No threshold is applied.'",
@@ -89,6 +105,7 @@ export function multiqcResolution(result: TaskResult, sample: string): string {
   }
   return `${JSON.stringify(
     {
+      ...MULTIQC_PARENT,
       id: 'chromosomix_mapreport_resolution',
       section_name: 'Contacts per bin, by bin size',
       description:
@@ -123,6 +140,7 @@ export function multiqcPs(result: TaskResult, sample: string): string {
   }
   return `${JSON.stringify(
     {
+      ...MULTIQC_PARENT,
       id: 'chromosomix_mapreport_ps',
       section_name: 'Contact probability P(s)',
       description: 'As the chromosomix P(s) task computes it over the whole genome.',

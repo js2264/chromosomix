@@ -95,6 +95,7 @@ export const GUIDES = [
     items: [
       ['contributing', 'Source code and contributing'],
       ['contributing/readers-and-tasks', 'Adding a reader or a task'],
+      ['contributing/ui-gallery', 'Screenshots of the app'],
     ],
   },
 ]

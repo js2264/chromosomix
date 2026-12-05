@@ -1,0 +1,27 @@
+# How to cite chromosomix. GitHub reads it for "Cite this repository", and
+# Zenodo for each release it archives. `npm version` writes `version` and
+# `date-released` (scripts/version-files.mjs); edit the rest by hand.
+cff-version: 1.2.0
+message: "If you use chromosomix, please cite it as below."
+type: software
+title: "chromosomix"
+abstract: >-
+  A genome browser for Hi-C and Micro-C contact maps, genome tracks and 3D
+  models, in the browser, on the desktop and in notebooks, and the command line
+  that runs its analyses: insulation, compartments, loops, APA, P(s) and more.
+authors:
+  - family-names: "Serizay"
+    given-names: "Jacques"
+version: "0.21.0"
+date-released: "2026-11-05"
+license: GPL-3.0-or-later
+url: "https://chromosomix.app/"
+repository-code: "https://github.com/js2264/chromosomix"
+keywords:
+  - hi-c
+  - micro-c
+  - contact map
+  - genome browser
+  - chromatin
+  - 3d genome
+  - bioinformatics
