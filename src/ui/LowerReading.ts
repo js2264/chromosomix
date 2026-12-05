@@ -20,7 +20,7 @@
 
 import type { DerivedValues } from '../render/derive'
 import { preferredTransform } from '../render/derive'
-import { formatCount, keyContent, keyTitle, type KeyContent } from '../render/legend'
+import { formatCount, keyContent, keyTitle, keyWords, type KeyContent } from '../render/legend'
 import { inverseTransform } from '../render/scale'
 import { SMOOTH_CHOICES } from '../render/smooth'
 import {
@@ -522,15 +522,19 @@ export class LowerReading {
     return derive.expected === true || derive.correlate === true ? (arms ? 'arm O/E' : 'O/E') : null
   }
 
-  /** The words after the score in the key: the derivation, where it is not the score's own name. */
-  private units(): string {
-    const label = this.derived?.label ?? 'counts'
-    return label === 'counts' || label === this.scoreWord() ? '' : label
+  /**
+   * What the cells below the diagonal are, in the key's words and before its
+   * transform — the score, what was derived from it and the despeckle, each
+   * once, by the upper key's rule ({@link keyWords}).
+   */
+  keyWords(): string {
+    const derived = this.derivedLabel() ?? this.derived?.quantity ?? 'counts'
+    return keyWords(this.scoreWord(), derived, this.derived?.smoothing ?? null)
   }
 
   /** The second key's contents, marked with where on the picture this reading is. */
   keyFor(scale: ColorScale, mark: string, note: { note?: string }): KeyContent {
-    const title = keyTitle([this.scoreWord(), this.units()], scale.transform, mark)
+    const title = keyTitle([this.keyWords()], scale.transform, mark)
     return { ...keyContent(scale, title, (value) => trimNumber(value, 3)), ...note }
   }
 
@@ -546,9 +550,12 @@ export class LowerReading {
 
   /** What the caption says of this reading, in the order its arithmetic ran. */
   captionParts(): string[] {
-    const parts = [`below the diagonal: ${this.scoreWord()}`]
-    const label = this.derived?.label
-    if (label !== undefined && label !== 'counts' && label !== this.scoreWord()) parts.push(label)
+    const score = this.scoreWord()
+    const parts = [`below the diagonal: ${score}`]
+    // The arithmetic after the score, without the step the score already
+    // names: `ICE · O/E` under `ICE` is `O/E`, as it is in the key.
+    const steps = (this.derived?.label ?? 'counts').split(' · ').filter((step) => step !== 'counts' && step !== score)
+    if (steps.length > 0) parts.push(steps.join(' · '))
     if (this.derived?.scope != null) parts.push(this.derived.scope)
     parts.push(this.transform === 'none' ? 'linear' : this.transform)
     return parts

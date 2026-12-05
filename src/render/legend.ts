@@ -145,6 +145,37 @@ export function keyTitle(
 }
 
 /**
+ * What a map key calls its numbers, before {@link keyTitle} adds the transform:
+ * the score picker's word, what was derived from it, and the despeckle.
+ *
+ * Each once. `derived` is a derivation's `quantity` (`render/derive.ts`) or the
+ * panel's own shorter word for one (`O/E`, a comparison's `rep1 / rep2`), and
+ * it is assembled from the same steps the picker names — `ICE` is the picker's
+ * entry and the first step of `ICE · O/E` — while `counts` is both what a block
+ * nothing was done to is called and the picker's word for one. So a step the
+ * score has already said is left out of the second half: `ICE O/E`, never
+ * `ICE ICE · O/E`, and `Counts` rather than `Counts counts`.
+ *
+ * The despeckle comes last, after a middle dot, as in the caption. It is not a
+ * step that changes what the number is, only how it was measured, and it is
+ * the one thing about the picture a reader cannot see they asked for — so it
+ * is said under an O/E as under counts, where the O/E's key used to drop it.
+ *
+ * @param score The picker's word, or `''` where a comparison has taken the
+ *   square over and there is no one file's score to name.
+ */
+export function keyWords(score: string, derived: string, smoothing: string | null): string {
+  const said = new Set(['counts', score])
+  const rest = derived
+    .split(' · ')
+    .filter((part) => part !== '' && !said.has(part))
+    .join(' · ')
+  const head = [score, rest].filter((part) => part !== '').join(' ')
+  if (smoothing === null || smoothing === '') return head
+  return head === '' ? smoothing : `${head} · ${smoothing}`
+}
+
+/**
  * The key for a scale, given what its numbers are called.
  *
  * `vmin`/`vmax` arrive as `NaN` where nothing has clipped them — that is how
