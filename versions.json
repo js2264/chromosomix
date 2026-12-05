@@ -268,5 +268,13 @@
       "tag": ""
     }
   ],
-  "pulls": []
+  "pulls": [
+    {
+      "number": 197,
+      "commit": "1e39757",
+      "title": "Draw a metagenome's dendrograms and its scaffolds (dev features)",
+      "branch": "claude/hierarchical-clustering-dendrograms-oaspxa",
+      "date": "2026-12-05T23:26:19Z"
+    }
+  ]
 }
