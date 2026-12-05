@@ -212,6 +212,22 @@ export class EditStore {
   }
 
   /**
+   * Replace the last step with another — or drop it, `null` — where it is the
+   * one the cursor stands after: a gesture that goes on stays one step, as a
+   * stretch nudged along by ← → is (§27.4), however many presses it takes.
+   * With a step undone past the cursor, or none made, this is {@link apply}.
+   */
+  amend(step: EditStep | null, by: StepAuthor = 'reader'): void {
+    const held = this.held
+    if (held.cursor === 0 || held.cursor !== held.history.length) {
+      if (step !== null) this.apply(step, by)
+      return
+    }
+    const before: ReferenceEdit = { ...held, history: held.history.slice(0, held.cursor - 1), cursor: held.cursor - 1 }
+    this.set(step === null ? before : withStep(before, step, by, this.clock()))
+  }
+
+  /**
    * Bring a contig of another genome into this genome's edit (§27.10): it is
    * made one the edit may name, and a step brings it in, whole, after the
    * others — undone as any step is, and the contig stays one the edit knows.
@@ -261,6 +277,19 @@ export class EditStore {
   /** Replace the lot — how an imported workspace arrives. */
   replace(edit: ReferenceEdit): void {
     this.set(edit)
+  }
+
+  /**
+   * Hold an edit without keeping it (§27.10): what a genome's stage opens on
+   * where the curation has moved the genome's contigs since its edit was kept
+   * (`curate/layouts.ts`). The kept record stays as it was until the reader
+   * makes a step, which keeps this edit with it.
+   */
+  provisional(edit: ReferenceEdit): void {
+    if (edit === this.held) return
+    this.held = edit
+    this.folded = null
+    for (const listener of this.listeners) listener()
   }
 
   private set(next: ReferenceEdit): void {

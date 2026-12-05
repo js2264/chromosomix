@@ -31,12 +31,14 @@ import { bpAt } from '../render/locus'
 import { Scale } from '../render/scale'
 import type { EditStore } from '../state/referenceEdit'
 import { AnnotationLanes, type LaneGeometry } from '../ui/AnnotationLanes'
+import { watchTheme } from '../ui/analysisPlots'
+import { FIGURE_BACKGROUND, figurePaper } from '../ui/canvasPalette'
 import { el } from '../ui/dom'
 import { TAB_WALKS, tabStep } from '../ui/tabWalk'
 import { icon, iconButton } from '../ui/icons'
 import { closeMenu, openMenu, type MenuItem } from '../ui/Menu'
-import type { Modal } from '../ui/Modal'
-import { stageDialog } from '../ui/StageDialog'
+import { stageDialog, type StageModal } from '../ui/StageDialog'
+import { keyBelongsElsewhere } from '../ui/stageKeys'
 import { fmt } from '../units'
 import type { GenomeLinksResult, PictureResult, StageWindowSide } from '../worker/protocol'
 import { BAR_NAMES, BAR_THICKNESS, drawBar, drawOverlay, readInk, type StageInk } from './draw'
@@ -46,6 +48,7 @@ import {
   endTargets,
   isWholeSequence,
   landed,
+  nudgeStep,
   partStretch,
   sequenceStretch,
   shiftStep,
@@ -89,6 +92,12 @@ export interface PictureRequest {
 export interface EditStageProps {
   /** The file's own name, for the heading. */
   title: string
+  /**
+   * What the genome edited is called, where the edit is of one (§27.10) and
+   * that is not the id it is kept under: a genome a curation created or
+   * renamed (§33.4).
+   */
+  genomeName?: string
   memoryKey: () => string
   store: EditStore
   /**
@@ -170,8 +179,15 @@ export interface SuggestRequest {
   evidence?: SequenceEvidence
 }
 
-/** What is selected: a stretch on the diagonal, or a box of two off it. */
-type Selection = { kind: 'stretch'; stretch: Stretch } | { kind: 'box'; rows: Stretch; cols: Stretch }
+/**
+ * What is selected: a stretch on the diagonal, a box of two off it, or a caret
+ * — a position in an edited sequence, in base pairs, where a click put it
+ * (§27.4): what `C`, `S` and `O` act on, and what ← → move.
+ */
+type Selection =
+  | { kind: 'stretch'; stretch: Stretch }
+  | { kind: 'box'; rows: Stretch; cols: Stretch }
+  | { kind: 'caret'; sequence: string; at: number }
 
 /** A drag in progress. */
 type Drag =
@@ -245,6 +261,24 @@ const MIN_SPAN = 12
 const CORNER_PX = 10
 /** The rail's width, beside the map. */
 const RAIL_WIDTH = 150
+/**
+ * The paper under the map, as `ImageData` holds a pixel: the figure's white,
+ * whatever the theme (§27.3). A cell with nothing in it — an empty bin, a gap,
+ * past the axis — is the paper, as it is on the session's map, which stays on
+ * white in the dark theme; left transparent, it was the dialog's ground, and
+ * the dark theme drew every empty bin and every sequence's short last cell as a
+ * black dot or a black line across a map of cream.
+ */
+const PAPER_PIXEL = ((): number => {
+  const value = Number.parseInt(FIGURE_BACKGROUND.slice(1), 16)
+  return ((0xff << 24) | ((value & 0xff) << 16) | (value & 0xff00) | ((value >> 16) & 0xff)) >>> 0
+})()
+/**
+ * The narrowest the picture is kept beside the inspector — the rail and a map
+ * of three hundred pixels: narrower, the inspector folds by itself, and its
+ * toggle opens it over the picture (`StageDialogProps.stageMin`).
+ */
+const PICTURE_BESIDE_INSPECTOR = RAIL_WIDTH + 330
 /** The confidence auto mode applies at and above (§27.6). */
 const AUTO_THRESHOLD = 0.5
 /**
@@ -279,7 +313,7 @@ const REASONS: Array<{ why: AsideReason; label: string; title: string }> = [
 
 export class EditStage {
   private readonly props: EditStageProps
-  private readonly modal: Modal
+  private readonly modal: StageModal
   private readonly root: HTMLElement
   private readonly side: HTMLElement
   private readonly plot: HTMLElement
@@ -324,6 +358,14 @@ export class EditStage {
   private pictureDirty = true
   private frame = 0
   private selection: Selection | null = null
+  /** Whether the last press on the map travelled: its click is then a drag's, whatever its count. */
+  private pressTravelled = false
+  /**
+   * A stretch being nudged along by ← → (§27.4): where it was before the first
+   * press, how far it has gone, and the edit the last press left — while that
+   * is the edit, the next press amends the one step rather than adding one.
+   */
+  private nudged: { before: EditedAssembly; origin: Stretch; offset: number; stepped: boolean; edit: ReferenceEdit } | null = null
   private hover: { x: Snapped; y: Snapped; px: number; py: number } | null = null
   private drag: Drag | null = null
   private space = false
@@ -394,6 +436,14 @@ export class EditStage {
   private barPress: { x: number; y: number } | null = null
   private closed = false
   private readonly stopStore: () => void
+  /** The theme's ink read again when the theme changes, for the furniture drawn in it. */
+  private readonly stopTheme: () => void
+  /**
+   * The paper's ink — the light palette, whatever the theme — for what is drawn
+   * over the map: its rules, the selection, the caret, the pointer and the
+   * suggestions' marks. The map is a figure, as the curation's is.
+   */
+  private paper: StageInk | null = null
   private readonly observer: ResizeObserver | null
   private readonly onKey: (event: KeyboardEvent) => void
   private readonly onKeyUp: (event: KeyboardEvent) => void
@@ -446,7 +496,7 @@ export class EditStage {
     this.learned = props.store.learned
 
     this.readoutEl = el('div', { class: 'edit-readout', attrs: { 'aria-live': 'polite' } })
-    const fitButton = iconButton('maximize', 'Show the whole assembly (0, or a double click)', () => this.fit(), {
+    const fitButton = iconButton('maximize', 'Show the whole assembly (0)', () => this.fit(), {
       class: 'btn btn-icon',
       size: 15,
     })
@@ -460,13 +510,16 @@ export class EditStage {
       class: 'btn btn-icon',
       size: 15,
     })
-    const toolbar = el(
+    // The tools in the title bar, before its ✕ (§27.3), as the curation's
+    // are: the view's, then the steps'; the readout alone on the line at the
+    // head of the picture.
+    const tools = el(
       'div',
-      { class: 'edit-toolbar' },
+      { class: 'edit-head-tools' },
       el('div', { class: 'edit-tools' }, fitButton, zoomOut, zoomIn),
-      this.readoutEl,
       el('div', { class: 'edit-tools' }, this.undoButton, this.redoButton),
     )
+    const toolbar = el('div', { class: 'edit-toolbar' }, this.readoutEl)
     this.reviewBar = el('div', { class: 'edit-review hidden', attrs: { 'aria-live': 'polite' } })
     this.root = el('div', { class: 'edit-stage' }, toolbar, this.reviewBar, this.plot)
 
@@ -484,6 +537,7 @@ export class EditStage {
         : { annotations: { store: props.lanes.store, ...(props.lanes.client === undefined ? {} : { client: props.lanes.client }) } }),
       ...(props.liftContacts === undefined ? {} : { liftContacts: props.liftContacts }),
       ...(props.binning === undefined ? {} : { binning: props.binning }),
+      ...(props.genomeName === undefined ? {} : { genomeName: props.genomeName }),
     })
     const mode = (name: Mode, title: string): HTMLButtonElement =>
       el('button', {
@@ -498,7 +552,14 @@ export class EditStage {
       review: mode('review', 'Work through the suggestions, best first: Y takes one, N turns it down, and every answer teaches the ranking'),
       auto: mode('auto', `Apply every suggestion at ${percent(AUTO_THRESHOLD)} or more, best first — each a step to undo like any other`),
     }
-    this.modesEl = el('div', { class: 'edit-modes', attrs: { role: 'group', 'aria-label': 'Who presses accept' } }, ...Object.values(this.modes))
+    // Who presses take, in the title bar's middle — the curation's words and
+    // place for its own three (§33.3).
+    this.modesEl = el(
+      'div',
+      { class: 'edit-modes', attrs: { role: 'group', 'aria-label': 'Who presses accept' } },
+      el('span', { class: 'edit-modes-label', text: 'apply suggestions', attrs: { 'aria-hidden': 'true' } }),
+      ...Object.values(this.modes),
+    )
     this.side = el('div', { class: 'edit-side-body' })
     this.arrangeSide()
 
@@ -549,10 +610,18 @@ export class EditStage {
     window.addEventListener('keyup', this.onKeyUp, true)
     window.addEventListener('blur', this.onBlur)
     this.stopStore = props.store.subscribe(() => this.edited())
+    this.stopTheme = watchTheme(() => {
+      this.ink = null
+      this.railSignature = ''
+      this.schedule()
+    })
 
     this.modal = stageDialog({
       // One genome of a metagenome is edited on its own (§27.10), and says so.
-      title: props.store.edit.original.genome === undefined ? `Edit the reference · ${props.title}` : `Edit ${props.store.edit.original.genome} · ${props.title}`,
+      title: props.store.edit.original.genome === undefined ? `Edit the reference · ${props.title}` : `Edit ${this.genomeLabel()} · ${props.title}`,
+      head: { centre: this.modesEl, end: tools },
+      sideName: 'inspector',
+      stageMin: () => PICTURE_BESIDE_INSPECTOR,
       variant: 'modal-edit',
       stage: this.root,
       stageClass: 'edit-stage-body',
@@ -601,9 +670,15 @@ export class EditStage {
     return el('label', { class: 'edit-cells' }, el('span', { text: 'cells a side' }), select)
   }
 
+  /** The genome edited, by the name the reader knows it by; `undefined` for the whole reference. */
+  private genomeLabel(): string | undefined {
+    const genome = this.props.store.edit.original.genome
+    return genome === undefined ? undefined : (this.props.genomeName ?? genome)
+  }
+
   private read(): void {
     this.request?.cancel()
-    const genome = this.props.store.edit.original.genome
+    const genome = this.genomeLabel()
     const reading = genome === undefined ? 'reading the whole map for the stage' : `reading ${genome}’s contigs for the stage`
     this.showStatus(`${reading}…`, 0, true)
     const contigs = this.drawnContigs()
@@ -810,6 +885,10 @@ export class EditStage {
       const length = assembly.lengthOf(stretch.sequence)
       return length !== null && stretch.to <= length && stretch.from < stretch.to
     }
+    if (selection.kind === 'caret') {
+      const length = assembly.lengthOf(selection.sequence)
+      return length !== null && selection.at >= 0 && selection.at <= length
+    }
     return selection.kind === 'stretch' ? fits(selection.stretch) : fits(selection.rows) && fits(selection.cols)
   }
 
@@ -872,8 +951,27 @@ export class EditStage {
     return at > 0 && at < length ? { sequence: place.sequence, at } : null
   }
 
+  /** The caret, as a place a cut, a split or an origin can be made at: inside its sequence, not at an end. */
+  private caretPlace(): { sequence: string; at: number } | null {
+    const caret = this.selection?.kind === 'caret' ? this.selection : null
+    if (caret === null) return null
+    const length = this.props.store.assembly.lengthOf(caret.sequence) ?? 0
+    return caret.at > 0 && caret.at < length ? { sequence: caret.sequence, at: caret.at } : null
+  }
+
+  /** Where `C`, `S` and `O` act: the caret, else the pointer on the map. A caret at an end acts nowhere. */
+  private actPlace(): { sequence: string; at: number } | null {
+    if (this.selection?.kind === 'caret') {
+      const place = this.caretPlace()
+      if (place === null) this.readoutEl.textContent = `the caret is at an end of ${this.selection.sequence}: ← → take it inside to cut, split or start a circle there`
+      return place
+    }
+    return this.pointerPlace()
+  }
+
   private cutHere(): void {
-    const place = this.pointerPlace()
+    const place = this.actPlace()
+    if (this.selection?.kind === 'caret' && place === null) return
     if (place !== null) {
       this.step({ op: 'cut', sequence: place.sequence, at: place.at })
       return
@@ -888,7 +986,8 @@ export class EditStage {
   }
 
   private splitHere(): void {
-    const place = this.pointerPlace()
+    const place = this.actPlace()
+    if (this.selection?.kind === 'caret' && place === null) return
     if (place !== null) {
       this.step({ op: 'split', sequence: place.sequence, at: place.at })
       return
@@ -926,7 +1025,7 @@ export class EditStage {
    */
   private originHere(): void {
     const selection = this.selection
-    const place = this.pointerPlace() ?? (selection?.kind === 'stretch' && selection.stretch.from > 0 ? { sequence: selection.stretch.sequence, at: selection.stretch.from } : null)
+    const place = this.actPlace() ?? (selection?.kind === 'stretch' && selection.stretch.from > 0 ? { sequence: selection.stretch.sequence, at: selection.stretch.from } : null)
     if (place === null) return
     if (!this.circularOf(place.sequence)) {
       this.readoutEl.textContent = `O starts a circle elsewhere, and ${place.sequence} is not one: tick it circular on the Chromosomes table first`
@@ -1202,7 +1301,9 @@ export class EditStage {
     const grid = this.shown
     if (this.size === 0) this.layoutPlot()
     this.ink ??= readInk(this.root)
+    this.paper ??= readInk(figurePaper())
     const ink = this.ink
+    const paper = this.paper
     const size = this.size
     const dpr = this.dpr
     const picture = this.picture
@@ -1228,6 +1329,8 @@ export class EditStage {
           const cols = windowSide(grid, x0, x1, width, held.read.cols, held.read.binsize)
           paintWindow(target, width, rows, cols, held.read, windowScale(picture, held.read.binsize), { low: picture.low, high: picture.high }, this.colours)
         }
+        // The paper under what the map holds, in either theme.
+        for (let k = 0; k < target.length; k++) if (target[k] === 0) target[k] = PAPER_PIXEL
         ctx.putImageData(this.image, 0, 0)
         this.considerWindow()
       }
@@ -1247,18 +1350,21 @@ export class EditStage {
     // The suggestions are about the edit as it stands: while a drag or a
     // preview shows another, they are not drawn over it.
     const marks = this.preview === null ? this.marks() : []
+    const caret = this.selection?.kind === 'caret' && this.drag === null ? grid.unitOf(this.selection.sequence, this.selection.at) : null
     if (overlay !== null) {
       overlay.setTransform(dpr, 0, 0, dpr, 0, 0)
       const box = this.selection?.kind === 'box' && this.drag === null ? this.boxUnits(grid, this.selection) : this.dragBox()
+      // Over the map, the paper's ink: its rules dark on white, its halos white.
       drawOverlay(overlay, {
         size,
         grid,
         toX,
         toY,
-        ink,
-        under: (ctx) => drawSuggestions(ctx, { size, toX, toY, ink, marks }),
+        ink: paper,
+        under: (ctx) => drawSuggestions(ctx, { size, toX, toY, ink: paper, marks }),
         square: box === null ? lit : null,
         box,
+        caret,
         linked,
         cross:
           this.hover === null || (this.drag !== null && this.drag.kind === 'move')
@@ -1280,13 +1386,13 @@ export class EditStage {
     if (top !== null) {
       top.setTransform(dpr, 0, 0, dpr, 0, 0)
       const cols = this.selection?.kind === 'box' ? this.boxUnits(grid, this.selection)?.cols ?? null : lit
-      drawBar(top, 'top', size, grid, toX, ink, this.drag?.kind === 'box' ? (this.dragBox()?.cols ?? null) : cols, this.preview === null ? mark : null, ticks, linked)
+      drawBar(top, 'top', size, grid, toX, ink, this.drag?.kind === 'box' ? (this.dragBox()?.cols ?? null) : cols, this.preview === null ? (mark ?? caret) : null, ticks, linked)
     }
     const left = this.leftBar.getContext('2d')
     if (left !== null) {
       left.setTransform(dpr, 0, 0, dpr, 0, 0)
       const rows = this.selection?.kind === 'box' ? this.boxUnits(grid, this.selection)?.rows ?? null : lit
-      drawBar(left, 'left', size, grid, toY, ink, this.drag?.kind === 'box' ? (this.dragBox()?.rows ?? null) : rows, null, ticks, linked)
+      drawBar(left, 'left', size, grid, toY, ink, this.drag?.kind === 'box' ? (this.dragBox()?.rows ?? null) : rows, caret, ticks, linked)
     }
     this.paintRail(marks, toY, ink)
 
@@ -1542,33 +1648,27 @@ export class EditStage {
       if (drag === null) return
       if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
       this.drag = null
+      canvas.classList.remove('is-moving')
       const grid = this.grid
       if (grid === null) return
       const { x, y } = local(event)
-      if (drag.kind === 'along') {
+      // Whether this press travelled: a click's count is the click handler's
+      // (a double click the piece, a triple its sequence), never a drag's.
+      this.pressTravelled = drag.kind === 'pan' || drag.moved
+      if ((drag.kind === 'along' || drag.kind === 'box' || drag.kind === 'move') && !drag.moved) {
+        // A click, on the diagonal or off it, inside the selection or not:
+        // the caret, at the position under it in its column (§27.4).
+        this.placeCaret(this.snapX(this.sx.toUnit(x)).unit)
+      } else if (drag.kind === 'along') {
         const unit = this.alongEnd(drag.anchor, x, y)
-        const stretch = drag.moved ? stretchBetween(grid, drag.anchor, unit) : partStretch(grid, (this.sx.toUnit(x) + this.sy.toUnit(y)) / 2)
+        const stretch = stretchBetween(grid, drag.anchor, unit)
         this.selection = stretch === null ? null : { kind: 'stretch', stretch }
       } else if (drag.kind === 'box') {
         const cx = this.snapX(this.sx.toUnit(x)).unit
         const cy = this.snapY(this.sy.toUnit(y)).unit
-        if (drag.moved) {
-          const rows = stretchBetween(grid, drag.ay, cy)
-          const cols = stretchBetween(grid, drag.ax, cx)
-          this.selection = rows !== null && cols !== null ? { kind: 'box', rows, cols } : null
-        } else {
-          // A press on a corner names the stretch between its two ends (§27.4),
-          // where both are in one sequence; two parts boxed where they are not.
-          const same = grid.sequenceAt(cx) !== null && grid.sequenceAt(cx) === grid.sequenceAt(cy)
-          if (same) {
-            const stretch = stretchBetween(grid, Math.min(cx, cy), Math.max(cx, cy))
-            this.selection = stretch === null ? null : { kind: 'stretch', stretch }
-          } else {
-            const rows = partStretch(grid, this.sy.toUnit(y))
-            const cols = partStretch(grid, this.sx.toUnit(x))
-            this.selection = rows !== null && cols !== null ? { kind: 'box', rows, cols } : null
-          }
-        }
+        const rows = stretchBetween(grid, drag.ay, cy)
+        const cols = stretchBetween(grid, drag.ax, cx)
+        this.selection = rows !== null && cols !== null ? { kind: 'box', rows, cols } : null
       } else if (drag.kind === 'adjust') {
         // Kept as the hand left it, to be answered: nothing is made until it is taken.
         this.paintReadout()
@@ -1580,12 +1680,24 @@ export class EditStage {
           this.step(step)
           return
         }
-        if (!drag.moved && drag.again) this.widen((this.sx.toUnit(x) + this.sy.toUnit(y)) / 2)
       }
       this.paintSide()
       this.schedule()
     }
     canvas.addEventListener('pointerup', finish)
+    // A double click selects the piece under it, a triple click its whole
+    // sequence (§27.4) — as a word and a line are in a text — in the column the
+    // caret took; a click that travelled is a drag's, whatever its count.
+    canvas.addEventListener('click', (event) => {
+      const grid = this.grid
+      if (grid === null || event.button !== 0 || event.detail < 2 || this.pressTravelled) return
+      const unit = this.snapX(this.sx.toUnit(local(event).x)).unit
+      const stretch = event.detail === 2 ? partStretch(grid, unit) : sequenceStretch(grid, unit)
+      if (stretch === null) return
+      this.selection = { kind: 'stretch', stretch }
+      this.paintSide()
+      this.schedule()
+    })
     canvas.addEventListener('pointercancel', (event) => {
       if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
       this.cancelDrag()
@@ -1597,10 +1709,8 @@ export class EditStage {
       this.paintReadout()
       this.schedule()
     })
-    canvas.addEventListener('dblclick', (event) => {
-      event.preventDefault()
-      this.fit()
-    })
+    // The double click is the piece's, not the whole assembly's (`0`, or the fit button).
+    canvas.addEventListener('dblclick', (event) => event.preventDefault())
     canvas.addEventListener(
       'wheel',
       (event) => {
@@ -1765,6 +1875,85 @@ export class EditStage {
     this.readoutEl.textContent = `${here}${origin} · drag to move it, double-click to turn it · its name above, the whole of ${stretch.sequence}`
   }
 
+  /** The caret at a unit of the axis: the position there, in its sequence (§27.4). */
+  private placeCaret(unit: number): void {
+    const grid = this.grid
+    if (grid === null) return
+    const place = grid.place(Math.min(grid.n - 1e-9, Math.max(0, unit)))
+    if (place === null) {
+      this.selection = null
+      return
+    }
+    const length = this.props.store.assembly.lengthOf(place.sequence) ?? 0
+    this.selection = { kind: 'caret', sequence: place.sequence, at: Math.max(0, Math.min(length, Math.round(place.bp))) }
+  }
+
+  /** The picture's cell in base pairs: what ← → move by, as a drag moves by whole cells. */
+  private cell(): number {
+    return Math.max(1, this.layout?.binsize ?? 1)
+  }
+
+  /**
+   * ← or →: the caret a cell along (§27.4), into the next sequence or the one
+   * before past an end, and framed if it leaves the view.
+   */
+  private moveCaret(delta: -1 | 1): void {
+    const caret = this.selection?.kind === 'caret' ? this.selection : null
+    if (caret === null) return
+    const assembly = this.props.store.assembly
+    const sequences = assembly.sequences
+    const index = sequences.findIndex((sequence) => sequence.name === caret.sequence)
+    const length = assembly.lengthOf(caret.sequence) ?? 0
+    let next: { sequence: string; at: number } = { sequence: caret.sequence, at: caret.at + delta * this.cell() }
+    if (next.at < 0) {
+      const before = index > 0 ? sequences[index - 1] : undefined
+      next = caret.at > 0 || before === undefined ? { sequence: caret.sequence, at: 0 } : { sequence: before.name, at: assembly.lengthOf(before.name) ?? 0 }
+    } else if (next.at > length) {
+      const after = sequences[index + 1]
+      next = caret.at < length || after === undefined ? { sequence: caret.sequence, at: length } : { sequence: after.name, at: 0 }
+    }
+    this.selection = { kind: 'caret', ...next }
+    const grid = this.grid
+    const unit = grid?.unitOf(next.sequence, next.at) ?? null
+    if (unit !== null && !this.inView([unit, unit])) this.frameUnits(Math.max(0, unit - 20), unit + 20)
+    this.paintSide()
+    this.paintReadout()
+    this.schedule()
+  }
+
+  /**
+   * ← or →: the selected stretch moved a cell along its sequence, as a drag
+   * along the diagonal moves it (§27.4). Presses one after another are one
+   * step, amended, until something else is done; a stretch at an end of its
+   * sequence goes no further, and the readout says so.
+   */
+  private nudge(delta: -1 | 1): void {
+    const held = this.selection?.kind === 'stretch' ? this.selection.stretch : null
+    if (held === null) return
+    const store = this.props.store
+    const run = this.nudged !== null && this.nudged.edit === store.edit ? this.nudged : null
+    const before = run?.before ?? store.assembly
+    const origin = run?.origin ?? held
+    const offset = (run?.offset ?? 0) + delta * this.cell()
+    const step = nudgeStep(before, origin, offset)
+    if (step === undefined) {
+      this.readoutEl.textContent = `it is at the ${delta < 0 ? 'start' : 'end'} of ${held.sequence} already: drag it to take it into another sequence`
+      return
+    }
+    // The run's own step amended — dropped where it is back where it began —
+    // and a step made only where the run has none yet.
+    if (run?.stepped === true) store.amend(step)
+    else if (step !== null) store.apply(step)
+    const after = store.assembly
+    const landing = step === null ? origin : landed(before, after, step)
+    this.selection = landing === null ? null : { kind: 'stretch', stretch: landing }
+    this.nudged = { before, origin, offset, stepped: step !== null, edit: store.edit }
+    const units = this.grid === null || landing === null ? null : stretchUnits(this.grid, landing)
+    if (units !== null && !this.inView(units)) this.frameUnits(units[0], units[1])
+    this.paintSide()
+    this.schedule()
+  }
+
   /**
    * A press that did not travel, on what was selected already (§27.4): a piece
    * — or any stretch short of its sequence — widens to the whole sequence; the
@@ -1838,11 +2027,28 @@ export class EditStage {
       this.hover = { x: this.snapX(this.sx.toUnit(x)), y: this.snapY(this.sy.toUnit(y)), px: x, py: y }
     }
     if (this.drag === null) this.setLit(within?.key ?? this.hover.x.target?.key ?? this.hover.y.target?.key ?? null)
-    // An end a drag would take hold of says so under the pointer (§27.6).
-    this.overlayCanvas.classList.toggle('is-on-end', this.drag === null && this.endUnder(x, y) !== null)
+    // An end a drag would take hold of says so under the pointer (§27.6); so
+    // does the selected stretch, whose square a press takes hold of to move
+    // it, and the hand closes while it moves (§27.4).
+    const onEnd = this.drag === null && this.endUnder(x, y) !== null
+    this.overlayCanvas.classList.toggle('is-on-end', onEnd)
     this.overlayCanvas.classList.toggle('is-adjusting', this.drag?.kind === 'adjust')
+    this.overlayCanvas.classList.toggle('is-on-selection', this.drag === null && !onEnd && this.onSelection(x, y))
+    this.overlayCanvas.classList.toggle('is-moving', this.drag?.kind === 'move' && this.drag.moved)
     this.paintReadout()
     this.schedule()
+  }
+
+  /** Whether a press at `(x, y)` would take hold of the selected stretch: inside its square. */
+  private onSelection(x: number, y: number): boolean {
+    const grid = this.grid
+    const held = this.selection?.kind === 'stretch' ? this.selection.stretch : null
+    if (grid === null || held === null) return false
+    const lit = stretchUnits(grid, held)
+    if (lit === null) return false
+    const ux = this.sx.toUnit(x)
+    const uy = this.sy.toUnit(y)
+    return ux >= lit[0] && ux <= lit[1] && uy >= lit[0] && uy <= lit[1]
   }
 
   /** Recompute a move's drop and its preview as the pointer travels. */
@@ -1886,6 +2092,7 @@ export class EditStage {
   private cancelDrag(): boolean {
     if (this.drag === null) return false
     this.drag = null
+    this.overlayCanvas.classList.remove('is-moving')
     this.preview = null
     this.pictureDirty = true
     this.paintReadout()
@@ -1897,6 +2104,8 @@ export class EditStage {
   private escape(): void {
     closeMenu()
     if (this.cancelDrag()) return
+    // The inspector open over the picture, on a narrow window: folded.
+    if (this.modal.foldDrawer()) return
     if (this.selection !== null) {
       this.selection = null
       this.paintSide()
@@ -1907,9 +2116,9 @@ export class EditStage {
   private key(event: KeyboardEvent): void {
     if (this.closed) return
     const target = event.target as HTMLElement | null
-    if (target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
-      return
-    }
+    // A field's keys are its own, an open menu's are the menu's (its ↓ also
+    // moved the selection here), and a focused button's Space presses it.
+    if (keyBelongsElsewhere(event)) return
     // Only the dialog on top answers.
     const dialogs = document.querySelectorAll('.modal-backdrop')
     if (dialogs.length > 0 && !dialogs[dialogs.length - 1].contains(this.root)) return
@@ -1956,8 +2165,14 @@ export class EditStage {
       if (suggestion === null) handled = false
       else if (key === 'y' || key === 'Y') this.accept(suggestion)
       else this.reject(suggestion)
-    } else if (this.mode === 'review' && (key === 'ArrowRight' || key === 'ArrowLeft')) {
-      this.moveCurrent(key === 'ArrowRight' ? 1 : -1)
+    } else if (key === 'ArrowRight' || key === 'ArrowLeft') {
+      // Review's ← → go through its suggestions; elsewhere they move the caret
+      // a cell, or the selected stretch, as a drag along the diagonal would
+      // (§27.4) — and are taken either way, so the page behind never scrolls.
+      const delta = key === 'ArrowRight' ? 1 : -1
+      if (this.mode === 'review') this.moveCurrent(delta)
+      else if (this.selection?.kind === 'caret') this.moveCaret(delta)
+      else if (this.selection?.kind === 'stretch') this.nudge(delta)
     } else if (key === 'ArrowUp' || key === 'ArrowDown') {
       // A sequence's grip on the card moves its own sequence; elsewhere, what is selected.
       const grip = target?.closest?.('.edit-sequence-grip') as HTMLElement | null | undefined
@@ -2014,6 +2229,20 @@ export class EditStage {
   private menuItems(clientX: number, clientY: number): MenuItem[] {
     const items: MenuItem[] = []
     const selection = this.selection
+    // Over a box of two stretches: what its card offers (§27.4).
+    const grid = this.grid
+    const box = selection?.kind === 'box' && grid !== null ? this.boxUnits(grid, selection) : null
+    const hover = this.hover
+    if (selection?.kind === 'box' && box !== null && hover !== null) {
+      const inside = hover.x.unit >= box.cols[0] && hover.x.unit <= box.cols[1] && hover.y.unit >= box.rows[0] && hover.y.unit <= box.rows[1]
+      if (inside) {
+        const { rows, cols } = selection
+        items.push({ label: `${formatLocus({ contig: rows.sequence, start: rows.from, end: rows.to })} × ${formatLocus({ contig: cols.sequence, start: cols.from, end: cols.to })}` })
+        for (const one of this.boxActs(rows, cols)) {
+          items.push({ label: one.label, title: one.refused ?? one.title, run: one.run, ...(one.refused === undefined ? {} : { disabled: true }) })
+        }
+      }
+    }
     if (selection?.kind === 'stretch') {
       const stretch = selection.stretch
       items.push(
@@ -2480,7 +2709,6 @@ export class EditStage {
   private arrangeSide(): void {
     const answering = this.mode !== 'manual'
     const cards = [
-      this.modesEl,
       ...(answering ? [this.suggestionsCard] : []),
       this.selectionCard,
       this.sequencesCard,
@@ -2763,7 +2991,28 @@ export class EditStage {
         head,
         el('p', {
           class: 'edit-empty',
-          text: 'Press a piece, on the map or on a bar, and press it again for its whole sequence — or press the sequence’s name on a bar. Drag along the diagonal to select a stretch; drag off it to box two stretches, or press a corner for the stretch between its two ends.',
+          text: 'Click the map for a position, double-click for the piece there, triple-click for its whole sequence — or press a piece, or a sequence’s name, on a bar. Drag along the diagonal to select a stretch; drag off it to box two stretches.',
+        }),
+      )
+      return
+    }
+    if (selection.kind === 'caret') {
+      const place = this.caretPlace()
+      const circular = place !== null && this.circularOf(place.sequence)
+      const cut = this.act('cut here', 'scissors', 'Cut the sequence at the caret: two pieces, one sequence', () => this.cutHere(), 'C')
+      const split = this.act('split here', 'split', 'Split the sequence at the caret into two sequences', () => this.splitHere(), 'S')
+      const origin = this.act('start the circle here', 'rotate-cw', 'Start the circle at the caret, the rest after it round the circle', () => this.originHere(), 'O')
+      for (const button of [cut, split, origin]) button.disabled = place === null
+      if (!circular) origin.disabled = true
+      const where = this.caretWords(selection.sequence, selection.at)
+      card.replaceChildren(
+        head,
+        el('div', { class: 'edit-locus', text: where.here }),
+        ...(where.from === null ? [] : [el('div', { class: 'edit-note', text: `← ${where.from}` })]),
+        el('div', { class: 'edit-acts' }, cut, split, ...(circular ? [origin] : [])),
+        el('p', {
+          class: 'edit-hint',
+          text: '← → move the caret a cell. Double-click for the piece there, triple-click for its whole sequence; drag along the diagonal for a stretch.',
         }),
       )
       return
@@ -2799,36 +3048,70 @@ export class EditStage {
         ),
         el('p', {
           class: 'edit-hint',
-          text: 'Drag its square, or its piece on a bar, to move it: let go between two sequences and it is a sequence of its own there, inside one and it goes in — ⇧ joins it to the end it is let go on, ⌥ copies it, I turns it on the way. Press it again for its whole sequence. A double click on a bar turns a piece.',
+          text: 'Drag its square, or its piece on a bar, to move it — or ← → a cell at a time: let go between two sequences and it is a sequence of its own there, inside one and it goes in — ⇧ joins it to the end it is let go on, ⌥ copies it, I turns it on the way. Triple-click it for its whole sequence. A double click on a bar turns a piece.',
         }),
       )
       return
     }
     const { rows, cols } = selection
-    const same = rows.sequence === cols.sequence && (rows.to <= cols.from || cols.to <= rows.from)
     const rowText = formatLocus({ contig: rows.sequence, start: rows.from, end: rows.to })
     const colText = formatLocus({ contig: cols.sequence, start: cols.from, end: cols.to })
-    const swap = this.act('swap them', 'arrow-left-right', 'Each stretch takes the other’s place', () => this.swap(rows, cols))
-    swap.disabled = !same
-    if (!same) swap.title = 'Two stretches of one sequence that do not overlap swap places'
+    const buttons = this.boxActs(rows, cols).map((one) => {
+      const button = this.act(one.label, one.icon, one.title, one.run)
+      if (one.refused !== undefined) {
+        button.disabled = true
+        button.title = one.refused
+      }
+      return button
+    })
     card.replaceChildren(
       head,
       el('div', { class: 'edit-box-row' }, el('span', { class: 'edit-box-key', text: 'rows' }), el('span', { class: 'edit-locus', text: rowText })),
       el('div', { class: 'edit-box-row' }, el('span', { class: 'edit-box-key', text: 'columns' }), el('span', { class: 'edit-locus', text: colText })),
-      el(
-        'div',
-        { class: 'edit-acts' },
-        this.act('rows before columns', 'move', 'Move the rows’ stretch to just before the columns’', () => {
-          this.step({ op: 'move', sequence: rows.sequence, from: rows.from, to: rows.to, into: cols.sequence, at: rows.sequence === cols.sequence && cols.from > rows.to ? cols.from - (rows.to - rows.from) : cols.from, strand: 1 })
-        }),
-        this.act('columns after rows', 'move', 'Move the columns’ stretch to just after the rows’', () => {
-          this.step({ op: 'move', sequence: cols.sequence, from: cols.from, to: cols.to, into: rows.sequence, at: rows.sequence === cols.sequence && rows.to > cols.to ? rows.to - (cols.to - cols.from) : rows.to, strand: 1 })
-        }),
-        swap,
-        this.act('turn rows', 'flip-vertical', 'Turn the rows’ stretch round', () => this.turn(rows)),
-        this.act('turn columns', 'flip-horizontal', 'Turn the columns’ stretch round', () => this.turn(cols)),
-      ),
+      el('div', { class: 'edit-acts' }, ...buttons),
+      el('p', { class: 'edit-hint', text: 'The same, on a right click over the box.' }),
     )
+  }
+
+  /**
+   * What a box of two stretches can be made into (§27.4) — on its card, and on
+   * the right-click menu over it: the rows' stretch put before the columns', the
+   * columns' after the rows', the two swapped where they are of one sequence
+   * and apart, and either turned round.
+   */
+  private boxActs(rows: Stretch, cols: Stretch): Array<{ label: string; icon: Parameters<typeof icon>[0]; title: string; run: () => void; refused?: string }> {
+    const same = rows.sequence === cols.sequence && (rows.to <= cols.from || cols.to <= rows.from)
+    return [
+      {
+        label: 'rows before columns',
+        icon: 'move',
+        title: 'Move the rows’ stretch to just before the columns’',
+        run: () => this.step({ op: 'move', sequence: rows.sequence, from: rows.from, to: rows.to, into: cols.sequence, at: rows.sequence === cols.sequence && cols.from > rows.to ? cols.from - (rows.to - rows.from) : cols.from, strand: 1 }),
+      },
+      {
+        label: 'columns after rows',
+        icon: 'move',
+        title: 'Move the columns’ stretch to just after the rows’',
+        run: () => this.step({ op: 'move', sequence: cols.sequence, from: cols.from, to: cols.to, into: rows.sequence, at: rows.sequence === cols.sequence && rows.to > cols.to ? rows.to - (cols.to - cols.from) : rows.to, strand: 1 }),
+      },
+      {
+        label: 'swap them',
+        icon: 'arrow-left-right',
+        title: 'Each stretch takes the other’s place',
+        run: () => this.swap(rows, cols),
+        ...(same ? {} : { refused: 'Two stretches of one sequence that do not overlap swap places' }),
+      },
+      { label: 'turn rows', icon: 'flip-vertical', title: 'Turn the rows’ stretch round', run: () => this.turn(rows) },
+      { label: 'turn columns', icon: 'flip-horizontal', title: 'Turn the columns’ stretch round', run: () => this.turn(cols) },
+    ]
+  }
+
+  /** A position in an edited sequence, said as the readout says one, with where it came from. */
+  private caretWords(sequence: string, at: number): { here: string; from: string | null } {
+    const here = formatPosition(sequence, at)
+    const origin = this.props.store.assembly.toOriginal(sequence, at)
+    if (origin === null || (origin.sequence === sequence && origin.bp === at && origin.strand === 1)) return { here, from: null }
+    return { here, from: `${formatPosition(origin.sequence, origin.bp)}${origin.strand === -1 ? ', turned' : ''}` }
   }
 
   private paintHistory(): void {
@@ -3154,7 +3437,7 @@ export class EditStage {
    * to bring it in.
    */
   private paintGenome(): void {
-    const genome = this.props.store.edit.original.genome
+    const genome = this.genomeLabel()
     if (genome === undefined) return
     const links = this.links
     const head = el('h3', { class: 'edit-card-head', text: `genome · ${genome}` })
@@ -3220,7 +3503,8 @@ export class EditStage {
                   el('span', { class: 'edit-genome-share', text: `${share(row.own, row.total)} here · ${share(other.contacts, row.total)} ${label(other.genome)}` }),
                   el('button', {
                     class: 'btn edit-genome-act',
-                    text: `send to ${label(other.genome)}`,
+                    // Where to is the share's, beside it: a genome's name on the button left none for the contig's.
+                    text: 'send there',
                     title: `Take ${row.contig} out of ${genome}, as a contig of ${label(other.genome)}: a step to undo like any other`,
                     attrs: { type: 'button' },
                     on: { click: () => this.send(row.contig, other.genome) },
@@ -3270,7 +3554,7 @@ export class EditStage {
 
   /** What the picture is of: the whole map, or one genome's contigs of a metagenome (§27.10). */
   private pictureOf(): string {
-    const genome = this.props.store.edit.original.genome
+    const genome = this.genomeLabel()
     return genome === undefined ? 'The whole map' : `${genome}’s contigs alone, the rest of the metagenome left out,`
   }
 
@@ -3332,6 +3616,7 @@ export class EditStage {
     window.removeEventListener('blur', this.onBlur)
     this.observer?.disconnect()
     this.stopStore()
+    this.stopTheme()
     this.lanes?.destroy()
     closeMenu()
     // The picture is the stage's alone (§27.9): it goes with it.
