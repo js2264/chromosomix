@@ -1,6 +1,13 @@
 {
-  "latest": "7b73db8",
+  "latest": "83c2918",
   "versions": [
+    {
+      "commit": "83c2918",
+      "version": "0.21.0",
+      "date": "2026-12-05T22:59:04+01:00",
+      "subject": "Say the score once on a map's key, and name the smoothing under an O/E (§7.5) (#191)",
+      "tag": ""
+    },
     {
       "commit": "7b73db8",
       "version": "0.21.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-11-12T17:25:22+01:00",
       "subject": "A double click shows the whole chromosome again; a copy of the first map follows the deck (#171)",
-      "tag": ""
-    },
-    {
-      "commit": "4762613",
-      "version": "0.21.0",
-      "date": "2026-11-11T19:19:34+01:00",
-      "subject": "Open a map at the screen's resolution, sharpen it as you zoom, and give the resolution a row of its own (#170)",
       "tag": ""
     },
     {
