@@ -1,6 +1,13 @@
 {
-  "latest": "9cff6ad",
+  "latest": "7b73db8",
   "versions": [
+    {
+      "commit": "7b73db8",
+      "version": "0.21.0",
+      "date": "2026-12-05T22:55:08+01:00",
+      "subject": "Follow the project's conventions: Dependabot, widgets on PyPI, Node 22.12 CI, dependency review, AGENTS.md, MultiQC parent (#190)",
+      "tag": ""
+    },
     {
       "commit": "9cff6ad",
       "version": "0.21.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-11-11T19:19:34+01:00",
       "subject": "Open a map at the screen's resolution, sharpen it as you zoom, and give the resolution a row of its own (#170)",
-      "tag": ""
-    },
-    {
-      "commit": "e11baf1",
-      "version": "0.21.0",
-      "date": "2026-11-11T18:50:20+01:00",
-      "subject": "Draw a map's first picture sooner, and read the examples from the lab's bucket (#165)",
       "tag": ""
     },
     {
@@ -275,13 +275,6 @@
       "title": "Say the score once on a map's key, and name the smoothing under an O/E (§7.5)",
       "branch": "js/friendly-bardeen-cv3xjm",
       "date": "2026-12-05T17:17:54Z"
-    },
-    {
-      "number": 190,
-      "commit": "496a4be",
-      "title": "Follow the project's conventions: Dependabot, widgets on PyPI, Node 22.12 CI, dependency review, AGENTS.md, MultiQC parent",
-      "branch": "js/brave-goodall-oexvj3",
-      "date": "2026-12-05T21:38:16Z"
     }
   ]
 }
