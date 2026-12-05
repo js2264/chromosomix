@@ -268,13 +268,5 @@
       "tag": ""
     }
   ],
-  "pulls": [
-    {
-      "number": 184,
-      "commit": "d0b5ed0",
-      "title": "Curate the genomes: curate a metagenome's binning, with each genome's layout inside it (dev feature, §33)",
-      "branch": "js/beautiful-archimedes-agwyyd",
-      "date": "2026-12-04T10:40:54Z"
-    }
-  ]
+  "pulls": []
 }
