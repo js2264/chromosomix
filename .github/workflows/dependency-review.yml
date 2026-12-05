@@ -1,0 +1,35 @@
+name: Dependency review
+
+# What a pull request changes in the lockfiles and manifests — the app's, the
+# documentation site's, the viewers notebook's, the Jupyter widget's floors and
+# the workflows' actions — checked against GitHub's advisory database before it
+# is merged (koszullab/.github's CONVENTIONS.md § 19). Only what the pull
+# request changes is reviewed: one that adds a dependency, or moves one to a
+# version, with a known vulnerability of any severity fails here.
+#
+# CodeQL is not here: it runs as the repository's default setup (Settings →
+# Code security), for JavaScript and TypeScript, Python and Actions.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: dependency review
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The summary comment on the pull request.
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v5
+        with:
+          # The run's summary always has the table; the pull request gets it
+          # as a comment when it fails, where the author will see it.
+          comment-summary-in-pr: on-failure
