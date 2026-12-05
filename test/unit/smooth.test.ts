@@ -157,6 +157,12 @@ describe('smoothing inside the derivation', () => {
     expect(deriveBlock(b, {}, NO_RUNS).label).toBe('counts')
     expect(deriveBlock(b, { smooth: '1' }, NO_RUNS).label).toBe('counts · smoothed 3 × 3')
     expect(deriveBlock(b, { smooth: '2' }, NO_RUNS).label).toBe('counts · smoothed 5 × 5')
+    // Said apart as well, for the key, which names it after the score's word
+    // and what was derived from it rather than after the whole label.
+    const ice = deriveBlock(b, { normalise: 'ice', expected: true, smooth: '1' }, NO_RUNS)
+    expect([ice.label, ice.quantity, ice.smoothing]).toEqual(['ICE · O/E · smoothed 3 × 3', 'ICE · O/E', 'smoothed 3 × 3'])
+    const plain = deriveBlock(b, { smooth: '0' }, NO_RUNS)
+    expect([plain.label, plain.quantity, plain.smoothing]).toEqual(['counts', 'counts', null])
   })
 
   it('leaves the block untouched at radius 0', () => {

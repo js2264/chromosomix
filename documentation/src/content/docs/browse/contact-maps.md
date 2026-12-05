@@ -112,9 +112,9 @@ chromosome into a few domains, the range of those domains. A view dragged off th
 measured on what is in view without asking, once it stands still: the range from the diagonal would
 draw the contacts away from it white.
 
-The key, in the map's top-right corner, names the score and the transform, gives one cell's size and
-shows the two bounds: click either to type it, and empty it for automatic. **legend**, under
-**overlays**, hides it.
+The key, in the map's top-right corner, names the score, what was done to it and the transform
+(*ICE O/E · smoothed 3 × 3 (log2)*), gives one cell's size and shows the two bounds: click either to
+type it, and empty it for automatic. **legend**, under **overlays**, hides it.
 
 **colours** picks the ramp; a ✓ marks those safe with a colour-vision deficiency.
 
@@ -149,8 +149,9 @@ chromosome's compartments. **ori**, on a circle, frames the sequence with its or
 **smooth** averages each cell with its neighbours: **3 × 3**, **5 × 5**, **7 × 7**, or **adaptive**,
 whose window grows until it holds enough contacts (serpentine's criterion, as a sliding window). It
 turns the O/E on. Smoothing comes before the O/E and the ratio of two files, so a zero cell among
-contacts is no longer a hole. Past 16 million cells, **adaptive** falls back to 3 × 3, and the note
-under the heading says so.
+contacts is no longer a hole. The key and a figure's caption name the smoothing, since a smoothed map
+looks like any other. Past 16 million cells, **adaptive** falls back to 3 × 3, and the note under the
+heading says so.
 
 ## Drawing maps to one total
 

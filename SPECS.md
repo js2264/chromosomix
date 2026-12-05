@@ -3596,6 +3596,23 @@ reader, who may want exactly that.
 question a reader has no way to answer, and the one kept is the one that preserves the most detail:
 `3 × 3` where the data is rich, and much wider where it is not.
 
+**The key names the despeckle, once and last.** A key's title says what its cells are in two halves
+— the score picker's word, then what was derived from it — and the despeckle after both, behind a
+middle dot as in the caption: *ICE · smoothed 3 × 3 (log10)*, *Balanced O/E · smoothed adaptively
+(log2)*. Each step is said once. A normalisation is both the picker's entry and the first step of what
+was derived (`ICE · O/E`), and `counts` both the picker's word and the name of a block nothing was
+done to, so a step the score has already named is left out of the second half
+(`render/legend.keyWords`). The derivation hands the key its quantity and its despeckle apart
+(`quantity`, `smoothing`) as well as the caption's whole label: read off the end of that label, the
+despeckle brought its first step along and the key read *ICE ICE · smoothed 3 × 3* and *Counts
+counts · smoothed 3 × 3*, while an O/E's key, which names the baseline by the panel's own shorter
+word, dropped the despeckle altogether. The lower reading's key (§5.10), its line of the caption and
+the two bands of a turned pair are named by the same rule. On screen a title too long for the key's
+one line takes a second, and only past two is it cut, its whole text in its tooltip: one line the
+width of the two numbers cut *ICE O/E · smoothed adaptively (log2)* before its transform, which on
+the commonest smoothed map — the adaptive window turns the O/E on — was every key. A figure's key is
+as wide as its title, as it always was.
+
 **One wild cell must not become a rectangle, and that takes two things.** A mean
 has no defence against a single extreme value, and a box kernel's impulse response *is* a box — so
 before this, one hot pixel raised every window that could reach it by the same amount and none of the

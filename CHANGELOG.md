@@ -595,6 +595,14 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A map's key says the score once, and names the smoothing under an O/E too (§7.5).** A smoothed
+  map's key read *ICE ICE · smoothed 3 × 3*, *VC VC · smoothed 5 × 5* or *Counts counts · smoothed 3 ×
+  3*: the score picker's word in front of a derivation that began with the same word. The lower
+  reading's key and its line of the caption did the same (§5.10). An O/E's key left the smoothing out
+  altogether, *ICE O/E (log2)* over a map smoothed adaptively. The key now reads *ICE · smoothed 3 × 3
+  (log10)* and *ICE O/E · smoothed adaptively (log2)*. A title too long for one line of the key takes
+  a second, where it was cut before its transform. A turned pair's lower band is named by its whole
+  reading, as the upper band already was.
 - **The reference editor's map no longer turns black in the dark theme (§27.3).** A cell with
   nothing in it was left transparent over the dialog's ground: in the dark theme every empty bin was
   a black dot, every sequence's short last cell a black line across the map, and the rules over it
