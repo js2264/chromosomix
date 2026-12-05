@@ -268,13 +268,5 @@
       "tag": ""
     }
   ],
-  "pulls": [
-    {
-      "number": 191,
-      "commit": "29c0173",
-      "title": "Say the score once on a map's key, and name the smoothing under an O/E (§7.5)",
-      "branch": "js/friendly-bardeen-cv3xjm",
-      "date": "2026-12-05T17:17:54Z"
-    }
-  ]
+  "pulls": []
 }
