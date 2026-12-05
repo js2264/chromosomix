@@ -50,6 +50,13 @@ export const DEV_FEATURES = {
    * its key, and the key it writes in a link.
    */
   ideogram: 'The ideogram view is not finished yet.',
+  /**
+   * A metagenome's dendrograms (§8.12): the lane that draws the tree of the
+   * genomes, or of each genome's contigs, its rows in the Metadata card, and
+   * ordering the map by one. Its own line rather than a clause of `metacool`'s,
+   * because metacooler stores the trees in a release of its own.
+   */
+  dendrogram: 'The dendrograms are not validated yet.',
 } as const
 
 export type DevFeature = keyof typeof DEV_FEATURES

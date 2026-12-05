@@ -84,6 +84,12 @@ export type AnnotationKind =
   | 'sequence'
   | 'metadata'
   | 'classes'
+  // A metagenome's dendrogram (§8.12): the tree of its genomes, or of each
+  // genome's contigs, that metacooler stores in the map. A row of the Metadata
+  // card like a column, indexed by the map's cells like one, and its own kind
+  // because it is neither of a column's two pictures: no value per cell and no
+  // category, but a tree whose leaves stand over the cells.
+  | 'dendrogram'
   // A BAM's depth (§8.13): one value per pixel, an axis, a ceiling — a track in
   // every sense except that its values are counted from reads rather than read
   // out of a file.
@@ -369,6 +375,7 @@ export const ANNOTATION_KINDS = [
   'sequence',
   'metadata',
   'classes',
+  'dendrogram',
   'alignments',
   'reads',
   'structure',
@@ -484,7 +491,7 @@ export function hasTrackControls(kind: AnnotationKind): boolean {
 
 /** Whether this kind is one of the file's own columns (§8.12). */
 export function isMetadata(kind: AnnotationKind): boolean {
-  return kind === 'metadata' || kind === 'classes'
+  return kind === 'metadata' || kind === 'classes' || kind === 'dendrogram'
 }
 
 /** A half-open genomic interval on one contig, as every query here takes one. */
@@ -1253,6 +1260,10 @@ function defaultSize(kind: AnnotationKind): number {
   // where a run is wide, to write the category in it.
   if (kind === 'metadata') return 56
   if (kind === 'classes') return 20
+  // A tree needs room for its heights to be read: at forty pixels the merges of
+  // a dozen genomes are a few pixels apart, at sixty-four they can be told apart
+  // without the tree taking a quarter of the picture.
+  if (kind === 'dendrogram') return 64
   // A chart needs height to *be* a chart: at sixteen pixels the tallest bar is
   // sixteen and every other one is rounding. Sixty is about three packed rows
   // of a legible chart, or one generous one (§8.17).

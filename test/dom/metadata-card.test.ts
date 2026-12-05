@@ -14,9 +14,11 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { dendrogramEntry, dendrogramId } from '@/annotations/dendrogram'
 import { AnnotationStore } from '@/annotations/store'
 import { MetadataIndex } from '@/annotations/metaIndex'
 import { metadataId, type MetaLevel } from '@/annotations/metadata'
+import { resetDevFeatures } from '@/state/devFeatures'
 import { MetadataCard } from '@/ui/MetadataCard'
 import type { Table } from '@/types'
 import { all, buttonNamed, setUpDom, type DomTeardown } from '../support/dom'
@@ -282,5 +284,35 @@ describe('the column itself', () => {
       'c3\tchromosome',
       'c4\tplasmid',
     ])
+  })
+})
+
+describe('a file’s trees, with the dev features off (§29.2)', () => {
+  it('offers no tree and lists no tree’s row, keeping the row', () => {
+    resetDevFeatures(false)
+    try {
+      const made = make('bin')
+      // The tree of the two genomes, and one of MAG_1's two contigs.
+      made.index.setDendrograms({
+        parameters: '{"method": "average"}',
+        genome: Int32Array.from([-1, 0]),
+        leafOffset: Float64Array.from([0, 2, 4]),
+        mergeOffset: Float64Array.from([0, 1, 2]),
+        unit: Int32Array.from([1, 0, 0, 1]),
+        left: Int32Array.from([0, 0]),
+        right: Int32Array.from([1, 1]),
+        height: Float64Array.from([1, 0.5]),
+      })
+      made.card.refresh()
+      expect(options(made.card).some((option) => option.value.startsWith('dendrograms/'))).toBe(false)
+      expect(made.card.el.textContent).not.toContain('tree')
+      // A tree's row restored with the tab: kept, and not listed.
+      made.store.begin({ ...dendrogramEntry('genomes', '#0072b2') })
+      made.card.refresh()
+      expect(made.card.el.querySelector('.ann-row')).toBeNull()
+      expect(made.store.byId(dendrogramId('genomes'))).toBeDefined()
+    } finally {
+      resetDevFeatures(null)
+    }
   })
 })

@@ -141,6 +141,9 @@ import {
   profileFromCells,
   type CategoryRun,
 } from '../render/meta'
+import { leafAt, treeCellsSummary, type TreeCells, type TreeTable } from '../annotations/dendrogram'
+import { devFeature } from '../state/devFeatures'
+import { drawTree } from '../render/dendrogram'
 import { el, fmt } from './dom'
 import type { LaneMark } from './LaneControls'
 import { LANE_MIN_SIZE } from './trackControls'
@@ -308,6 +311,12 @@ interface Lane {
    */
   categories: Extract<MetaCells, { kind: 'qualitative' }> | null
   /**
+   * The tree to draw, for a dendrogram lane (§8.12): its leaves on this
+   * block's cells and its brackets. Its own field for the reason
+   * {@link categories} is one — no value axis, no limits, no group.
+   */
+  trees: TreeCells | null
+  /**
    * The canvas coordinate of the border a resize drag grabs — the lane's far
    * edge, away from the map.
    */
@@ -340,6 +349,13 @@ export interface MetaSource {
    * stood still.
    */
   revision(): number
+  /**
+   * One tree row, placed on the block's cells (§8.12) — `null` where it does
+   * not draw. Optional: a source with no trees draws no tree lane.
+   */
+  treesFor?(entry: AnnotationEntry, block: MetaBlock): TreeCells | null
+  /** A row of one of the two tables, by name, for a tree lane's readout. */
+  nameOf?(table: TreeTable, row: number): string
 }
 
 /** The two axes of the block, as the metadata lanes read them. */
@@ -564,6 +580,8 @@ export class AnnotationLanes {
   private metaRevision = -1
   /** The category runs each lane was painted from, for the readout. */
   private readonly metaRuns = new Map<string, { frame: LaneFrame; runs: CategoryRun[] }>()
+  /** This block's placed trees per entry and scope, kept as {@link metaCells} is. */
+  private readonly metaTrees = new Map<string, TreeCells | null>()
   /**
    * The sample cache, or `null` on a panel handed no annotation worker.
    *
@@ -700,16 +718,34 @@ export class AnnotationLanes {
     const block = this.metaAxisFor(edge)
     const source = this.options.metadata
     if (block === null || source === undefined) return null
-    const revision = source.revision()
-    if (revision !== this.metaRevision) {
-      this.metaRevision = revision
-      this.metaCells.clear()
-    }
+    this.followRevision(source)
     const key = `${entry.id}:${laneIsHorizontal(edge) ? 'cols' : 'rows'}`
     if (this.metaCells.has(key)) return this.metaCells.get(key) ?? null
     const cells = source.cellsFor(entry, block)
     this.metaCells.set(key, cells)
     return cells
+  }
+
+  /** Forget what was resolved from an older revision of the index's values. */
+  private followRevision(source: MetaSource): void {
+    const revision = source.revision()
+    if (revision === this.metaRevision) return
+    this.metaRevision = revision
+    this.metaCells.clear()
+    this.metaTrees.clear()
+  }
+
+  /** One tree row placed on one edge's block, at most once per block (§8.12). */
+  private treesFor(entry: AnnotationEntry, edge: LaneEdge): TreeCells | null {
+    const block = this.metaAxisFor(edge)
+    const source = this.options.metadata
+    if (block === null || source?.treesFor === undefined) return null
+    this.followRevision(source)
+    const key = `${entry.id}:${laneIsHorizontal(edge) ? 'cols' : 'rows'}`
+    if (this.metaTrees.has(key)) return this.metaTrees.get(key) ?? null
+    const trees = source.treesFor(entry, block)
+    this.metaTrees.set(key, trees)
+    return trees
   }
 
   /**
@@ -736,6 +772,7 @@ export class AnnotationLanes {
     this.metaAxes = axes
     this.metaCells.clear()
     this.metaRuns.clear()
+    this.metaTrees.clear()
   }
 
 
@@ -877,7 +914,11 @@ export class AnnotationLanes {
     // before the axis question rather than answered `coverage` by it, because
     // the row that *is* the coverage is a row of its own now and is already in
     // this list.
-    const placeable = entries.filter((entry) => entry.kind !== 'reads')
+    // A tree is a dev feature (§29.4): a row kept from a session that had it
+    // on is left in the store as it was, and drawn again once it is on.
+    const placeable = entries.filter(
+      (entry) => entry.kind !== 'reads' && (entry.kind !== 'dendrogram' || devFeature('dendrogram')),
+    )
     if (locus && cells) return placeable
     return placeable.filter((entry) => (isMetadata(entry.kind) ? cells : locus))
   }
@@ -1383,6 +1424,7 @@ export class AnnotationLanes {
       const profiles: Lane['profiles'] = []
       let pending: { done: number; total: number } | null = null
       let categories: Lane['categories'] = null
+      let trees: Lane['trees'] = null
       for (const member of [slot.entry, ...slot.overlaid]) {
         // A quantitative metadata column is a profile like any other from here
         // on: one value per cell reduced to one per pixel, and everything after
@@ -1407,6 +1449,12 @@ export class AnnotationLanes {
           if (cells?.kind === 'qualitative') categories = cells
           continue
         }
+        if (member.kind === 'dendrogram') {
+          // The host's tree only, as a categorical strip is: two trees drawn
+          // into one lane are each other's crossing branches.
+          if (member.id === slot.entry.id) trees = this.treesFor(member, edge)
+          continue
+        }
         // A sequence is a value track from here: beside a map, where a pixel is
         // a whole bin, a FASTA can only ever be its GC content — the residues
         // need a base per pixel and a bin is a thousand of them.
@@ -1427,6 +1475,7 @@ export class AnnotationLanes {
         border: this.nearEdgeOf(edge, slot) + laneOutward(edge) * slot.thickness,
         profiles,
         categories,
+        trees,
         pending,
       }
     })
@@ -1712,6 +1761,30 @@ export class AnnotationLanes {
                   : `${fmt.int(shown.size)} of ${fmt.int(lane.categories.levels.length)} categories`,
             },
             at: 'near',
+          }
+        }
+      } else if (lane.trees !== null) {
+        // A tree (§8.12): its brackets in the lane's own colour, the leaves
+        // against the map and the root at the far edge, and on the label how
+        // much of it the picture holds — as a categorical strip says how many
+        // of its categories it shows.
+        drawTree(
+          ctx,
+          frame,
+          lane.trees.links,
+          {
+            colour: entry.style.colour,
+            opacity: entry.style.opacity,
+            width: TREE_WIDTH,
+            pad: scaleLength(TREE_PAD),
+          },
+          this.cellScaleFor(edge),
+        )
+        if (text) {
+          label = {
+            entries: [entry],
+            detail: { kind: 'text', text: treeCellsSummary(lane.trees) },
+            at: 'far',
           }
         }
       } else if (entry.payload?.kind === 'pairs' && axis !== null) {
@@ -2525,6 +2598,28 @@ export class AnnotationLanes {
         continue
       }
 
+      // A tree has a leaf at a position: the genome or the contig the cell
+      // is, and the height it joins its nearest neighbours at (§8.12).
+      if (slot.entry.kind === 'dendrogram') {
+        const trees = this.treesFor(slot.entry, edge)
+        const found =
+          trees === null ? null : leafAt(trees, cellOfUnit(this.cellScaleFor(edge), frame.toUnit(along)))
+        const name =
+          found === null || trees === null
+            ? null
+            : (this.options.metadata?.nameOf?.(trees.table, found.tree.units[found.leaf]) ?? null)
+        rows.push({
+          label: slot.entry.label,
+          colour: slot.entry.style.colour,
+          value:
+            found === null || name === null
+              ? '—'
+              : `${name} · joins at ${fmt.num(found.tree.joins[found.leaf])}`,
+          here,
+        })
+        continue
+      }
+
       // A feature lane has no value at a position, so it is not a row. When the
       // pointer is on one, the feature itself is what there is to say.
       if (!here) continue
@@ -2730,6 +2825,10 @@ function laneTick(
 
 /** 9 px is what fits in a 16-pixel lane and still reads at a normal distance. */
 const LANE_FONT = '9px system-ui, sans-serif'
+/** A tree's branches, in CSS pixels: a hairline is lost against the map's edge. */
+const TREE_WIDTH = 1
+/** Room above a tree's root, so its bar is not read as the lane's border. */
+const TREE_PAD = 4
 /**
  * The same size, heavier: a lane's **name**.
  *

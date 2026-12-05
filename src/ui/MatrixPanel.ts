@@ -46,6 +46,7 @@ import { LinesView, paintSplitSelect } from './LinesView'
 import { circleCuts, circleUnitsOf } from '../render/circle'
 import { orderBlock, type AxisGenomes } from '../render/blockOrder'
 import type { OrderRanks } from '../state/readerOrder'
+import { devFeature } from '../state/devFeatures'
 import {
   CHORD_LIMITS,
   RING_COLUMN_HINT,
@@ -6177,9 +6178,15 @@ export class MatrixPanel {
     const reset = button('file order', () => this.options.order?.reset?.(), {
       title: 'Put every genome and contig back where the file has them.',
     })
+    // Said by whichever of the two ways to an order of the reader's is on: a
+    // switch that is off is not a clause here (§29.2).
+    const ways = [
+      ...(devFeature('circle') ? ['they were dragged into on the circle'] : []),
+      ...(devFeature('dendrogram') ? ['a tree draws them in'] : []),
+    ]
     const row = el(
       'div',
-      { class: 'field', title: 'Genomes and contigs are drawn in the order they were dragged into on the circle.' },
+      { class: 'field', title: `Genomes and contigs are drawn in the order ${ways.join(', or ')}.` },
       el('span', { class: 'field-label', text: 'order' }),
       reset,
     )

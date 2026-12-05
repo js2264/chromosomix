@@ -81,6 +81,22 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   rings, or one ring when it is drawn in one lane. `node scripts/ui-circle.mjs` drives it on the
   mock community, and `node scripts/ui-lines.mjs` the reader's order and the two lines.
 
+- **A metagenome's dendrograms, as lanes over the map (§8.12, a dev feature).** metacooler clusters
+  a map's genomes, and each genome's contigs, by their contacts and keeps the trees in its
+  `/dendrograms` (`metacooler dendrogram`, and metaTOR's pipeline by default); the Metadata card offers
+  them under *dendrograms* — *genome tree* on every view, *contig trees* wherever a cell is a contig or
+  a bin — and draws each as a lane: a bracket per merge, the leaves against the map over their
+  genome's or contig's cells and the root at the lane's far edge. In the file's order the brackets
+  cross and the label says the map is not in the tree's order; *map by tree* on the row puts the
+  genomes, or each genome's contigs, in the order the tree draws them (the reader's order, §7.6), and
+  then they cross nowhere. Zoomed in, the tree is the tree of what is on screen, at the heights of the
+  whole; the label counts the leaves the picture holds, the readout names the leaf under the pointer
+  and the height it first joins at, and the contigs' trees go against the map with the genomes' tree
+  beyond them, whichever was added first. *Newick* saves a table's trees exactly as `metacooler
+  dendrogram --newick` writes them. A tree that does not hold together against the file's tables is
+  counted on its row and not drawn. `node scripts/ui-dendrogram.mjs` drives it on a copy of the mock
+  community metacooler clustered.
+
 - **Every weight column a file carries is a balance, by name (§6.4).** A cooler's bins table may hold
   more weights than `weight`: the `normcc` and `hiczin` of `metacooler normalize`, the
   `metator_empirical_hit` metaTOR stores, the `KR` and `VC` hic2cool converts from a `.hic`. Each is

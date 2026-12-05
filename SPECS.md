@@ -3918,6 +3918,9 @@ them, whatever it names that the file does not have dropped and whatever it does
 rest, in the file's order. A move is said beside a neighbour, before or after it, which is what a
 picture of some of the genomes can say of all of them: a circle of five ticked genomes knows the one
 it was dropped beside, not where that one is among a thousand.
+A tree puts the same order in one press: *map by tree* on a tree's row in the Metadata card (§8.12)
+sets the genomes, or every genome's contigs, in the order the tree draws them, which is the order in
+which its branches cross nowhere.
 
 **One order everywhere.** Every map of the file is drawn in it — the circle, and **every square**: the
 whole metagenome at its three levels, ticked genomes and contigs, one genome's contigs, a pair's two
@@ -5273,6 +5276,47 @@ table under `#` comment lines naming the file, the table and the column: a lane 
 level the view is, and a reader checking a bar against the file needs the rows the file actually
 wrote (§18.7). A `/bins` column is written from what has been read — the window the picture covers —
 under a line saying which bins those are, so a partial export cannot be mistaken for a whole one.
+
+**A metagenome's dendrograms are rows of the card too** (dev, §29.3). metacooler clusters a map's
+genomes, and each genome's contigs, by their contacts (`metacooler dendrogram`, and metaTOR's pipeline
+by default) and keeps the trees in the map: `/dendrograms`, a table of trees and then every tree's
+leaves and every tree's merges one after another, cut by two offsets — one tree of the genomes and one
+of each genome's contigs, each a linkage in scipy's convention with its leaves numbered in the order
+the tree draws them. The drop-down offers them under a heading of their own, *genome tree* and
+*contig trees*, for each table the file has a tree of, and under the level rule like any column: a
+genome is exact on its contigs and its bins, so the tree of the genomes draws on every view, and the
+trees of the contigs are refused on a genome × genome overview, where a cell is a whole genome. They
+are read whole once the map has its first picture — a few numbers per genome and per contig, never a
+pixel and never `/bins` — and each is held to the file's tables and to itself: a tree with a leaf past
+the end of its table, a contig of another genome, a node merged twice or into an earlier merge, is
+left out and counted on the row, never drawn as a smaller tree, since a tree with a branch missing is
+not one. An edited map (§27) has none: its rows are no longer the rows the trees name.
+
+**A tree is drawn in its lane with its leaves against the map.** One colour, the lane's own; each
+merge a bracket — a stem up from each side to the merge's height and a bar across — with each leaf at
+the middle of the cells its genome or contig covers, wherever the axis puts them, and each tree's
+root at the lane's far edge. Heights are each tree's own, the distances metacooler merged at: they
+compare within a tree and not across two, so a genome's tree of contigs fills its stretch of the lane
+as the tree of the genomes fills the whole. **The axis decides where a leaf stands, never the tree**:
+in the file's order a tree's brackets cross, which is the honest picture of leaves that are not
+neighbours on the map, and the label says the map is not in the tree's order; the row's *map by tree*
+puts it in — the reader's order of §7.6, the genomes as their tree draws them or each genome's contigs
+as its tree does — and they cross no more. A unit the block does not show takes no leaf, and the tree
+is drawn over the leaves that are there, at the heights of the whole tree: a merge with one side
+missing is the side that is there, so four contigs zoomed into are the tree of those four. A cell
+that several small contigs share (§7.6) is the leaf of the one its tree draws first, the one the
+reader's order places that cell by, so a map in the tree's order crosses nothing there either. The
+label counts what the picture holds — *355 of 483 contigs · 6 genomes* — and the readout names the
+leaf under the pointer and the height it first joins at. Added in either order, the contigs' trees go
+against the map and the genomes' beyond them, since a genome's tree of contigs hangs from its leaf. Not
+in the 1D browser, where a genome has no cells, nor in the circle's rings or on the two lines, which
+draw a column's values.
+
+**Newick.** A tree's row saves its table's trees as Newick, one a line — the tree of the genomes, or
+one tree per genome — exactly as `metacooler dendrogram --newick` writes them: each root named
+`genomes` or after its genome, branch lengths as differences of heights spelled as Python's `.10g`
+spells a number, and a name holding a character Newick reserves quoted. A tree saved here and the same
+tree saved there are the same file.
 
 ### 8.13 Alignments
 
@@ -17476,9 +17520,9 @@ writes none, which the note ends by saying in those words.
 A feature on `main` — built, specified, tested and released like any other — that a reader **does not
 see at all** unless the page asked for it. What it is for is the stretch between *it works* and *it is
 finished*: long enough that a branch would rot, and too unfinished for a reader who did not ask for it.
-**Built**: the switch, the registry (`state/devFeatures.ts`), and all five gates below — `metacool`'s,
-`edit`'s and `dotplot`'s over as much of §27 and §28 as is built, `circle`'s over §7.6, and
-`ideogram`'s over §5.11, each gated from its first line.
+**Built**: the switch, the registry (`state/devFeatures.ts`), and all six gates below — `metacool`'s,
+`edit`'s and `dotplot`'s over as much of §27 and §28 as is built, `circle`'s over §7.6,
+`ideogram`'s over §5.11, and `dendrogram`'s over §8.12's trees, each gated from its first line.
 
 ### 29.1 One switch
 
@@ -17533,8 +17577,8 @@ What is dev, and what switched off means for each:
   table's *circle →*, the palette's *Circle*; the reader's order of the genomes and contigs, its drag
   and its `order` row; and the two lines, their toggle, their `split by` row and the palette's *Two
   lines*. Switched off, none of them is built, a link's `circle`, `sections`, `lines`, `split` and
-  `top` are kept and not applied (§29.4), and a kept order is left in storage and not drawn: the map
-  is drawn square, in the file's order. Only ever offered on a metagenome, so it is reached with
+  `top` are kept and not applied (§29.4), and a kept order is left in storage and not drawn — the map
+  is drawn square, in the file's order — unless `dendrogram` is on, whose *map by tree* sets it too. Only ever offered on a metagenome, so it is reached with
   `metacool` on as well.
 - **`ideogram`** — the ideogram view (§5.11): the switch in the Tracks cards' `picture` row and the
   ideogram's rows under it, the palette's *Ideogram* and its key `z`. Switched off, none of them is
@@ -17542,6 +17586,13 @@ What is dev, and what switched off means for each:
   `ideogram=` is kept and not applied: the browser draws its own picture of the same window, and
   turning the switch on draws the ideogram again (§29.4). The look the rows set is left in session
   memory and in a workspace as it was.
+- **`dendrogram`** — a metagenome's trees (§8.12): the Metadata card's *genome tree* and *contig
+  trees*, their rows and lanes, the readout over them, *map by tree* and the Newick export; the trees
+  are not even read. Switched off, a kept row is left in the store and in storage and is neither
+  listed nor drawn (§29.4), and the reader's order (§7.6), which *map by tree* sets, is applied with
+  this switch or `circle`'s, and the Map card's `order` row names only the ways to it that are on.
+  Only ever offered on a metagenome, so it is reached with `metacool` on as well; a line of its own
+  because metacooler stores the trees in a release of its own.
 
 ### 29.4 What a dev feature left in a session
 

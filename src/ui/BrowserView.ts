@@ -2416,8 +2416,11 @@ export class BrowserView {
     // …and a called set is one row whichever surface its display puts it on
     // beside a map (§18.7): here there is no map, so a set drawn on one is a
     // track like a loaded BEDPE is, and the display is the map's business.
+    // A tree stands over a map's cells (§8.12), and one dimension has none: it
+    // is not a lane here.
     const entries = held.filter(
-      (entry) => entry.visible && entry.status === 'ready' && entry.kind !== 'structure',
+      (entry) =>
+        entry.visible && entry.status === 'ready' && entry.kind !== 'structure' && entry.kind !== 'dendrogram',
     )
     return planStack(entries, {
       groupOf: (entry) => entry.style.group,

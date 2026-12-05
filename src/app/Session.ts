@@ -195,6 +195,7 @@ import { mcoolNameFor } from '../pairs/mcoolName'
 import { MetadataCard } from '../ui/MetadataCard'
 import { metadataIndexFrom, type MetadataIndex } from '../annotations/metaIndex'
 import { summaryOf, type MetaLevel } from '../annotations/metadata'
+import { isTreeSource, treeSummary, type TreeTable } from '../annotations/dendrogram'
 import { BookmarkStore, formatRegion, type Bookmark } from '../annotations/bookmarks'
 import { BookmarksCard } from '../ui/BookmarksCard'
 import type { AnnotationContext, BorrowedScale, FigureSubject, MatrixPanel, PanelOrder } from '../ui/MatrixPanel'
@@ -1624,6 +1625,16 @@ export class Session {
     const held = this.annotations
     const source = entry.source
     if (held?.metadata === undefined || source.kind !== 'metadata') return
+    if (isTreeSource(source)) {
+      // A tree row's trees, as Newick: one a line, as metacooler writes them.
+      const newick = held.metadata.newick(source.table)
+      if (newick === null) return
+      void downloadBlob(
+        new Blob([newick], { type: 'text/plain' }),
+        `${exportBaseName(fileLabel(this.file?.uri ?? 'map'))}-dendrograms-${source.table}-${fileStamp(new Date())}.nwk`,
+      )
+      return
+    }
     const text = held.metadata.exportTsv(source.table, source.column, this.file?.uri ?? '')
     if (text === null) return
     void downloadBlob(
@@ -5411,6 +5422,7 @@ export class Session {
       }),
     }
     void this.listBinColumns(this.annotations)
+    if (devFeature('dendrogram') && info.hasGenomes) void this.loadDendrograms(this.annotations)
 
     this.manualCard = new ManualCard({
       store: manual,
@@ -5480,6 +5492,7 @@ export class Session {
       level: () => this.metadataLevel(),
       maps: () => this.deck.grid?.mapList ?? [{ id: LEAD_MAP, label: this.mapLabel(this.file?.uri ?? '') }],
       onExport: (entry) => this.exportMetadata(entry),
+      orderByTree: (table) => this.orderByTree(table),
     })
 
     // **Every file gets the same column now** (§8.5). It used to fork here: a
@@ -6931,11 +6944,13 @@ export class Session {
   /**
    * The reader's order of the open file's genomes and contigs, kept per file
    * in session memory (`state/readerOrder.ts`) — `null` on a file with no
-   * genomes, and where the circle, the one place it is set, is not offered.
+   * genomes, and where neither of the two places it is set, the circle and a
+   * tree's row, is offered.
    */
   private orderStore(): OrderStore | null {
     const file = this.file
-    if (file === null || !file.info.hasGenomes || !devFeature('circle')) return null
+    // Set by the circle's drag and by a tree's order (§8.12): two dev features.
+    if (file === null || !file.info.hasGenomes || !(devFeature('circle') || devFeature('dendrogram'))) return null
     const key = this.memoryKey(file.uri)
     if (this.orderHeld?.key !== key) {
       this.orderHeld?.off()
@@ -8351,6 +8366,47 @@ export class Session {
       if (found !== null) held.store.update(entry.id, { summary: summaryOf(found) })
     }
     this.metadataCard?.refresh()
+  }
+
+  /**
+   * The map's dendrograms, read once the map has its first picture (§8.12), as
+   * the `/bins` columns are: nothing in that picture needs them, and the card
+   * then offers them. A tree row restored before they land gets its summary
+   * here.
+   */
+  private async loadDendrograms(held: FileAnnotations): Promise<void> {
+    await this.firstPicture()
+    if (this.destroyed || this.annotations !== held) return
+    const payload = await this.clientOf()
+      .request<'dendrograms'>({ kind: 'dendrograms' })
+      .then((result) => result.dendrograms)
+      .catch(() => null)
+    if (this.destroyed || this.annotations !== held) return
+    held.metadata?.setDendrograms(payload)
+    const trees = held.metadata?.dendrograms ?? null
+    for (const entry of held.store.forCard('metadata')) {
+      if (!isTreeSource(entry.source) || trees === null) continue
+      const summary = treeSummary(trees, entry.source.table)
+      if (summary !== null && entry.summary !== summary) held.store.update(entry.id, { summary })
+    }
+    this.metadataCard?.refresh()
+  }
+
+  /**
+   * The genomes, or each genome's contigs, in the order one table's trees draw
+   * them (§7.6, §8.12): the reader's order, so every map of the file follows
+   * it and a reset puts the file's back.
+   */
+  private orderByTree(table: TreeTable): void {
+    const store = this.orderStore()
+    const order = this.annotations?.metadata?.treeOrder(table) ?? null
+    if (store === null || order === null) return
+    const now = store.current
+    store.set(
+      'genomes' in order
+        ? { genomes: order.genomes, contigs: now.contigs }
+        : { genomes: now.genomes, contigs: { ...now.contigs, ...order.contigs } },
+    )
   }
 
   /**

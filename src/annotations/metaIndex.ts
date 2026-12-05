@@ -44,6 +44,19 @@ import {
   type MetaValues,
 } from './metadata'
 import type { AnnotationEntry } from './types'
+import type { DendrogramsPayload } from '../metacooler/dendrograms'
+import {
+  TREE_TABLES,
+  dendrogramsFrom,
+  isTreeSource,
+  namesInOrder,
+  newickOf,
+  placeTrees,
+  treesOf,
+  type Dendrograms,
+  type TreeCells,
+  type TreeTable,
+} from './dendrogram'
 
 /**
  * How much of a `/bins` column one lane may pull in at once.
@@ -105,6 +118,11 @@ export class MetadataIndex implements MetaRowIndex {
   private readonly genomeOfContigRow: Int32Array
   /** Bumped whenever a column lands; what the lanes' own cache is keyed on. */
   private version = 0
+  /**
+   * The map's trees (`/dendrograms`), once the reader has sent them: `null`
+   * until then, and for a file that has none.
+   */
+  private trees: Dendrograms | null = null
 
   constructor(private readonly options: MetadataIndexOptions) {
     this.genomes = options.genomes
@@ -288,7 +306,7 @@ export class MetadataIndex implements MetaRowIndex {
    */
   cellsFor(entry: AnnotationEntry, block: MetaBlock): MetaCells | null {
     const source = entry.source
-    if (source.kind !== 'metadata') return null
+    if (source.kind !== 'metadata' || entry.kind === 'dendrogram') return null
     if (!showsAtLevel(source.table, block.level)) return null
     const need =
       source.table === 'bins'
@@ -346,6 +364,94 @@ export class MetadataIndex implements MetaRowIndex {
       lines.push(`${name}\t${value}`)
     }
     return `${lines.join('\n')}\n`
+  }
+
+  // -------------------------------------------------------------------------
+  // Trees
+  // -------------------------------------------------------------------------
+
+  /**
+   * The map's trees, as the reader read them (§8.12) — `null` for a file with
+   * none. Checked here against the two tables, which is the side that has
+   * them (`annotations/dendrogram.ts`).
+   */
+  setDendrograms(payload: DendrogramsPayload | null): void {
+    this.trees = dendrogramsFrom(payload ?? NO_DENDROGRAMS, {
+      genomes: this.genomes?.length ?? 0,
+      contigs: this.contigs.length,
+      genomeOfContig: (row) => this.genomeOfContig(row),
+    })
+    this.version++
+    this.options.onChange()
+  }
+
+  /** The trees, checked: `null` until they are read, none for a file that has none. */
+  get dendrograms(): Dendrograms | null {
+    return this.trees
+  }
+
+  /** The tables the file has trees of, coarsest first. */
+  treeTables(): TreeTable[] {
+    const trees = this.trees
+    return trees === null ? [] : TREE_TABLES.filter((table) => treesOf(trees, table).length > 0)
+  }
+
+  /**
+   * One tree row, placed on one axis of one block (§8.12): `null` for a row
+   * that is not a tree, a level its table is finer than (the trees of the
+   * contigs on a genome × genome overview), a table the file has no tree of,
+   * and before the trees are read.
+   */
+  treesFor(entry: AnnotationEntry, block: MetaBlock): TreeCells | null {
+    const source = entry.source
+    const trees = this.trees
+    if (entry.kind !== 'dendrogram' || !isTreeSource(source) || trees === null) return null
+    if (!showsAtLevel(source.table, block.level) || treesOf(trees, source.table).length === 0) return null
+    return placeTrees(trees, source.table, block, this)
+  }
+
+  /** A row of one of the two tables, by name, for the readout. */
+  nameOf(table: TreeTable, row: number): string {
+    const names = table === 'genomes' ? this.genomeNamesInOrder() : this.contigNamesInOrder()
+    return names[row] ?? String(row)
+  }
+
+  /**
+   * One table's trees as Newick, one tree a line — what `metacooler dendrogram
+   * --newick` writes, each tree's root named `genomes` or after its genome.
+   * `null` where the file has no tree of that table.
+   */
+  newick(table: TreeTable): string | null {
+    const trees = this.trees
+    if (trees === null) return null
+    const held = treesOf(trees, table)
+    if (held.length === 0) return null
+    const lines = held.map((tree) =>
+      newickOf(
+        tree,
+        (row) => this.nameOf(table, row),
+        tree.genome < 0 ? 'genomes' : this.nameOf('genomes', tree.genome),
+      ),
+    )
+    return `${lines.join('\n')}\n`
+  }
+
+  /**
+   * The order one table's trees put the map in (§7.6): the genomes left to
+   * right as the tree of the genomes draws them, or each genome's contigs as
+   * its tree does. `null` where the file has no tree of that table.
+   */
+  treeOrder(table: TreeTable): { genomes: string[] } | { contigs: Record<string, string[]> } | null {
+    const trees = this.trees
+    if (trees === null) return null
+    const held = treesOf(trees, table)
+    if (held.length === 0) return null
+    if (table === 'genomes') return { genomes: namesInOrder(held[0], (row) => this.nameOf('genomes', row)) }
+    const contigs: Record<string, string[]> = {}
+    for (const tree of held) {
+      contigs[this.nameOf('genomes', tree.genome)] = namesInOrder(tree, (row) => this.nameOf('contigs', row))
+    }
+    return { contigs }
   }
 
   /** Genome names in table order, for the export's first column. */
@@ -442,6 +548,18 @@ export class MetadataIndex implements MetaRowIndex {
         this.options.onChange()
       })
   }
+}
+
+/** What a file with no `/dendrograms` is read as: no tree, read. */
+const NO_DENDROGRAMS: DendrogramsPayload = {
+  parameters: '{}',
+  genome: new Int32Array(0),
+  leafOffset: new Float64Array(1),
+  mergeOffset: new Float64Array(1),
+  unit: new Int32Array(0),
+  left: new Int32Array(0),
+  right: new Int32Array(0),
+  height: new Float64Array(0),
 }
 
 /** `true` when a range already in hand covers the one being asked for. */
