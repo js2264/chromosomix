@@ -187,6 +187,11 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Changed
 
+- **The map report's MultiQC sections under one heading, *chromosomix* (§18.8).** The four files
+  `chromosomix mapreport` writes for MultiQC now name `chromosomix` as their `parent_id`, so MultiQC
+  files *Resolutions*, *Contacts per bin* and *P(s)* as one module of its report and its menu, where
+  each was a module of its own. Their names, their ids, the anchors that link to them and the General
+  Statistics columns are unchanged.
 - **The reference editor's clicks are a text's — a dev feature (§27.4).** A click on the map puts a
   caret at the position under it — a rule down its column and across its row, its card offering *cut
   here*, *split here* and, on a circle, *start the circle here*, which `C`, `S` and `O` act on — and

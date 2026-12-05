@@ -10224,7 +10224,11 @@ offers *HTML report* beside *copy provenance*, and `chromosomix mapreport` write
 custom-content files a pipeline's MultiQC collects by their `_mqc` suffix — the general statistics
 (contacts, the cis, trans and cis ≥ 10 kb shares, and the finest bin's median and 80 % count), the
 ladder as a table, the 80 % count against the bin size and P(s), each under the file's name, so a
-batch over a hundred libraries is one MultiQC report with a row each.
+batch over a hundred libraries is one MultiQC report with a row each. Every one of the four names
+`chromosomix` as its `parent_id` (`analysis/report/multiqc.ts`), so MultiQC files the three sections
+under one heading of that name — one module of its report and its menu, as a tool's own module is —
+where each stood on its own beside every other tool's; their ids, and so their anchors and the
+General Statistics' columns, are as they were, which MultiQC 1.35 shows on the demo's two maps.
 
 **The page is a small document application**, written from the `TaskResult` alone with no DOM and no
 chart library (`analysis/report/page.ts`), so the drawer and the shell make the same bytes. It has a
