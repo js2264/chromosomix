@@ -856,8 +856,6 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   60816 for a map whose counts sum to 60816.5. metacooler now keeps a fractional value (its `c3d91ce`),
   and so does the reader; the goldens metacooler builds are rebuilt with it.
 
-### Fixed
-
 - **The site no longer comes up blank after an update (§11).** The service worker filled its cache
   through the browser's HTTP cache, which could hand it the build before's page, fetched minutes
   earlier: every ordinary load then showed a blank page, and only a hard reload showed the app. It
