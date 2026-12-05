@@ -24,11 +24,14 @@ The package's examples walk through it on the repository's yeast demo:
 ## Install
 
 ```r
-# from a clone of the repository
-install.packages("widgets/r", repos = NULL, type = "source")
+install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", "https://cloud.r-project.org"))
 # or
 remotes::install_github("js2264/chromosomix", subdir = "widgets/r")
+# or, from a clone of the repository
+install.packages("widgets/r", repos = NULL, type = "source")
 ```
+
+R-universe builds it from the repository; it carries the app's version.
 
 It needs htmlwidgets, httpuv and jsonlite. Nothing is uploaded: the viewer reads every file from where
 it is, by byte range.

@@ -1,9 +1,11 @@
 name: Tests
 
-# Four jobs side by side on every push to `main` and every pull request, each
+# Five jobs side by side on every push to `main` and every pull request, each
 # named for what it holds, and a fifth on `main`:
 #
 #   build     the typecheck, the site's build and the desktop bundle
+#   node      the same build, and the command line run, on the oldest Node
+#             `engines` allows and on the newest
 #   test      every suite, over every fixture and oracle it reads
 #   widgets   the Jupyter and R widgets
 #   docs      the documentation site, every internal link checked
@@ -66,6 +68,40 @@ jobs:
       # finding them at the moment a release is least able to absorb it.
       - name: Build the desktop bundle
         run: npm run build:desktop
+
+  # `engines` says 22.12 (CONVENTIONS.md § 23 of koszullab/.github), and the
+  # jobs above build with 24, which is what a release builds with: nothing
+  # would notice a change that needs a later 22, or one that breaks on the
+  # newest Node, before a reader on that Node did. So the app and the command
+  # line are built on both, and the command line — the part that runs on the
+  # reader's Node, from npm and in the image — runs a task on the demo cooler.
+  # A job of its own, so the `build` check keeps its name. Its `npm ci` warns
+  # that jsdom wants a later 22: the suite needs it, and this job runs none.
+  node:
+    name: node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.12.0', '26']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Build the command line
+        run: npx vite build --config vite.cli.config.ts
+      - name: Run the command line
+        run: |
+          node dist-cli/chromosomix.mjs --version
+          node dist-cli/chromosomix.mjs insulation demo/yeast/Yeast_microC_G2M_1kb.cool --out "$RUNNER_TEMP/cli" --quiet
+          ls "$RUNNER_TEMP/cli"/Yeast_microC_G2M_1kb.insulation.*
 
   test:
     runs-on: ubuntu-latest

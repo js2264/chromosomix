@@ -209,6 +209,32 @@ describe('the run', () => {
     expect(JSON.parse(multiqcPs(result, 'sample')).data.sample).toEqual({ '1000': 0.001, '10000': 0.00001 })
   })
 
+  it('files every MultiQC section under one chromosomix heading, its ids unchanged', async () => {
+    // `parent_id` groups the sections into one module of MultiQC's report; the
+    // ids, which name its anchors and the General Statistics' columns, are the
+    // report's format and stay as they were.
+    const result = await run()
+    for (const text of [multiqcSummary(result, 'sample'), multiqcLadder(result, 'sample')]) {
+      const lines = text.split('\n')
+      expect(lines.slice(0, 3)).toEqual([
+        "# parent_id: 'chromosomix'",
+        "# parent_name: 'chromosomix'",
+        "# parent_description: 'The map report of each library, by chromosomix mapreport.'",
+      ])
+    }
+    expect(multiqcSummary(result, 'sample')).toContain("# id: 'chromosomix_mapreport_summary'")
+    expect(multiqcLadder(result, 'sample')).toContain("# id: 'chromosomix_mapreport_resolutions'")
+    for (const [json, id] of [
+      [multiqcResolution(result, 'sample'), 'chromosomix_mapreport_resolution'],
+      [multiqcPs(result, 'sample'), 'chromosomix_mapreport_ps'],
+    ] as const) {
+      const section = JSON.parse(json)
+      expect(section.parent_id).toBe('chromosomix')
+      expect(section.parent_name).toBe('chromosomix')
+      expect(section.id).toBe(id)
+    }
+  })
+
   it('offers the page in the drawer and the MultiQC files to the shell alone', () => {
     const documents = MAP_REPORT_TASK.documents ?? []
     expect(documents.filter((d) => d.shellOnly !== true).map((d) => `${d.id}.${d.extension}`)).toEqual(['report.html'])

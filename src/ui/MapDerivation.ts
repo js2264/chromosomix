@@ -112,12 +112,15 @@ export class MapDerivation {
 
   /**
    * The last correlation computed, the key it answers, and what it was a
-   * correlation *of* — the derivation's label and scope when it was sent.
+   * correlation *of* — the derivation's label, quantity, despeckle and scope
+   * when it was sent.
    */
   private correlation: {
     key: string
     field: CorrelationField
     label: string
+    quantity: string
+    smoothing: string | null
     scope: string | null
   } | null = null
 
@@ -366,6 +369,10 @@ export class MapDerivation {
         // undefined over half its own range.
         neutral: 0,
         label: `${held.label} · correlation`,
+        // Of the despeckled O/E, where it was despeckled: the key says so as
+        // the caption does.
+        quantity: `${held.quantity} · correlation`,
+        smoothing: held.smoothing,
         // What a reader has to know to believe the picture, and the one thing
         // the map itself cannot show: a dropped bin is drawn blank, and blank is
         // also what a sparse corner looks like.
@@ -406,7 +413,7 @@ export class MapDerivation {
     this.correlating = { key, job, operand }
     this.showCorrelating('correlating…')
     // What was correlated, said by the derivation that made it.
-    const { label, scope } = input
+    const { label, quantity, smoothing, scope } = input
 
     job.promise.then(
       (field) => {
@@ -415,7 +422,7 @@ export class MapDerivation {
         // would mean the cache answered for a block that is no longer read.
         if (this.correlating?.key !== key) return
         this.correlating = null
-        this.correlation = { key, field, label, scope }
+        this.correlation = { key, field, label, quantity, smoothing, scope }
         this.showCorrelating(null)
         this.host.redraw()
       },

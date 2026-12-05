@@ -14,6 +14,16 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
+- **The notebook widgets on PyPI and R-universe, with the app's version (§21.5).**
+  `pip install chromosomix` installs the Jupyter widget, which each release now publishes to PyPI
+  by trusted publishing, after building it, checking that its version is the tag's and importing it;
+  `install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", "https://cloud.r-project.org"))`
+  installs the R widget, which R-universe builds from the repository. Both carry the app's version,
+  which `npm version` now writes into them: they had numbers of their own, and read 0.17.0.dev0 and
+  0.16.0.9000 beside the app's 0.21.0. Installing either from GitHub works as it did.
+- **A citation file, `CITATION.cff`.** GitHub's *Cite this repository* gives chromosomix's release
+  as a reference, and `npm version` keeps its version and date. The scripts that shoot the app after
+  a change to what is on screen are described on the documentation site, under *Contributing*.
 - **The command line in a container: `ghcr.io/js2264/chromosomix:<version>` (§22.5).** Every
   release is also an image, for `linux/amd64` and `linux/arm64`, holding that release's `chromosomix`
   on Node.js 24 with `ps` beside it, so a Nextflow or Snakemake step can run a task with no Node.js
@@ -211,6 +221,11 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Changed
 
+- **The map report's MultiQC sections under one heading, *chromosomix* (§18.8).** The four files
+  `chromosomix mapreport` writes for MultiQC now name `chromosomix` as their `parent_id`, so MultiQC
+  files *Resolutions*, *Contacts per bin* and *P(s)* as one module of its report and its menu, where
+  each was a module of its own. Their names, their ids, the anchors that link to them and the General
+  Statistics columns are unchanged.
 - **The reference editor's clicks are a text's — a dev feature (§27.4).** A click on the map puts a
   caret at the position under it — a rule down its column and across its row, its card offering *cut
   here*, *split here* and, on a circle, *start the circle here*, which `C`, `S` and `O` act on — and
@@ -620,6 +635,15 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   resolution, and at every redraw through a curation or a genome's layout. The map brings the row
   back from its own storage, as a reload does, and the reopen no longer carries it.
 
+- **A map's key says the score once, and names the smoothing under an O/E too (§7.5).** A smoothed
+  map's key read *ICE ICE · smoothed 3 × 3*, *VC VC · smoothed 5 × 5* or *Counts counts · smoothed 3 ×
+  3*: the score picker's word in front of a derivation that began with the same word. The lower
+  reading's key and its line of the caption did the same (§5.10). An O/E's key left the smoothing out
+  altogether, *ICE O/E (log2)* over a map smoothed adaptively. The key now reads *ICE · smoothed 3 × 3
+  (log10)* and *ICE O/E · smoothed adaptively (log2)*. A title too long for one line of the key takes
+  a second, where it was cut before its transform. A turned pair's lower band is named by its whole
+  reading, as the upper band already was.
+
 - **The reference editor's map no longer turns black in the dark theme (§27.3).** A cell with
   nothing in it was left transparent over the dialog's ground: in the dark theme every empty bin was
   a black dot, every sequence's short last cell a black line across the map, and the rules over it
@@ -880,8 +904,6 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   counted attributes through Python's `int()`, as metacooler's `MetaCooler.info` did, and so showed
   60816 for a map whose counts sum to 60816.5. metacooler now keeps a fractional value (its `c3d91ce`),
   and so does the reader; the goldens metacooler builds are rebuilt with it.
-
-### Fixed
 
 - **The site no longer comes up blank after an update (§11).** The service worker filled its cache
   through the browser's HTTP cache, which could hand it the build before's page, fetched minutes

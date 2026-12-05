@@ -194,8 +194,30 @@ export interface DerivedValues {
    * this single number rather than from a flag per derivation.
    */
   neutral: number | null
-  /** What the colourbar is headed and what the readout calls the number. */
+  /**
+   * Everything that was done to the cells, in the order it was done: what the
+   * caption says of them (`ICE · O/E · smoothed 3 × 3`).
+   */
   label: string
+  /**
+   * What the cells **are**: the {@link label} without its despeckle — `counts`,
+   * `ICE`, `ICE · O/E`, `O/E · correlation`.
+   *
+   * The key needs the two apart (`render/legend.keyWords`). It names a cell in
+   * two halves, the score picker's word and then what was derived from it, and
+   * the despeckle after both; read off the end of the whole label, the
+   * despeckle brought the label's first step along with it — the
+   * normalisation's own name, which the picker had already said — and the key
+   * read `ICE ICE · smoothed 3 × 3`.
+   */
+  quantity: string
+  /**
+   * The despeckle applied, in the words the {@link label} names it by —
+   * `smoothed 3 × 3`, `smoothed adaptively` — or `null` where none was:
+   * none asked for, or one asked for and still to come (§7.5), whose field
+   * this is not.
+   */
+  smoothing: string | null
   /**
    * What the number was measured over, where that is narrower than the label
    * implies. `null` when the block is the whole of what the statement is about.
@@ -884,7 +906,8 @@ interface Smoothed {
   values: Float32Array
   /** The matched-window baseline, when one was asked for. */
   over: Float32Array | null
-  suffix: string
+  /** What the label calls what was applied — `smoothed 3 × 3` — or `null` for nothing. */
+  said: string | null
   scope: string | null
   /** Set when the work was handed back rather than done — see {@link SmoothingRequest}. */
   pending?: SmoothingRequest
@@ -994,7 +1017,7 @@ export function deriveBlock(
     over?: Float32Array,
   ): Smoothed => {
     if (smoothing === null) {
-      return { values: source, over: over ?? null, suffix: '', scope: null }
+      return { values: source, over: over ?? null, said: null, scope: null }
     }
     if (smoothing.kind === 'fixed') {
       return {
@@ -1003,7 +1026,7 @@ export function deriveBlock(
           over === undefined
             ? null
             : smoothValues({ ...block, values: over }, smoothing.radius),
-        suffix: ` · smoothed ${smoothingCaption(smoothing)}`,
+        said: `smoothed ${smoothingCaption(smoothing)}`,
         scope: null,
       }
     }
@@ -1013,12 +1036,12 @@ export function deriveBlock(
       return {
         values: held.values,
         over: held.over,
-        suffix: ` · smoothed ${smoothingCaption(held.applied)}`,
+        said: `smoothed ${smoothingCaption(held.applied)}`,
         scope: held.scope,
       }
     }
     // Big enough to be worth moving, and a caller that can move it. The
-    // unsmoothed field goes out with **no suffix**, because the caption has to
+    // unsmoothed field goes out **unnamed**, because the caption has to
     // describe the picture actually drawn: a map labelled as smoothed that is not
     // smoothed is the one claim an exported figure must never carry.
     if (
@@ -1028,7 +1051,7 @@ export function deriveBlock(
       return {
         values: source,
         over: over ?? null,
-        suffix: '',
+        said: null,
         scope: null,
         pending: {
           values: source,
@@ -1053,7 +1076,7 @@ export function deriveBlock(
     return {
       values: adapted.values,
       over: adapted.over,
-      suffix: ` · smoothed ${smoothingCaption(adapted.applied)}`,
+      said: `smoothed ${smoothingCaption(adapted.applied)}`,
       scope: adapted.scope,
     }
   }
@@ -1146,8 +1169,9 @@ export function deriveBlock(
   // that is the difference between an operation and an annotation: the steps
   // above change what the quantity **is**, so any of them makes the word
   // `counts` wrong; this one leaves it exactly what it was and says something
-  // about how it was measured.
-  const suffix = smoothed.suffix
+  // about how it was measured. Kept apart as well as appended, because the key
+  // names the quantity in two halves and the annotation after both.
+  const quantity = parts.length === 0 ? 'counts' : parts.join(' · ')
   if (smoothed.scope !== null) {
     scope = scope === null ? smoothed.scope : `${scope} · ${smoothed.scope}`
   }
@@ -1164,7 +1188,9 @@ export function deriveBlock(
     // so is a count-like quantity with a floor at zero and no middle. A neutral
     // of 1 would put it on a diverging ramp centred where nothing in it lives.
     neutral: derivation.expected === true && derivation.baseline !== true ? 1 : null,
-    label: (parts.length === 0 ? 'counts' : parts.join(' · ')) + suffix,
+    label: smoothed.said === null ? quantity : `${quantity} · ${smoothed.said}`,
+    quantity,
+    smoothing: smoothed.said,
     scope,
     ...(smoothed.pending === undefined ? {} : { pending: smoothed.pending }),
   }

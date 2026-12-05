@@ -141,7 +141,9 @@ A map report writes `<stem>.mapreport.report.html` and four files MultiQC collec
 | `<stem>.mapreport.resolution_mqc.json` | *Contacts per bin, by bin size*: the count at least 80 % of bins hold, against the bin size |
 | `<stem>.mapreport.ps_mqc.json` | *Contact probability P(s)* |
 
-The sections give numbers, not verdicts: nothing is coloured pass or fail.
+MultiQC files the three sections under one heading, *chromosomix*, as one module of its report and
+of its menu (each file says `parent_id: chromosomix`); the General Statistics columns stand in the top
+table with the other tools'. The sections give numbers, not verdicts: nothing is coloured pass or fail.
 
 ### What `pairtools stats` writes, from a `.pairs`
 

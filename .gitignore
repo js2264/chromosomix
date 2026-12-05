@@ -56,6 +56,12 @@ data/*.nwk
 # Written by scripts/make-scrambled-demo.ts for the stage's gallery.
 data/scrambled/
 
+# The instructions for coding agents are AGENTS.md and nothing else
+# (koszullab/.github's CONVENTIONS.md § 21): Claude Code reads AGENTS.md only
+# where no CLAUDE.md exists, so a personal one — the line `@AGENTS.md`, for an
+# older Claude Code — must never be committed.
+CLAUDE.md
+
 # Scratch checkouts an agent works in. A worktree is a checkout of *this*
 # repository, so `git add -A` at the top level offers to commit it as an
 # embedded repo — one gitlink pointing at a path that exists on one machine.

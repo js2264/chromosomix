@@ -26,7 +26,7 @@ import {
   isColormap,
   isDivergingColormap,
 } from '@/render/colormaps'
-import { KEY_METRICS, formatCount, keyContent, keyTitle } from '@/render/legend'
+import { KEY_METRICS, formatCount, keyContent, keyTitle, keyWords } from '@/render/legend'
 import { rasterize, separatorBlocks } from '@/render/heatmap'
 import {
   Scale,
@@ -484,6 +484,27 @@ describe('the key in the corner of a map', () => {
     expect(keyTitle(['', 'balanced', 'O/E'], 'log2')).toBe('Balanced O/E (log2)')
     expect(keyTitle(['', 'count', ''], 'log1p')).toBe('Count (log1p)')
     expect(keyTitle(['balanced', ''], 'log10', '◣')).toBe('◣ Balanced (log10)')
+  })
+
+  /**
+   * The score's word once. A normalisation is both the picker's entry and the
+   * first step of what was derived, and `counts` is both the picker's word and
+   * what a block nothing was done to is called — read off the derivation whole,
+   * each came out twice: `ICE ICE · smoothed 3 × 3`, `Counts counts`.
+   */
+  it('says the score once, what was derived from it, and the despeckle last', () => {
+    expect(keyWords('ICE', 'ICE', 'smoothed 3 × 3')).toBe('ICE · smoothed 3 × 3')
+    expect(keyWords('ICE', 'ICE · O/E', null)).toBe('ICE O/E')
+    expect(keyWords('ICE', 'O/E', 'smoothed adaptively')).toBe('ICE O/E · smoothed adaptively')
+    expect(keyWords('counts', 'counts', 'smoothed 5 × 5')).toBe('counts · smoothed 5 × 5')
+    expect(keyWords('balanced', 'counts', null)).toBe('balanced')
+    expect(keyWords('expected', 'expected', 'smoothed 3 × 3')).toBe('expected · smoothed 3 × 3')
+    expect(keyWords('arm decay', 'expected along the arms', null)).toBe('arm decay expected along the arms')
+    expect(keyWords('correlation', 'O/E · correlation', 'smoothed 3 × 3')).toBe('correlation O/E · smoothed 3 × 3')
+    // A comparison has taken the square over: its label is all the key has.
+    expect(keyWords('', 'rep1 / rep2', 'smoothed 3 × 3')).toBe('rep1 / rep2 · smoothed 3 × 3')
+    expect(keyWords('', '', 'smoothed 3 × 3')).toBe('smoothed 3 × 3')
+    expect(keyTitle([keyWords('ICE', 'ICE', 'smoothed 3 × 3')], 'log10')).toBe('ICE · smoothed 3 × 3 (log10)')
   })
 
   /** "No transform" is not a fact a figure needs to carry on every raw map. */
