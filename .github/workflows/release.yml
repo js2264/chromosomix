@@ -373,7 +373,7 @@ jobs:
   # checked here, published by `pypi` below. Two jobs, so that the one GitHub
   # gives an identity PyPI trusts runs nothing from the checkout, only uploads
   # what this one left. Its version is the tag's: `npm version` writes the
-  # app's into the widgets (scripts/widget-versions.mjs), and a wheel that says
+  # app's into the widgets (scripts/version-files.mjs), and a wheel that says
   # otherwise stops here, before anything is published under the wrong number.
   #
   # The R widget needs no job: R-universe builds `widgets/r` from the

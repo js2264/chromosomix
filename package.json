@@ -79,7 +79,7 @@
     "icons:rsg": "node scripts/make-rsg-mark.mjs",
     "icons:stores": "node scripts/make-store-logos.mjs",
     "preversion": "npm run typecheck && npm run test:nofixtures -- --mode dev",
-    "version": "node scripts/changelog-check.mjs && node scripts/widget-versions.mjs",
+    "version": "node scripts/changelog-check.mjs && node scripts/version-files.mjs",
     "build:cli": "npm run typecheck && vite build --config vite.cli.config.ts",
     "docs:data": "node scripts/docs-data.mjs",
     "docs:dev": "npm --prefix documentation run dev",

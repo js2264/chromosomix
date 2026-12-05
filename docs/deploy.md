@@ -797,9 +797,9 @@ git push --follow-tags
 
 `npm version` runs the typecheck and the fixture-free suite first (`preversion`), bumps
 `package.json`, then renames `## [Unreleased]` to `## [0.3.0] - <today>` and stages it (`version`,
-via `scripts/changelog-check.mjs`), writes the same number into the two notebook widgets and stages
-them (`scripts/widget-versions.mjs`, SPECS §21.5), then commits the bump together with the changelog
-and the widgets and tags it.
+via `scripts/changelog-check.mjs`), writes the same number into the two notebook widgets and into
+`CITATION.cff`, with today's date, and stages them (`scripts/version-files.mjs`, SPECS §21.5), then
+commits the bump together with the changelog and those files and tags it.
 
 Write the entries *before* running it, under `## [Unreleased]`, and **leave that heading alone**.
 Naming it by hand is what the hook is for, and doing it early is not a shortcut but a deadlock: the

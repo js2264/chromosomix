@@ -21,6 +21,9 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   installs the R widget, which R-universe builds from the repository. Both carry the app's version,
   which `npm version` now writes into them: they had numbers of their own, and read 0.17.0.dev0 and
   0.16.0.9000 beside the app's 0.21.0. Installing either from GitHub works as it did.
+- **A citation file, `CITATION.cff`.** GitHub's *Cite this repository* gives chromosomix's release
+  as a reference, and `npm version` keeps its version and date. The scripts that shoot the app after
+  a change to what is on screen are described on the documentation site, under *Contributing*.
 - **The command line in a container: `ghcr.io/js2264/chromosomix:<version>` (§22.5).** Every
   release is also an image, for `linux/amd64` and `linux/arm64`, holding that release's `chromosomix`
   on Node.js 24 with `ps` beside it, so a Nextflow or Snakemake step can run a task with no Node.js

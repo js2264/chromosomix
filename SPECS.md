@@ -13329,9 +13329,9 @@ workflow's `widgets` job: pytest for the Python one, `R CMD check` for the R one
 
 **Both carry the app's version and leave with its release.** `npm version` writes the number it
 bumps `package.json` to into `widgets/python/pyproject.toml`, the Python package's `__version__` and
-`widgets/r/DESCRIPTION` (`scripts/widget-versions.mjs`, beside the changelog's hook), and a test holds
-all three to `package.json`; a pre-release is refused there, since an R version is numbers alone. They
-had numbers of their own, and drifted to 0.17.0.dev0 and 0.16.0.9000 while the app reached 0.21.0.
+`widgets/r/DESCRIPTION` (`scripts/version-files.mjs`, beside the changelog's hook, which writes
+`CITATION.cff`'s version and date too), and a test holds all of them to `package.json`; a
+pre-release is refused there, since an R version is numbers alone. They had numbers of their own, and drifted to 0.17.0.dev0 and 0.16.0.9000 while the app reached 0.21.0.
 The release's tag builds the Python package, refuses a wheel whose version is not the tag's, installs
 it alone and imports it, then publishes it to PyPI by trusted publishing — no token, as npm's — unless
 that version is there already or the repository is not the one PyPI trusts (`release.yml`'s `widget`

@@ -1,13 +1,22 @@
 ---
-name: ui-gallery
-description: Drive the real app in headless Chromium and produce a gallery of screenshots of the UI — run after any change that touches what is on screen, and send the pictures to the reader.
+title: Screenshots of the app
+description: How to drive the real app in a headless browser and shoot each step, after any change to what is on screen, with the scripts that do it and what each one shows.
 ---
 
-# UI gallery
+A change to what is on screen — a panel, a cell of the deck, a control, a style, a wording — is not
+done until the real app has been driven and someone has looked at pictures of it. Tests passing say
+that the code does what its tests ask; a blank cell, a stale note, a squashed plot or a label off its
+edge is only seen in a picture. The scripts on this page drive the app in headless Chromium, with
+Playwright, and write one PNG per step:
 
-After any change to the UI — a panel, a cell of the deck, a control, a style — the reader
-wants to *see* it, not read that tests pass. This drives the actual app and writes one PNG
-per step; send those to the reader (as files, in the chat) and say what each shows.
+1. start the app and run the script for the part that changed (below);
+2. **look at every picture**, and fix what they show;
+3. put them in the pull request with a line on what each shows. A coding agent sends them, as files,
+   to the person it works for.
+
+The scripts are in `scripts/`, named `ui-*.mjs`, and write into folders `.gitignore` already lists
+(`gallery/`, `tour/` and the others): a picture of one build is not kept in the repository. Each
+script's header says more than its line here.
 
 ## Run
 
@@ -138,6 +147,8 @@ node scripts/ui-ps-floor.mjs gallery          # P(s) leaving out the first two d
 node scripts/ui-tab-walk.mjs gallery          # Tab through the fields of one kind (§26.8), each step printed: with the name column on (`u`), the lane names under the map and on into the stack on its right (one renamed on the way, Shift+Tab back over the crossing), the ranges' ends to past the last, the colour key's low end to its high (left alone, then typed: tw04b), a Tracks card row to the next, the 1D browser's names and ranges down its lanes (tw05b, tw05c), the yeast deck's headings and keys from one map to the next, a 3D key's bottom to its top: tw01 … tw09
 node scripts/ui-tutorial.mjs gallery-tutorial  # the guided tutorial (§30) played from the landing page's button to its last step on 4DN's K562 set (4DNESC23ZYOF) and chr15, every step shot with its counter and title printed: the landing page and About, the welcome with the store drawer shut — left on 4DN beforehand, and opened by the first step on the lab's store all the same — a wrong accession typed (the name blinks) and the right one pasted from its copy button, the General and Aesthetics columns, the Analysis panel's three groups, the map as a correlation, Compartments and its saddle, two drags across the lit squares down to chr15:38,100,001-50,025,000 at 5 kb, O/E and 3 × 3 smoothing, insulation at four scales, the loop and the subTAD border marked, an insulation bigWig and the figure's PDF saved, a press on the grey, *back* to a done step, *skip tutorial* half way and *resume* from About, every track ticked, the console, the end in the dark theme, and About after *finish*: 01-landing … 59-about-again
 ```
+
+## What each script shows
 
 The second script drives the part the first only passes through: the figures a task returns
 (§18.13) — the slim strip, the settings dialog, every mark, a table filtered and sorted and
@@ -475,26 +486,6 @@ sideways scroll on a block of two stretches of one sequence — both coordinates
 distance and the separation must not — and drops a VCF on the Tracks card's own zone: the first
 `.ann-drop` in the column is the Contact maps card's, which takes any file for a map.
 
-## What it drives
-
-The yeast demo (`?config=…/demo/yeast/Yeast_microC.chromosomix.json`), the square map, the
-side panels folded for room, then: the demo structure dropped on the Structures card,
-the cell framed on the maps' window, a hover on a bead (the status bar names it) and on the map
-(the chord), colour by the first track, a tracks cell with two tracks placed on it, the Analysis
-panel, the spatial-tracks task run, the reconstruction (*Model from the map*) run and landing
-in the cell, the Structures card with both models, and the 3D card naming the starred cell. **Look at every screenshot** — a blank cell, a stale
-note or a squashed plot is a bug the tests did not see, and this is where it shows.
-
-`scripts/ui-tutorial.mjs` plays **the guided tutorial** (§30) end to end, the way a reader would: a real press on each lit control, a real Shift-Alt drag across the square the tour lights, so a step whose target the grey covers fails here as it would fail a reader. It reads the 4DN store from the deployed site — the dev server has no `stores/` — or from a folder holding `4dn.json` and `4dn-sessions.json` named in `GALLERY_STORES`, and the map and its tracks from 4DN's bucket, so it needs the network: a machine behind a proxy names it in `HTTPS_PROXY`, which is handed to Chromium as its own `--proxy-server` flag (Playwright's option proxies the loopback, and so the dev server, too). Each shot waits for the page's requests to land — a map still arriving from the bucket is a blank square under a card about it — and for the ring and the card to stop moving. It takes about four minutes. Run it after any change to `ui/Tour.ts`, `ui/tutorial.ts`, or a control a step lights — a renamed class, a moved button, a task's title.
-
-## Gotchas met
-
-- The Annotations panel is folded by default; its buttons are `button[title^="Show the … panel"]`.
-- No card has a box to paste a URL into any more, so a file gets in by being **dropped**: fetch it
-  in the page, build a `File`, and dispatch `dragenter`/`dragover`/`drop` with a `DataTransfer`.
-  The click road opens the browser's own file picker, which the page cannot answer.
-- The cell's own hover speaks in the status bar and on the maps, not in its corner readout.
-- Vite serves `.gz` with `Content-Encoding: gzip` unless `vite.config.ts`'s dev plugin strips it.
 `scripts/ui-motif-range.mjs` drives **Find a motif over a reference read by range** (§8.8, §8.21,
 §18.8). It writes an 80 Mb FASTA of three sequences and its `.fai` under `out/motif-range/`
 (git-ignored, written once) and opens it alone in the 1D browser, so it is past the whole-read line
@@ -561,3 +552,24 @@ superscript `²` must not pass for the `2` beside it. It prints which columns ar
 each badge says, and the lit rung, the entry and the window after every press. Run it after any
 change to `ui/commands.ts`'s matching, `ui/keyboardLayout.ts`, a column's key or badge, or the
 resolution bar.
+
+## What the first gallery drives
+
+The yeast demo (`?config=…/demo/yeast/Yeast_microC.chromosomix.json`), the square map, the
+side panels folded for room, then: the demo structure dropped on the Structures card,
+the cell framed on the maps' window, a hover on a bead (the status bar names it) and on the map
+(the chord), colour by the first track, a tracks cell with two tracks placed on it, the Analysis
+panel, the spatial-tracks task run, the reconstruction (*Model from the map*) run and landing
+in the cell, the Structures card with both models, and the 3D card naming the starred cell. **Look at every screenshot** — a blank cell, a stale
+note or a squashed plot is a bug the tests did not see, and this is where it shows.
+
+`scripts/ui-tutorial.mjs` plays **the guided tutorial** (§30) end to end, the way a reader would: a real press on each lit control, a real Shift-Alt drag across the square the tour lights, so a step whose target the grey covers fails here as it would fail a reader. It reads the 4DN store from the deployed site — the dev server has no `stores/` — or from a folder holding `4dn.json` and `4dn-sessions.json` named in `GALLERY_STORES`, and the map and its tracks from 4DN's bucket, so it needs the network: a machine behind a proxy names it in `HTTPS_PROXY`, which is handed to Chromium as its own `--proxy-server` flag (Playwright's option proxies the loopback, and so the dev server, too). Each shot waits for the page's requests to land — a map still arriving from the bucket is a blank square under a card about it — and for the ring and the card to stop moving. It takes about four minutes. Run it after any change to `ui/Tour.ts`, `ui/tutorial.ts`, or a control a step lights — a renamed class, a moved button, a task's title.
+
+## Gotchas met
+
+- The Annotations panel is folded by default; its buttons are `button[title^="Show the … panel"]`.
+- No card has a box to paste a URL into any more, so a file gets in by being **dropped**: fetch it
+  in the page, build a `File`, and dispatch `dragenter`/`dragover`/`drop` with a `DataTransfer`.
+  The click road opens the browser's own file picker, which the page cannot answer.
+- The cell's own hover speaks in the status bar and on the maps, not in its corner readout.
+- Vite serves `.gz` with `Content-Encoding: gzip` unless `vite.config.ts`'s dev plugin strips it.
