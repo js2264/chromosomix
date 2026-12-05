@@ -97,8 +97,9 @@ export function embedPage(): string {
         [
           code(EMBED_READY),
           'frame → page',
-          '`protocol`, `version`, `commit`, `accepts`',
-          'Sent once, when the frame is listening. `accepts` lists the messages it takes. It carries nothing ' +
+          '`protocol`, `version`, `commit`, `accepts`, `adds`',
+          'Sent once, when the frame is listening. `accepts` lists the messages it takes, and `adds` what an ' +
+            '`add` may carry: `address`, and `file` where a file’s bytes are taken too. It carries nothing ' +
             'about what is on screen.',
         ],
         [
@@ -120,10 +121,12 @@ export function embedPage(): string {
           code(EMBED_ADD),
           'page → frame',
           '`files`',
-          'Put these addresses in the tab, in order, as the app’s `+` does: a track among the tracks, a map ' +
-            `or a 3D model beside the map; on an empty tab the first is its file. \`http(s)\` only, at most ` +
-            `${EMBED_ADD_MAX}. Waits for the first picture, and is answered with \`${EMBED_STATE}\` once ` +
-            'every file is in. Builds before 0.17.0 do not take it.',
+          'Put these files in the tab, in order, as the app’s `+` does: a track among the tracks, a map ' +
+            `or a 3D model beside the map; on an empty tab the first is its file. An entry is an \`http(s)\` ` +
+            'address, or a `File` — the bytes of a track the page made, opened as a file dropped on the ' +
+            'window is, where `adds` lists `file`; files side by side are one drop, so a sidecar finds its ' +
+            `file. At most ${EMBED_ADD_MAX}. Waits for the first picture, and is answered with ` +
+            `\`${EMBED_STATE}\` once every file is in. Builds before 0.17.0 do not take it.`,
         ],
         [
           code(EMBED_STATE),

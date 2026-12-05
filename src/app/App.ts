@@ -119,7 +119,7 @@ import { RING_COLUMN_HINT, circleOnScreen, ringColumn, setRingColumn } from '../
 import { embedded, mounting } from '../embed'
 import { IS_STANDALONE, TARGET } from '../version'
 import { Session, reserveSessionIds, type SessionHost } from './Session'
-import { EmbedChannel, embedChannel } from './EmbedChannel'
+import { EmbedChannel, embedChannel, type EmbedFile } from './EmbedChannel'
 import { TabStrip } from './TabStrip'
 import { highestId, readSessions, writeSessions, type SessionSnapshot } from './sessions'
 import { DOCS_URL } from '../documentation/site'
@@ -1070,7 +1070,8 @@ export class App implements SessionHost {
   }
 
   /**
-   * Files a host page put in this tab (`chromosomix:add`, §21.4), by address.
+   * Files a host page put in this tab (`chromosomix:add`, §21.4), by address
+   * or by their bytes.
    *
    * The header's `+` with an address typed into it, once per address and in
    * order: the first opens as the tab's file where the tab has none, and every
@@ -1078,6 +1079,11 @@ export class App implements SessionHost {
    * for whatever is opening to finish first, the map the host's `src=` named
    * above all, or a track would arrive at a tab that is still empty and open in
    * the map's place.
+   *
+   * A `File` — a track the host made, sent as bytes — is a file dropped on the
+   * window, and the files sent side by side are one drop: that is what pairs a
+   * sidecar with its file, and what lets a map sent with its tracks open first
+   * on an empty tab.
    *
    * Nothing is added before the boot's first picture is finished — or, in a
    * frame out of sight, routed with only its paints to come — either: the map a
@@ -1088,10 +1094,30 @@ export class App implements SessionHost {
    * only `http:` and `https:` are kept: the list is another origin's, and those
    * are the schemes with a server on the other end — the rule `?config=` keeps.
    */
-  private async addFromHost(files: string[]): Promise<void> {
+  private async addFromHost(files: readonly EmbedFile[]): Promise<void> {
     await this.booted
-    for (const raw of files) {
-      const url = canonicalUrl(raw.trim())
+    let at = 0
+    while (at < files.length) {
+      const first = files[at]
+      if (typeof first !== 'string') {
+        // The run of files from here, as one drop.
+        const dropped: File[] = []
+        while (at < files.length) {
+          const next = files[at]
+          if (typeof next === 'string') break
+          dropped.push(next)
+          at += 1
+        }
+        const session = this.current
+        if (session === undefined) return
+        await settledOpening(session)
+        // The refusal rule below, for the same reason.
+        if (!session.hasFile && !session.isBrowsing && session.state !== null) return
+        await session.dropFiles(dropped)
+        continue
+      }
+      at += 1
+      const url = canonicalUrl(first.trim())
       if (!/^https?:\/\//i.test(url)) continue
       const session = this.current
       if (session === undefined) return

@@ -81,6 +81,7 @@ The page around the frame can move the view, add tracks and follow the reader wi
 - **Messages are carried out in order.** A `chromosomix:navigate` sent after a `chromosomix:add` waits for the files to open.
 - **A navigate is a patch.** Its `state` holds only the keys to change, as a link writes them; `null` removes a key. The `chromosomix:state` answer says where the view actually went, without keys the frame cannot read.
 - **Adding files needs 0.17.0 or later.** `chromosomix:add` takes up to 64 `http(s)` addresses; the `accepts` list in `chromosomix:ready` says whether the build takes it.
+- **A file the page made can be sent as its bytes.** An entry of `chromosomix:add` may be a `File` — `new File([text], "peaks.bed")` — opened as a file dropped on the window is, by what its name says it is. Where the build takes these, the `adds` list in `chromosomix:ready` includes `"file"`. Nothing is uploaded: the bytes go from the page to the frame.
 - **`chromosomix:rendered` marks a finished picture**, the moment for a screenshot: its `report.status` is `drawn`, `gated` (waiting for the reader to agree to a large read) or `error`.
 
 ### A worked example

@@ -9,7 +9,7 @@
  */
 
 import type { NamedSequence } from '../genome/naming'
-import { isStructureName } from './g3d'
+import { guessOf } from './addressed'
 
 import type { AnnotationStore } from './store'
 import { defaultStyle, openingLimits } from './types'
@@ -55,44 +55,6 @@ import { fmt } from '../ui/dom'
 
 /** The least time between two download ticks written onto a row. */
 const PROGRESS_EVERY_MS = 250
-
-/**
- * What a file's *name* suggests it is.
- *
- * A guess, and only ever used for the placeholder row while the bytes are being
- * read: §8.3 makes the content decide, and it corrects this a moment later. It
- * exists at all because a row that says "reading…" under the wrong colour and
- * the wrong height is a row that jumps when it lands.
- */
-function guessOf(name: string): { card: AnnotationCard; kind: AnnotationKind } {
-  if (/\.bedpe(\.b?gz)?$/i.test(name)) return { card: 'overlay', kind: 'pairs' }
-  if (/\.(interact|biginteract|longrange|longtabix)(\.b?gz)?$/i.test(name)) {
-    return { card: 'overlay', kind: 'pairs' }
-  }
-  if (/\.(bw|bigwig)(\.b?gz)?$/i.test(name)) return { card: 'linear', kind: 'track' }
-  if (/\.(bdg|bedgraph|wig)(\.b?gz)?$/i.test(name)) return { card: 'linear', kind: 'track' }
-  if (/\.(bedmethyl|bigmethyl)(\.b?gz)?$/i.test(name)) return { card: 'linear', kind: 'track' }
-  if (/\.(fa|fasta|fna|fas)(\.b?gz)?$/i.test(name)) return { card: 'linear', kind: 'sequence' }
-  if (/\.2bit$/i.test(name)) return { card: 'linear', kind: 'sequence' }
-  if (/\.(gtf|gff3?)(\.b?gz)?$/i.test(name)) return { card: 'linear', kind: 'gtf' }
-  if (/\.(genepred|genepredext|refflat)(\.txt)?(\.b?gz)?$/i.test(name)) {
-    return { card: 'linear', kind: 'gtf' }
-  }
-  if (/\.vcf(\.b?gz)?$/i.test(name)) return { card: 'linear', kind: 'variants' }
-  if (/\.(bigbarchart|barchart)(\.b?gz)?$/i.test(name)) return { card: 'linear', kind: 'barchart' }
-  // UCSC publishes both as a bare `.txt.gz`, so the name is the tell (§8.22) —
-  // in the plural too, as `browse/route.ts` reads it: `Yeast_cytobands.txt`.
-  if (/cytoband(s|ideo)?(\.txt)?(\.b?gz)?$/i.test(name)) return { card: 'linear', kind: 'ideogram' }
-  // STAR's table, a junctions BED, leafcutter's `.junc` (§8.23).
-  if (/(sj\.out\.tab|junctions?\.bed|\.junc)(\.b?gz)?$/i.test(name)) {
-    return { card: 'linear', kind: 'junctions' }
-  }
-  if (/\.bam$/i.test(name)) return { card: 'linear', kind: 'alignments' }
-  // WashU's g3d, text or container, and Dip-C's `.3dg` which is the same text
-  // with the haplotype folded into the chromosome's name (§25).
-  if (isStructureName(name)) return { card: 'structure', kind: 'structure' }
-  return { card: 'linear', kind: 'segments' }
-}
 
 export class AnnotationLoader {
   constructor(

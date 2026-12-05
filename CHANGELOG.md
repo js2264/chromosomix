@@ -14,6 +14,16 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
+- **A host page can hand an embed a file's bytes (§21.4).** An entry of `chromosomix:add` may now be a
+  `File` as well as an address — a track the page or an R session made and has nowhere to put — and
+  it is opened as a file dropped on the window is, in its turn among the addresses; files sent side
+  by side are one drop, so a sidecar finds its file. The frame's `chromosomix:ready` says so in a new
+  list, `adds: ["address", "file"]`; a frame that takes `add` without it takes addresses only.
+- **A workspace can name a track by its address alone (§8.6).** `"tracks": ["ATAC.bw", "loops.bedpe"]`
+  in a tab of a `.chromosomix.json` opens each as the app opens a track freshly added — its kind from
+  its name, the palette's next colour, under the map — so a script can write a workspace without
+  copying the rows the app writes. A `#index=` names a sidecar, and a relative name resolves against
+  the workspace's address.
 - **The command line in a container: `ghcr.io/js2264/chromosomix:<version>` (§22.5).** Every
   release is also an image, for `linux/amd64` and `linux/arm64`, holding that release's `chromosomix`
   on Node.js 24 with `ps` beside it, so a Nextflow or Snakemake step can run a task with no Node.js

@@ -36,6 +36,7 @@ import {
   CONFIG_VERSION,
   buildConfig,
   isRefusal,
+  resolveConfig,
   refusalMessage,
   type ConfigRefusal,
 } from '@/state/SessionConfig'
@@ -445,6 +446,89 @@ describe('the workspace file', () => {
     // The index named a tab that did not survive, and a window still opens on
     // something rather than on nothing.
     expect(file.active).toBe(0)
+  })
+
+  it('reads a track named by its address alone into the row the app would have written', () => {
+    // What a script writes — R's `export()` among them — when it knows a
+    // track's address and nothing the app decides about it: its kind, its card,
+    // its colour, its edge.
+    const read = parseWorkspaceFile(
+      JSON.stringify({
+        kind: 'chromosomix.workspace',
+        version: CONFIG_VERSION,
+        active: 0,
+        tabs: [
+          {
+            state: { uri: 'map.cool' },
+            tracks: [
+              'ATAC.bw',
+              '  https://data.example/loops.bedpe  ',
+              '',
+              'https://data.example/reads.bam#index=https://data.example/reads.bai',
+            ],
+          },
+        ],
+      }),
+    )
+    expect(isRefusal(read)).toBe(false)
+    const [tab] = (read as ReturnType<typeof written>).tabs
+    expect(tab.tracks).toHaveLength(3)
+    const [signal, loops, reads] = tab.tracks
+    expect(signal).toMatchObject({
+      card: 'linear',
+      kind: 'track',
+      label: 'ATAC',
+      source: { kind: 'remote', name: 'ATAC.bw', url: 'ATAC.bw' },
+      visible: true,
+      placement: { top: false, right: false, bottom: true, left: false },
+    })
+    expect(loops).toMatchObject({ card: 'overlay', kind: 'pairs', source: { url: 'https://data.example/loops.bedpe' } })
+    // A named sidecar rides on the row, as a restored BAM's does.
+    expect(reads.source).toEqual({
+      kind: 'remote',
+      name: 'reads.bam',
+      url: 'https://data.example/reads.bam',
+      index: 'https://data.example/reads.bai',
+    })
+    // Rows of their own: one id each, and a colour each, the palette's first ones.
+    expect(new Set(tab.tracks.map((track) => track.id)).size).toBe(3)
+    expect(new Set(tab.tracks.map((track) => track.style.colour)).size).toBe(3)
+    // …and resolved against the workspace's address, as a row the app wrote is.
+    const resolved = resolveConfig(tab, 'https://data.example/sessions/w.chromosomix.json')
+    expect(resolved.tracks[0].source.url).toBe('https://data.example/sessions/ATAC.bw')
+  })
+
+  it('mints an address row an id and a colour no row beside it holds', () => {
+    const read = parseWorkspaceFile(
+      JSON.stringify({
+        kind: 'chromosomix.workspace',
+        version: CONFIG_VERSION,
+        active: 0,
+        tabs: [
+          {
+            state: { uri: 'map.cool' },
+            tracks: [
+              {
+                id: 'addressed-1',
+                card: 'linear',
+                kind: 'track',
+                label: 'kept',
+                source: { kind: 'remote', name: 'kept.bw', url: 'kept.bw' },
+                visible: true,
+                placement: { top: false, right: false, bottom: true, left: false },
+                style: { colour: '#0072b2' },
+              },
+              'more.bw',
+            ],
+          },
+        ],
+      }),
+    )
+    const [tab] = (read as ReturnType<typeof written>).tabs
+    const [kept, more] = tab.tracks
+    expect(kept.label).toBe('kept')
+    expect(more.id).not.toBe('addressed-1')
+    expect(more.style.colour).not.toBe('#0072b2')
   })
 
   it('refuses a file whose every tab was dropped', () => {

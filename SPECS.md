@@ -4577,6 +4577,14 @@ that fails gives its room back. Download progress reaches a row at most four tim
 tick was a write of every row to session storage and a rebuild of the card, forty a second for two
 large files, on the thread the map is panned on.
 
+**A workspace may name a track by its address alone**, `"tracks": ["ATAC.bw"]`, which is how a
+script that knows a track's address and nothing the app decides about it — R's `export()` among them
+(§21.5) — writes one (`annotations/addressed.ts`). It is read, as the tab is, into the row this app
+writes for that file freshly opened: the card and kind its name says (the guess a placeholder row is
+drawn under, which the bytes then correct, §8.3), the first colour of the palette no row of the tab
+uses, under the map, drawn, with an id no row of the tab holds; a `#index=` rides on it as a named
+sidecar, and its address resolves against the workspace's as every other name in it does.
+
 **A row still reading goes with the file to another resolution**, and is read again there. The
 tracks a change of resolution carries were the loaded ones alone, and a row is remembered only once
 it has loaded, so a row on its way was in neither list while the old file's worker was put down
@@ -13133,7 +13141,8 @@ those four things would be asking a reader to trust a picture with no provenance
 
 An embed that can only be linked to is a picture. `postMessage` is the other half, and it is six
 messages (`app/EmbedChannel.ts`). Out: `chromosomix:ready`, once, carrying the protocol version,
-the build, the messages the window takes (`accepts`) and **nothing about the session**; `chromosomix:state`, the view state as the hash is
+the build, the messages the window takes (`accepts`), what an `add` may carry (`adds`) and **nothing
+about the session**; `chromosomix:state`, the view state as the hash is
 written from; and `chromosomix:rendered`, the report of a finished picture (§12), which is what a
 host takes a screenshot on. In: `chromosomix:where`, answered with the state; `chromosomix:navigate`, a **patch**
 laid over what is on screen — `{ locus: … }` moves the browser without the host knowing what else is
@@ -13144,17 +13153,28 @@ and on an empty tab the first as its file. The view state has no word for a trac
 host that frames a map puts its tracks beside it. It waits for the frame's first picture — the map
 the `src=` named, drawn, or in a frame out of sight routed and read with only its paints to come
 (a cross-origin frame nobody can see makes no animation frames, so it never paints, and its files
-are wanted all the same) — takes `http(s)` addresses only and at most 64 of them, and is answered
+are wanted all the same) — takes `http(s)` addresses only and at most 64 entries, and is answered
 with the state once every file is in, so a host knows when they are. A tab whose own file was
 refused keeps its refusal on screen: the first address opens as the tab's file only on an empty
 tab, never over the error of the map the host named, which would put a 1D browser in its place and
 report it drawn.
+
+**An entry of an `add` may be a file's bytes** — a `File`, carried by the structured clone — for a
+track the host made and has nowhere to put: peaks an R session called, a page's own BED. It is taken
+as a file dropped on the window is (§3.1), by what its name says it is, in its turn among the
+addresses; files sent side by side are one drop, so a sidecar sent beside its file finds it, and on
+an empty tab the first opens as its file. A `Blob` with no name is not one: nothing would say what
+its bytes are. Such a file is the reader's local file from then on — kept for the visit, and
+detached after a reload as a dropped one is (§8.6) — and nothing of it is uploaded (C1).
 
 **What a frame takes is in its `ready`, not in the protocol's number.** Adding a message leaves the
 number alone (a host written against it ignores what it has never heard of), so a host that needs
 `add` reads `accepts`; a `ready` without the list is a build from before `add` — the site and every
 release up to 0.16.0 — which takes `where` and `navigate` only. Sent to one of those, an `add` is
 ignored, and the widgets (§21.5) say so on the page rather than drawing a map without its tracks.
+What an `add` carries is listed the same way, in `adds`: `address`, and `file` where bytes are taken
+too. A frame that takes `add` and lists no `adds` — 0.17.0 to 0.21.0 — takes addresses only, and a
+file sent to it is dropped as a value it does not read.
 
 **A host's messages are carried out in the order they came.** An `add` takes as long as its files
 take to open, and a `navigate` sent after one waits for it: a host that adds a 1D browser's tracks
