@@ -13394,6 +13394,12 @@ bundle leaves external — runtime dependencies rather than dev ones. They are t
 Declared as dependencies, those two and `zrender` under them were 90 MB of the 116 MB an install of
 the package put on disk.
 
+**The Node it names is the Node it is built and run on.** `engines` says 22.12 or newer, and the
+Tests workflow's `node` job builds the app and the command line on 22.12.0 and on the newest Node,
+then runs a task on the demo cooler with that build, beside the `build` job on the 24 a release
+builds with. A change that needs a later 22, or that the newest Node breaks, is found there rather
+than by a reader on that Node.
+
 npm **force-includes the file `main` names**, ahead of `files` and ahead of a negation. `main` is the
 Electron entry point (§15) and cannot be dropped without breaking `electron .`, so a pack run in a
 working tree that has built the desktop target carries 18 KB of compiled main process with it. It is
