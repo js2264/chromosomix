@@ -113,11 +113,13 @@ The page holding the frame can drive it too: `postMessage` moves the view, adds 
 The same viewer is a Jupyter widget: the app itself in a cell, driven from Python and telling Python where the reader has taken it. It works in JupyterLab, Notebook 7, VS Code, Colab and marimo.
 
 ```bash
-pip install "git+https://github.com/js2264/chromosomix#subdirectory=widgets/python"
+pip install chromosomix
 ```
 
-It is not on PyPI: pip installs it from this repository (git must be on the machine), and from a clone
-`pip install -e widgets/python` does.
+It is on PyPI from 0.22.0, released with the app and carrying its version. What is on `main` installs
+from this repository (git must be on the machine), with
+`pip install "git+https://github.com/js2264/chromosomix#subdirectory=widgets/python"`, and from a
+clone `pip install -e widgets/python` does.
 
 ```python
 from chromosomix import Chromosomix
@@ -143,7 +145,8 @@ Files on the kernel's disk are served to the viewer by byte range from a server 
 The same viewer is an htmlwidget, in the R package under [`widgets/r`](widgets/r/README.md):
 
 ```r
-remotes::install_github("js2264/chromosomix", subdir = "widgets/r")
+install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", "https://cloud.r-project.org"))
+# or: remotes::install_github("js2264/chromosomix", subdir = "widgets/r")
 # or, from a clone: install.packages("widgets/r", repos = NULL, type = "source")
 
 library(chromosomix)

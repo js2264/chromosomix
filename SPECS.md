@@ -13180,8 +13180,9 @@ is where the view actually **went**, which for a trimmed patch is not always whe
 
 The channel is what a notebook widget is made of, and the repository carries two: one for Python and
 Jupyter, one for R. The Python one first: `widgets/python/`,
-the `chromosomix` package — not on PyPI: `pip install "git+https://github.com/js2264/chromosomix#subdirectory=widgets/python"` installs it from this
-repository — an [anywidget](https://anywidget.dev/) that works wherever
+the `chromosomix` package on PyPI — `pip install chromosomix`, from 0.22.0; before it, and for
+what is on `main`, `pip install "git+https://github.com/js2264/chromosomix#subdirectory=widgets/python"`
+installs it from this repository — an [anywidget](https://anywidget.dev/) that works wherever
 anywidget does — JupyterLab, Notebook 7, VS Code, Colab, marimo. It is the embed in an `<iframe>` and
 nothing else: no second renderer, no kernel-side reader, no data through the kernel's comm.
 
@@ -13325,6 +13326,18 @@ the viewer sends back under them, the controls following it. `scripts/ui-r-widge
 page with the data and the build from this disk and runs the app, and shoots each widget once its
 frame has reported what was asked of it. Both packages' tests run on every push, in the Tests
 workflow's `widgets` job: pytest for the Python one, `R CMD check` for the R one.
+
+**Both carry the app's version and leave with its release.** `npm version` writes the number it
+bumps `package.json` to into `widgets/python/pyproject.toml`, the Python package's `__version__` and
+`widgets/r/DESCRIPTION` (`scripts/widget-versions.mjs`, beside the changelog's hook), and a test holds
+all three to `package.json`; a pre-release is refused there, since an R version is numbers alone. They
+had numbers of their own, and drifted to 0.17.0.dev0 and 0.16.0.9000 while the app reached 0.21.0.
+The release's tag builds the Python package, refuses a wheel whose version is not the tag's, installs
+it alone and imports it, then publishes it to PyPI by trusted publishing — no token, as npm's — unless
+that version is there already or the repository is not the one PyPI trusts (`release.yml`'s `widget`
+and `pypi` jobs). The R package is built by [R-universe](https://js2264.r-universe.dev/chromosomix)
+from this repository, which `js2264/js2264.r-universe.dev` names, and is installed with
+`install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", "https://cloud.r-project.org"))`.
 
 ## 22. The package: the copy that goes to npm
 

@@ -369,6 +369,112 @@ jobs:
         if: steps.decide.outputs.publish == 'yes'
         run: npm publish --access public --provenance
 
+  # The Jupyter widget (SPECS §21.5), `pip install chromosomix`: built and
+  # checked here, published by `pypi` below. Two jobs, so that the one GitHub
+  # gives an identity PyPI trusts runs nothing from the checkout, only uploads
+  # what this one left. Its version is the tag's: `npm version` writes the
+  # app's into the widgets (scripts/widget-versions.mjs), and a wheel that says
+  # otherwise stops here, before anything is published under the wrong number.
+  #
+  # The R widget needs no job: R-universe builds `widgets/r` from the
+  # repository itself (js2264/js2264.r-universe.dev names it), and
+  # `widgets/r/DESCRIPTION` carries the same version.
+  widget:
+    name: build the Jupyter widget
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Build the sdist and the wheel
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build widgets/python --outdir widget-dist
+          python -m twine check --strict widget-dist/*
+
+      # The version inside the wheel, as pip will read it, rather than the line
+      # in pyproject.toml: what PyPI publishes is the METADATA.
+      - name: The wheel is the tag's version
+        run: |
+          set -euo pipefail
+          wheel=$(ls widget-dist/*.whl)
+          built=$(unzip -p "$wheel" '*.dist-info/METADATA' | sed -n 's/^Version: //p')
+          if [ "v$built" != "$TAG" ]; then
+            echo "::error title=Widget version::the Jupyter widget built as $built under the tag $TAG. npm version writes the app's version into the widgets; run it, rather than tagging by hand."
+            exit 1
+          fi
+
+      # Installed alone, as a reader installs it, and imported.
+      - name: The wheel installs and imports
+        run: |
+          python -m venv /tmp/widget
+          /tmp/widget/bin/pip install widget-dist/*.whl
+          /tmp/widget/bin/python -c "import chromosomix, sys; assert 'v' + chromosomix.__version__ == sys.argv[1], chromosomix.__version__; print(chromosomix.__version__)" "$TAG"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          # Not `chromosomix-*`: `collect` attaches those to the release, and
+          # the widget's home is PyPI.
+          name: widget-python
+          path: widget-dist/
+          if-no-files-found: error
+
+  # Published by PyPI's trusted publishing, as npm is above: no token. The
+  # project names this repository, this file and the `pypi` environment as its
+  # trusted publisher (docs/deploy.md). The same two cases skip it: a fork,
+  # which PyPI would refuse, and a version already there, which a re-run of a
+  # tag would otherwise fail on.
+  pypi:
+    name: publish the Jupyter widget to PyPI
+    needs: widget
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/chromosomix/
+    permissions:
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: widget-python
+          path: widget-dist
+
+      - name: Should this publish?
+        id: decide
+        run: |
+          if [ "$GITHUB_REPOSITORY" != 'js2264/chromosomix' ]; then
+            echo "PyPI trusts js2264/chromosomix, and this is $GITHUB_REPOSITORY — skipping PyPI" >> "$GITHUB_STEP_SUMMARY"
+            echo "publish=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          status=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/chromosomix/${TAG#v}/json")
+          if [ "$status" = 200 ]; then
+            echo "chromosomix ${TAG#v} is already on PyPI — skipping" >> "$GITHUB_STEP_SUMMARY"
+            echo "publish=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Uploads the attestations too, which PyPI shows beside each file.
+      - name: Publish
+        if: steps.decide.outputs.publish == 'yes'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: widget-dist/
+
   # The command line in a container, ghcr.io/js2264/chromosomix:<version>
   # (SPECS §22.5): image.yml, which packs the tag as the job above does,
   # rather than waiting on it, so a release npm skips still gets its image.
@@ -404,6 +510,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
+          # The installers and the page; not the widget's wheel (`widget`).
+          pattern: chromosomix-*
           merge-multiple: true
 
       - name: What was collected

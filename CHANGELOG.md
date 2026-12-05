@@ -14,6 +14,13 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
+- **The notebook widgets on PyPI and R-universe, with the app's version (§21.5).**
+  `pip install chromosomix` installs the Jupyter widget, which each release now publishes to PyPI
+  by trusted publishing, after building it, checking that its version is the tag's and importing it;
+  `install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", "https://cloud.r-project.org"))`
+  installs the R widget, which R-universe builds from the repository. Both carry the app's version,
+  which `npm version` now writes into them: they had numbers of their own, and read 0.17.0.dev0 and
+  0.16.0.9000 beside the app's 0.21.0. Installing either from GitHub works as it did.
 - **The command line in a container: `ghcr.io/js2264/chromosomix:<version>` (§22.5).** Every
   release is also an image, for `linux/amd64` and `linux/arm64`, holding that release's `chromosomix`
   on Node.js 24 with `ps` beside it, so a Nextflow or Snakemake step can run a task with no Node.js

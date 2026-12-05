@@ -8,6 +8,12 @@ The `chromosomix` R package puts the app on an R Markdown or Quarto page, in the
 ## Install
 
 ```r
+install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", "https://cloud.r-project.org"))
+```
+
+[R-universe](https://js2264.r-universe.dev/chromosomix) builds it from the repository, with the app's version, for Windows, macOS and Linux. Or from GitHub:
+
+```r
 remotes::install_github("js2264/chromosomix", subdir = "widgets/r")
 ```
 
