@@ -3923,7 +3923,9 @@ picture of some of the genomes can say of all of them: a circle of five ticked g
 it was dropped beside, not where that one is among a thousand.
 A tree puts the same order in one press: *map by tree* on a tree's row in the Metadata card (§8.12)
 sets the genomes, or every genome's contigs, in the order the tree draws them, which is the order in
-which its branches cross nowhere.
+which its branches cross nowhere. So do a map's scaffolds: *map by scaffolds* on the row of one of
+metaTOR's scaffold columns (§8.12) sets each scaffolded genome's contigs in the order of its
+scaffolds, whole and as the file stores them — turning one is the reference editor's (§27.10).
 
 **One order everywhere.** Every map of the file is drawn in it — the circle, and **every square**: the
 whole metagenome at its three levels, ticked genomes and contigs, one genome's contigs, a pair's two
@@ -5320,6 +5322,29 @@ one tree per genome — exactly as `metacooler dendrogram --newick` writes them:
 `genomes` or after its genome, branch lengths as differences of heights spelled as Python's `.10g`
 spells a number, and a name holding a character Newick reserves quoted. A tree saved here and the same
 tree saved there are the same file.
+
+**Scaffolds.** `metator scaffold` (metaTOR 2.0) orders and orients the contigs of each MAG into
+scaffolds with instaGRAAL, and stores where each contig went in the map's contigs table: `scaffold`,
+the scaffold it is in; `scaffold_rank`, its place among its genome's contigs, from 1, in the order of
+the scaffolds and of the contigs in each; `scaffold_orientation`, `1` as the assembly has it and `-1`
+reverse-complemented — none for a contig of a genome it did not scaffold, the pool's, a mobile
+element's, a MAG it skipped. They are columns like any other, offered and drawn as any other: the
+`scaffold` lane is qualitative, a colour per scaffold along its contigs. The row of each of the three
+has *map by scaffolds* where some contig has a rank, under the label a tree row's *map by tree* is
+under (`annotations/scaffolds.ts`): one press puts each genome's contigs in the order of their ranks —
+the reader's order of §7.6, so every map of the file follows it and *file order* puts the file's
+back — a contig without one after them, in the file's order, and the genomes, and every genome none of
+whose contigs has a rank, where they were. Each scaffold's contigs are then side by side, and the
+`scaffold` lane a run of one colour per scaffold. **An order, not an edit**: a contig moves whole and
+is drawn as the file stores it, so one that a scaffold holds reverse-complemented is drawn forward —
+its contacts with its neighbours in the far corner of its block rather than against them — and the
+button's tooltip counts them: on MM133, 7,612 contigs of its 50 MAGs have a rank, and
+*the 728 contigs the scaffolds reverse-complement are not turned*. Two contigs side by side in a
+scaffold are two blocks side by side, not one sequence. Turning and joining them is the reference
+editor's (§27.10), and the map of the scaffolds metaTOR writes beside this one,
+`<name>.scaffolds.metacool`, a sequence per scaffold, is a file like any other. The order is read once,
+from the contigs table the index holds. *Not yet*: a genome's edit laid out from these columns, which
+§33.4 would draw turned and joined, in its place. A dev feature (§29), `scaffolds`.
 
 ### 8.13 Alignments
 
@@ -17589,9 +17614,10 @@ writes none, which the note ends by saying in those words.
 A feature on `main` — built, specified, tested and released like any other — that a reader **does not
 see at all** unless the page asked for it. What it is for is the stretch between *it works* and *it is
 finished*: long enough that a branch would rot, and too unfinished for a reader who did not ask for it.
-**Built**: the switch, the registry (`state/devFeatures.ts`), and all seven gates below — `metacool`'s,
+**Built**: the switch, the registry (`state/devFeatures.ts`), and all eight gates below — `metacool`'s,
 `edit`'s, `dotplot`'s and `curate`'s over as much of §27, §28 and §33 as is built, `circle`'s over
-§7.6, `ideogram`'s over §5.11, and `dendrogram`'s over §8.12's trees, each gated from its first line.
+§7.6, `ideogram`'s over §5.11, `dendrogram`'s over §8.12's trees, and `scaffolds`'s over §8.12's
+*map by scaffolds*, each gated from its first line.
 
 ### 29.1 One switch
 
@@ -17657,7 +17683,8 @@ What is dev, and what switched off means for each:
   and its `order` row; and the two lines, their toggle, their `split by` row and the palette's *Two
   lines*. Switched off, none of them is built, a link's `circle`, `sections`, `lines`, `split` and
   `top` are kept and not applied (§29.4), and a kept order is left in storage and not drawn — the map
-  is drawn square, in the file's order — unless `dendrogram` is on, whose *map by tree* sets it too. Only ever offered on a metagenome, so it is reached with
+  is drawn square, in the file's order — unless `dendrogram` or `scaffolds` is on, whose *map by tree*
+  and *map by scaffolds* set it too. Only ever offered on a metagenome, so it is reached with
   `metacool` on as well.
 - **`ideogram`** — the ideogram view (§5.11): the switch in the Tracks cards' `picture` row and the
   ideogram's rows under it, the palette's *Ideogram* and its key `z`. Switched off, none of them is
@@ -17669,9 +17696,16 @@ What is dev, and what switched off means for each:
   trees*, their rows and lanes, the readout over them, *map by tree* and the Newick export; the trees
   are not even read. Switched off, a kept row is left in the store and in storage and is neither
   listed nor drawn (§29.4), and the reader's order (§7.6), which *map by tree* sets, is applied with
-  this switch or `circle`'s, and the Map card's `order` row names only the ways to it that are on.
+  this switch, `circle`'s or `scaffolds`', and the Map card's `order` row names only the ways to it
+  that are on.
   Only ever offered on a metagenome, so it is reached with `metacool` on as well; a line of its own
   because metacooler stores the trees in a release of its own.
+- **`scaffolds`** — a metagenome's map in the order of its scaffolds (§8.12): *map by scaffolds* on the
+  row of a scaffold column. Switched off, the columns are still offered and drawn as the file's own
+  columns are, and their rows have no such button; the reader's order is applied with this switch,
+  `circle`'s or `dendrogram`'s, as that entry says. Only ever offered on a metagenome, so it is reached
+  with `metacool` on as well; a line of its own because metaTOR stores the scaffolds in a release of
+  its own.
 
 ### 29.4 What a dev feature left in a session
 

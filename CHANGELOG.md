@@ -96,6 +96,16 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   dendrogram --newick` writes them. A tree that does not hold together against the file's tables is
   counted on its row and not drawn. `node scripts/ui-dendrogram.mjs` drives it on a copy of the mock
   community metacooler clustered.
+- **A metagenome's map in the order of its scaffolds (§8.12, a dev feature).** `metator scaffold`
+  (metaTOR 2.0) orders and orients each MAG's contigs into scaffolds with instaGRAAL and stores where
+  each went in the map's contigs table — `scaffold`, `scaffold_rank`, `scaffold_orientation`. The
+  Metadata card offers them as any other column, and the row of each has *map by scaffolds*: one press
+  puts each scaffolded genome's contigs in the order of their ranks (the reader's order, §7.6, which
+  every map of the file follows and *file order* undoes), so each scaffold's contigs are side by side
+  and the `scaffold` lane is a run of one colour per scaffold. An order, not an edit: each contig is
+  drawn as the file stores it, and the tooltip counts those the scaffolds reverse-complement, which it
+  does not turn — 728 of MM133's 7,612 placed contigs. `node scripts/ui-scaffolds.mjs` drives it on a
+  copy of MM133's map of the clusters with metaTOR's scaffold columns.
 
 - **Every weight column a file carries is a balance, by name (§6.4).** A cooler's bins table may hold
   more weights than `weight`: the `normcc` and `hiczin` of `metacooler normalize`, the

@@ -5534,6 +5534,7 @@ export class Session {
       maps: () => this.deck.grid?.mapList ?? [{ id: LEAD_MAP, label: this.mapLabel(this.file?.uri ?? '') }],
       onExport: (entry) => this.exportMetadata(entry),
       orderByTree: (table) => this.orderByTree(table),
+      ...(devFeature('scaffolds') ? { orderByScaffolds: () => this.orderByScaffolds() } : {}),
     })
 
     // **Every file gets the same column now** (§8.5). It used to fork here: a
@@ -7369,13 +7370,13 @@ export class Session {
   /**
    * The reader's order of the open file's genomes and contigs, kept per file
    * in session memory (`state/readerOrder.ts`) — `null` on a file with no
-   * genomes, and where neither of the two places it is set, the circle and a
-   * tree's row, is offered.
+   * genomes, and where none of the three places it is set, the circle, a
+   * tree's row and a scaffold column's row, is offered.
    */
   private orderStore(): OrderStore | null {
     const file = this.file
-    // Set by the circle's drag and by a tree's order (§8.12): two dev features.
-    if (file === null || !file.info.hasGenomes || !(devFeature('circle') || devFeature('dendrogram'))) return null
+    // Set by the circle's drag, by a tree's order and by the scaffolds' (§8.12): three dev features.
+    if (file === null || !file.info.hasGenomes || !(devFeature('circle') || devFeature('dendrogram') || devFeature('scaffolds'))) return null
     const key = this.memoryKey(file.uri)
     if (this.orderHeld?.key !== key) {
       this.orderHeld?.off()
@@ -8845,6 +8846,20 @@ export class Session {
         ? { genomes: order.genomes, contigs: now.contigs }
         : { genomes: now.genomes, contigs: { ...now.contigs, ...order.contigs } },
     )
+  }
+
+  /**
+   * Each genome's contigs in the order of its scaffolds (§7.6, §8.12), as
+   * metaTOR's `scaffold_rank` has them: the reader's order, so every map of the
+   * file follows it and a reset puts the file's back. The genomes, and the
+   * contigs of a genome no scaffold holds, stay where they were.
+   */
+  private orderByScaffolds(): void {
+    const store = this.orderStore()
+    const order = this.annotations?.metadata?.scaffoldOrder() ?? null
+    if (store === null || order === null) return
+    const now = store.current
+    store.set({ genomes: now.genomes, contigs: { ...now.contigs, ...order.contigs } })
   }
 
   /**

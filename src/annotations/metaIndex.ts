@@ -29,6 +29,7 @@
 import type { ReaderClient } from '../worker/client'
 import { tableFromPayload } from '../worker/protocol'
 import type { Column, Table } from '../types'
+import { SCAFFOLD_ORIENTATION, SCAFFOLD_RANK, scaffoldOrder, type ScaffoldOrder } from './scaffolds'
 import {
   cellsOf,
   discoverTable,
@@ -123,6 +124,8 @@ export class MetadataIndex implements MetaRowIndex {
    * until then, and for a file that has none.
    */
   private trees: Dendrograms | null = null
+  /** The scaffolds' order of the contigs, once asked for (see {@link scaffoldOrder}). */
+  private scaffolds: ScaffoldOrder | null | undefined = undefined
 
   constructor(private readonly options: MetadataIndexOptions) {
     this.genomes = options.genomes
@@ -452,6 +455,31 @@ export class MetadataIndex implements MetaRowIndex {
       contigs[this.nameOf('genomes', tree.genome)] = namesInOrder(tree, (row) => this.nameOf('contigs', row))
     }
     return { contigs }
+  }
+
+  /**
+   * The order metaTOR's scaffolds put each genome's contigs in (§7.6, §8.12),
+   * from the contigs table's `scaffold_rank`: `null` where it has none, or no
+   * contig has a rank.
+   */
+  scaffoldOrder(): ScaffoldOrder | null {
+    // The tables are the index's for its life: read once, as a row is drawn again on every change.
+    if (this.scaffolds === undefined) this.scaffolds = this.readScaffoldOrder()
+    return this.scaffolds
+  }
+
+  private readScaffoldOrder(): ScaffoldOrder | null {
+    if (this.contigs.data[SCAFFOLD_RANK] === undefined) return null
+    const orientations = this.contigs.data[SCAFFOLD_ORIENTATION] === undefined ? undefined : numbersOf(this.contigs, SCAFFOLD_ORIENTATION)
+    return scaffoldOrder(
+      {
+        names: this.contigNamesInOrder(),
+        genomeIds: this.genomeOfContigRow,
+        ranks: numbersOf(this.contigs, SCAFFOLD_RANK),
+        ...(orientations === undefined ? {} : { orientations }),
+      },
+      (row) => (row >= 0 && this.genomes !== null && row < this.genomes.length ? this.nameOf('genomes', row) : undefined),
+    )
   }
 
   /** Genome names in table order, for the export's first column. */

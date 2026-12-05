@@ -63,6 +63,14 @@ export const DEV_FEATURES = {
    * because metacooler stores the trees in a release of its own.
    */
   dendrogram: 'The dendrograms are not validated yet.',
+  /**
+   * A metagenome's map in the order of its scaffolds (§8.12): *map by
+   * scaffolds* on the row of a scaffold column of the Metadata card, which
+   * puts each genome's contigs in the order metaTOR's scaffolds have them. Its
+   * own line rather than a clause of `metacool`'s, because metaTOR stores the
+   * scaffolds in a release of its own.
+   */
+  scaffolds: 'Ordering a map by its scaffolds is not validated yet.',
 } as const
 
 export type DevFeature = keyof typeof DEV_FEATURES

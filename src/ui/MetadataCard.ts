@@ -53,6 +53,7 @@ import {
   treeSummary,
   type TreeTable,
 } from '../annotations/dendrogram'
+import { isScaffoldColumn, scaffoldOrderTitle } from '../annotations/scaffolds'
 import { CATEGORY_PALETTE, categoryColour } from '../render/meta'
 import { button, el } from './dom'
 import { tabAmong } from './tabWalk'
@@ -104,6 +105,13 @@ export interface MetadataCardOptions {
    * not kept, and a tree row then offers no such button.
    */
   orderByTree?(table: TreeTable): void
+  /**
+   * Put each genome's contigs in the order of its scaffolds (§7.6, §8.12), as
+   * metaTOR's `scaffold_rank` has them. Absent where the reader's order is not
+   * kept, or the scaffolds are not offered, and a scaffold column's row then
+   * offers no such button.
+   */
+  orderByScaffolds?(): void
 }
 
 export class MetadataCard {
@@ -419,9 +427,29 @@ export class MetadataCard {
     if (source !== null) {
       const origin = originOf(source.table, source.column)
       row.appendChild(el('p', { class: 'ann-origin', text: origin, title: origin }))
+      const order = this.scaffoldOrderField(source.table, source.column)
+      if (order !== null) row.appendChild(order)
     }
     row.appendChild(this.exportRow(entry))
     return row
+  }
+
+  /**
+   * *map by scaffolds* (§8.12), on the row of one of metaTOR's scaffold columns
+   * of a map whose contigs have a rank: the label in the column the height's
+   * and the location's are in, as a tree row's *map by tree*.
+   */
+  private scaffoldOrderField(table: MetaTable, column: string): HTMLElement | null {
+    const orderBy = this.options.orderByScaffolds
+    if (orderBy === undefined || !isScaffoldColumn(table, column)) return null
+    const order = this.options.index()?.scaffoldOrder() ?? null
+    if (order === null) return null
+    return el(
+      'div',
+      { class: 'field ann-field' },
+      el('span', { class: 'field-label', text: 'order' }),
+      button('map by scaffolds', () => orderBy(), { class: 'btn', title: scaffoldOrderTitle(order) }),
+    )
   }
 
   /**

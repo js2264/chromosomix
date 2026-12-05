@@ -6178,11 +6178,12 @@ export class MatrixPanel {
     const reset = button('file order', () => this.options.order?.reset?.(), {
       title: 'Put every genome and contig back where the file has them.',
     })
-    // Said by whichever of the two ways to an order of the reader's is on: a
+    // Said by whichever of the three ways to an order of the reader's is on: a
     // switch that is off is not a clause here (§29.2).
     const ways = [
       ...(devFeature('circle') ? ['they were dragged into on the circle'] : []),
       ...(devFeature('dendrogram') ? ['a tree draws them in'] : []),
+      ...(devFeature('scaffolds') ? ['their scaffolds put them in'] : []),
     ]
     const row = el(
       'div',
