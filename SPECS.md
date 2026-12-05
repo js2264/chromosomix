@@ -3925,7 +3925,9 @@ A tree puts the same order in one press: *map by tree* on a tree's row in the Me
 sets the genomes, or every genome's contigs, in the order the tree draws them, which is the order in
 which its branches cross nowhere. So do a map's scaffolds: *map by scaffolds* on the row of one of
 metaTOR's scaffold columns (§8.12) sets each scaffolded genome's contigs in the order of its
-scaffolds, whole and as the file stores them — turning one is the reference editor's (§27.10).
+scaffolds, whole and as the file stores them — or, where the session draws genomes laid out by their
+edits (§33.4), lays each out as its scaffolds, turned, and its contigs leave this order for the
+layout's; *file order* undoes those layouts too.
 
 **One order everywhere.** Every map of the file is drawn in it — the circle, and **every square**: the
 whole metagenome at its three levels, ticked genomes and contigs, one genome's contigs, a pair's two
@@ -4586,7 +4588,10 @@ large files, on the thread the map is panned on.
 tracks a change of resolution carries were the loaded ones alone, and a row is remembered only once
 it has loaded, so a row on its way was in neither list while the old file's worker was put down
 under it: a reader who picked another resolution in the second or two after a store's session opened
-lost every one of its tracks.
+lost every one of its tracks. **A Metadata card's row goes with the map, not the file**: it has no
+bytes to read again, and the map opening again brings it back from storage, ready (§8.12) — carried as
+a track is, it stopped every such reopen, and every redraw through a genome's layout (§33.4), with
+*has no file to load*.
 
 ### 8.7 bigBed
 
@@ -5331,20 +5336,43 @@ reverse-complemented — none for a contig of a genome it did not scaffold, the 
 element's, a MAG it skipped. They are columns like any other, offered and drawn as any other: the
 `scaffold` lane is qualitative, a colour per scaffold along its contigs. The row of each of the three
 has *map by scaffolds* where some contig has a rank, under the label a tree row's *map by tree* is
-under (`annotations/scaffolds.ts`): one press puts each genome's contigs in the order of their ranks —
+under (`annotations/scaffolds.ts`), and what a press does is what the session can draw.
+
+**Turned, where genomes are drawn laid out** (§33.4: the curation and the reference editor on,
+`curate` and `edit`, on a map storing one triangle). Each scaffolded genome is laid out as its
+scaffolds: an edit of the reference kept under its id (§27.10) whose one step is the app's, *lay out
+as in metaTOR’s scaffolds · 35 sequences* — the genome's contigs with a rank in the order of their
+ranks, each whole and a sequence of its own, **turned** where its scaffold holds it
+reverse-complemented and named then as the edit names a sequence no longer the file's
+(`NODE_13423_len_174092_e1`, §27.2), then those without one, longest first. A genome the curation made
+of several of the file's keeps each one's scaffolds together, the one holding its first contig first.
+The columns are read from the contigs table as the file stores it, beneath any lens (`curate/base.ts`).
+The session is drawn again through the layouts: each scaffold's contigs side by side with their
+contacts against each other, the `scaffold` lane a run of one colour per scaffold, the heading
+`genomes · as in the file · 46 laid out`; the reader's order of those genomes' contigs gives way to
+their layouts. A genome whose edit holds a step of the reader's, applied or undone, or was made on
+another assembly, is left as it is — a press never takes a step the reader could redo — and one in its
+scaffolds' order already, nothing turned, keeps no edit; a press after the curation moved contigs
+lays the genomes out as they are then. A note says what was done — on MM133, *46 genomes laid out as
+their scaffolds: 7,405 contigs in their order, 728 of them turned. 4 genomes already in their
+scaffolds’ order are drawn as they are.* — and the Map card's *file order*, its row shown while one is
+drawn, undoes every layout that is the scaffolds' alone, kept to be redone. A genome laid out is then
+the reader's to go on with on its stage, as any edit (§27.10).
+
+**An order, elsewhere.** Without them a press puts each genome's contigs in the order of their ranks —
 the reader's order of §7.6, so every map of the file follows it and *file order* puts the file's
 back — a contig without one after them, in the file's order, and the genomes, and every genome none of
 whose contigs has a rank, where they were. Each scaffold's contigs are then side by side, and the
-`scaffold` lane a run of one colour per scaffold. **An order, not an edit**: a contig moves whole and
-is drawn as the file stores it, so one that a scaffold holds reverse-complemented is drawn forward —
-its contacts with its neighbours in the far corner of its block rather than against them — and the
-button's tooltip counts them: on MM133, 7,612 contigs of its 50 MAGs have a rank, and
-*the 728 contigs the scaffolds reverse-complement are not turned*. Two contigs side by side in a
-scaffold are two blocks side by side, not one sequence. Turning and joining them is the reference
-editor's (§27.10), and the map of the scaffolds metaTOR writes beside this one,
+`scaffold` lane a run of one colour per scaffold. A contig moves whole and is drawn as the file stores
+it, so one that a scaffold holds reverse-complemented is drawn forward — its contacts with its
+neighbours in the far corner of its block rather than against them — and the button's tooltip counts
+them: on MM133, 7,612 contigs of its 50 MAGs have a rank, and *the 728 contigs the scaffolds
+reverse-complement are not turned*; where a press turns them, the tooltip says so.
+
+Either way, two contigs side by side in a scaffold are two sequences, not one: joining them is the
+reference editor's (§27.10), and the map of the scaffolds metaTOR writes beside this one,
 `<name>.scaffolds.metacool`, a sequence per scaffold, is a file like any other. The order is read once,
-from the contigs table the index holds. *Not yet*: a genome's edit laid out from these columns, which
-§33.4 would draw turned and joined, in its place. A dev feature (§29), `scaffolds`.
+from the contigs table the index holds. A dev feature (§29), `scaffolds`.
 
 ### 8.13 Alignments
 
@@ -17418,7 +17446,9 @@ as they stand, not the map drawn (`genomeLinks`' `assignment`), the heading name
 name now, and the contig → MAG table is the curation's. The stage opens from the curation stage, over
 it (*edit the sequence…*, `S`, §33.3) — Escape speaks to the stage on top, and only to it — and goes back to it on closing;
 from the session, on the curated genome in view or picked, the session drawn again with it laid out
-once it closes (§33.4).
+once it closes (§33.4). An edit may be the app's: *map by scaffolds* (§8.12) keeps one for every
+genome metaTOR scaffolded, its one step `auto`, which the stage opens on as on any — a step of the
+reader's makes it theirs, and a later press leaves it alone.
 
 **The contig → MAG table** (`edit/binning.ts`), from any genome's export card: every contig of the file
 with its genome, every genome's kept edit applied — a contig sent away is its new genome's, one brought
@@ -17701,7 +17731,8 @@ What is dev, and what switched off means for each:
   Only ever offered on a metagenome, so it is reached with `metacool` on as well; a line of its own
   because metacooler stores the trees in a release of its own.
 - **`scaffolds`** — a metagenome's map in the order of its scaffolds (§8.12): *map by scaffolds* on the
-  row of a scaffold column. Switched off, the columns are still offered and drawn as the file's own
+  row of a scaffold column, which lays the genomes out turned where `curate` and `edit` are on as well
+  (§33.4). Switched off, the columns are still offered and drawn as the file's own
   columns are, and their rows have no such button; the reader's order is applied with this switch,
   `circle`'s or `dendrogram`'s, as that entry says. Only ever offered on a metagenome, so it is reached
   with `metacool` on as well; a line of its own because metaTOR stores the scaffolds in a release of
@@ -18623,7 +18654,8 @@ task's mount are named by the binning's fingerprint and what the layouts draw, s
 another map; redrawn, a place on a sequence the next map does not draw is given up for its genome's
 map (`carryLaidOutView`). Building it places the sequences' bins as well as the contigs': on MM133,
 with a genome of four contigs laid out, 33–65 ms over six builds against 22–34 ms for the curated
-map without it, the file's binning read.
+map without it, the file's binning read. *Map by scaffolds* (§8.12) keeps such an edit for every
+genome metaTOR scaffolded, in one press: on MM133, 46 genomes laid out, 728 contigs turned.
 
 **The heading says so.** The word on the genomes, before the reference's, reads `genomes · as in the
 file`, or `genomes · curated · 7 steps`, lit, and `· 2 laid out` after either where genomes are drawn

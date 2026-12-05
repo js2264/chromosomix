@@ -96,16 +96,24 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   dendrogram --newick` writes them. A tree that does not hold together against the file's tables is
   counted on its row and not drawn. `node scripts/ui-dendrogram.mjs` drives it on a copy of the mock
   community metacooler clustered.
+
 - **A metagenome's map in the order of its scaffolds (§8.12, a dev feature).** `metator scaffold`
   (metaTOR 2.0) orders and orients each MAG's contigs into scaffolds with instaGRAAL and stores where
   each went in the map's contigs table — `scaffold`, `scaffold_rank`, `scaffold_orientation`. The
-  Metadata card offers them as any other column, and the row of each has *map by scaffolds*: one press
-  puts each scaffolded genome's contigs in the order of their ranks (the reader's order, §7.6, which
-  every map of the file follows and *file order* undoes), so each scaffold's contigs are side by side
-  and the `scaffold` lane is a run of one colour per scaffold. An order, not an edit: each contig is
-  drawn as the file stores it, and the tooltip counts those the scaffolds reverse-complement, which it
-  does not turn — 728 of MM133's 7,612 placed contigs. `node scripts/ui-scaffolds.mjs` drives it on a
-  copy of MM133's map of the clusters with metaTOR's scaffold columns.
+  Metadata card offers them as any other column, and the row of each has *map by scaffolds*. Where the
+  session draws genomes laid out by their edits (§33.4, with `curate` and `edit` on), one press lays
+  every scaffolded genome out as its scaffolds — an edit of the reference kept under its id, one step
+  of the app's, *lay out as in metaTOR’s scaffolds* — each contig whole and a sequence of its own, in
+  the order of its rank, **turned** where its scaffold holds it reverse-complemented (`…_e1`): on
+  MM133, 46 genomes laid out and 728 contigs turned, their contacts against their neighbours, the
+  heading `genomes · as in the file · 46 laid out`, and a note saying so. A genome the reader has
+  edited on its own stage is left as it is, and the Map card's *file order* undoes the layouts, kept to
+  be redone. Elsewhere the press puts each genome's contigs in the order of their ranks (the reader's
+  order, §7.6, which every map of the file follows and *file order* undoes), each drawn as the file
+  stores it, and the tooltip counts the contigs it does not turn. Either way each scaffold's contigs
+  are side by side and the `scaffold` lane is a run of one colour per scaffold. `node
+  scripts/ui-scaffolds.mjs` drives it on a copy of MM133's map of the clusters with metaTOR's scaffold
+  columns.
 
 - **Every weight column a file carries is a balance, by name (§6.4).** A cooler's bins table may hold
   more weights than `weight`: the `normcc` and `hiczin` of `metacooler normalize`, the
@@ -605,6 +613,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   the picture.
 
 ### Fixed
+
+- **A map with a Metadata card's lane showing opens again at another resolution (§8.6, §8.12).** The
+  lane was carried to the reopened map as a track is, with no file behind it to read, and the reopen
+  stopped on *contigs/scaffold is a computed track and has no file to load* — at a change of
+  resolution, and at every redraw through a curation or a genome's layout. The map brings the row
+  back from its own storage, as a reload does, and the reopen no longer carries it.
 
 - **The reference editor's map no longer turns black in the dark theme (§27.3).** A cell with
   nothing in it was left transparent over the dialog's ground: in the dark theme every empty bin was

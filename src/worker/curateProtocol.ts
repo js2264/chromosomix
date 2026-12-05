@@ -8,6 +8,7 @@
  * curation's lens, and none changes what a kept answer of the map depends on.
  */
 
+import type { FileScaffolds } from '../annotations/scaffolds'
 import type { BaseBinning, Curation, CuratedLink, FileBinning, GenomeKind } from '../genome/curation'
 import type { Background } from '../curate/method'
 import type { FocusContacts, FocusPicture } from '../curate/focus'
@@ -22,6 +23,8 @@ export interface CurationBaseResult {
   elements: { count: number; fromRoundOnly: number }
   /** Each contig's GC content, in percent; `null` where the map has none. */
   gc: Float64Array | null
+  /** metaTOR's scaffolds of the contigs, as the file stores them (§8.12); `null` where the map has none. */
+  scaffolds: FileScaffolds | null
   /** The marker sets the map holds, by name; `[]` without `metator markers`. */
   markerSets: string[]
   /** The stored pixels the network's pass will read, for the gate's price (§7.3). */

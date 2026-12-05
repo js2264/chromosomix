@@ -26,6 +26,7 @@
 import type { MetaCooler } from '../metacooler/MetaCooler'
 import { readClusters, roundClusters } from '../metacooler/clusters'
 import { UNBINNED, fileBinning, type BaseBinning, type FileBinning, type GenomeKind } from '../genome/curation'
+import { fileScaffolds, type FileScaffolds } from '../annotations/scaffolds'
 import { markerTable, type ContigMarkers, type MarkerSet } from './quality'
 
 /** The round metaTOR keeps its mobile elements in. */
@@ -39,6 +40,8 @@ export interface FileBinningRead {
   elements: { count: number; fromRoundOnly: number }
   /** Each contig's GC content, in percent; `null` where the map has none. */
   gc: Float64Array | null
+  /** metaTOR's scaffolds of the contigs (§8.12), which *map by scaffolds* lays the genomes out by; `null` where the map has none. */
+  scaffolds: FileScaffolds | null
   /** One table per marker set the map holds, bacteria first as metaTOR stores them. */
   markers: ContigMarkers[]
 }
@@ -143,6 +146,7 @@ function readBinning(mc: MetaCooler): FileBinningRead {
     file: fileBinning(base),
     elements: { count: genomes.filter((genome) => genome.kind === 'element').length, fromRoundOnly },
     gc,
+    scaffolds: fileScaffolds(contigsTable.columns, (column) => contigsTable.numbers(column)),
     markers: readMarkers(mc, contigsTable),
   }
 }

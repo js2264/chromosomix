@@ -53,7 +53,7 @@ import {
   treeSummary,
   type TreeTable,
 } from '../annotations/dendrogram'
-import { isScaffoldColumn, scaffoldOrderTitle } from '../annotations/scaffolds'
+import { isScaffoldColumn, scaffoldLayoutTitle, scaffoldOrderTitle } from '../annotations/scaffolds'
 import { CATEGORY_PALETTE, categoryColour } from '../render/meta'
 import { button, el } from './dom'
 import { tabAmong } from './tabWalk'
@@ -112,6 +112,12 @@ export interface MetadataCardOptions {
    * offers no such button.
    */
   orderByScaffolds?(): void
+  /**
+   * Whether that press lays the genomes out, turned as their scaffolds turn
+   * them (§8.12, §33.4), rather than only putting them in order: what its
+   * tooltip says. Absent for an order alone.
+   */
+  scaffoldsTurn?(): boolean
 }
 
 export class MetadataCard {
@@ -448,7 +454,10 @@ export class MetadataCard {
       'div',
       { class: 'field ann-field' },
       el('span', { class: 'field-label', text: 'order' }),
-      button('map by scaffolds', () => orderBy(), { class: 'btn', title: scaffoldOrderTitle(order) }),
+      button('map by scaffolds', () => orderBy(), {
+        class: 'btn',
+        title: this.options.scaffoldsTurn?.() === true ? scaffoldLayoutTitle(order) : scaffoldOrderTitle(order),
+      }),
     )
   }
 

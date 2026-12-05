@@ -61,7 +61,7 @@ interface Made {
   orders: number
 }
 
-function make(contigs: Record<string, string[] | Float64Array> = SCAFFOLDED, offered = true): Made {
+function make(contigs: Record<string, string[] | Float64Array> = SCAFFOLDED, offered = true, turn?: boolean): Made {
   const store = new AnnotationStore(`scaffolds-${Math.random()}.metacool`, { persist: false })
   const index = new MetadataIndex({
     genomes: table({ name: ['__unbinned__', 'MAG_1', 'MAG_2'] }),
@@ -77,6 +77,7 @@ function make(contigs: Record<string, string[] | Float64Array> = SCAFFOLDED, off
     level: () => 'contig',
     onExport: () => {},
     ...(offered ? { orderByScaffolds: () => made.orders++ } : {}),
+    ...(turn === undefined ? {} : { scaffoldsTurn: () => turn }),
   })
   built.push(made.card)
   document.body.append(made.card.el)
@@ -114,6 +115,20 @@ describe('map by scaffolds', () => {
     )
     // Under the label the tree row's *map by tree* is under.
     expect(buttonNamed(row, 'map by scaffolds')?.parentElement?.textContent).toBe('ordermap by scaffolds')
+  })
+
+  // Where the session draws a genome laid out by its edit (§33.4), the press lays
+  // each genome out as its scaffolds, and the contigs they turn are turned.
+  it('says it turns the contigs the scaffolds reverse-complement, where the session lays the genomes out', () => {
+    const made = make(SCAFFOLDED, true, true)
+    const row = add(made, 'contigs/scaffold')
+    expect(buttonNamed(row, 'map by scaffolds')?.title).toBe(
+      'Lay each genome’s contigs out in the order of its scaffolds, on every map of this file: each scaffold’s contigs side by side, in its order, and the 2 contigs the scaffolds reverse-complement turned. A genome edited on its own stage is left as it is; the Map card’s file order puts the others back.',
+    )
+    buttonNamed(row, 'map by scaffolds')?.click()
+    expect(made.orders).toBe(1)
+    // A session that does not lay them out keeps the order’s words.
+    expect(buttonNamed(add(make(SCAFFOLDED, true, false), 'contigs/scaffold'), 'map by scaffolds')?.title).toContain('are not turned')
   })
 
   it('is on no other column’s row', () => {

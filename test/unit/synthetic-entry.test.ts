@@ -293,6 +293,30 @@ describe('carrying rows to the next file', () => {
     expect(() => loader.carry(entry!)).not.toThrow()
     expect(next.entries).toHaveLength(0)
   })
+
+  // A Metadata card's lane has no file either: its column is in the map, and the
+  // map opening again brings it back from storage itself (§8.12). Carried, it
+  // threw the computed row's error on every reopen with one showing — a change
+  // of resolution, or a redraw through a genome's layout.
+  it('leaves a metadata row to the map rather than throwing on it', () => {
+    const uri = `synth-carry-${Math.random()}.metacool`
+    const store = new AnnotationStore(uri)
+    store.clear()
+    const entry = store.begin({
+      card: 'metadata',
+      kind: 'track',
+      source: { kind: 'metadata', name: 'contigs/scaffold', table: 'contigs', column: 'scaffold' },
+      placement: emptyPlacement(),
+      style: defaultStyle('track', '#0072b2'),
+    })
+    store.update(entry.id, { status: 'ready' })
+
+    const next = new AnnotationStore(`${uri}-next`)
+    next.clear()
+    const loader = new AnnotationLoader(next, null as never, [])
+    expect(() => loader.carry(store.byId(entry.id)!)).not.toThrow()
+    expect(next.entries).toHaveLength(0)
+  })
 })
 
 /**

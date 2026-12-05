@@ -87,7 +87,7 @@ async function open(
     title: 'community.metacool',
     stem: 'community',
     store,
-    base: { base, file: fileBinning(base), elements: { count: 1, fromRoundOnly: 0 }, gc: null, markerSets: ['Bact4'], pixels: 100, networkHeld: false },
+    base: { base, file: fileBinning(base), elements: { count: 1, fromRoundOnly: 0 }, gc: null, scaffolds: null, markerSets: ['Bact4'], pixels: 100, networkHeld: false },
     requests: {
       network: () => ({ promise: Promise.resolve(summary), cancel: () => {} }),
       state: (curation, weights) => ({

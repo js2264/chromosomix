@@ -13,7 +13,7 @@ import { makeTable } from '../../src/h5/readTable'
 import type { MetaCooler } from '../../src/metacooler/MetaCooler'
 
 /** Contigs c0–c3; genomes A (MAG), E (element), and the pool. */
-function map(options: { flags: boolean; mges: boolean; markerColumn: 'text' | 'empty' }): MetaCooler {
+function map(options: { flags: boolean; mges: boolean; markerColumn: 'text' | 'empty'; scaffolds?: boolean }): MetaCooler {
   const names = ['c0', 'c1', 'c2', 'c3']
   const genomeNames = ['__unbinned__', 'A', 'E']
   const genomeColumns = ['name', ...(options.flags ? ['mge'] : []), ...(options.mges ? ['mges'] : [])]
@@ -22,10 +22,14 @@ function map(options: { flags: boolean; mges: boolean; markerColumn: 'text' | 'e
     ...(options.flags ? { mge: ['', 'False', 'True'] } : {}),
     ...(options.mges ? { mges: ['', 'E', ''] } : {}),
   })
-  const contigs = makeTable(4, ['name', 'length', 'markers_S'], {
+  const contigs = makeTable(4, ['name', 'length', 'markers_S', ...(options.scaffolds === true ? ['scaffold_rank', 'scaffold_orientation'] : [])], {
     name: names,
     length: Float64Array.from([4000, 3000, 2000, 1000]),
     markers_S: options.markerColumn === 'text' ? ['a', '', 'b*2', ''] : Float64Array.from([Number.NaN, Number.NaN, Number.NaN, Number.NaN]),
+    // metaTOR's scaffolds of A: c1 then c0, turned; E's c2 in none.
+    ...(options.scaffolds === true
+      ? { scaffold_rank: Float64Array.from([2, 1, Number.NaN, 3]), scaffold_orientation: Float64Array.from([-1, 1, Number.NaN, 1]) }
+      : {}),
   })
   // A stale round `mge`: E and a cluster G that the curation merged away, holding c3.
   const clusterTable = makeTable(2, ['round', 'name', 'hosts'], { round: Int32Array.from([0, 0]), name: ['E', 'G'], hosts: ['', 'A'] })
@@ -65,6 +69,14 @@ describe('the file’s binning', () => {
     expect(read.base.genomes.map((genome) => `${genome.name}:${genome.kind}`)).toEqual(['A:mag', 'E:element', 'G:element'])
     expect([...read.base.genomeOf]).toEqual([0, 0, 1, 2])
     expect(read.base.links).toEqual([{ element: 'G', mag: 'A' }])
+  })
+
+  // The scaffolds a genome is laid out as (§8.12): the file's, beneath every lens.
+  it('reads metaTOR’s scaffold columns as the file stores them, and none for a map it did not scaffold', () => {
+    const read = readFileBinning(map({ flags: true, mges: true, markerColumn: 'text', scaffolds: true }))
+    expect([...(read.scaffolds?.rank ?? [])]).toEqual([2, 1, Number.NaN, 3])
+    expect([...(read.scaffolds?.orientation ?? [])]).toEqual([-1, 1, 1, 1])
+    expect(readFileBinning(map({ flags: true, mges: true, markerColumn: 'text' })).scaffolds).toBeNull()
   })
 
   it('reads a marker set from the column its entry names, and a set no contig has as none', () => {
