@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
   EMBED_ADD,
+  EMBED_ADDS,
   EMBED_ADD_MAX,
   EMBED_NAVIGATE,
   EMBED_PROTOCOL,
@@ -25,6 +26,7 @@ import {
   EMBED_STATE,
   EMBED_WHERE,
   EmbedChannel,
+  type EmbedFile,
   type MessageSource,
   type MessageTarget,
 } from '@/app/EmbedChannel'
@@ -140,6 +142,16 @@ describe('announcing', () => {
     const parent = hostWindow()
     new EmbedChannel({ state: () => A, navigate: () => {}, add: async () => {} }, parent, source()).start()
     expect((parent.seen[0].message as { accepts?: string[] }).accepts).toEqual([EMBED_WHERE, EMBED_NAVIGATE, EMBED_ADD])
+  })
+
+  it('says what an `add` may carry, and says nothing of it where there is no `add`', () => {
+    const plain = channelOn()
+    plain.channel.start()
+    expect((plain.parent.seen[0].message as { adds?: string[] }).adds).toBeUndefined()
+    const parent = hostWindow()
+    new EmbedChannel({ state: () => A, navigate: () => {}, add: async () => {} }, parent, source()).start()
+    expect((parent.seen[0].message as { adds?: string[] }).adds).toEqual(['address', 'file'])
+    expect([...EMBED_ADDS]).toEqual(['address', 'file'])
   })
 
   it('has nothing to say when no window framed this one', () => {
@@ -288,10 +300,10 @@ describe('who is allowed to speak', () => {
 
 describe('being handed files (§21.4)', () => {
   /** A channel whose host records what it was asked to add, and when it finished. */
-  function adding(): ReturnType<typeof channelOn> & { added: string[][]; finish: () => void } {
+  function adding(): ReturnType<typeof channelOn> & { added: EmbedFile[][]; finish: () => void } {
     const parent = hostWindow()
     const events = source()
-    const added: string[][] = []
+    const added: EmbedFile[][] = []
     let finish = (): void => {}
     const channel = new EmbedChannel(
       {
@@ -375,13 +387,31 @@ describe('being handed files (§21.4)', () => {
     expect(went).toHaveLength(2)
   })
 
-  it('takes only strings, and no more than a bounded number of them', () => {
+  it('takes only strings and files, and no more than a bounded number of them', () => {
     const view = adding()
     view.channel.start()
     const many = Array.from({ length: EMBED_ADD_MAX + 10 }, (_, i) => `https://data.example/${i}.bw`)
-    view.events.deliver(message({ type: EMBED_ADD, files: [42, { url: 'x' }, ...many] }, { from: view.parent }))
+    view.events.deliver(
+      message({ type: EMBED_ADD, files: [42, { url: 'x' }, new Blob(['x']), ...many] }, { from: view.parent }),
+    )
     expect(view.added[0]).toHaveLength(EMBED_ADD_MAX)
     expect(view.added[0][0]).toBe('https://data.example/0.bw')
+  })
+
+  it('hands the host a file’s bytes, beside the addresses and in their order', () => {
+    const view = adding()
+    view.channel.start()
+    const peaks = new File(['II\t100\t200\n'], 'peaks.bed')
+    view.events.deliver(
+      message({ type: EMBED_ADD, files: ['https://data.example/a.bw', peaks, 'https://data.example/b.bed'] }, { from: view.parent }),
+    )
+    expect(view.added).toHaveLength(1)
+    const [first, second, third] = view.added[0]
+    expect(first).toBe('https://data.example/a.bw')
+    // The same `File`, name and all: the name is what says what the bytes are.
+    expect(second).toBe(peaks)
+    expect((second as File).name).toBe('peaks.bed')
+    expect(third).toBe('https://data.example/b.bed')
   })
 
   it('ignores an add with nothing in it, and one from a window that is not its host', () => {

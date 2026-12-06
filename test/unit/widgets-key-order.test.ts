@@ -1,7 +1,7 @@
 /**
  * The notebook widgets write a view into their frame's fragment in the app's
  * own key order (SPECS §21.5), from a copy of it each keeps —
- * `widgets/python/src/chromosomix/widget.py` and `widgets/r/R/widget.R` —
+ * `widgets/python/src/chromosomix/widget.py` and `widgets/r/R/fragment.R` —
  * since neither package can read the app's source where it is installed. A key
  * the app adds and a copy lacks still reaches the frame, written after the rest
  * in the order the caller gave it, so nothing there fails: the lower triangle's
@@ -37,6 +37,6 @@ describe("the widgets' copies of the app's key order", () => {
   })
 
   it('are the app’s, key for key, in the R widget', () => {
-    expect(keyOrder(read('widgets/r/R/widget.R'), /^KEY_ORDER <- c\(/m, ')')).toEqual(APP)
+    expect(keyOrder(read('widgets/r/R/fragment.R'), /^KEY_ORDER <- c\(/m, ')')).toEqual(APP)
   })
 })

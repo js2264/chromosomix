@@ -373,12 +373,13 @@ jobs:
   # checked here, published by `pypi` below. Two jobs, so that the one GitHub
   # gives an identity PyPI trusts runs nothing from the checkout, only uploads
   # what this one left. Its version is the tag's: `npm version` writes the
-  # app's into the widgets (scripts/version-files.mjs), and a wheel that says
+  # app's into the widget (scripts/version-files.mjs), and a wheel that says
   # otherwise stops here, before anything is published under the wrong number.
   #
-  # The R widget needs no job: R-universe builds `widgets/r` from the
+  # The R package needs no job: R-universe builds `widgets/r` from the
   # repository itself (js2264/js2264.r-universe.dev names it), and
-  # `widgets/r/DESCRIPTION` carries the same version.
+  # `widgets/r/DESCRIPTION` carries a version of its own, as Bioconductor
+  # numbers it.
   widget:
     name: build the Jupyter widget
     needs: version
@@ -411,7 +412,7 @@ jobs:
           wheel=$(ls widget-dist/*.whl)
           built=$(unzip -p "$wheel" '*.dist-info/METADATA' | sed -n 's/^Version: //p')
           if [ "v$built" != "$TAG" ]; then
-            echo "::error title=Widget version::the Jupyter widget built as $built under the tag $TAG. npm version writes the app's version into the widgets; run it, rather than tagging by hand."
+            echo "::error title=Widget version::the Jupyter widget built as $built under the tag $TAG. npm version writes the app's version into the widget; run it, rather than tagging by hand."
             exit 1
           fi
 

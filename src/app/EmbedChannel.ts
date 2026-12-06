@@ -10,13 +10,16 @@
  *
  * Out, from the frame:
  *
- * - `{ type: 'chromosomix:ready', protocol, version, commit, accepts }` — once,
- *   when the window is mounted. It carries **nothing about the reader's
+ * - `{ type: 'chromosomix:ready', protocol, version, commit, accepts, adds }` —
+ *   once, when the window is mounted. It carries **nothing about the reader's
  *   session**, which is what lets it be the one message posted before anybody
  *   has identified themselves. `accepts` lists the messages this window takes,
  *   because adding one leaves the protocol's number alone: a host that needs
  *   `add` reads it here, and a frame whose `ready` has no list — every build
- *   before `add` — takes `where` and `navigate` only.
+ *   before `add` — takes `where` and `navigate` only. `adds` lists what an
+ *   `add` may carry, by the same rule: `address`, and `file` where a file's
+ *   bytes are taken too; a frame that takes `add` and has no `adds` takes
+ *   addresses only.
  * - `{ type: 'chromosomix:state', state }` — the view state (§5.5), as the same
  *   object the URL hash is written from, or `null` for the file picker.
  * - `{ type: 'chromosomix:rendered', report }` — the picture on screen is
@@ -32,11 +35,15 @@
  *   the browser without the host having to know what else is in the state, a key
  *   set to `null` is *removed*, and `state: null` is the picker.
  * - `{ type: 'chromosomix:add', files }` — one more file in this tab, for each
- *   address in `files`, in order: what the header's `+` does with an address
+ *   entry in `files`, in order: what the header's `+` does with an address
  *   typed into it (§5.5) — a map beside the map, a track among the tracks, a
  *   workspace's tabs — and on an empty tab the first opens as its file. The
  *   view state has no word for a track, so this is how a host that frames a map
- *   puts its tracks beside it. Answered with `state` once every file is in.
+ *   puts its tracks beside it. An entry is an address, or a `File` — the bytes
+ *   themselves, by structured clone, for a track the host made and has nowhere
+ *   to put: they are taken as a file dropped on the window is, and files sent
+ *   side by side are dropped together, so a sidecar finds its file. Answered
+ *   with `state` once every file is in.
  *
  * Messages are carried out **in the order they came**. An `add` opens files,
  * which takes a while, and a `navigate` sent after one waits for it: a host
@@ -88,11 +95,25 @@ export const EMBED_STATE = 'chromosomix:state'
 export const EMBED_WHERE = 'chromosomix:where'
 /** Move the view. */
 export const EMBED_NAVIGATE = 'chromosomix:navigate'
-/** Put files in this tab, by their addresses. */
+/** Put files in this tab: by their addresses, or their bytes. */
 export const EMBED_ADD = 'chromosomix:add'
 
 /**
- * The most addresses one `add` is taken for: a deck of maps and a column of
+ * What one entry of an `add` can be: an address, or a file's bytes.
+ *
+ * A `File` and not any `Blob`: a file is opened by what its name says it is
+ * (`.bed`, `.bedgraph`, `.mcool`), and a blob has no name to say it.
+ */
+export type EmbedFile = string | File
+
+/**
+ * What an `add` carries, as `ready` lists it (`adds`). A frame that takes
+ * `add` and says nothing here is one from before files: addresses only.
+ */
+export const EMBED_ADDS = ['address', 'file'] as const
+
+/**
+ * The most entries one `add` is taken for: a deck of maps and a column of
  * tracks, and not a host's whole bucket listing in one message.
  */
 export const EMBED_ADD_MAX = 64
@@ -114,10 +135,11 @@ export interface EmbedHost {
   /** Go here. `null` is the picker. */
   navigate(state: ViewState | null): void
   /**
-   * Put the files at these addresses in this tab, as the header's `+` does,
-   * once whatever is opening has opened. Absent where a window cannot take one.
+   * Put these files in this tab — an address as the header's `+` takes one, a
+   * `File` as a drop on the window does — once whatever is opening has opened.
+   * Absent where a window cannot take one.
    */
-  add?(files: string[]): Promise<void>
+  add?(files: EmbedFile[]): Promise<void>
 }
 
 /** The half of `Window` a message is posted to; a test hands over a spy. */
@@ -158,6 +180,17 @@ export function mergeState(
     }
   }
   return viewStateOf(merged)
+}
+
+/**
+ * `true` for an entry an `add` is taken for: a string, which the host's `add`
+ * then reads as an address or refuses, or a `File`.
+ *
+ * A `File` that crossed `postMessage` is rebuilt by the structured clone in
+ * this window, so it is this window's `File` that it is an instance of.
+ */
+function isEmbedFile(value: unknown): value is EmbedFile {
+  return typeof value === 'string' || (typeof File !== 'undefined' && value instanceof File)
 }
 
 /** `true` for a message shaped like one of ours, whoever sent it. */
@@ -225,6 +258,7 @@ export class EmbedChannel {
         version: VERSION,
         ...(COMMIT === '' ? {} : { commit: COMMIT }),
         accepts: [EMBED_WHERE, EMBED_NAVIGATE, ...(this.host.add === undefined ? [] : [EMBED_ADD])],
+        ...(this.host.add === undefined ? {} : { adds: [...EMBED_ADDS] }),
       },
       '*',
     )
@@ -298,11 +332,11 @@ export class EmbedChannel {
     this.reply = { target: this.parent, origin: named ? event.origin : '*' }
 
     if (data.type === EMBED_ADD) {
-      // Strings only, and a bounded number of them: the addresses are another
-      // origin's, and what each one is — and whether it is an address this
-      // window will fetch at all — is the host's `add` to decide.
+      // Strings and files only, and a bounded number of them: the entries are
+      // another origin's, and what each one is — and whether a string is an
+      // address this window will fetch at all — is the host's `add` to decide.
       const files = (data as { files?: unknown }).files
-      const list = Array.isArray(files) ? files.filter((file): file is string => typeof file === 'string') : []
+      const list = Array.isArray(files) ? files.filter(isEmbedFile) : []
       const add = this.host.add
       if (list.length === 0 || add === undefined) return
       // Answered whether or not the view moved: a host waits on this to know

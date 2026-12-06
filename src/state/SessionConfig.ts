@@ -59,6 +59,7 @@ import type { ManualMark } from '../annotations/manual'
 import type { PlotOptions } from '../render/heatmap'
 import type { TableUiState } from '../ui/VirtualTable'
 import { canonicalUrl } from '../sources/rewrite'
+import { readTracks } from '../annotations/addressed'
 import { viewStateOf } from './ViewState'
 import type { ViewState } from '../types'
 import {
@@ -1015,7 +1016,10 @@ export function readTab(parsed: unknown): SessionConfig | ConfigRefusal {
     ...nameOf(typeof row['name'] === 'string' ? row['name'] : undefined),
     createdAt: typeof row['createdAt'] === 'string' ? row['createdAt'] : '',
     state: view,
-    tracks: list<StoredEntry>(row['tracks']),
+    // An entry may be an address alone, which a workspace written by a script
+    // rather than by the app says a track with: read into the row this app
+    // would have written for it (`annotations/addressed.ts`).
+    tracks: readTracks(row['tracks']),
     manual: list<ManualMark>(row['manual']),
     // Absent from every config written before §8.10, and read as no saved places
     // rather than as a broken file — the same tolerance every field here has.

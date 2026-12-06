@@ -4601,6 +4601,14 @@ that fails gives its room back. Download progress reaches a row at most four tim
 tick was a write of every row to session storage and a rebuild of the card, forty a second for two
 large files, on the thread the map is panned on.
 
+**A workspace may name a track by its address alone**, `"tracks": ["ATAC.bw"]`, which is how a
+script that knows a track's address and nothing the app decides about it — R's `export()` among them
+(§21.5) — writes one (`annotations/addressed.ts`). It is read, as the tab is, into the row this app
+writes for that file freshly opened: the card and kind its name says (the guess a placeholder row is
+drawn under, which the bytes then correct, §8.3), the first colour of the palette no row of the tab
+uses, under the map, drawn, with an id no row of the tab holds; a `#index=` rides on it as a named
+sidecar, and its address resolves against the workspace's as every other name in it does.
+
 **A row still reading goes with the file to another resolution**, and is read again there. The
 tracks a change of resolution carries were the loaded ones alone, and a row is remembered only once
 it has loaded, so a row on its way was in neither list while the old file's worker was put down
@@ -13251,7 +13259,8 @@ those four things would be asking a reader to trust a picture with no provenance
 
 An embed that can only be linked to is a picture. `postMessage` is the other half, and it is six
 messages (`app/EmbedChannel.ts`). Out: `chromosomix:ready`, once, carrying the protocol version,
-the build, the messages the window takes (`accepts`) and **nothing about the session**; `chromosomix:state`, the view state as the hash is
+the build, the messages the window takes (`accepts`), what an `add` may carry (`adds`) and **nothing
+about the session**; `chromosomix:state`, the view state as the hash is
 written from; and `chromosomix:rendered`, the report of a finished picture (§12), which is what a
 host takes a screenshot on. In: `chromosomix:where`, answered with the state; `chromosomix:navigate`, a **patch**
 laid over what is on screen — `{ locus: … }` moves the browser without the host knowing what else is
@@ -13262,17 +13271,28 @@ and on an empty tab the first as its file. The view state has no word for a trac
 host that frames a map puts its tracks beside it. It waits for the frame's first picture — the map
 the `src=` named, drawn, or in a frame out of sight routed and read with only its paints to come
 (a cross-origin frame nobody can see makes no animation frames, so it never paints, and its files
-are wanted all the same) — takes `http(s)` addresses only and at most 64 of them, and is answered
+are wanted all the same) — takes `http(s)` addresses only and at most 64 entries, and is answered
 with the state once every file is in, so a host knows when they are. A tab whose own file was
 refused keeps its refusal on screen: the first address opens as the tab's file only on an empty
 tab, never over the error of the map the host named, which would put a 1D browser in its place and
 report it drawn.
+
+**An entry of an `add` may be a file's bytes** — a `File`, carried by the structured clone — for a
+track the host made and has nowhere to put: peaks an R session called, a page's own BED. It is taken
+as a file dropped on the window is (§3.1), by what its name says it is, in its turn among the
+addresses; files sent side by side are one drop, so a sidecar sent beside its file finds it, and on
+an empty tab the first opens as its file. A `Blob` with no name is not one: nothing would say what
+its bytes are. Such a file is the reader's local file from then on — kept for the visit, and
+detached after a reload as a dropped one is (§8.6) — and nothing of it is uploaded (C1).
 
 **What a frame takes is in its `ready`, not in the protocol's number.** Adding a message leaves the
 number alone (a host written against it ignores what it has never heard of), so a host that needs
 `add` reads `accepts`; a `ready` without the list is a build from before `add` — the site and every
 release up to 0.16.0 — which takes `where` and `navigate` only. Sent to one of those, an `add` is
 ignored, and the widgets (§21.5) say so on the page rather than drawing a map without its tracks.
+What an `add` carries is listed the same way, in `adds`: `address`, and `file` where bytes are taken
+too. A frame that takes `add` and lists no `adds` — 0.17.0 to 0.21.0 — takes addresses only, and a
+file sent to it is dropped as a value it does not read.
 
 **A host's messages are carried out in the order they came.** An `add` takes as long as its files
 take to open, and a `navigate` sent after one waits for it: a host that adds a 1D browser's tracks
@@ -13384,37 +13404,98 @@ nothing else: no second renderer, no kernel-side reader, no data through the ker
 runs it whole in JupyterLab and shoots each frame once it has reported a finished picture of what
 was asked of it.
 
-**R's is an htmlwidget**, `widgets/r/`, the `chromosomix` R package: the same frame and the same
-conversation on an R Markdown or Quarto page, in the RStudio viewer and in Shiny. `chromosomix(map,
-region =, tracks =, ...)` writes the same fragment in the same order; `chromosomix_goto()`,
-`chromosomix_navigate()` and `chromosomix_add()` are the same three requests. What differs is R's:
+**R's is a Bioconductor package**, `widgets/r/`, the `chromosomix` R package: the same frame and the
+same conversation on an R Markdown or Quarto page, in the RStudio viewer and in Shiny, described with
+Bioconductor's own classes, so that a reader who comes from HiCExperiment and rtracklayer knows it
+already. It is written to be submitted to Bioconductor — a vignette, runnable examples on every page,
+`R CMD check` and BiocCheck in CI. `chromosomix(map, tracks, focus =, locus =, resolution =, ...)`
+writes the same fragment in the same order; `chromosomix_goto()`, `chromosomix_navigate()` and
+`chromosomix_add()` are the same three requests. What differs is R's:
 
-- **Requests are laid on a widget before it is drawn**, piped onto `chromosomix()` — a static page
-  has no R behind it once rendered, and this is how it moves its views — or made of one on screen
-  in Shiny through `chromosomixProxy()`, as custom messages. The frame makes all of them in order,
-  and all of them again when it reloads. `goto` is made a `region` or a `locus` by the widget's own
-  script as it is appended — from the view the frame last reported or, before it has, from how the
-  widget opened — and on a map it clears `region2` and `focus`, so an off-diagonal block becomes
-  the square asked for. A navigate after a navigate is merged into it rather than kept beside it,
-  so a slider's thousand moves replay as one; an add is never merged or dropped. A proxy's request
-  is sent once the outputs of its flush are, so a widget drawn in that flush is on the page first,
-  and one that still arrives before its widget — an output hidden and not yet drawn — is held and
-  made after the widget's own. **Every render is a new frame**: a `src` that differs only after the
-  `#`, or not at all, would otherwise be a navigation within the old document, which says no
-  `ready` and leaves the widget deaf. With no map, `locus` (or `region`, with `view = "region"`)
-  and the view keywords are a navigate after the files. A value is one value: a vector for a key is
+- **A view is a value**: `chromosomix()` makes a `ChromosomixView`, an S4 class that extends
+  `S4Vectors::Annotated`. Describing one reads no file and opens no port; it is drawn — as the
+  htmlwidget `as(view, "htmlwidget")` returns — wherever it is printed. Its parts are read and
+  changed by the generics a Bioconductor reader knows, each returning a changed copy: HiCExperiment's
+  `focus()`, `refocus()`, `resolution()`, `resolutions()` and `zoom()`, rtracklayer's `track()` and
+  `trackNames()`, BiocGenerics' `fileName()`, `range()` as a GRanges, and `bookmarks()` and
+  `marks()`.
+- **R counts from 1.** Every coordinate R takes or gives back is counted as a GRanges counts it, from
+  1 with both ends included: `"IV:1000001-1400000"` is what the locus box shows for those 400 kb and
+  what HiCExperiment's `focus` takes. The frame's map keys — `region`, `region2` and its one-shot
+  `focus` — count from 0 with the end excluded (§5.5), and the package converts at the frame's edge,
+  both ways. R's `focus` is HiCExperiment's, the block a view reads — `"A|B"` off the diagonal, rows
+  then columns — so the frame's one-shot `focus` is `window` in R, and `region` is `focus`'s other
+  name; before 0.99.0 the package took `region` counted from 0, as the frame does.
+- **A map or a track is any Bioconductor file or object.** A map is a path or an address, a
+  HiCExperiment file (`CoolFile`, `HicFile`, `HicproFile`, `PairsFile`; a `.mcool`'s resolution
+  carried in its group's address), or a `HiCExperiment`, whose file, focus and resolution the view
+  takes and whose `topologicalFeatures` become its tracks — a score computed in R is not drawn, and a
+  message says so: the viewer balances the file's contacts itself. A track is a path or an address,
+  a BiocIO file (`BigWigFile`, `BEDFile`, …), an Rsamtools `BamFile` or `TabixFile` whose index is
+  served beside it, or an object the session holds — a `GRanges` (a bedGraph when it has a numeric
+  `score`, no `name` and no ranges that overlap; a BED otherwise), a `GRangesList` (BED12), a
+  `GInteractions` or a `Pairs` (BEDPE), a coverage `RleList` (bedGraph). An object is written as
+  that file's text and sent in the frame's `add` as a file's bytes (§21.4), never through the
+  server, so a rendered page carries it; a frame that takes addresses only is sent none, and the
+  widget says how many were left out. Past 20 MB of text the package warns that a file named by its
+  address reads better.
+- **Bookmarks and marks are Bioconductor objects** — bookmarks a GRanges with `label` and
+  `resolution` columns (§8.10), marks a GInteractions with `kind` (`arrowhead`, `rect`, `line`),
+  `axis` and `colour` — and since the fragment has no key for either, a view with one opens on its
+  whole tab as a shared link carries one (`#session=`, §5.6), its tracks sent as an `add` beside it.
+- **Workspaces are files R reads and writes.** `ChromosomixFile` is a BiocIO `BiocFile`:
+  `import()` of a `.chromosomix.json` is a `ChromosomixViewList`, a view per tab and the front tab
+  in its `metadata()`, every name resolved against the workspace's own address; `export()` of a view
+  or a list writes one the app opens (§8.6) — files named by address, or by a path relative to the
+  workspace, and objects of ranges written as files into a directory beside it.
+- **`import()` of a view reads what it shows** into a `HiCExperiment`, through HiCExperiment's own
+  `import()`: its focus at its resolution, from a map on this machine — one named by an address is
+  the viewer's to read, and refused. A resolution the viewer draws by adding a file's bins up is read
+  at the file's nearest it is a multiple of, with a message. A `.cool` holds one resolution, and is
+  read with none named: named, HiCExperiment looks for it where an `.mcool` keeps its own.
+- **Requests are laid on a view before it is drawn**, piped onto `chromosomix()` — a static page has
+  no R behind it once rendered, and this is how it moves its views: of a `ChromosomixView` a request
+  returns the view changed. Of one on screen — in Shiny through `chromosomixProxy()`, as custom
+  messages, or at the console through a session (below) — it is a message, and the frame makes all
+  of them in order, and all of them again when it reloads. `goto` is made a `region` or a `locus` by
+  the widget's own script as it is appended — from the view the frame last reported or, before it
+  has, from how the widget opened — and on a map it clears `region2` and `focus`, so an off-diagonal
+  block becomes the square asked for. A navigate after a navigate is merged into it rather than kept
+  beside it, so a slider's thousand moves replay as one; an add is never merged or dropped. A proxy's
+  request is sent once the outputs of its flush are, so a widget drawn in that flush is on the page
+  first, and one that still arrives before its widget — an output hidden and not yet drawn — is held
+  and made after the widget's own. **Every render is a new frame**: a `src` that differs only after
+  the `#`, or not at all, would otherwise be a navigation within the old document, which says no
+  `ready` and leaves the widget deaf. With no map, `locus` (or `focus`, with `view = "region"`) and
+  the view keywords are a navigate after the files. A value is one value: a vector for a key is
   refused by name, numbers are written with a `.` whatever `OutDec` says, and `uri`, `uri2` and the
   files among `maps` are addresses as a map's are.
-- **What the viewer says reaches R only in Shiny**, as inputs named after the output:
-  `input$<id>_state`, `input$<id>_rendered`, `input$<id>_version` — and `input$<id>_notice`, the
-  same notice the widget shows above a frame too old to take files.
+- **What the viewer says reaches R in Shiny**, as inputs named after the output: `input$<id>_range`,
+  where the reader is as a GRanges counted from 1 — the block, rows then columns, or the 1D
+  browser's locus — read from the state by an input handler the package registers once Shiny is
+  loaded; `input$<id>_state`, `input$<id>_rendered`, `input$<id>_version`; and `input$<id>_notice`,
+  the same notice the widget shows above a frame too old to take files.
+- **At the console, a session.** `chromosomixSession()` draws a view and keeps a WebSocket open
+  between its page and the R session, on the same httpuv server that serves files (`/live/<token>`,
+  a token of its own): the page says `hello` with the number of the last request it made and is sent
+  every one after it, then relays the frame's `ready`, `state` and `rendered` and the widget's
+  notice. R keeps them, as it keeps Shiny's inputs, and reads what came while it was idle — so
+  `range()`, `focus()` and `resolution()` of the session are where the reader has taken it, and
+  `import()` the contacts on screen. R's requests are numbered and kept, so every page the session
+  is drawn on — and a page reloaded, or reconnected after the socket dropped, which the page retries
+  with a growing wait — makes each of them once, in order. It is rtracklayer's `BrowserSession` for
+  this viewer, as `UCSCSession` is the UCSC Genome Browser's: `browseGenome(ranges, "Chromosomix")`
+  draws ranges as a track where they are, `track(session, name) <- ranges` adds one and
+  `browserView(session, range)` moves it. The viewer leaves pan and zoom out of its state (§5.5), so
+  a session's range is the block the reader read, not the pixels on screen.
 - **The grip is the Jupyter widget's**, under the frame's corner: it sets the widget's own height,
   the frame filling it, a double click puts back the height R gave it, and in Shiny the height the
   reader lets go at comes back as `input$<id>_height`; a static page keeps it for the visit.
 - **The file server is httpuv**, on `127.0.0.1` in the R session: one `Range`, CORS for any origin,
   the private-network preflight, a `.gz` sent as its bytes, a directory under a 128-bit token
-  (`openssl` where installed, else the system's random source, never R's generator, which a
-  script's `set.seed()` makes predictable). No name that starts with a dot is served, so a home
+  (`openssl` where installed, else the system's random source, else — on Windows without `openssl`
+  — a hash of the clock, the process and a fresh temporary file's name; never R's generator, which
+  a script's `set.seed()` makes predictable). No name that starts with a dot is served, so a home
   directory's `.ssh` is not under a map's token. A link in the directory is served by its own name
   and followed wherever it points — its owner made it, and a DataLad or git-annex file finds its
   index beside the link, not beside its object. A `Range` it cannot read — several ranges, a
@@ -13427,9 +13508,10 @@ region =, tracks =, ...)` writes the same fragment in the same order; `chromosom
   RStudio and under Shiny — because httpuv's static paths, which answer from a thread of their own,
   ignore `Range` and send a file whole. **A rendered page that names local files therefore draws
   them only while the session that rendered it runs**, which for a Knit or a `quarto render` is not
-  at all: serving a file while knitting warns once. Behind RStudio Server the server is reached
-  through `rstudioapi::translateLocalUrl()`, and only a viewer served by the session reads it — the
-  site's requests carry no RStudio login; `CHROMOSOMIX_PUBLIC_URL` names any other way in.
+  at all: serving a file while knitting warns once. Objects of ranges are carried in the page, and
+  draw. Behind RStudio Server the server is reached through `rstudioapi::translateLocalUrl()`, and
+  only a viewer served by the session reads it — the site's requests carry no RStudio login;
+  `CHROMOSOMIX_PUBLIC_URL` names any other way in.
 - **The viewer** resolves as Python's does, with the option `chromosomix.viewer` before
   `CHROMOSOMIX_VIEWER`, and `install_viewer()` caches the npm package in `tools::R_user_dir()` —
   unpacked beside the cache, checked against npm's `dist.integrity` where `openssl` can, and moved
@@ -13437,25 +13519,38 @@ region =, tracks =, ...)` writes the same fragment in the same order; `chromosom
   knitting, with no viewer named, an installed build is framed at its permanent address on the site
   rather than served by a session that ends with the render.
 
-`widgets/r/inst/examples/` holds the demo: `demo.Rmd`, the yeast demo on an R Markdown page from the
-bucket — a map with its tracks, the same map moved before it is drawn, a 1D browser — and `app.R`, the
-map in Shiny with a region box, the scale, observed / expected and the model driving it, and the state
-the viewer sends back under them, the controls following it. `scripts/ui-r-widget.mjs` renders the
-page with the data and the build from this disk and runs the app, and shoots each widget once its
-frame has reported what was asked of it. Both packages' tests run on every push, in the Tests
-workflow's `widgets` job: pytest for the Python one, `R CMD check` for the R one.
+`widgets/r/vignettes/chromosomix.Rmd` walks through all of it on a small yeast `.mcool` the package
+carries (`inst/extdata/`, chromosomes II and III at 4 and 16 kb, made by
+`inst/scripts/make-extdata.R`). `widgets/r/inst/examples/` holds the demo: `demo.Rmd`, the yeast
+demo on an R Markdown page from the bucket — a map with its tracks, the same map moved before it is
+drawn, peaks and loops called in R drawn beside it with a bookmark and marks, a 1D browser — and
+`app.R`, the map in Shiny with a box to go to, the scale, observed / expected and the model driving
+it, and where the viewer is under them, the controls following it. `scripts/ui-r-widget.mjs` renders
+the page with the data and the build from this disk, runs the app and a console session, and shoots
+each widget once its frame has reported what was asked of it. Both packages' tests run on every push,
+in the Tests workflow's `widgets` job: pytest for the Python one, `R CMD check` and BiocCheck for the
+R one.
 
-**Both carry the app's version and leave with its release.** `npm version` writes the number it
-bumps `package.json` to into `widgets/python/pyproject.toml`, the Python package's `__version__` and
-`widgets/r/DESCRIPTION` (`scripts/version-files.mjs`, beside the changelog's hook, which writes
-`CITATION.cff`'s version and date too), and a test holds all of them to `package.json`; a
-pre-release is refused there, since an R version is numbers alone. They had numbers of their own, and drifted to 0.17.0.dev0 and 0.16.0.9000 while the app reached 0.21.0.
+**The Jupyter widget carries the app's version and leaves with its release.** `npm version` writes
+the number it bumps `package.json` to into `widgets/python/pyproject.toml` and the Python package's
+`__version__` (`scripts/version-files.mjs`, beside the changelog's hook, which writes
+`CITATION.cff`'s version and date too), and a test holds them to `package.json`; a pre-release is
+refused there, since a wheel spells one otherwise than the tag does — `0.22.0rc1` for
+`0.22.0-rc.1`. It had a number of its own, and drifted to 0.17.0.dev0 while the app reached 0.21.0.
 The release's tag builds the Python package, refuses a wheel whose version is not the tag's, installs
 it alone and imports it, then publishes it to PyPI by trusted publishing — no token, as npm's — unless
 that version is there already or the repository is not the one PyPI trusts (`release.yml`'s `widget`
-and `pypi` jobs). The R package is built by [R-universe](https://js2264.r-universe.dev/chromosomix)
-from this repository, which `js2264/js2264.r-universe.dev` names, and is installed with
-`install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", "https://cloud.r-project.org"))`.
+and `pypi` jobs).
+
+**The R package numbers itself as Bioconductor does**, not as the app: 0.99.z while it is a new
+package, which is what BiocCheck and a submission ask of one, then the numbers Bioconductor gives it,
+its second even in a release and odd in devel. `npm version` leaves `widgets/r/DESCRIPTION` alone,
+and the same test holds it to the three numbers Bioconductor accepts instead. It is built by
+[R-universe](https://js2264.r-universe.dev/chromosomix) from this repository, which
+`js2264/js2264.r-universe.dev` names, and is installed with
+`install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", BiocManager::repositories()))`,
+which is where its Bioconductor dependencies come from; the Tests workflow holds it to BiocCheck as
+a new package.
 
 ## 22. The package: the copy that goes to npm
 

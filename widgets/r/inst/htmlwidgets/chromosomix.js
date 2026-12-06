@@ -4,21 +4,29 @@
 // and the same conversation as the Jupyter widget's
 // (widgets/python/src/chromosomix/static/widget.js), with R's two ways in:
 //
-// - `x`, from `chromosomix()`: the frame's address — a build of the viewer,
+// - `x`, from a view drawn: the frame's address — a build of the viewer,
 //   `?embed=1`, the view in the fragment — the files a fragment has no word for,
 //   which go to the frame as `chromosomix:add` once it says it is ready, and the
-//   requests laid on the widget before it was drawn;
+//   requests laid on the view before it was drawn;
 // - in Shiny, requests through `chromosomixProxy()`, as custom messages. One
 //   that arrives before its widget is drawn — an output not yet bound, or bound
-//   and not yet given its value — is kept, and made after the widget's own.
+//   and not yet given its value — is kept, and made after the widget's own;
+// - at the console, a `chromosomixSession()`'s requests, over a WebSocket to
+//   the R session's own server, which the page also tells where the view is.
+//
+// A file R sends is an address, or an object of ranges R holds sent as a
+// file's bytes — `{ name, data }`, base64 — which the frame is given as a
+// `File`. A frame whose `ready` lists no `adds` takes addresses only (SPECS
+// §21.4), and is sent the addresses alone, with a notice for the rest.
 //
 // Every request is made in order, and all of them again when the frame
 // reloads — it has loaded `src` again, and nothing asked of the last one is on
-// it. A `goto` is made a patch as it is laid on: the map's `region`, or the 1D
-// browser's `locus`. Patches in a row are one patch, so a reload replays where
-// the view was sent rather than every step on the way. What the frame says
-// comes back, in Shiny, as `input$<id>_state`, `input$<id>_rendered` and
-// `input$<id>_version`.
+// it. A `goto` is made a patch as it is laid on: the map's `region` and
+// `region2`, or the 1D browser's `locus`, which R sends both of. Patches in a
+// row are one patch, so a reload replays where the view was sent rather than
+// every step on the way. What the frame says comes back, in Shiny, as
+// `input$<id>_state`, `input$<id>_range`, `input$<id>_rendered` and
+// `input$<id>_version`, and to a console session over its socket.
 //
 // Every value is drawn in a new <iframe>. An old one given a `src` that differs
 // only in its fragment — another region of the same map — or not at all would
@@ -42,6 +50,10 @@
   var ALLOW = 'clipboard-write; fullscreen; local-network-access; local-network; loopback-network'
   /** What a `ready` without an `accepts` list means: a build from before `add`. */
   var BEFORE_ADD = ['chromosomix:where', 'chromosomix:navigate']
+  /** What an `add` carries in a frame whose `ready` lists no `adds`: addresses alone. */
+  var ADDRESSES_ONLY = ['address']
+  /** How long a console session's page waits before it connects again, at most, in ms. */
+  var RECONNECT_MAX = 8000
   /** Requests a proxy made of an output before its widget was drawn, by the output's id. */
   var early = {}
 
@@ -82,6 +94,34 @@
         .join('&')
     }
     return url
+  }
+
+  /** An object of ranges R sent as a file's bytes, as the frame takes it: a `File`. */
+  function fileOf(entry) {
+    var text = atob(entry.data)
+    var bytes = new Uint8Array(text.length)
+    for (var i = 0; i < text.length; i += 1) bytes[i] = text.charCodeAt(i)
+    return new File([bytes], entry.name, { type: 'text/plain' })
+  }
+
+  /** An entry of an `add` as the frame is sent it: an address made absolute, or a `File`. */
+  function entryOf(entry) {
+    if (typeof entry === 'string') return absolute(entry)
+    if (entry !== null && typeof entry === 'object' && typeof entry.name === 'string' && typeof entry.data === 'string') {
+      try {
+        return fileOf(entry)
+      } catch (error) {
+        return null
+      }
+    }
+    return null
+  }
+
+  /** The address a console session's page connects to: R's server, as a WebSocket. */
+  function socketAddress(address) {
+    var url = new URL(address, window.location.href)
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+    return url.href
   }
 
   /** `{}`, which is how an R `NULL` can arrive in JSON: a key taken away. */
@@ -226,36 +266,70 @@
       var posted = 0
       /** Where the view is, as the frame last said; `null` before it has. */
       var state = null
-      /** The messages the frame said it takes, and its version. */
+      /** The messages the frame said it takes, what an `add` may carry, and its version. */
       var accepts = BEFORE_ADD
+      var adds = ADDRESSES_ONLY
       var version = ''
       /** Files the frame could not take since it loaded. */
       var refused = 0
+      /** A console session's socket, and the last of its requests this page has. */
+      var live = { socket: null, seen: 0, wait: 500, url: null }
 
       function post(message) {
         if (frame.contentWindow) frame.contentWindow.postMessage(message, origin)
       }
 
-      /** A value for Shiny, as `input$<id>_<name>`. */
+      /** What the frame said, for R: a Shiny input, `input$<id>_<name>`, or a console session's socket. */
       function tell(name, value) {
         if (HTMLWidgets.shinyMode && el.id && window.Shiny && Shiny.setInputValue) {
           Shiny.setInputValue(el.id + '_' + name, value)
+          // The same state again, read by R as a GRanges (`chromosomix.range`).
+          if (name === 'state') Shiny.setInputValue(el.id + '_range:chromosomix.range', value)
         }
+        if (name === 'state') speak({ type: 'state', state: value })
+        else if (name === 'rendered') speak({ type: 'rendered', report: value })
+        else if (name === 'notice') speak({ type: 'notice', text: value })
+      }
+
+      /** A message to a console session, while its socket is open. */
+      function speak(message) {
+        if (live.socket !== null && live.socket.readyState === 1) live.socket.send(JSON.stringify(message))
+      }
+
+      /** Said above the frame, and to R, for what the frame could not take. */
+      function warn(text) {
+        notice.textContent = text
+        notice.hidden = false
+        tell('notice', text)
       }
 
       /** Files for the frame: added where it takes them, said on the page where it does not. */
       function addFiles(files) {
         if (files.length === 0) return null
-        if (accepts.indexOf('chromosomix:add') >= 0) return { type: 'chromosomix:add', files: files }
-        refused += files.length
-        var text =
-          'The viewer in this frame (chromosomix ' + (version || 'from an older release') + ') cannot take files ' +
-          'from R, so ' + (refused === 1 ? '1 file was' : refused + ' files were') + ' not added. A viewer from ' +
-          '0.17.0 on takes them: chromosomix::install_viewer(), or viewer = a newer build.'
-        notice.textContent = text
-        notice.hidden = false
-        tell('notice', text)
-        return null
+        if (accepts.indexOf('chromosomix:add') < 0) {
+          refused += files.length
+          warn(
+            'The viewer in this frame (chromosomix ' + (version || 'from an older release') + ') cannot take files ' +
+              'from R, so ' + (refused === 1 ? '1 file was' : refused + ' files were') + ' not added. A viewer from ' +
+              '0.17.0 on takes them: chromosomix::install_viewer(), or viewer = a newer build.',
+          )
+          return null
+        }
+        if (adds.indexOf('file') >= 0) return { type: 'chromosomix:add', files: files }
+        var addresses = files.filter(function (file) {
+          return typeof file === 'string'
+        })
+        var held = files.length - addresses.length
+        if (held > 0) {
+          refused += held
+          warn(
+            'The viewer in this frame (chromosomix ' + (version || 'from an older release') + ') takes files by ' +
+              'address only, so ' + (refused === 1 ? '1 object of ranges was' : refused + ' objects of ranges were') +
+              ' not added. A viewer from 0.22.0 on takes them: chromosomix::install_viewer(), or viewer = a newer ' +
+              'build.',
+          )
+        }
+        return addresses.length > 0 ? { type: 'chromosomix:add', files: addresses } : null
       }
 
       /** Whether `goto` moves a 1D browser: as the frame last said, or as R opened it. */
@@ -268,10 +342,14 @@
       function prepare(request) {
         if (request === null || typeof request !== 'object') return null
         if (request.type === 'goto') {
-          var where = String(request.where)
+          // R sends the place both ways: counted from 0 for the map's keys,
+          // from 1 as the locus box writes it.
+          var region2 = typeof request.region2 === 'string' ? request.region2 : null
           return {
             type: 'navigate',
-            state: browsing() ? { locus: where } : { view: 'region', region: where, region2: null, focus: null },
+            state: browsing()
+              ? { locus: String(request.locus) }
+              : { view: 'region', region: String(request.region), region2: region2, focus: null },
           }
         }
         if (request.type === 'navigate') {
@@ -284,7 +362,15 @@
           })
           return { type: 'navigate', state: patch }
         }
-        if (request.type === 'add') return { type: 'add', files: [].concat(request.files || []).map(absolute) }
+        if (request.type === 'add') {
+          var files = [].concat(request.files || []).map(entryOf)
+          return {
+            type: 'add',
+            files: files.filter(function (file) {
+              return file !== null
+            }),
+          }
+        }
         return null
       }
 
@@ -341,11 +427,20 @@
           state = null
           refused = 0
           accepts = Array.isArray(data.accepts) ? data.accepts : BEFORE_ADD
+          adds = Array.isArray(data.adds) ? data.adds : ADDRESSES_ONLY
           version = String(data.version || '')
           tell('version', version)
+          speak({ type: 'ready', version: version, accepts: accepts, adds: adds })
           // Speaking first is what subscribes this page to the frame's states.
           post({ type: 'chromosomix:where' })
-          var added = addFiles([].concat((x && x.files) || []).map(absolute))
+          var added = addFiles(
+            []
+              .concat((x && x.files) || [])
+              .map(entryOf)
+              .filter(function (file) {
+                return file !== null
+              }),
+          )
           if (added !== null) post(added)
           flush()
         } else if (data.type === 'chromosomix:state') {
@@ -356,6 +451,61 @@
         }
       }
       window.addEventListener('message', onMessage)
+
+      /** A request from R, laid on after the others and made once the frame is ready. */
+      function ask(request) {
+        var prepared = prepare(request)
+        if (prepared === null) return
+        append(prepared)
+        flush()
+      }
+
+      /**
+       * A console session's line to R: told what the frame says, and sent R's
+       * requests from the one after the last this page has. Opened again when
+       * it drops — R busy past a timeout, a laptop asleep — until R closes the
+       * session, which it says by refusing the socket at once.
+       */
+      function connect(url) {
+        live.url = url
+        var socket
+        try {
+          socket = new WebSocket(socketAddress(url))
+        } catch (error) {
+          return
+        }
+        live.socket = socket
+        var opened = false
+        socket.onopen = function () {
+          opened = true
+          live.wait = 500
+          socket.send(JSON.stringify({ type: 'hello', seen: live.seen }))
+          if (version !== '') speak({ type: 'ready', version: version, accepts: accepts, adds: adds })
+          if (state !== null) speak({ type: 'state', state: state })
+        }
+        socket.onmessage = function (event) {
+          var message
+          try {
+            message = JSON.parse(event.data)
+          } catch (error) {
+            return
+          }
+          if (message === null || message.type !== 'request' || typeof message.seq !== 'number') return
+          if (message.seq <= live.seen) return
+          live.seen = message.seq
+          ask(message.request)
+        }
+        socket.onclose = function () {
+          if (live.socket !== socket) return
+          live.socket = null
+          // Refused without ever opening: the session is closed, or R is gone.
+          if (!opened) return
+          setTimeout(function () {
+            if (live.url === url && live.socket === null) connect(url)
+          }, live.wait)
+          live.wait = Math.min(live.wait * 2, RECONNECT_MAX)
+        }
+      }
 
       return {
         renderValue: function (value) {
@@ -381,6 +531,12 @@
           next.src = url.href
           el.replaceChild(next, frame)
           frame = next
+          var liveUrl = x.live && typeof x.live.url === 'string' ? x.live.url : null
+          if (liveUrl !== live.url) {
+            if (live.socket !== null) live.socket.close()
+            live = { socket: null, seen: 0, wait: 500, url: null }
+            if (liveUrl !== null) connect(liveUrl)
+          }
         },
 
         resize: function () {
@@ -393,10 +549,7 @@
             hold(el.id, request)
             return
           }
-          var prepared = prepare(request)
-          if (prepared === null) return
-          append(prepared)
-          flush()
+          ask(request)
         },
       }
     },

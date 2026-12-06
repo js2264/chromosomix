@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { COMMIT, COMMIT_DATE, PRODUCER, VERSION, buildLine } from '@/version'
-import { readVersions, releaseVersion } from '../../scripts/version-files.mjs'
+import { VERSION_FILES, readVersions, releaseVersion } from '../../scripts/version-files.mjs'
 
 const root = new URL('../../', import.meta.url)
 const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8')) as {
@@ -94,18 +94,29 @@ describe('the package', () => {
   })
 })
 
-describe('the widgets and the citation', () => {
+describe('the Jupyter widget and the citation', () => {
   it('carry the version the package claims to be (§21.5)', () => {
     // Released from the same tag, so written by the same `npm version`
-    // (scripts/version-files.mjs). The widgets had numbers of their own once,
-    // and drifted four releases behind the app they frame.
+    // (scripts/version-files.mjs). The widget had a number of its own once,
+    // and drifted four releases behind the app it frames.
     const version = pkg.version
-    expect(readVersions(root)).toEqual({ pyproject: version, python: version, r: version, citation: version })
+    expect(readVersions(root)).toEqual({ pyproject: version, python: version, citation: version })
   })
 
-  it('refuse a pre-release, which R cannot spell', () => {
+  it('refuse a pre-release, which a wheel would spell otherwise than the tag', () => {
     expect(releaseVersion('0.22.0')).toBe('0.22.0')
     expect(releaseVersion('0.22.0-rc.1')).toBeNull()
+  })
+})
+
+describe('the R package', () => {
+  it('numbers itself as Bioconductor does, not as the app (§21.5)', () => {
+    // A Bioconductor package is 0.99.z until Bioconductor takes it, then
+    // takes the numbers Bioconductor gives it: `npm version` never writes it,
+    // and its version is three numbers, the only form Bioconductor accepts.
+    expect(VERSION_FILES).not.toContain('widgets/r/DESCRIPTION')
+    const description = readFileSync(new URL('widgets/r/DESCRIPTION', root), 'utf8')
+    expect(description).toMatch(/^Version: \d+\.\d+\.\d+$/m)
   })
 })
 

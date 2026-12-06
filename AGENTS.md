@@ -38,7 +38,7 @@ fixture the suite reads and runs it with `--mode dev` on every push. The widgets
 | `src/` | the app and the command line (`src/cli/`), in TypeScript |
 | `test/` | the suites (`unit/`, `dom/`, `budgets/`) and the oracles in `test/golden/` |
 | `scripts/` | fixture generators, build checks, release hooks, and the `ui-*.mjs` screenshot scripts |
-| `widgets/python`, `widgets/r` | the Jupyter and R widgets, released with the app at its version |
+| `widgets/python`, `widgets/r` | the Jupyter widget, released with the app at its version, and the R package, a Bioconductor package numbered as Bioconductor numbers it |
 | `electron/` | the desktop app's shell |
 | `documentation/` | the documentation site, doc.chromosomix.app (SPECS §32) |
 | `notebooks/` | the validation, timing, viewers, parity and laptop notebooks |
@@ -115,6 +115,6 @@ fixture the suite reads and runs it with `--mode dev` on every push. The widgets
   `test/golden/` are written by the `scripts/make_*.py` scripts from the reference packages, and are
   rebuilt by them, not edited. Large data stays out of git (`data/`, the public bucket).
 - **Releasing:** `npm version minor`, then `git push --follow-tags` (`docs/deploy.md`, *Cutting a
-  release*). The hooks write the changelog's heading, the widgets' versions and `CITATION.cff`'s; the
+  release*). The hooks write the changelog's heading, the Jupyter widget's version and `CITATION.cff`'s; the
   tag builds the installers, publishes to npm and PyPI and pushes the image. Never tag by hand, and
   never push to `main`, tag, or publish on someone's behalf without being asked.

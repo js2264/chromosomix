@@ -56,6 +56,7 @@ export const WORKSPACE_EXAMPLE = {
         transform: 'log10',
         balance: true,
       },
+      tracks: ['Yeast_ATAC.bw'],
     },
   ],
 }
@@ -207,14 +208,15 @@ export function dataPage(): string {
       '- `state` takes the keys of a link (see the [links page](' + SITE + 'llms/links.md)), as JSON values.',
       '- Only `kind`, and a `state.uri` in each tab, are required; a missing field is a default, and a tab ' +
         'that cannot be read is dropped while the others open.',
-      '- A track is best recorded by the app: open the files, arrange them, and save. To write one by script, ' +
-        'start from a saved workspace — the yeast demo’s is ' +
-        'https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/store/yeast/Yeast_microC.chromosomix.json — ' +
-        'and change its addresses.',
+      '- A track may be written as its address alone — `"tracks": ["ATAC.bw", "loops.bedpe"]` — and opens as ' +
+        'a track freshly added does, its kind read from its name; a `#index=<address>` after it names a ' +
+        'sidecar. Its colours, height and groups are best recorded by the app: open the files, arrange them, ' +
+        'and save — the yeast demo’s workspace is ' +
+        'https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/store/yeast/Yeast_microC.chromosomix.json.',
       '- In an embed or a widget, `chromosomix:add` puts tracks beside a view without a workspace (see ' +
         `[embedding](${SITE}llms/embed.md)).`,
     ].join('\n'),
-    'The smallest workspace, which opens one tab on chromosome IV of a map beside it:',
+    'A small workspace, which opens one tab on chromosome IV of a map beside it, with a track named by its address:',
     block(json(WORKSPACE_EXAMPLE), 'json'),
   ])
 }

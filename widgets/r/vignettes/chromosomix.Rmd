@@ -1,0 +1,294 @@
+---
+title: "Contact maps and genome tracks with chromosomix"
+author:
+- name: Jacques Serizay
+date: "`r BiocStyle::doc_date()`"
+package: "`r BiocStyle::pkg_ver('chromosomix')`"
+output:
+  BiocStyle::html_document:
+    toc_float: true
+vignette: >
+  %\VignetteIndexEntry{Contact maps and genome tracks with chromosomix}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+# Introduction
+
+[chromosomix](https://chromosomix.app/) is a viewer for chromosome
+conformation capture (Hi-C, Micro-C) data that runs in a web browser: contact
+maps (`.cool`, `.mcool`, `.hic`, `.pairs`, HiC-Pro matrices) with genome
+tracks beside them (bigWig, BED, GTF, BAM, VCF, ...), a 1D genome browser,
+3D models of the genome and the analyses that go with them. It reads every
+file where it is, by byte range: nothing is uploaded.
+
+The `r BiocStyle::Biocpkg("chromosomix")` package puts the viewer in R. It
+speaks Bioconductor:
+
+* what it shows is a `ChromosomixView`, a value made by `chromosomix()` from a
+    path, a `r BiocStyle::Biocpkg("HiCExperiment")` file (`CoolFile`,
+    `HicFile`, ...) or a `HiCExperiment`, and read and changed with the generics
+    HiCExperiment, `r BiocStyle::Biocpkg("rtracklayer")` and
+    `r BiocStyle::Biocpkg("BiocGenerics")` define: `focus()`, `refocus()`,
+    `resolution()`, `zoom()`, `track()`, `trackNames()`, `fileName()`,
+    `range()`;
+* its tracks are files - paths, addresses, `BiocFile`s such as
+    `BigWigFile`, `r BiocStyle::Biocpkg("Rsamtools")`'s `BamFile` with its
+    index - or the `GRanges`, `GRangesList`, `GInteractions` and coverage
+    `RleList` an R session holds, sent to the viewer as they are;
+* every coordinate is counted as a `GRanges` counts them, from 1 with both
+    ends included;
+* `import()` of a view reads the contacts it shows into a `HiCExperiment`,
+    and `export()` writes views as a workspace the app opens;
+* a view is drawn wherever it is printed: in the RStudio viewer or a browser
+    at the console, on an R Markdown or Quarto page such as this one, in a
+    Shiny app; and a *session*, an rtracklayer `BrowserSession`, keeps a line
+    open between the console and the view the reader moves by hand.
+
+# Installation
+
+```{r install, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager")
+}
+BiocManager::install("chromosomix")
+```
+
+```{r library, message = FALSE}
+library(chromosomix)
+library(GenomicRanges)
+library(InteractionSet)
+```
+
+# A view of a contact map
+
+`chromosomix()` describes a view: the map it opens on, the block of it to
+read (`focus`), the tracks beside it, and any other key of the view as the
+app's address bar carries one - here, the contacts on a log~10~ scale. This
+page draws the yeast demo of the app's repository, a Micro-C map of
+*S. cerevisiae* in G2/M with ATAC-seq and the genes, from its bucket.
+
+```{r view}
+yeast <- "https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/yeast"
+map <- file.path(yeast, "Yeast_microC_G2M_1kb.cool")
+view <- chromosomix(map,
+    focus = "IV:1000001-1400000",
+    tracks = list(ATAC = file.path(yeast, "Yeast_ATAC.bw"),
+        genes = file.path(yeast, "Yeast_annotations.gtf")),
+    transform = "log10",
+    height = 720)
+view
+```
+
+Printed, a view is drawn: the viewer itself, its side panels and its
+gestures. `show()` says what it holds instead, and its parts are read with
+the generics a Bioconductor user knows.
+
+```{r show}
+show(view)
+fileName(view)
+focus(view)
+range(view)
+trackNames(view)
+```
+
+A view is a value: its setters and verbs return a changed copy.
+`refocus()` takes a block as HiCExperiment writes one - rows, then columns,
+`"A|B"` for an off-diagonal block - or as a `GRanges` of one range or two,
+and `zoom()` sets the bin size the map is drawn at.
+
+```{r refocus}
+off <- refocus(view, GRanges(c("IV:1100001-1200000", "IV:1250001-1350000")))
+focus(off)
+range(off)
+resolution(zoom(off, 2000))
+```
+
+# Tracks from Bioconductor objects
+
+A track is a file the viewer reads where it is - a path on this machine, an
+address, a `BiocFile`, a `BamFile` or `TabixFile` whose index goes with it -
+or ranges this session holds. A `GRanges` is sent as a BED, or a bedGraph
+when it has a numeric `score` and its ranges do not overlap; a
+`GInteractions` as a BEDPE, which the viewer draws on the map as well as
+beside it; a `GRangesList` as BED12 transcripts; a coverage `RleList` as a
+bedGraph. They are carried in the page, as this one carries them.
+
+```{r ranges}
+peaks <- GRanges(c("IV:1105001-1106000", "IV:1262001-1263000"),
+    name = c("peak 1", "peak 2"))
+anchors <- GRanges(c("IV:1103001-1108000", "IV:1260001-1265000"))
+loops <- GInteractions(anchors[1], anchors[2], score = 12)
+signal <- coverage(GRanges(c("IV:1100001-1180000", "IV:1150001-1300000")))
+view <- chromosomix_add(view, peaks = peaks, loops = loops, depth = signal)
+trackNames(view)
+```
+
+A `GRanges` given as the map, or a track file alone, opens the 1D genome
+browser instead.
+
+```{r browser}
+chromosomix(
+    tracks = list(ATAC = file.path(yeast, "Yeast_ATAC.bw"),
+        Pol2 = file.path(yeast, "Yeast_ChIP_Pol2-vs-input.bw"),
+        genes = file.path(yeast, "Yeast_annotations.gtf")),
+    locus = "IV:400001-460000",
+    height = 480)
+```
+
+# HiCExperiment, both ways
+
+The package carries a small `.mcool`: chromosomes II and III of the same
+Micro-C map, at 4 kb and 16 kb. A `HiCExperiment` imported from it is a view
+of its file, at its focus and its resolution, with its topological features
+as tracks.
+
+```{r hicexperiment}
+mcool <- system.file("extdata", "yeast_II-III.mcool",
+    package = "chromosomix")
+hic <- import(HiCExperiment::CoolFile(mcool, resolution = 4000),
+    focus = "II:100001-300000")
+hic
+view <- chromosomix(hic)
+show(view)
+resolutions(view)
+```
+
+And `import()` of a view reads the contacts it shows back into a
+`HiCExperiment`, at its resolution - here a block off the diagonal, at a
+bin size the viewer adds the file's 4 kb bins up to.
+
+```{r import}
+block <- zoom(refocus(view, "II:150001-250000|III:1-100000"), 8000)
+import(block)
+```
+
+# Moving a view, and putting more in it
+
+`chromosomix_goto()`, `chromosomix_navigate()` and `chromosomix_add()` change
+a view before it is drawn, as requests made in order once its frame is up:
+here a closer block, observed over expected on a log~2~ scale, and the 3D
+model of the genome beside the map. The same three move a view already on
+screen, in Shiny and at the console.
+
+```{r requests}
+chromosomix(map, focus = "IV:1000001-1400000", transform = "log10",
+    tracks = file.path(yeast, "Yeast_ATAC.bw"), height = 720) |>
+    chromosomix_goto("IV:1150001-1300000") |>
+    chromosomix_navigate(transform = "log2", oe = TRUE) |>
+    chromosomix_add(file.path(yeast, "Yeast_structure.g3d.gz"))
+```
+
+# Bookmarks and marks
+
+What a reader keeps beside a map and draws on it is carried by a view too:
+bookmarks, the places listed in the viewer's Bookmarks card, as a `GRanges`
+with a `label`; marks drawn on the map as a `GInteractions` with a `kind` -
+an `"arrowhead"` pointing at a loop, a `"rect"` over a domain or a block, a
+`"line"` through a base. A `GRanges` given as marks is a box on the
+diagonal per range.
+
+```{r marks}
+domains <- GRanges(c("IV:1040001-1100000", "IV:1100001-1240000"))
+view <- chromosomix(map, focus = "IV:1000001-1400000", transform = "log10",
+    height = 720,
+    bookmarks = GRanges("IV:1245001-1255000", label = "a boundary"),
+    marks = c(GInteractions(domains, domains, kind = "rect"),
+        GInteractions(anchors[1], anchors[2], kind = "arrowhead")))
+marks(view)
+view
+```
+
+# Workspaces
+
+A workspace (`.chromosomix.json`) is every tab of a window of the app in
+one file - what its save button writes, and what it opens dropped on its
+window or from `?config=<address>`. `export()` writes views as one, each a
+tab, the ranges they hold written beside it as BED, bedGraph and BEDPE
+files; `import()` reads one, written by the app or here, into a
+`ChromosomixViewList`.
+
+```{r workspace}
+file <- ChromosomixFile(tempfile(fileext = ".chromosomix.json"))
+views <- ChromosomixViewList(
+    map = chromosomix_add(view, peaks = peaks),
+    browser = chromosomix(tracks = file.path(yeast, "Yeast_ATAC.bw"),
+        locus = "IV:400001-460000"))
+export(views, file)
+back <- import(file)
+back
+bookmarks(back[["map"]])
+trackNames(back[["map"]])
+```
+
+# In a Shiny app
+
+`chromosomixOutput()` and `renderChromosomix()` draw a view in Shiny,
+`chromosomixProxy()` moves it in place, and what the viewer says comes back
+as inputs: `input$<id>_range`, where the reader is, as a `GRanges`;
+`input$<id>_state`, the whole view; `input$<id>_rendered`, what was drawn.
+
+```{r shiny, eval = FALSE}
+library(shiny)
+ui <- fluidPage(
+    textInput("where", "Go to", "II:200001-400000"),
+    actionButton("go", "Go"),
+    chromosomixOutput("view", height = "600px"),
+    verbatimTextOutput("range"))
+server <- function(input, output, session) {
+    output$view <- renderChromosomix(
+        chromosomix(map, focus = "IV:1000001-1400000"))
+    observeEvent(input$go,
+        chromosomix_goto(chromosomixProxy("view"), input$where))
+    output$range <- renderPrint(input$view_range)
+}
+shinyApp(ui, server)
+```
+
+`system.file("examples", "app.R", package = "chromosomix")` is a fuller app.
+
+# At the console: a session
+
+`chromosomixSession()` draws a view at the console and keeps a line open to
+it: the reader moves the view by hand, and R reads where it is, reads the
+contacts on screen into a `HiCExperiment`, moves it and adds to it, in
+place. It is rtracklayer's `BrowserSession` for this viewer, as
+`UCSCSession` is the UCSC Genome Browser's.
+
+```{r session, eval = FALSE}
+session <- chromosomixSession(mcool, focus = "II:1-400000")
+## ... the reader moves the view, then:
+range(session)
+hic <- import(session)
+chromosomix_goto(session, "III:1-200000")
+track(session, "peaks") <- GRanges("III:50001-51000")
+
+## Ranges in the viewer, as rtracklayer draws them in UCSC's.
+session <- browseGenome(peaks, "Chromosomix")
+browserView(session, GRanges("IV:1100001-1300000"))
+close(session)
+```
+
+# Files on this machine, and which viewer
+
+A path on this machine is served to the viewer by byte range from this R
+session, from a small server on `127.0.0.1` (`serve()`), its index files
+read from beside it. A page that names local files draws them only while the
+R session that drew it runs, so a page for others - a vignette, a report -
+names its files by address, as this one does.
+
+The frame holds the site, <https://chromosomix.app/>, unless `viewer` (or
+the option `chromosomix.viewer`) names another build: a release such as
+`"0.21.0"`, kept for ever at its own address, any address, or a built
+`dist/` on this machine. `install_viewer()` fetches the app's npm package
+once, so the viewer and the data are served together and work offline.
+
+# Session information
+
+```{r session-info}
+sessionInfo()
+```

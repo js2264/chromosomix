@@ -7,7 +7,6 @@ export declare function releaseVersion(version: string): string | null
 export declare function readVersions(root: URL): {
   pyproject: string | undefined
   python: string | undefined
-  r: string | undefined
   citation: string | undefined
 }
 

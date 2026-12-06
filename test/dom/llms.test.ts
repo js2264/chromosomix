@@ -315,6 +315,8 @@ describe('the pages the app writes about itself', () => {
     if (!isRefusal(workspace)) {
       expect(workspace.tabs).toHaveLength(1)
       expect(workspace.tabs[0]?.state).toEqual(WORKSPACE_EXAMPLE.tabs[0]?.state)
+      // The track it names by its address alone is a track.
+      expect(workspace.tabs[0]?.tracks.map((track) => track.source.url)).toEqual(WORKSPACE_EXAMPLE.tabs[0]?.tracks)
     }
   })
 })
