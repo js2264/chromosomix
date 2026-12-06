@@ -12,8 +12,8 @@ abstract: >-
 authors:
   - family-names: "Serizay"
     given-names: "Jacques"
-version: "0.21.0"
-date-released: "2026-11-05"
+version: "0.22.0"
+date-released: "2026-12-06"
 license: GPL-3.0-or-later
 url: "https://chromosomix.app/"
 repository-code: "https://github.com/js2264/chromosomix"
