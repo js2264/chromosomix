@@ -51,6 +51,8 @@ data/*.txt
 data/*.fa
 data/*.gtf
 data/*.tsv
+# metacooler's Newick of the copy scripts/ui-dendrogram.mjs clusters.
+data/*.nwk
 # Written by scripts/make-scrambled-demo.ts for the stage's gallery.
 data/scrambled/
 

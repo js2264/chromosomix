@@ -338,6 +338,11 @@ export interface MetaAxisRun {
   unitStart?: number
   /** The absolute bin the run's sequence begins at; bin level only. */
   unitBin?: number
+  /**
+   * Every sequence of a run whose cells hold more than one (`AxisGroup.merged`):
+   * small contigs sharing a cell, the first of which is {@link label}.
+   */
+  merged?: ReadonlyArray<{ label: string }>
 }
 
 /**

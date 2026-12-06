@@ -52,6 +52,7 @@ import {
   type AxisGroup,
   type BinColumnResult,
   type BinColumnsResult,
+  type DendrogramsResult,
   type CellsResult,
   type CellsSelectedResult,
   type WeightSelectedResult,
@@ -905,6 +906,11 @@ function handleSelectWeight(
 /** What `/bins` holds, by name and kind — no values (§8.12). */
 function handleBinColumns(): BinColumnsResult {
   return { columns: requireSession().mc.binColumns() }
+}
+
+/** The map's dendrograms, as stored, for the tree lanes (§8.12). */
+function handleDendrograms(): DendrogramsResult {
+  return { dendrograms: requireSession().mc.dendrograms() }
 }
 
 /**
@@ -2417,6 +2423,8 @@ async function dispatch(request: WorkerRequest): Promise<unknown> {
       return handleBinColumns()
     case 'binColumn':
       return handleBinColumn(request)
+    case 'dendrograms':
+      return handleDendrograms()
     case 'range':
       // Resolved against the rung the caller named, because a range is a bin
       // extent and bin extents are per level. Absent, it is the open map's, as

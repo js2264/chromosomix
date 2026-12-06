@@ -261,6 +261,7 @@ export function payloadColumnIsText(column: string[] | Float64Array): column is 
  */
 export type { DeepValidation, UnassignedStats } from '../metacooler/MetaCooler'
 import type { DeepValidation, UnassignedStats } from '../metacooler/MetaCooler'
+import type { DendrogramsPayload } from '../metacooler/dendrograms'
 
 // ---------------------------------------------------------------------------
 // Results
@@ -541,6 +542,15 @@ export interface CellsSelectedResult {
  */
 export interface BinColumnsResult {
   columns: Array<{ name: string; text: boolean }>
+}
+
+/**
+ * A metagenome's dendrograms, as the file stores them (§8.12): every tree's
+ * leaves and merges, typed, cut by two offsets. `null` for a file with none.
+ * Checked on the main thread, which holds the tables the leaves are rows of.
+ */
+export interface DendrogramsResult {
+  dendrograms: DendrogramsPayload | null
 }
 
 /** One `/bins` column over the bin range that was asked for. */
@@ -938,6 +948,7 @@ export interface ResultMap extends CurationResults {
   selectWeight: WeightSelectedResult
   binColumns: BinColumnsResult
   binColumn: BinColumnResult
+  dendrograms: DendrogramsResult
   range: ParsedRange
   matrix: MatrixResult
   aggregate: MatrixResult
@@ -1039,6 +1050,8 @@ export type WorkerRequest =
   // screen; it is clamped here, so a block that runs past the last bin asks for
   // a slice rather than an error.
   | { id: number; kind: 'binColumn'; column: string; from: number; to: number }
+  // The map's dendrograms (§8.12): a few numbers per genome and per contig, read whole.
+  | { id: number; kind: 'dendrograms' }
   | {
       id: number
       kind: 'range'

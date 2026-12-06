@@ -3938,6 +3938,13 @@ them, whatever it names that the file does not have dropped and whatever it does
 rest, in the file's order. A move is said beside a neighbour, before or after it, which is what a
 picture of some of the genomes can say of all of them: a circle of five ticked genomes knows the one
 it was dropped beside, not where that one is among a thousand.
+A tree puts the same order in one press: *map by tree* on a tree's row in the Metadata card (§8.12)
+sets the genomes, or every genome's contigs, in the order the tree draws them, which is the order in
+which its branches cross nowhere. So do a map's scaffolds: *map by scaffolds* on the row of one of
+metaTOR's scaffold columns (§8.12) sets each scaffolded genome's contigs in the order of its
+scaffolds, whole and as the file stores them — or, where the session draws genomes laid out by their
+edits (§33.4), lays each out as its scaffolds, turned, and its contigs leave this order for the
+layout's; *file order* undoes those layouts too.
 
 **One order everywhere.** Every map of the file is drawn in it — the circle, and **every square**: the
 whole metagenome at its three levels, ticked genomes and contigs, one genome's contigs, a pair's two
@@ -4598,7 +4605,10 @@ large files, on the thread the map is panned on.
 tracks a change of resolution carries were the loaded ones alone, and a row is remembered only once
 it has loaded, so a row on its way was in neither list while the old file's worker was put down
 under it: a reader who picked another resolution in the second or two after a store's session opened
-lost every one of its tracks.
+lost every one of its tracks. **A Metadata card's row goes with the map, not the file**: it has no
+bytes to read again, and the map opening again brings it back from storage, ready (§8.12) — carried as
+a track is, it stopped every such reopen, and every redraw through a genome's layout (§33.4), with
+*has no file to load*.
 
 ### 8.7 bigBed
 
@@ -5293,6 +5303,93 @@ table under `#` comment lines naming the file, the table and the column: a lane 
 level the view is, and a reader checking a bar against the file needs the rows the file actually
 wrote (§18.7). A `/bins` column is written from what has been read — the window the picture covers —
 under a line saying which bins those are, so a partial export cannot be mistaken for a whole one.
+
+**A metagenome's dendrograms are rows of the card too** (dev, §29.3). metacooler clusters a map's
+genomes, and each genome's contigs, by their contacts (`metacooler dendrogram`, and metaTOR's pipeline
+by default) and keeps the trees in the map: `/dendrograms`, a table of trees and then every tree's
+leaves and every tree's merges one after another, cut by two offsets — one tree of the genomes and one
+of each genome's contigs, each a linkage in scipy's convention with its leaves numbered in the order
+the tree draws them. The drop-down offers them under a heading of their own, *genome tree* and
+*contig trees*, for each table the file has a tree of, and under the level rule like any column: a
+genome is exact on its contigs and its bins, so the tree of the genomes draws on every view, and the
+trees of the contigs are refused on a genome × genome overview, where a cell is a whole genome. They
+are read whole once the map has its first picture — a few numbers per genome and per contig, never a
+pixel and never `/bins` — and each is held to the file's tables and to itself: a tree with a leaf past
+the end of its table, a contig of another genome, a node merged twice or into an earlier merge, is
+left out and counted on the row, never drawn as a smaller tree, since a tree with a branch missing is
+not one. An edited map (§27) has none: its rows are no longer the rows the trees name.
+
+**A tree is drawn in its lane with its leaves against the map.** One colour, the lane's own; each
+merge a bracket — a stem up from each side to the merge's height and a bar across — with each leaf at
+the middle of the cells its genome or contig covers, wherever the axis puts them, and each tree's
+root at the lane's far edge. Heights are each tree's own, the distances metacooler merged at: they
+compare within a tree and not across two, so a genome's tree of contigs fills its stretch of the lane
+as the tree of the genomes fills the whole. **The axis decides where a leaf stands, never the tree**:
+in the file's order a tree's brackets cross, which is the honest picture of leaves that are not
+neighbours on the map, and the label says the map is not in the tree's order; the row's *map by tree*
+puts it in — the reader's order of §7.6, the genomes as their tree draws them or each genome's contigs
+as its tree does — and they cross no more. A unit the block does not show takes no leaf, and the tree
+is drawn over the leaves that are there, at the heights of the whole tree: a merge with one side
+missing is the side that is there, so four contigs zoomed into are the tree of those four. A cell
+that several small contigs share (§7.6) is the leaf of the one its tree draws first, the one the
+reader's order places that cell by, so a map in the tree's order crosses nothing there either. The
+label counts what the picture holds — *355 of 483 contigs · 6 genomes* — and the readout names the
+leaf under the pointer and the height it first joins at. Added in either order, the contigs' trees go
+against the map and the genomes' beyond them, since a genome's tree of contigs hangs from its leaf. Not
+in the 1D browser, where a genome has no cells, nor in the circle's rings or on the two lines, which
+draw a column's values.
+
+**Newick.** A tree's row saves its table's trees as Newick, one a line — the tree of the genomes, or
+one tree per genome — exactly as `metacooler dendrogram --newick` writes them: each root named
+`genomes` or after its genome, branch lengths as differences of heights spelled as Python's `.10g`
+spells a number, and a name holding a character Newick reserves quoted. A tree saved here and the same
+tree saved there are the same file.
+
+**Scaffolds.** `metator scaffold` (metaTOR 2.0) orders and orients the contigs of each MAG into
+scaffolds with instaGRAAL, and stores where each contig went in the map's contigs table: `scaffold`,
+the scaffold it is in; `scaffold_rank`, its place among its genome's contigs, from 1, in the order of
+the scaffolds and of the contigs in each; `scaffold_orientation`, `1` as the assembly has it and `-1`
+reverse-complemented — none for a contig of a genome it did not scaffold, the pool's, a mobile
+element's, a MAG it skipped. They are columns like any other, offered and drawn as any other: the
+`scaffold` lane is qualitative, a colour per scaffold along its contigs. The row of each of the three
+has *map by scaffolds* where some contig has a rank, under the label a tree row's *map by tree* is
+under (`annotations/scaffolds.ts`), and what a press does is what the session can draw.
+
+**Turned, where genomes are drawn laid out** (§33.4: the curation and the reference editor on,
+`curate` and `edit`, on a map storing one triangle). Each scaffolded genome is laid out as its
+scaffolds: an edit of the reference kept under its id (§27.10) whose one step is the app's, *lay out
+as in metaTOR’s scaffolds · 35 sequences* — the genome's contigs with a rank in the order of their
+ranks, each whole and a sequence of its own, **turned** where its scaffold holds it
+reverse-complemented and named then as the edit names a sequence no longer the file's
+(`NODE_13423_len_174092_e1`, §27.2), then those without one, longest first. A genome the curation made
+of several of the file's keeps each one's scaffolds together, the one holding its first contig first.
+The columns are read from the contigs table as the file stores it, beneath any lens (`curate/base.ts`).
+The session is drawn again through the layouts: each scaffold's contigs side by side with their
+contacts against each other, the `scaffold` lane a run of one colour per scaffold, the heading
+`genomes · as in the file · 46 laid out`; the reader's order of those genomes' contigs gives way to
+their layouts. A genome whose edit holds a step of the reader's, applied or undone, or was made on
+another assembly, is left as it is — a press never takes a step the reader could redo — and one in its
+scaffolds' order already, nothing turned, keeps no edit; a press after the curation moved contigs
+lays the genomes out as they are then. A note says what was done — on MM133, *46 genomes laid out as
+their scaffolds: 7,405 contigs in their order, 728 of them turned. 4 genomes already in their
+scaffolds’ order are drawn as they are.* — and the Map card's *file order*, its row shown while one is
+drawn, undoes every layout that is the scaffolds' alone, kept to be redone. A genome laid out is then
+the reader's to go on with on its stage, as any edit (§27.10).
+
+**An order, elsewhere.** Without them a press puts each genome's contigs in the order of their ranks —
+the reader's order of §7.6, so every map of the file follows it and *file order* puts the file's
+back — a contig without one after them, in the file's order, and the genomes, and every genome none of
+whose contigs has a rank, where they were. Each scaffold's contigs are then side by side, and the
+`scaffold` lane a run of one colour per scaffold. A contig moves whole and is drawn as the file stores
+it, so one that a scaffold holds reverse-complemented is drawn forward — its contacts with its
+neighbours in the far corner of its block rather than against them — and the button's tooltip counts
+them: on MM133, 7,612 contigs of its 50 MAGs have a rank, and *the 728 contigs the scaffolds
+reverse-complement are not turned*; where a press turns them, the tooltip says so.
+
+Either way, two contigs side by side in a scaffold are two sequences, not one: joining them is the
+reference editor's (§27.10), and the map of the scaffolds metaTOR writes beside this one,
+`<name>.scaffolds.metacool`, a sequence per scaffold, is a file like any other. The order is read once,
+from the contigs table the index holds. A dev feature (§29), `scaffolds`.
 
 ### 8.13 Alignments
 
@@ -17389,7 +17486,9 @@ as they stand, not the map drawn (`genomeLinks`' `assignment`), the heading name
 name now, and the contig → MAG table is the curation's. The stage opens from the curation stage, over
 it (*edit the sequence…*, `S`, §33.3) — Escape speaks to the stage on top, and only to it — and goes back to it on closing;
 from the session, on the curated genome in view or picked, the session drawn again with it laid out
-once it closes (§33.4).
+once it closes (§33.4). An edit may be the app's: *map by scaffolds* (§8.12) keeps one for every
+genome metaTOR scaffolded, its one step `auto`, which the stage opens on as on any — a step of the
+reader's makes it theirs, and a later press leaves it alone.
 
 **The contig → MAG table** (`edit/binning.ts`), from any genome's export card: every contig of the file
 with its genome, every genome's kept edit applied — a contig sent away is its new genome's, one brought
@@ -17585,9 +17684,10 @@ writes none, which the note ends by saying in those words.
 A feature on `main` — built, specified, tested and released like any other — that a reader **does not
 see at all** unless the page asked for it. What it is for is the stretch between *it works* and *it is
 finished*: long enough that a branch would rot, and too unfinished for a reader who did not ask for it.
-**Built**: the switch, the registry (`state/devFeatures.ts`), and all six gates below — `metacool`'s,
+**Built**: the switch, the registry (`state/devFeatures.ts`), and all eight gates below — `metacool`'s,
 `edit`'s, `dotplot`'s and `curate`'s over as much of §27, §28 and §33 as is built, `circle`'s over
-§7.6, and `ideogram`'s over §5.11, each gated from its first line.
+§7.6, `ideogram`'s over §5.11, `dendrogram`'s over §8.12's trees, and `scaffolds`'s over §8.12's
+*map by scaffolds*, each gated from its first line.
 
 ### 29.1 One switch
 
@@ -17652,8 +17752,9 @@ What is dev, and what switched off means for each:
   table's *circle →*, the palette's *Circle*; the reader's order of the genomes and contigs, its drag
   and its `order` row; and the two lines, their toggle, their `split by` row and the palette's *Two
   lines*. Switched off, none of them is built, a link's `circle`, `sections`, `lines`, `split` and
-  `top` are kept and not applied (§29.4), and a kept order is left in storage and not drawn: the map
-  is drawn square, in the file's order. Only ever offered on a metagenome, so it is reached with
+  `top` are kept and not applied (§29.4), and a kept order is left in storage and not drawn — the map
+  is drawn square, in the file's order — unless `dendrogram` or `scaffolds` is on, whose *map by tree*
+  and *map by scaffolds* set it too. Only ever offered on a metagenome, so it is reached with
   `metacool` on as well.
 - **`ideogram`** — the ideogram view (§5.11): the switch in the Tracks cards' `picture` row and the
   ideogram's rows under it, the palette's *Ideogram* and its key `z`. Switched off, none of them is
@@ -17661,6 +17762,21 @@ What is dev, and what switched off means for each:
   `ideogram=` is kept and not applied: the browser draws its own picture of the same window, and
   turning the switch on draws the ideogram again (§29.4). The look the rows set is left in session
   memory and in a workspace as it was.
+- **`dendrogram`** — a metagenome's trees (§8.12): the Metadata card's *genome tree* and *contig
+  trees*, their rows and lanes, the readout over them, *map by tree* and the Newick export; the trees
+  are not even read. Switched off, a kept row is left in the store and in storage and is neither
+  listed nor drawn (§29.4), and the reader's order (§7.6), which *map by tree* sets, is applied with
+  this switch, `circle`'s or `scaffolds`', and the Map card's `order` row names only the ways to it
+  that are on.
+  Only ever offered on a metagenome, so it is reached with `metacool` on as well; a line of its own
+  because metacooler stores the trees in a release of its own.
+- **`scaffolds`** — a metagenome's map in the order of its scaffolds (§8.12): *map by scaffolds* on the
+  row of a scaffold column, which lays the genomes out turned where `curate` and `edit` are on as well
+  (§33.4). Switched off, the columns are still offered and drawn as the file's own
+  columns are, and their rows have no such button; the reader's order is applied with this switch,
+  `circle`'s or `dendrogram`'s, as that entry says. Only ever offered on a metagenome, so it is reached
+  with `metacool` on as well; a line of its own because metaTOR stores the scaffolds in a release of
+  its own.
 
 ### 29.4 What a dev feature left in a session
 
@@ -18578,7 +18694,8 @@ task's mount are named by the binning's fingerprint and what the layouts draw, s
 another map; redrawn, a place on a sequence the next map does not draw is given up for its genome's
 map (`carryLaidOutView`). Building it places the sequences' bins as well as the contigs': on MM133,
 with a genome of four contigs laid out, 33–65 ms over six builds against 22–34 ms for the curated
-map without it, the file's binning read.
+map without it, the file's binning read. *Map by scaffolds* (§8.12) keeps such an edit for every
+genome metaTOR scaffolded, in one press: on MM133, 46 genomes laid out, 728 contigs turned.
 
 **The heading says so.** The word on the genomes, before the reference's, reads `genomes · as in the
 file`, or `genomes · curated · 7 steps`, lit, and `· 2 laid out` after either where genomes are drawn

@@ -32,7 +32,8 @@ import { AnnotationLoader, leadOf, pairIndexes } from '../annotations/loader'
 import { begin } from '../perf/rendered'
 import { devFeature } from '../state/devFeatures'
 import { EDIT_SCOPE, EditStore, genomeEditKey, readEdit } from '../state/referenceEdit'
-import { curatedMapKey, drawnLayouts, membersInOrder, rebasedEdit, type CurationDrawn, type DrawnLayout } from '../curate/layouts'
+import { curatedMapKey, drawnLayouts, memberContigsInOrder, membersInOrder, rebasedEdit, type CurationDrawn, type DrawnLayout } from '../curate/layouts'
+import { laidOutByScaffolds, scaffoldLayout, scaffoldsChange, scaffoldsLaidOutWords, type FileScaffolds } from '../annotations/scaffolds'
 import { curatedAgp, curatedSequences, fastaObjects, sequenceGenomeTable, type CuratedSequences } from '../curate/layoutExports'
 import type { CurateLayouts } from '../curate/ui/CurateStage'
 import { fastaOfObjects } from '../edit/lifted'
@@ -207,6 +208,7 @@ import { mcoolNameFor } from '../pairs/mcoolName'
 import { MetadataCard } from '../ui/MetadataCard'
 import { metadataIndexFrom, type MetadataIndex } from '../annotations/metaIndex'
 import { summaryOf, type MetaLevel } from '../annotations/metadata'
+import { isTreeSource, treeSummary, type TreeTable } from '../annotations/dendrogram'
 import { BookmarkStore, formatRegion, type Bookmark } from '../annotations/bookmarks'
 import { BookmarksCard } from '../ui/BookmarksCard'
 import type { AnnotationContext, BorrowedScale, FigureSubject, MatrixPanel, PanelOrder } from '../ui/MatrixPanel'
@@ -217,7 +219,7 @@ import type { ExampleSession } from '../ui/exampleSessions'
 import type { ProviderId } from '../ui/connectFronts'
 import { embedded } from '../embed'
 import { openPairsDialog } from '../ui/PairsDialog'
-import { progressToast } from '../ui/toast'
+import { messageToast, progressToast } from '../ui/toast'
 import { askLoadCost, isLoadGate } from '../ui/LoadGate'
 import { GenomeView, type PanelSeed, type ScaleState } from '../ui/GenomeView'
 import { CellsTable, type MeasuredCells } from '../ui/CellsTable'
@@ -1636,6 +1638,16 @@ export class Session {
     const held = this.annotations
     const source = entry.source
     if (held?.metadata === undefined || source.kind !== 'metadata') return
+    if (isTreeSource(source)) {
+      // A tree row's trees, as Newick: one a line, as metacooler writes them.
+      const newick = held.metadata.newick(source.table)
+      if (newick === null) return
+      void downloadBlob(
+        new Blob([newick], { type: 'text/plain' }),
+        `${exportBaseName(fileLabel(this.file?.uri ?? 'map'))}-dendrograms-${source.table}-${fileStamp(new Date())}.nwk`,
+      )
+      return
+    }
     const text = held.metadata.exportTsv(source.table, source.column, this.file?.uri ?? '')
     if (text === null) return
     void downloadBlob(
@@ -5452,6 +5464,7 @@ export class Session {
       }),
     }
     void this.listBinColumns(this.annotations)
+    if (devFeature('dendrogram') && info.hasGenomes) void this.loadDendrograms(this.annotations)
 
     this.manualCard = new ManualCard({
       store: manual,
@@ -5521,6 +5534,8 @@ export class Session {
       level: () => this.metadataLevel(),
       maps: () => this.deck.grid?.mapList ?? [{ id: LEAD_MAP, label: this.mapLabel(this.file?.uri ?? '') }],
       onExport: (entry) => this.exportMetadata(entry),
+      orderByTree: (table) => this.orderByTree(table),
+      ...(devFeature('scaffolds') ? { orderByScaffolds: () => this.orderByScaffolds(), scaffoldsTurn: () => this.scaffoldsTurn() } : {}),
     })
 
     // **Every file gets the same column now** (§8.5). It used to fork here: a
@@ -6222,7 +6237,7 @@ export class Session {
    * refused after every reload (the reference edit's first bug, §27.7). A dev
    * feature (§29): `null` while the switch is off, the record left as it was.
    */
-  private curationHeld: { key: string; store: CurationStore } | null = null
+  private curationHeld: { key: string; store: CurationStore; scaffolds: FileScaffolds | null } | null = null
 
   /**
    * The curation store of the file on screen, asked of the reader the first
@@ -6241,7 +6256,7 @@ export class Session {
     if (this.curationHeld?.key !== key) {
       const store = new CurationStore(key, answer.base, answer.file)
       store.subscribe(() => this.curationChip?.sync())
-      this.curationHeld = { key, store }
+      this.curationHeld = { key, store, scaffolds: answer.scaffolds }
     }
     return this.curationHeld.store
   }
@@ -7356,11 +7371,13 @@ export class Session {
   /**
    * The reader's order of the open file's genomes and contigs, kept per file
    * in session memory (`state/readerOrder.ts`) — `null` on a file with no
-   * genomes, and where the circle, the one place it is set, is not offered.
+   * genomes, and where none of the three places it is set, the circle, a
+   * tree's row and a scaffold column's row, is offered.
    */
   private orderStore(): OrderStore | null {
     const file = this.file
-    if (file === null || !file.info.hasGenomes || !devFeature('circle')) return null
+    // Set by the circle's drag, by a tree's order and by the scaffolds' (§8.12): three dev features.
+    if (file === null || !file.info.hasGenomes || !(devFeature('circle') || devFeature('dendrogram') || devFeature('scaffolds'))) return null
     const key = this.memoryKey(file.uri)
     if (this.orderHeld?.key !== key) {
       this.orderHeld?.off()
@@ -7383,7 +7400,7 @@ export class Session {
         ranks: () => store.currentRanks,
         subscribe: (listener) => store.subscribe(listener),
         ...(axes === undefined ? {} : { axes }),
-        moved: () => !isFileOrder(store.current),
+        moved: () => !isFileOrder(store.current) || this.scaffoldsDrawn(),
         reset: () => this.resetOrder(),
       },
     }
@@ -7562,9 +7579,10 @@ export class Session {
     return from < 0 ? [unit.name] : names.slice(from, from + count)
   }
 
-  /** Every genome and contig back where the file has it. */
+  /** Every genome and contig back where the file has it: the reader's order, and the scaffolds' layouts (§8.12). */
   private resetOrder(): void {
     this.orderStore()?.set(FILE_ORDER)
+    if (this.scaffoldsDrawn()) void this.unlayScaffolds()
   }
 
   /**
@@ -8789,6 +8807,164 @@ export class Session {
       if (found !== null) held.store.update(entry.id, { summary: summaryOf(found) })
     }
     this.metadataCard?.refresh()
+  }
+
+  /**
+   * The map's dendrograms, read once the map has its first picture (§8.12), as
+   * the `/bins` columns are: nothing in that picture needs them, and the card
+   * then offers them. A tree row restored before they land gets its summary
+   * here.
+   */
+  private async loadDendrograms(held: FileAnnotations): Promise<void> {
+    await this.firstPicture()
+    if (this.destroyed || this.annotations !== held) return
+    const payload = await this.clientOf()
+      .request<'dendrograms'>({ kind: 'dendrograms' })
+      .then((result) => result.dendrograms)
+      .catch(() => null)
+    if (this.destroyed || this.annotations !== held) return
+    held.metadata?.setDendrograms(payload)
+    const trees = held.metadata?.dendrograms ?? null
+    for (const entry of held.store.forCard('metadata')) {
+      if (!isTreeSource(entry.source) || trees === null) continue
+      const summary = treeSummary(trees, entry.source.table)
+      if (summary !== null && entry.summary !== summary) held.store.update(entry.id, { summary })
+    }
+    this.metadataCard?.refresh()
+  }
+
+  /**
+   * The genomes, or each genome's contigs, in the order one table's trees draw
+   * them (§7.6, §8.12): the reader's order, so every map of the file follows
+   * it and a reset puts the file's back.
+   */
+  private orderByTree(table: TreeTable): void {
+    const store = this.orderStore()
+    const order = this.annotations?.metadata?.treeOrder(table) ?? null
+    if (store === null || order === null) return
+    const now = store.current
+    store.set(
+      'genomes' in order
+        ? { genomes: order.genomes, contigs: now.contigs }
+        : { genomes: now.genomes, contigs: { ...now.contigs, ...order.contigs } },
+    )
+  }
+
+  /**
+   * Each genome's contigs in the order of its scaffolds (§7.6, §8.12), as
+   * metaTOR's `scaffold_rank` has them: laid out and turned where the session
+   * draws genomes laid out by their edits ({@link layOutByScaffolds}), else the
+   * reader's order, so every map of the file follows it and a reset puts the
+   * file's back. The genomes, and the contigs of a genome no scaffold holds,
+   * stay where they were.
+   */
+  private orderByScaffolds(): void {
+    if (this.scaffoldsTurn()) {
+      void this.layOutByScaffolds()
+      return
+    }
+    const store = this.orderStore()
+    const order = this.annotations?.metadata?.scaffoldOrder() ?? null
+    if (store === null || order === null) return
+    const now = store.current
+    store.set({ genomes: now.genomes, contigs: { ...now.contigs, ...order.contigs } })
+  }
+
+  /**
+   * Whether *map by scaffolds* lays the genomes out, turned (§8.12): where the
+   * session draws a genome laid out by its edit of the reference (§33.4) — the
+   * curation and the reference editor on, a metagenome whose map stores one
+   * triangle.
+   */
+  private scaffoldsTurn(): boolean {
+    return devFeature('curate') && devFeature('edit') && devFeature('metacool') && this.isMetacool && this.file?.info.info['storage-mode'] !== 'square'
+  }
+
+  /** Whether the map draws a genome laid out by its scaffolds alone (§8.12): what *file order* takes back. */
+  private scaffoldsDrawn(): boolean {
+    return Object.values(this.curationDrawn?.layouts ?? {}).some(laidOutByScaffolds)
+  }
+
+  /**
+   * Every scaffolded genome laid out as its scaffolds (§8.12): for each genome
+   * as the curation holds it with a contig metaTOR ranked, an edit of the
+   * reference kept under its id (§27.10) whose one step lays its contigs out in
+   * their scaffolds' order, each turned where its scaffold holds it
+   * reverse-complemented — read from the file as it is, never from the tables
+   * answered through the layouts. A genome whose edit has a step of the
+   * reader's, or one kept for another assembly, is left as it is. The
+   * reader's order of the genomes laid out gives way to their layouts, and the
+   * session is drawn again through them (§33.4).
+   */
+  private async layOutByScaffolds(): Promise<void> {
+    const curation = await this.curationStore().catch(() => null)
+    const base = this.sessionKey()
+    const scaffolds = this.curationHeld?.key === base ? (this.curationHeld?.scaffolds ?? null) : null
+    if (curation === null || base === null || scaffolds === null || this.destroyed) return
+    if (this.editStage !== null || this.curateStage !== null) return
+    const binning = curation.binning
+    const file = { names: curation.file.names, lengths: curation.file.lengths }
+    const when = Date.now()
+    const laid: string[] = []
+    let placed = 0
+    let turned = 0
+    let already = 0
+    let theirs = 0
+    binning.genomes.forEach((genome, g) => {
+      const contigs = memberContigsInOrder(binning, g, file.names, file.lengths)
+      const layout = scaffoldLayout(contigs, file, scaffolds, curation.file.genomeOf)
+      if (layout === null) return
+      const original = { names: contigs.map((c) => file.names[c]), lengths: contigs.map((c) => file.lengths[c]), genome: genome.id }
+      const store = new EditStore(genomeEditKey(base, genome.id), original, undefined, file)
+      const change = scaffoldsChange(store.edit, store.refusal !== null, layout, original, when)
+      if (change.to === 'theirs') {
+        theirs++
+        return
+      }
+      if (change.to === 'already') {
+        if (change.undo) store.revert()
+        already++
+        return
+      }
+      if (change.keep !== null) store.replace(change.keep)
+      laid.push(genome.name)
+      placed += layout.placed
+      turned += layout.turned
+    })
+    // A store held for one of these keys holds what was kept before.
+    this.editHeld = null
+    const order = this.orderStore()
+    if (order !== null && laid.some((name) => order.current.contigs[name] !== undefined)) {
+      const contigs = { ...order.current.contigs }
+      for (const name of laid) delete contigs[name]
+      order.set({ genomes: order.current.genomes, contigs })
+    }
+    await this.redrawThroughLenses()
+    if (this.destroyed) return
+    messageToast(scaffoldsLaidOutWords({ genomes: laid.length, placed, turned, already, theirs }))
+  }
+
+  /**
+   * Every genome laid out by its scaffolds alone back as the file has it: its
+   * step undone, and kept to be redone (§8.12). A genome the reader has edited
+   * since is theirs, and stays as it is.
+   */
+  private async unlayScaffolds(): Promise<void> {
+    const base = this.sessionKey()
+    // A stage holds its genome's edit in hand: the press waits for it, as *map by scaffolds* does.
+    if (base === null || !devFeature('edit') || this.editStage !== null || this.curateStage !== null) return
+    let undone = 0
+    for (const { rest: id } of recallBelow<unknown>(genomeEditKey(base, ''), EDIT_SCOPE)) {
+      if (id === '') continue
+      const key = genomeEditKey(base, id)
+      const kept = readEdit(recall<unknown>(key, EDIT_SCOPE))
+      if (kept === null || !laidOutByScaffolds(kept)) continue
+      new EditStore(key, kept.original, undefined, kept.original).revert()
+      undone++
+    }
+    if (undone === 0) return
+    this.editHeld = null
+    await this.redrawThroughLenses()
   }
 
   /**

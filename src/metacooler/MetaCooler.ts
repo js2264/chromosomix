@@ -117,6 +117,7 @@ import { pairsHandle } from '../pairs/handle'
 import { PairsStore } from '../pairs/store'
 import { hicProHandle, type HicProFile } from '../hicpro/handle'
 import { parseRegion, regionToExtent } from './range'
+import { readDendrograms, type DendrogramsPayload } from './dendrograms'
 import { parseUri } from '../uri'
 
 /** Columns `schema.validate` requires; absence is a format error, not a crash. */
@@ -1836,6 +1837,19 @@ export class MetaCooler {
       if (text !== null) out.push({ name, text })
     }
     return out
+  }
+
+  /**
+   * The map's dendrograms (`/dendrograms`, §8.12), as stored — `null` where it
+   * has none.
+   *
+   * `null` too on a map with no genome layer, which no tree can be of, and on a
+   * map drawn through an edit of its reference (§27.7): its sequences are the
+   * edited assembly's, and the trees name the rows of the one the file stores.
+   */
+  dendrograms(): DendrogramsPayload | null {
+    if (this.genomes === null || this.unlensed !== null) return null
+    return readDendrograms(this.rawHandle)
   }
 
   /**

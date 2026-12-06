@@ -500,10 +500,19 @@ export class AnnotationLoader {
     // reader never pointed at. `computed` also has no bytes for {@link toWire}
     // to describe, so carrying one would not merely be wrong — it would throw
     // on the way out, which is the failure this line is here to prevent.
+    //
+    // Nor a **metadata** row, which is no more this loader's to carry than to
+    // {@link restore} (§8.12): its column is in the map, not in a file of its
+    // own. The same map opening again — at another resolution, or drawn
+    // through a genome's layout (§33.4) — has already brought it back from
+    // storage, ready, through `Session.restoreMetadata`; another map has
+    // columns of its own. Carried, it reached {@link toWire} too, and every
+    // such reopen with a Metadata lane showing ended on "has no file to load".
     if (
       entry.source.kind === 'detached' ||
       entry.source.kind === 'derived' ||
-      entry.source.kind === 'computed'
+      entry.source.kind === 'computed' ||
+      entry.source.kind === 'metadata'
     ) {
       return
     }

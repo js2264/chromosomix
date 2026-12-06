@@ -80,13 +80,14 @@ export interface CurationHooks {
 export function handleCurationBase(mc: MetaCooler): CurationBaseResult {
   if (!mc.hasGenomes) throw new Error('Only a metagenome has a binning to curate.')
   const kept = keptRead(mc)
-  const { base, file, elements, gc, markers } = kept.read
+  const { base, file, elements, gc, scaffolds, markers } = kept.read
   // Copies: what is posted is moved out of this worker, and these are kept.
   return {
     base: { ...base, genomeOf: base.genomeOf.slice(), names: [...base.names], lengths: [...base.lengths], genomes: base.genomes.map((g) => ({ ...g })), links: base.links.map((l) => ({ ...l })) },
     file,
     elements,
     gc: gc === null ? null : gc.slice(),
+    scaffolds: scaffolds === null ? null : { rank: scaffolds.rank.slice(), orientation: scaffolds.orientation.slice() },
     markerSets: markers.map((table) => table.set.name),
     pixels: mc.nnz,
     networkHeld: kept.evidence !== null,

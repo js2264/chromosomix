@@ -306,8 +306,13 @@ function wholeContig(parts: readonly Part[], lengthOf: (name: string) => number 
 
 /** A curated genome's contigs as the curated map lays them out: longest first, a tie by name (§33.4). */
 export function membersInOrder(binning: CuratedBinning, genome: number, names: readonly string[], lengths: ArrayLike<number>): { names: string[]; lengths: number[] } {
-  const contigs = [...(binning.genomes[genome]?.contigs ?? [])].sort((a, b) => lengths[b] - lengths[a] || codePointCompare(names[a], names[b]))
+  const contigs = memberContigsInOrder(binning, genome, names, lengths)
   return { names: contigs.map((c) => names[c]), lengths: contigs.map((c) => lengths[c]) }
+}
+
+/** The same contigs, as indices of the file's. */
+export function memberContigsInOrder(binning: CuratedBinning, genome: number, names: readonly string[], lengths: ArrayLike<number>): number[] {
+  return [...(binning.genomes[genome]?.contigs ?? [])].sort((a, b) => lengths[b] - lengths[a] || codePointCompare(names[a], names[b]))
 }
 
 /** A short name for what the layouts draw, which changes whenever a drawn sequence does; empty for none. */
