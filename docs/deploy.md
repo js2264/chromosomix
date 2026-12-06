@@ -797,8 +797,9 @@ git push --follow-tags
 
 `npm version` runs the typecheck and the fixture-free suite first (`preversion`), bumps
 `package.json`, then renames `## [Unreleased]` to `## [0.3.0] - <today>` and stages it (`version`,
-via `scripts/changelog-check.mjs`), writes the same number into the two notebook widgets and into
-`CITATION.cff`, with today's date, and stages them (`scripts/version-files.mjs`, SPECS §21.5), then
+via `scripts/changelog-check.mjs`), writes the same number into the Jupyter widget and into
+`CITATION.cff`, with today's date, and stages them (`scripts/version-files.mjs`, SPECS §21.5) — the
+R package keeps a number of its own, as Bioconductor numbers it — then
 commits the bump together with the changelog and those files and tags it.
 
 Write the entries *before* running it, under `## [Unreleased]`, and **leave that heading alone**.
@@ -882,7 +883,9 @@ publishes it (0.22.0):
 **R-universe builds the R widget** from `widgets/r`, because js2264/js2264.r-universe.dev's
 `packages.json` names it, and serves it at <https://js2264.r-universe.dev/chromosomix>. It builds the
 default branch unless that entry says `"branch": "*release"`, which makes it build the latest
-published GitHub release instead: the version a reader gets is then the release's, as on PyPI.
+published GitHub release instead: a reader then gets the R package as that release has it, as on
+PyPI. Its version is its own, not the release's: a Bioconductor package's, 0.99.z until Bioconductor
+takes it.
 
 Re-running a leg against an existing tag is `workflow_dispatch` with the tag as input, or *Re-run
 failed jobs* on the run itself — so a version whose upload failed goes up once the cause is fixed,

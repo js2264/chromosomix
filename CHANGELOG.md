@@ -41,20 +41,23 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   `chromosomixSession()` draws a view the console keeps driving and reading as the reader moves it —
   rtracklayer's `BrowserSession` for this viewer, so `browseGenome(ranges, "Chromosomix")` draws
   ranges in it — and in Shiny `input$<id>_range` is where the reader is, as a GRanges. The package
-  has a vignette, a small yeast `.mcool` to run on, and is checked against BiocCheck in CI. Objects
-  of ranges need a viewer from the next release on; files by address work as before.
+  has a vignette, a small yeast `.mcool` to run on, and is checked against BiocCheck in CI. It is
+  numbered as Bioconductor numbers a package, from 0.99.0, rather than with the app's version, which
+  `npm version` no longer writes into it. Objects of ranges need a viewer from the next release on;
+  files by address work as before.
 - **A workspace can name a track by its address alone (§8.6).** `"tracks": ["ATAC.bw", "loops.bedpe"]`
   in a tab of a `.chromosomix.json` opens each as the app opens a track freshly added — its kind from
   its name, the palette's next colour, under the map — so a script can write a workspace without
   copying the rows the app writes. A `#index=` names a sidecar, and a relative name resolves against
   the workspace's address.
-- **The notebook widgets on PyPI and R-universe, with the app's version (§21.5).**
+- **The notebook widgets on PyPI and R-universe (§21.5).**
   `pip install chromosomix` installs the Jupyter widget, which each release now publishes to PyPI
   by trusted publishing, after building it, checking that its version is the tag's and importing it;
   `install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", BiocManager::repositories()))`
-  installs the R widget, which R-universe builds from the repository. Both carry the app's version,
-  which `npm version` now writes into them: they had numbers of their own, and read 0.17.0.dev0 and
-  0.16.0.9000 beside the app's 0.21.0. Installing either from GitHub works as it did.
+  installs the R package, which R-universe builds from the repository. The Jupyter widget carries the
+  app's version, which `npm version` now writes into it: it had a number of its own, and read
+  0.17.0.dev0 beside the app's 0.21.0. The R package numbers itself as Bioconductor does (above).
+  Installing either from GitHub works as it did.
 - **A citation file, `CITATION.cff`.** GitHub's *Cite this repository* gives chromosomix's release
   as a reference, and `npm version` keeps its version and date. The scripts that shoot the app after
   a change to what is on screen are described on the documentation site, under *Contributing*.

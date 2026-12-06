@@ -223,13 +223,12 @@ jobs:
           error-on: '"warning"'
       # What Bioconductor's review asks of a package before it is submitted,
       # on the tarball it is submitted as: an ERROR fails the job, and the
-      # WARNINGs and NOTEs are in its log. Not as a new package, whose
-      # version BiocCheck wants to be 0.99.z: this one carries the app's
-      # (scripts/version-files.mjs) until it is submitted.
+      # WARNINGs and NOTEs are in its log. As a new package: it is numbered
+      # 0.99.z, as Bioconductor numbers one until it takes it (SPECS §21.5).
       - name: The R widget against BiocCheck
         run: |
           R CMD build widgets/r
-          Rscript -e 'BiocCheck::BiocCheck(dir(pattern = "^chromosomix_.*[.]tar[.]gz$"), `no-check-bioc-help` = TRUE, `quit-with-status` = TRUE)'
+          Rscript -e 'BiocCheck::BiocCheck(dir(pattern = "^chromosomix_.*[.]tar[.]gz$"), `new-package` = TRUE, `no-check-bioc-help` = TRUE, `quit-with-status` = TRUE)'
 
   # The documentation site (SPECS §32): built as main's copy is, but at the root,
   # which is the one place its link checker runs — every internal link of every

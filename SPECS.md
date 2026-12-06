@@ -13328,7 +13328,7 @@ writes the same fragment in the same order; `chromosomix_goto()`, `chromosomix_n
   `focus` — count from 0 with the end excluded (§5.5), and the package converts at the frame's edge,
   both ways. R's `focus` is HiCExperiment's, the block a view reads — `"A|B"` off the diagonal, rows
   then columns — so the frame's one-shot `focus` is `window` in R, and `region` is `focus`'s other
-  name; before 0.22.0 the package took `region` counted from 0, as the frame does.
+  name; before 0.99.0 the package took `region` counted from 0, as the frame does.
 - **A map or a track is any Bioconductor file or object.** A map is a path or an address, a
   HiCExperiment file (`CoolFile`, `HicFile`, `HicproFile`, `PairsFile`; a `.mcool`'s resolution
   carried in its group's address), or a `HiCExperiment`, whose file, focus and resolution the view
@@ -13434,20 +13434,26 @@ each widget once its frame has reported what was asked of it. Both packages' tes
 in the Tests workflow's `widgets` job: pytest for the Python one, `R CMD check` and BiocCheck for the
 R one.
 
-**Both carry the app's version and leave with its release.** `npm version` writes the number it
-bumps `package.json` to into `widgets/python/pyproject.toml`, the Python package's `__version__` and
-`widgets/r/DESCRIPTION` (`scripts/version-files.mjs`, beside the changelog's hook, which writes
-`CITATION.cff`'s version and date too), and a test holds all of them to `package.json`; a
-pre-release is refused there, since an R version is numbers alone. They had numbers of their own, and drifted to 0.17.0.dev0 and 0.16.0.9000 while the app reached 0.21.0.
+**The Jupyter widget carries the app's version and leaves with its release.** `npm version` writes
+the number it bumps `package.json` to into `widgets/python/pyproject.toml` and the Python package's
+`__version__` (`scripts/version-files.mjs`, beside the changelog's hook, which writes
+`CITATION.cff`'s version and date too), and a test holds them to `package.json`; a pre-release is
+refused there, since a wheel spells one otherwise than the tag does — `0.22.0rc1` for
+`0.22.0-rc.1`. It had a number of its own, and drifted to 0.17.0.dev0 while the app reached 0.21.0.
 The release's tag builds the Python package, refuses a wheel whose version is not the tag's, installs
 it alone and imports it, then publishes it to PyPI by trusted publishing — no token, as npm's — unless
 that version is there already or the repository is not the one PyPI trusts (`release.yml`'s `widget`
-and `pypi` jobs). The R package is built by [R-universe](https://js2264.r-universe.dev/chromosomix)
-from this repository, which `js2264/js2264.r-universe.dev` names, and is installed with
+and `pypi` jobs).
+
+**The R package numbers itself as Bioconductor does**, not as the app: 0.99.z while it is a new
+package, which is what BiocCheck and a submission ask of one, then the numbers Bioconductor gives it,
+its second even in a release and odd in devel. `npm version` leaves `widgets/r/DESCRIPTION` alone,
+and the same test holds it to the three numbers Bioconductor accepts instead. It is built by
+[R-universe](https://js2264.r-universe.dev/chromosomix) from this repository, which
+`js2264/js2264.r-universe.dev` names, and is installed with
 `install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", BiocManager::repositories()))`,
-which is where its Bioconductor dependencies come from. Carrying the app's number, it is held to
-BiocCheck as a package Bioconductor already has rather than as a new one, which BiocCheck wants
-numbered 0.99.z: a submission to Bioconductor gives it that number, and Bioconductor's own after it.
+which is where its Bioconductor dependencies come from; the Tests workflow holds it to BiocCheck as
+a new package.
 
 ## 22. The package: the copy that goes to npm
 

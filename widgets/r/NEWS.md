@@ -1,4 +1,4 @@
-# chromosomix 0.22.0
+# chromosomix 0.99.0
 
 The package is a Bioconductor package, and its API is Bioconductor's.
 

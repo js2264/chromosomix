@@ -1,7 +1,7 @@
 Package: chromosomix
 Type: Package
 Title: Explore Hi-C Contact Maps and Genome Tracks in the chromosomix Viewer
-Version: 0.21.0
+Version: 0.99.0
 Authors@R: person("Jacques", "Serizay", email = "jacquesserizay@gmail.com",
     role = c("aut", "cre"))
 Description: The chromosomix viewer (<https://chromosomix.app/>) draws a

@@ -12,7 +12,7 @@ install.packages("chromosomix",
     repos = c("https://js2264.r-universe.dev", BiocManager::repositories()))
 ```
 
-[R-universe](https://js2264.r-universe.dev/chromosomix) builds it from the repository, with the app's version, for Windows, macOS and Linux; `BiocManager::repositories()` is where its Bioconductor dependencies come from. Or from GitHub:
+[R-universe](https://js2264.r-universe.dev/chromosomix) builds it from the repository for Windows, macOS and Linux; `BiocManager::repositories()` is where its Bioconductor dependencies come from. The package is numbered as Bioconductor numbers one, 0.99.0 until Bioconductor takes it, not with the app's version. Or from GitHub:
 
 ```r
 remotes::install_github("js2264/chromosomix", subdir = "widgets/r",
