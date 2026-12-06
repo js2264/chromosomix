@@ -201,23 +201,34 @@ export function embedPage(): string {
     ),
     '`viewer="0.17.0"` pins the build in the frame to a release; `chromosomix.install_viewer()` fetches one ' +
       'to serve beside the data, which is what makes local files work behind JupyterHub and offline.',
-    '## In R: R Markdown, Quarto and Shiny',
+    '## In R: R Markdown, Quarto, Shiny and the console',
+    'A Bioconductor package. Coordinates in R count from 1, both ends included, as a `GRanges` counts them ' +
+      'and as the locus box writes them; the frame\'s own keys count from 0 and the package converts.',
     block(
       [
-        'remotes::install_github("js2264/chromosomix", subdir = "widgets/r")',
+        'remotes::install_github("js2264/chromosomix", subdir = "widgets/r", repos = BiocManager::repositories())',
         '',
         'library(chromosomix)',
-        'chromosomix("sample.mcool::/resolutions/5000", region = "chr2:10000000-14000000",',
-        '            tracks = c("ATAC.bw", "genes.gtf.gz"), transform = "log10") |>',
-        '  chromosomix_goto("chr2:11000000-12000000") |>',
-        '  chromosomix_navigate(oe = TRUE) |>',
-        '  chromosomix_add("model.g3d.gz")',
+        'view <- chromosomix("sample.mcool::/resolutions/5000", focus = "chr2:10000001-14000000",',
+        '    tracks = list("ATAC.bw", "genes.gtf.gz", peaks = peaks), transform = "log10") |>',
+        '  chromosomix_goto("chr2:11000001-12000000") |>    # a block, or a locus in the 1D browser',
+        '  chromosomix_navigate(oe = TRUE) |>                # any key a link carries; NULL removes one',
+        '  chromosomix_add("model.g3d.gz")                   # a track, a map or a 3D model beside the map',
+        'view                                                # drawn: the viewer itself',
+        'focus(view); trackNames(view)                       # HiCExperiment and rtracklayer generics',
+        'hic <- import(view)                                 # the contacts it shows, as a HiCExperiment',
       ].join('\n'),
       'r',
     ),
-    'In Shiny, `chromosomixOutput()`, `renderChromosomix()` and `chromosomixProxy()` drive a view on screen, ' +
-      'and `input$<id>_state` follows the reader. A page knitted for others names its files by address: a ' +
-      'local file is served only while the R session that rendered the page runs.',
+    'A view is a `ChromosomixView`, an S4 value drawn wherever it is printed. A map may be a path, an address, ' +
+      'a `CoolFile`, `HicFile` or `HiCExperiment`; a track a file, a BiocIO file, or a `GRanges`, `GRangesList`, ' +
+      '`GInteractions` or coverage `RleList` from the session, sent to the frame as a file\'s bytes. ' +
+      '`bookmarks()` are a `GRanges`, `marks()` a `GInteractions`, and `export()` / `import()` with ' +
+      '`ChromosomixFile()` write and read the app\'s workspaces. In Shiny, `chromosomixOutput()`, ' +
+      '`renderChromosomix()` and `chromosomixProxy()` drive a view on screen, and `input$<id>_range` (a ' +
+      '`GRanges`) and `input$<id>_state` follow the reader; at the console, `chromosomixSession()` does the same ' +
+      'over a WebSocket, as rtracklayer\'s `BrowserSession` for this viewer. A page knitted for others names its ' +
+      'files by address: a local file is served only while the R session that rendered the page runs.',
     `Both widgets are documented in the repository: [Python](https://github.com/js2264/chromosomix/blob/main/widgets/python/README.md), ` +
       '[R](https://github.com/js2264/chromosomix/blob/main/widgets/r/README.md).',
   ])

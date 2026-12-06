@@ -19,6 +19,21 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   it is opened as a file dropped on the window is, in its turn among the addresses; files sent side
   by side are one drop, so a sidecar finds its file. The frame's `chromosomix:ready` says so in a new
   list, `adds: ["address", "file"]`; a frame that takes `add` without it takes addresses only.
+- **The R package is a Bioconductor package (§21.5).** `chromosomix()` now makes a
+  `ChromosomixView`, an S4 value read and changed with the generics a Bioconductor reader knows —
+  HiCExperiment's `focus()`, `refocus()`, `resolution()`, `resolutions()` and `zoom()`, rtracklayer's
+  `track()` and `trackNames()`, `fileName()`, `range()` — and drawn wherever it is printed. A map
+  can be a `CoolFile`, `HicFile`, `HicproFile` or `PairsFile`, or a `HiCExperiment`, whose focus,
+  resolution and topological features the view takes; a track can be any BiocIO file, a `BamFile`
+  or `TabixFile` with its index, or a `GRanges`, `GRangesList`, `GInteractions`, `Pairs` or coverage
+  `RleList` from the session, sent to the frame as a file's bytes. `import(view)` reads the contacts
+  a view shows into a `HiCExperiment`; `ChromosomixFile` reads a `.chromosomix.json` into a view per
+  tab and `export()` writes one, with `bookmarks()` as a GRanges and `marks()` as a GInteractions.
+  `chromosomixSession()` draws a view the console keeps driving and reading as the reader moves it —
+  rtracklayer's `BrowserSession` for this viewer, so `browseGenome(ranges, "Chromosomix")` draws
+  ranges in it — and in Shiny `input$<id>_range` is where the reader is, as a GRanges. The package
+  has a vignette, a small yeast `.mcool` to run on, and is checked against BiocCheck in CI. Objects
+  of ranges need a viewer from the next release on; files by address work as before.
 - **A workspace can name a track by its address alone (§8.6).** `"tracks": ["ATAC.bw", "loops.bedpe"]`
   in a tab of a `.chromosomix.json` opens each as the app opens a track freshly added — its kind from
   its name, the palette's next colour, under the map — so a script can write a workspace without
@@ -187,6 +202,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Changed
 
+- **The R package counts from 1, as Bioconductor does (§21.5).** Every coordinate it takes or gives
+  back is counted as a GRanges counts it, from 1 with both ends included — `"IV:1000001-1400000"`,
+  what the locus box shows. `region =` was counted from 0 as the address bar counts it, so a script
+  that passed `region = "IV:1000000-1400000"` now writes `focus = "IV:1000001-1400000"` (`region` is
+  still taken, as `focus`'s other name, counted from 1); the address bar's own one-shot `focus` is
+  `window =` in R.
 - **The reference editor's clicks are a text's — a dev feature (§27.4).** A click on the map puts a
   caret at the position under it — a rule down its column and across its row, its card offering *cut
   here*, *split here* and, on a circle, *start the circle here*, which `C`, `S` and `O` act on — and

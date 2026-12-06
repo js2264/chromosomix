@@ -8,26 +8,31 @@ params:
 
 ```{r setup, include = FALSE}
 library(chromosomix)
+library(GenomicRanges)
+library(InteractionSet)
 options(chromosomix.viewer = params$viewer)
-# The repository's own yeast demo, from its bucket — or, rendered with
+# The repository's own yeast demo, from its bucket - or, rendered with
 # `params = list(data = "demo/yeast")`, from this disk.
 data <- function(name) file.path(params$data, name)
 ```
 
-The [chromosomix](https://chromosomix.app/) viewer as an htmlwidget: the app itself on the page — the
-map, its tracks, its side panels and its gestures. This page opens the repository's yeast demo: a
-Micro-C map of *S. cerevisiae* with ATAC-seq, MNase-seq and the genes beside it, and a 3D model of the
-genome. Each file is read where it is, by byte range, from its bucket: nothing is copied into the page.
+The [chromosomix](https://chromosomix.app/) viewer on a page: the app itself -
+the map, its tracks, its side panels and its gestures. This page opens the
+repository's yeast demo: a Micro-C map of *S. cerevisiae* with ATAC-seq,
+MNase-seq and the genes beside it, and a 3D model of the genome. Each file is
+read where it is, by byte range, from its bucket: nothing is copied into the
+page.
 
 ## A map and its tracks
 
-`region` frames the map, `tracks` are put beside it once it is drawn, and every other argument is a key
-of the view the app's address bar carries — here, counts on a log~10~ scale.
+`focus` is the block of the map to read, counted from 1 as a `GRanges` counts;
+`tracks` are put beside it once it is drawn, and every other argument is a key
+of the view the app's address bar carries - here, counts on a log~10~ scale.
 
 ```{r map}
 chromosomix(
   data("Yeast_microC_G2M_1kb.cool"),
-  region = "IV:1000000-1400000",
+  focus = "IV:1000001-1400000",
   tracks = data(c("Yeast_ATAC.bw", "Yeast_MNase.bw", "Yeast_annotations.gtf")),
   transform = "log10",
   height = 860
@@ -36,56 +41,86 @@ chromosomix(
 
 ## Moved before it is drawn
 
-`chromosomix_goto()`, `chromosomix_navigate()` and `chromosomix_add()` lay requests on a widget, which
-its frame makes in order once it is up: a closer region, observed over expected on a log~2~ scale, and
-the 3D model of the genome in a cell of its own beside the map, panned and zoomed with it. In Shiny the
-same three move a view already on screen, through `chromosomixProxy()`.
+`chromosomix_goto()`, `chromosomix_navigate()` and `chromosomix_add()` change a
+view before it is drawn, as requests its frame makes in order once it is up: a
+closer block, observed over expected on a log~2~ scale, and the 3D model of the
+genome in a cell of its own beside the map, panned and zoomed with it. In Shiny
+the same three move a view already on screen, through `chromosomixProxy()`.
 
 ```{r moved}
 chromosomix(
   data("Yeast_microC_G2M_1kb.cool"),
-  region = "IV:1000000-1400000",
+  focus = "IV:1000001-1400000",
   tracks = data(c("Yeast_ATAC.bw", "Yeast_MNase.bw", "Yeast_annotations.gtf")),
   transform = "log10",
   height = 860
 ) |>
-  chromosomix_goto("IV:1150000-1300000") |>
+  chromosomix_goto("IV:1150001-1300000") |>
   chromosomix_navigate(transform = "log2", oe = TRUE) |>
   chromosomix_add(data("Yeast_structure.g3d.gz"))
 ```
 
+## Ranges from R, bookmarks and marks
+
+Ranges this session holds are tracks too: a `GRanges` is sent as a BED (or a
+bedGraph, with a score), a `GInteractions` as a BEDPE, drawn on the map as
+well as beside it. A view's bookmarks are a `GRanges`, listed in the viewer's
+Bookmarks card, and its marks a `GInteractions` - here a box over each of two
+domains and an arrowhead at a loop.
+
+```{r ranges}
+peaks <- GRanges(c("IV:1105001-1106000", "IV:1262001-1263000"),
+  name = c("peak 1", "peak 2"))
+ends <- GRanges(c("IV:1103001-1108000", "IV:1260001-1265000"))
+loops <- GInteractions(ends[1], ends[2], score = 12)
+domains <- GRanges(c("IV:1040001-1100000", "IV:1100001-1240000"))
+chromosomix(
+  data("Yeast_microC_G2M_1kb.cool"),
+  focus = "IV:1000001-1400000",
+  tracks = list(ATAC = data("Yeast_ATAC.bw"), peaks = peaks, loops = loops),
+  transform = "log10",
+  bookmarks = GRanges("IV:1245001-1255000", label = "a boundary"),
+  marks = c(GInteractions(domains, domains, kind = "rect"),
+    GInteractions(ends[1], ends[2], kind = "arrowhead")),
+  height = 860
+)
+```
+
 ## A 1D browser
 
-With no map, the first file becomes the view's: a bigWig opens a genome browser over the assembly it
-declares, and the rest are its tracks. `chromosomix_goto()` then places it.
+With no map, the first track becomes the view's: a bigWig opens a genome browser
+over the assembly it declares, and the rest are its tracks. `locus` places it.
 
 ```{r browser}
 chromosomix(
   tracks = data(c("Yeast_ATAC.bw", "Yeast_ChIP_Pol2-vs-input.bw", "Yeast_annotations.gtf")),
+  locus = "IV:400,001-460,000",
   height = 540
-) |>
-  chromosomix_goto("IV:400,001-460,000")
+)
 ```
 
 ## Files on this machine, and which viewer
 
-A path on this machine is served to the viewer by byte range from this R session, its sidecars beside
-it (`serve()`); a page rendered with local files draws them only while that session runs, so a page
-that will be read elsewhere names its files by address, as this one does.
+A path on this machine is served to the viewer by byte range from this R
+session, its sidecars beside it (`serve()`); a page rendered with local files
+draws them only while that session runs, so a page that will be read elsewhere
+names its files by address, as this one does.
 
-The frame holds https://chromosomix.app/ unless `viewer` — or the option `chromosomix.viewer` —
-names another build: a release (`viewer = "0.17.0"`, kept for ever, which is what a page that must draw
-the same picture next year names), any address, or a built `dist/` on this disk. `install_viewer()`
-fetches the npm package's build once, and every widget after uses it.
+The frame holds https://chromosomix.app/ unless `viewer` - or the option
+`chromosomix.viewer` - names another build: a release (`viewer = "0.21.0"`,
+kept for ever, which is what a page that must draw the same picture next year
+names), any address, or a built `dist/` on this disk. `install_viewer()` fetches
+the npm package's build once, and every view after uses it.
 
 ## In Shiny
 
-`app.R`, beside this file, is the same map in a Shiny app, driven from R and reporting back where the
-reader has taken it — `shiny::runApp(system.file("examples", "app.R", package = "chromosomix"))`:
+`app.R`, beside this file, is the same map in a Shiny app, driven from R and
+reporting back where the reader has taken it -
+`shiny::runApp(system.file("examples", "app.R", package = "chromosomix"))`:
 
 ```{r shiny, eval = FALSE}
-output$view <- renderChromosomix(chromosomix(map, region = "IV:1000000-1400000", tracks = tracks))
+output$view <- renderChromosomix(chromosomix(map, focus = "IV:1000001-1400000", tracks = tracks))
 view <- chromosomixProxy("view")
 observeEvent(input$go, chromosomix_goto(view, input$where))
-output$where <- renderText(input$view_state$region)
+output$where <- renderPrint(input$view_range)
 ```

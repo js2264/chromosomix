@@ -140,23 +140,28 @@ Files on the kernel's disk are served to the viewer by byte range from a server 
 
 ## In R: R Markdown, Quarto, RStudio and Shiny
 
-The same viewer is an htmlwidget, in the R package under [`widgets/r`](widgets/r/README.md):
+The same viewer in R, as Bioconductor speaks, in the package under [`widgets/r`](widgets/r/README.md):
+a view is opened on a path, a HiCExperiment file or a `HiCExperiment`, with `GRanges` and
+`GInteractions` beside it, and read back into a `HiCExperiment`. Coordinates count from 1, as a
+`GRanges` counts them.
 
 ```r
-remotes::install_github("js2264/chromosomix", subdir = "widgets/r")
-# or, from a clone: install.packages("widgets/r", repos = NULL, type = "source")
+remotes::install_github("js2264/chromosomix", subdir = "widgets/r", repos = BiocManager::repositories())
 
 library(chromosomix)
-chromosomix("sample.mcool::/resolutions/5000", region = "chr2:10000000-14000000",
-            tracks = c("ATAC.bw", "genes.gtf.gz"), transform = "log10") |>
-  chromosomix_goto("chr2:11000000-12000000") |>
+view <- chromosomix("sample.mcool::/resolutions/5000", focus = "chr2:10000001-14000000",
+                    tracks = list("ATAC.bw", "genes.gtf.gz", peaks = peaks), transform = "log10") |>
+  chromosomix_goto("chr2:11000001-12000000") |>
   chromosomix_navigate(oe = TRUE) |>
   chromosomix_add("model.g3d.gz")
+view                    # drawn: the map, its tracks, its side panels
+hic <- import(view)     # the contacts it shows, as a HiCExperiment
 ```
 
 In Shiny, `chromosomixOutput()`, `renderChromosomix()` and `chromosomixProxy()` drive a view on screen,
-and `input$<id>_state` follows the reader. `system.file("examples", package = "chromosomix")` holds an
-R Markdown page of the yeast demo and a Shiny app driving it.
+and `input$<id>_range` follows the reader; at the console, `chromosomixSession()` does the same.
+`vignette("chromosomix")` walks through it, and `system.file("examples", package = "chromosomix")`
+holds an R Markdown page of the yeast demo and a Shiny app driving it.
 
 ## Using the chromosomix analysis CLI
 

@@ -1,32 +1,61 @@
 Package: chromosomix
 Type: Package
-Title: The 'chromosomix' Hi-C Viewer as an HTML Widget
-Version: 0.16.0.9000
+Title: Explore Hi-C Contact Maps and Genome Tracks in the chromosomix Viewer
+Version: 0.99.0
 Authors@R: person("Jacques", "Serizay", email = "jacquesserizay@gmail.com",
     role = c("aut", "cre"))
-Description: The 'chromosomix' viewer (<https://chromosomix.app/>) - a contact
-    map with its tracks, a 1D genome browser or a 3D model of a genome - in an
-    R Markdown document, a Quarto page, the RStudio viewer or a Shiny app. It
-    is the viewer's own embed in an <iframe>, driven from R through its
-    message channel; files on this machine are served to it by byte range from
-    a server on the loopback interface, and nothing is uploaded.
+Description: The chromosomix viewer (<https://chromosomix.app/>) draws a
+    contact map with the tracks beside it, a 1D genome browser or a 3D model of
+    a genome, and this package puts it in an R session: at the console, on an
+    R Markdown or Quarto page, and in a Shiny app. A view is described with
+    the classes Bioconductor already uses for the same things - a map named by
+    a path, an address or a HiCExperiment CoolFile, a block as a GRanges or a
+    GInteractions, tracks as rtracklayer and Rsamtools files or as GRanges,
+    GInteractions and coverage held in memory - and it is read back the same
+    way: the contacts on screen into a HiCExperiment, the reader's place into
+    a GRanges, the app's saved workspaces into views with their bookmarks and
+    marks. The viewer itself is the app's own embed in an <iframe>; files on
+    this machine are served to it by byte range from the R session, and
+    nothing is uploaded.
 License: GPL (>= 3)
 URL: https://chromosomix.app/, https://github.com/js2264/chromosomix
 BugReports: https://github.com/js2264/chromosomix/issues
 Encoding: UTF-8
-Depends: R (>= 4.1)
+Depends:
+    R (>= 4.3.0)
 Imports:
+    methods,
+    stats,
+    tools,
+    utils,
+    BiocGenerics,
+    BiocIO,
+    GenomicRanges,
+    HiCExperiment,
+    InteractionSet,
+    IRanges,
+    rhdf5,
+    Rsamtools,
+    rtracklayer,
+    S4Vectors,
+    Seqinfo,
     htmlwidgets (>= 1.5),
     httpuv (>= 1.6),
-    jsonlite,
-    tools,
-    utils
+    jsonlite
 Suggests:
+    BiocStyle,
     callr,
+    htmltools,
     knitr,
     openssl,
     rmarkdown,
     rstudioapi,
     shiny (>= 1.6),
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    withr
+VignetteBuilder: knitr
+biocViews: Software, Visualization, GenomeBrowsers, HiC, DataImport,
+    ShinyApps, Coverage
 Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1

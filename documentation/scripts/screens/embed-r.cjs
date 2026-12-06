@@ -9,12 +9,14 @@
  * First the page's first chunk, word for word, in an R Markdown document
  * rendered by rmarkdown to HTML and served from this machine by a small HTTP
  * server: the Micro-C map of IV:1.0–1.4 Mb on a log10 scale with its ATAC-seq
- * and gene tracks (r-markdown). Then the page's Shiny app, word for word, run
- * by shiny: the region box, the map, and under it the region the viewer says
+ * and gene tracks (r-markdown). The chunk leaves out messages, as the package's
+ * vignette does: what HiCExperiment says as it loads is not the page's. Then the page's Shiny app, word for word, run
+ * by shiny: the box to go to, the map, and under it the range the viewer says
  * the reader is on — once as it opens, then after **Go**, with the map gone to
- * the box's region and the line under it following (r-shiny).
+ * the box's block and the line under it following (r-shiny).
  *
  *   apt-get install r-base-core r-cran-htmlwidgets r-cran-httpuv r-cran-jsonlite r-cran-rmarkdown r-cran-shiny   # and pandoc
+ *   Rscript -e 'BiocManager::install(c("HiCExperiment", "InteractionSet", "rtracklayer"))'   # its Bioconductor dependencies
  *   node documentation/scripts/screens/embed-r.cjs [out-dir]   # r-markdown, r-shiny-open, r-shiny
  */
 
@@ -36,15 +38,15 @@ output: html_document
 
 A map and its tracks, from the lab's bucket.
 
-\`\`\`{r}
+\`\`\`{r, message = FALSE}
 library(chromosomix)
 
 yeast <- "https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/yeast"
 chromosomix(
-  file.path(yeast, "Yeast_microC_G2M_1kb.cool"),
-  region = "IV:1000000-1400000",
-  tracks = file.path(yeast, c("Yeast_ATAC.bw", "Yeast_annotations.gtf")),
-  transform = "log10"
+    file.path(yeast, "Yeast_microC_G2M_1kb.cool"),
+    focus = "IV:1000001-1400000",
+    tracks = file.path(yeast, c("Yeast_ATAC.bw", "Yeast_annotations.gtf")),
+    transform = "log10"
 )
 \`\`\`
 `
@@ -55,16 +57,16 @@ library(chromosomix)
 map <- "https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/yeast/Yeast_microC_G2M_1kb.cool"
 
 ui <- fluidPage(
-  textInput("where", "Go to", "IV:1150000-1300000"),
-  actionButton("go", "Go"),
-  chromosomixOutput("view", height = "800px"),
-  verbatimTextOutput("region")
+    textInput("where", "Go to", "IV:1150001-1300000"),
+    actionButton("go", "Go"),
+    chromosomixOutput("view", height = "800px"),
+    verbatimTextOutput("range")
 )
 
 server <- function(input, output, session) {
-  output$view <- renderChromosomix(chromosomix(map, region = "IV:1000000-1400000"))
-  observeEvent(input$go, chromosomix_goto(chromosomixProxy("view"), input$where))
-  output$region <- renderText(input$view_state$region)
+    output$view <- renderChromosomix(chromosomix(map, focus = "IV:1000001-1400000"))
+    observeEvent(input$go, chromosomix_goto(chromosomixProxy("view"), input$where))
+    output$range <- renderText(as.character(input$view_range))
 }
 
 shinyApp(ui, server)
@@ -139,16 +141,16 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
     await page.goto('about:blank')
     await page.goto(`http://127.0.0.1:${SHINY_PORT}/`)
     await drawn(['region=IV:1000000-1400000'])
-    await page.waitForFunction(() => /IV:/.test(document.querySelector('#region')?.textContent ?? ''), null, { timeout: 60000 })
+    await page.waitForFunction(() => /IV:/.test(document.querySelector('#range')?.textContent ?? ''), null, { timeout: 60000 })
     await sleep(3000)
-    console.log('shiny, as it opens:', await page.evaluate(() => document.querySelector('#region')?.textContent))
+    console.log('shiny, as it opens:', await page.evaluate(() => document.querySelector('#range')?.textContent))
     await page.mouse.move(4, 4)
     await app.shot('r-shiny-open', { fullPage: true })
     await page.click('#go')
     await drawn(['region=IV:1150000-1300000'])
-    await page.waitForFunction(() => /1150000/.test(document.querySelector('#region')?.textContent ?? ''), null, { timeout: 60000 })
+    await page.waitForFunction(() => /1150001/.test(document.querySelector('#range')?.textContent ?? ''), null, { timeout: 60000 })
     await sleep(3000)
-    console.log('shiny, after Go:', await page.evaluate(() => document.querySelector('#region')?.textContent))
+    console.log('shiny, after Go:', await page.evaluate(() => document.querySelector('#range')?.textContent))
     await page.mouse.move(4, 4)
     await app.shot('r-shiny', { fullPage: true })
     if (/Error/.test(said)) console.log(said.slice(-1500))
