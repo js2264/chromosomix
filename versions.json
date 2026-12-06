@@ -271,10 +271,10 @@
   "pulls": [
     {
       "number": 198,
-      "commit": "f9c8d29",
+      "commit": "9a3d7bb",
       "title": "feat(widgets)!: the R package as a Bioconductor package, its view an S4 value (§21.4, §21.5)",
       "branch": "js/magical-franklin-94gnh6",
-      "date": "2026-12-06T00:26:58Z"
+      "date": "2026-12-06T00:49:48Z"
     },
     {
       "number": 197,
