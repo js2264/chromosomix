@@ -1,6 +1,13 @@
 {
-  "latest": "83c2918",
+  "latest": "7b0f31f",
   "versions": [
+    {
+      "commit": "7b0f31f",
+      "version": "0.21.0",
+      "date": "2026-12-06T14:45:55+01:00",
+      "subject": "feat(metagenome): draw a map's dendrograms and lay its genomes out as their scaffolds (dev, §8.12, §33.4) (#197)",
+      "tag": ""
+    },
     {
       "commit": "83c2918",
       "version": "0.21.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-11-13T11:27:13+01:00",
       "subject": "Stores: ask a host again when it does not answer, and keep a failed portal's shelf (§24.3) (#172)",
-      "tag": ""
-    },
-    {
-      "commit": "3e4d5f1",
-      "version": "0.21.0",
-      "date": "2026-11-12T17:25:22+01:00",
-      "subject": "A double click shows the whole chromosome again; a copy of the first map follows the deck (#171)",
       "tag": ""
     },
     {
@@ -275,13 +275,6 @@
       "title": "feat(widgets)!: the R package as a Bioconductor package, its view an S4 value (§21.4, §21.5)",
       "branch": "js/magical-franklin-94gnh6",
       "date": "2026-12-06T00:49:48Z"
-    },
-    {
-      "number": 197,
-      "commit": "1e39757",
-      "title": "Draw a metagenome's dendrograms and its scaffolds (dev features)",
-      "branch": "claude/hierarchical-clustering-dendrograms-oaspxa",
-      "date": "2026-12-05T23:26:19Z"
     }
   ]
 }
