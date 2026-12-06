@@ -1,6 +1,13 @@
 {
-  "latest": "47e2757",
+  "latest": "1231f49",
   "versions": [
+    {
+      "commit": "1231f49",
+      "version": "0.22.0",
+      "date": "2026-12-06T15:27:01+01:00",
+      "subject": "0.22.0",
+      "tag": "v0.22.0"
+    },
     {
       "commit": "47e2757",
       "version": "0.21.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-11-13T17:01:36+01:00",
       "subject": "Hold maps on the diagonal from the start, name each drag, and fix five things Refine on zoom got wrong (#174)",
-      "tag": ""
-    },
-    {
-      "commit": "70e566a",
-      "version": "0.21.0",
-      "date": "2026-11-13T12:30:58+01:00",
-      "subject": "Draw the app's mark as an X with red tracks on all four sides (#173)",
       "tag": ""
     },
     {
