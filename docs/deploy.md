@@ -797,7 +797,9 @@ git push --follow-tags
 
 `npm version` runs the typecheck and the fixture-free suite first (`preversion`), bumps
 `package.json`, then renames `## [Unreleased]` to `## [0.3.0] - <today>` and stages it (`version`,
-via `scripts/changelog-check.mjs`), then commits the bump together with the changelog and tags it.
+via `scripts/changelog-check.mjs`), writes the same number into the two notebook widgets and into
+`CITATION.cff`, with today's date, and stages them (`scripts/version-files.mjs`, SPECS §21.5), then
+commits the bump together with the changelog and those files and tags it.
 
 Write the entries *before* running it, under `## [Unreleased]`, and **leave that heading alone**.
 Naming it by hand is what the hook is for, and doing it early is not a shortcut but a deadlock: the
@@ -827,7 +829,11 @@ Pushing the tag is the release. `.github/workflows/release.yml` runs on every `v
    and attaches them to a **draft** release for the tag whose body is that version's CHANGELOG
    section — look at it, then press publish;
 3. publishes the package to npm (§22 of SPECS) by trusted publishing (below), unless the version is
-   on the registry already or the run is not in the repository npm trusts.
+   on the registry already or the run is not in the repository npm trusts;
+4. builds the Jupyter widget (`widgets/python`), refuses a wheel whose version is not the tag's,
+   installs and imports it, and publishes it to PyPI as `chromosomix` by trusted publishing too, with
+   the same two reasons to skip (SPECS §21.5). The R widget has no job: R-universe builds it from the
+   repository (below).
 
 **Never make the tag or the release by hand.** GitHub's release form makes a tag for any name typed
 into it, on whatever `main` is: `v0.14.0` was made that way, on the commit that merged #114, whose
@@ -858,6 +864,25 @@ A fork's release skips the registry instead of failing on it: its repository is 
 maintainer to approve (*staged publishing*, which 0.15.0 went through, behind a placeholder named
 `0.0.0-stage`): approve it with two-factor authentication on npmjs.com, or with `npm stage list`
 and `npm stage approve <id>` from npm 11.15 on, and it is published.
+
+**PyPI trusts the workflow too.** The `pypi` job runs in the repository's `pypi` environment and
+publishes with an identity GitHub gives it, which PyPI accepts because the project names this
+repository, `release.yml` and that environment. Set up once, before the first release that
+publishes it (0.22.0):
+
+1. on pypi.org, **Your projects** → **Publishing** → **Add a new pending publisher** → **GitHub**:
+   PyPI project name `chromosomix`, owner `js2264`, repository `chromosomix`, workflow `release.yml`,
+   environment `pypi`. A pending publisher creates the project on its first upload, so no token is
+   ever needed, and holds the name only until then;
+2. in this repository, **Settings → Environments → New environment** `pypi`, limited to tags
+   `v*` (*Deployment branches and tags*); a required reviewer there makes each release wait for a
+   press before PyPI;
+3. once it is published, on the project's **Settings**, keep the publisher and add no token.
+
+**R-universe builds the R widget** from `widgets/r`, because js2264/js2264.r-universe.dev's
+`packages.json` names it, and serves it at <https://js2264.r-universe.dev/chromosomix>. It builds the
+default branch unless that entry says `"branch": "*release"`, which makes it build the latest
+published GitHub release instead: the version a reader gets is then the release's, as on PyPI.
 
 Re-running a leg against an existing tag is `workflow_dispatch` with the tag as input, or *Re-run
 failed jobs* on the run itself — so a version whose upload failed goes up once the cause is fixed,

@@ -69,6 +69,7 @@ import {
   formatCount,
   keyContent,
   keyTitle,
+  keyWords,
   type KeyContent,
 } from '../render/legend'
 import { locusAxisFrom, type LocusAxis, type LocusWindow } from '../render/locus'
@@ -1140,6 +1141,11 @@ export class MatrixPanel {
   private echo: { row: number; col: number } | null = null
   /** Where another panel's pointer is *on a track*, in this panel's cells. */
   private laneEcho: { axis: 'rows' | 'cols'; unit: number } | null = null
+  /**
+   * What was derived from the cells as read, in the panel's own word where it
+   * has one — `O/E` rather than the derivation's `ICE · O/E` — and without the
+   * despeckle: the second half of the key's words ({@link keyWords}).
+   */
   private units = ''
   /** What the score is called, where nothing here chose it. */
   private scoreLabel = ''
@@ -5396,18 +5402,13 @@ export class MatrixPanel {
     // for the identity: the strip has said `count` since before any of this
     // existed and the commonest picture in the app should not have its legend
     // reworded by a feature it is not using.
-    const barLabel = this.derivedLabel() ?? this.derived?.label ?? 'counts'
-    // Blank where the word would only be said twice. {@link keyFor} puts the
-    // picker's own label in front of this, so an entry whose derivation *is*
-    // what the picker calls it — `expected`, which names the baseline in both
-    // places — would come out as `Expected expected`. `counts` is the same case
-    // arrived at from the other side: the strip has said `count` since before
-    // any of this existed. A comparison keeps its label, because there the
-    // picker's word is suppressed instead and this is all the key has.
-    const picked = this.options.scores?.choices.find(
-      (entry) => entry.id === this.options.scores?.current,
-    )?.label
-    this.units = barLabel === 'counts' || barLabel === picked ? '' : barLabel
+    //
+    // Said once: {@link keyWords} leaves out of this whatever the picker's word
+    // in front of it has already said — `expected`, which names the baseline in
+    // both places, and `ICE`, the first step of `ICE · O/E`. A comparison keeps
+    // its label, because there the picker's word is suppressed instead and this
+    // is all the key has.
+    this.units = this.derivedLabel() ?? this.derived?.quantity ?? 'counts'
     const gauge = lowerValues !== null ? this.square : turned === null ? undefined : dense
     return { dense: out, ...(gauge === undefined ? {} : { gauge }), presentationMoved, lowerMoved, turned }
   }
@@ -5422,10 +5423,7 @@ export class MatrixPanel {
   private bandLabels(turned: RotatedBlock | null): [string, string] | null {
     if (turned === null || turned.fold === undefined) return null
     // Two readings of one file are named by what each is (§5.10).
-    if (this.lowerSquare !== null) {
-      const upper = [this.scoreWord(), this.units].filter((word) => word !== '').join(' ')
-      return [upper, this.lowerReading.captionParts()[0].replace(/^below the diagonal: /, '')]
-    }
+    if (this.lowerSquare !== null) return [this.keyWords(), this.lowerReading.keyWords()]
     const labels = this.options.compare?.labels
     return labels === undefined ? null : [labels[0], labels[1]]
   }
@@ -5757,13 +5755,21 @@ export class MatrixPanel {
     return this.options.balance === true ? 'balanced' : 'count'
   }
 
-  private keyFor(scale: ColorScale, prefix = this.lowerSquare === null ? '' : this.upperMark()): KeyContent {
+  /**
+   * What the cells are, in the key's words and before its transform: the
+   * score, what was derived from it and the despeckle, each once.
+   */
+  private keyWords(): string {
     // The picker's word where there is a picker; otherwise the one fact about
     // the read that is always known. A derived field that has taken over the
     // square — a ratio, a difference — names itself and nothing else, because
     // there is no longer one file's score in the cells to name.
     const base = this.comparisonLabel() !== null ? '' : this.scoreWord()
-    const title = keyTitle([base, this.units], scale.transform, prefix)
+    return keyWords(base, this.units, this.derived?.smoothing ?? null)
+  }
+
+  private keyFor(scale: ColorScale, prefix = this.lowerSquare === null ? '' : this.upperMark()): KeyContent {
+    const title = keyTitle([this.keyWords()], scale.transform, prefix)
     return { ...keyContent(scale, title, (value) => trimNumber(value, 3)), ...this.keyNote() }
   }
 

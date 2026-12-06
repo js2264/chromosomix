@@ -36,7 +36,11 @@ the same map in Shiny.
 ## Install
 
 ```r
-# with its Bioconductor dependencies, from GitHub
+# from R-universe, which builds it from the repository with the app's
+# version; its Bioconductor dependencies come from Bioconductor
+install.packages("chromosomix",
+    repos = c("https://js2264.r-universe.dev", BiocManager::repositories()))
+# or from GitHub
 remotes::install_github("js2264/chromosomix", subdir = "widgets/r",
     repos = BiocManager::repositories())
 # or, from a clone of the repository

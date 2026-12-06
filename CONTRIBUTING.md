@@ -39,12 +39,19 @@ npm run docs:build        # the documentation site, every internal link checked
 - **The documentation site**: a change a user can see changes the page that tells them about it
   (`documentation/`, `SPECS.md` §32). Dev features are not documented there.
 - **Tests**, held to a reference implementation wherever one exists, not to the code's own output.
-- **Screenshots** of the real app for any change to what is on screen.
+- **Screenshots** of the real app for any change to what is on screen, shot by the scripts
+  [Screenshots of the app](https://doc.chromosomix.app/contributing/ui-gallery/) describes.
 - **An analysis that changes** what it computes, its defaults or its speed is checked against the
   package it reproduces, and its section of `notebooks/validation.qmd` is updated.
 
-Commit messages: a subject that names the area and the change, with the SPECS section it touches —
-`Notebooks: ask again when a download's server fails (§18.10)` — and a body that says why.
+Commit messages are [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`,
+keeping the SPECS section the change touches in the summary —
+`fix(notebooks): ask again when a download's server fails (§18.10)` — and a body that says why. The
+types are `feat`, `fix`, `perf`, `docs`, `test`, `refactor`, `build`, `ci` and `chore`; a breaking
+change adds `!` after the scope and a `BREAKING CHANGE:` footer. A pull request is squash-merged, and
+its squash commit is written the same way.
+
+Coding agents follow [`AGENTS.md`](AGENTS.md), which holds these rules and the repository's own.
 
 ## Adding a file format or an analysis
 

@@ -3596,6 +3596,23 @@ reader, who may want exactly that.
 question a reader has no way to answer, and the one kept is the one that preserves the most detail:
 `3 × 3` where the data is rich, and much wider where it is not.
 
+**The key names the despeckle, once and last.** A key's title says what its cells are in two halves
+— the score picker's word, then what was derived from it — and the despeckle after both, behind a
+middle dot as in the caption: *ICE · smoothed 3 × 3 (log10)*, *Balanced O/E · smoothed adaptively
+(log2)*. Each step is said once. A normalisation is both the picker's entry and the first step of what
+was derived (`ICE · O/E`), and `counts` both the picker's word and the name of a block nothing was
+done to, so a step the score has already named is left out of the second half
+(`render/legend.keyWords`). The derivation hands the key its quantity and its despeckle apart
+(`quantity`, `smoothing`) as well as the caption's whole label: read off the end of that label, the
+despeckle brought its first step along and the key read *ICE ICE · smoothed 3 × 3* and *Counts
+counts · smoothed 3 × 3*, while an O/E's key, which names the baseline by the panel's own shorter
+word, dropped the despeckle altogether. The lower reading's key (§5.10), its line of the caption and
+the two bands of a turned pair are named by the same rule. On screen a title too long for the key's
+one line takes a second, and only past two is it cut, its whole text in its tooltip: one line the
+width of the two numbers cut *ICE O/E · smoothed adaptively (log2)* before its transform, which on
+the commonest smoothed map — the adaptive window turns the O/E on — was every key. A figure's key is
+as wide as its title, as it always was.
+
 **One wild cell must not become a rectangle, and that takes two things.** A mean
 has no defence against a single extreme value, and a box kernel's impulse response *is* a box — so
 before this, one hot pixel raised every window that could reach it by the same amount and none of the
@@ -10232,7 +10249,11 @@ offers *HTML report* beside *copy provenance*, and `chromosomix mapreport` write
 custom-content files a pipeline's MultiQC collects by their `_mqc` suffix — the general statistics
 (contacts, the cis, trans and cis ≥ 10 kb shares, and the finest bin's median and 80 % count), the
 ladder as a table, the 80 % count against the bin size and P(s), each under the file's name, so a
-batch over a hundred libraries is one MultiQC report with a row each.
+batch over a hundred libraries is one MultiQC report with a row each. Every one of the four names
+`chromosomix` as its `parent_id` (`analysis/report/multiqc.ts`), so MultiQC files the three sections
+under one heading of that name — one module of its report and its menu, as a tool's own module is —
+where each stood on its own beside every other tool's; their ids, and so their anchors and the
+General Statistics' columns, are as they were, which MultiQC 1.35 shows on the demo's two maps.
 
 **The page is a small document application**, written from the `TaskResult` alone with no DOM and no
 chart library (`analysis/report/page.ts`), so the drawer and the shell make the same bytes. It has a
@@ -13200,8 +13221,9 @@ is where the view actually **went**, which for a trimmed patch is not always whe
 
 The channel is what a notebook widget is made of, and the repository carries two: one for Python and
 Jupyter, one for R. The Python one first: `widgets/python/`,
-the `chromosomix` package — not on PyPI: `pip install "git+https://github.com/js2264/chromosomix#subdirectory=widgets/python"` installs it from this
-repository — an [anywidget](https://anywidget.dev/) that works wherever
+the `chromosomix` package on PyPI — `pip install chromosomix`, from 0.22.0; before it, and for
+what is on `main`, `pip install "git+https://github.com/js2264/chromosomix#subdirectory=widgets/python"`
+installs it from this repository — an [anywidget](https://anywidget.dev/) that works wherever
 anywidget does — JupyterLab, Notebook 7, VS Code, Colab, marimo. It is the embed in an `<iframe>` and
 nothing else: no second renderer, no kernel-side reader, no data through the kernel's comm.
 
@@ -13306,7 +13328,7 @@ writes the same fragment in the same order; `chromosomix_goto()`, `chromosomix_n
   `focus` — count from 0 with the end excluded (§5.5), and the package converts at the frame's edge,
   both ways. R's `focus` is HiCExperiment's, the block a view reads — `"A|B"` off the diagonal, rows
   then columns — so the frame's one-shot `focus` is `window` in R, and `region` is `focus`'s other
-  name; before 0.99.0 the package took `region` counted from 0, as the frame does.
+  name; before 0.22.0 the package took `region` counted from 0, as the frame does.
 - **A map or a track is any Bioconductor file or object.** A map is a path or an address, a
   HiCExperiment file (`CoolFile`, `HicFile`, `HicproFile`, `PairsFile`; a `.mcool`'s resolution
   carried in its group's address), or a `HiCExperiment`, whose file, focus and resolution the view
@@ -13412,6 +13434,21 @@ each widget once its frame has reported what was asked of it. Both packages' tes
 in the Tests workflow's `widgets` job: pytest for the Python one, `R CMD check` and BiocCheck for the
 R one.
 
+**Both carry the app's version and leave with its release.** `npm version` writes the number it
+bumps `package.json` to into `widgets/python/pyproject.toml`, the Python package's `__version__` and
+`widgets/r/DESCRIPTION` (`scripts/version-files.mjs`, beside the changelog's hook, which writes
+`CITATION.cff`'s version and date too), and a test holds all of them to `package.json`; a
+pre-release is refused there, since an R version is numbers alone. They had numbers of their own, and drifted to 0.17.0.dev0 and 0.16.0.9000 while the app reached 0.21.0.
+The release's tag builds the Python package, refuses a wheel whose version is not the tag's, installs
+it alone and imports it, then publishes it to PyPI by trusted publishing — no token, as npm's — unless
+that version is there already or the repository is not the one PyPI trusts (`release.yml`'s `widget`
+and `pypi` jobs). The R package is built by [R-universe](https://js2264.r-universe.dev/chromosomix)
+from this repository, which `js2264/js2264.r-universe.dev` names, and is installed with
+`install.packages("chromosomix", repos = c("https://js2264.r-universe.dev", BiocManager::repositories()))`,
+which is where its Bioconductor dependencies come from. Carrying the app's number, it is held to
+BiocCheck as a package Bioconductor already has rather than as a new one, which BiocCheck wants
+numbered 0.99.z: a submission to Bioconductor gives it that number, and Bioconductor's own after it.
+
 ## 22. The package: the copy that goes to npm
 
 A sixth build of the same source, after the site, the archived pin, the desktop shell, the CLI and
@@ -13466,6 +13503,12 @@ bundle leaves external — runtime dependencies rather than dev ones. They are t
 `echarts` and `three` among them, which `dist/` already carries and the command line never loads.
 Declared as dependencies, those two and `zrender` under them were 90 MB of the 116 MB an install of
 the package put on disk.
+
+**The Node it names is the Node it is built and run on.** `engines` says 22.12 or newer, and the
+Tests workflow's `node` job builds the app and the command line on 22.12.0 and on the newest Node,
+then runs a task on the demo cooler with that build, beside the `build` job on the 24 a release
+builds with. A change that needs a later 22, or that the newest Node breaks, is found there rather
+than by a reader on that Node.
 
 npm **force-includes the file `main` names**, ahead of `files` and ahead of a negation. `main` is the
 Electron entry point (§15) and cannot be dropped without breaking `electron .`, so a pack run in a

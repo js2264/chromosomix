@@ -4827,11 +4827,19 @@ body.is-carrying-tab * {
   max-width: 14rem;
 }
 
+/* Up to two lines, then cut, with the whole title as its tooltip. One line
+   the width of the two numbers cut `ICE O/E · smoothed adaptively (log2)`
+   before the transform, and the despeckle is named under every reading now
+   (§7.5): a title that needs a second line takes one, and a short one is the
+   one line it always was. The figure's key is as wide as its title. */
 .map-key-title {
   color: var(--text-dim);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 
 /* What one square of the map covers. Under the name and quieter than it: the

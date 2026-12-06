@@ -22,12 +22,14 @@ view
 ## Install
 
 ```bash
-pip install "git+https://github.com/js2264/chromosomix#subdirectory=widgets/python"
+pip install chromosomix
 ```
 
-It is not on PyPI: pip installs it from the repository, which needs git on the machine. `@v0.20.0`
-after `chromosomix`, before the `#`, installs it as it was at that release; in a notebook, `%pip`
-in place of `pip`. From a clone, `pip install -e widgets/python`.
+It is on PyPI from 0.22.0: each release of the app publishes it, carrying the app's version. In a
+notebook, `%pip` in place of `pip`. An earlier release, or what is on `main`, installs from the
+repository, which needs git on the machine:
+`pip install "git+https://github.com/js2264/chromosomix#subdirectory=widgets/python"`, with `@v0.20.0`
+after `chromosomix`, before the `#`, for that release. From a clone, `pip install -e widgets/python`.
 
 It works wherever [anywidget](https://anywidget.dev/) does: JupyterLab, Jupyter Notebook 7, VS Code,
 Google Colab and marimo — in marimo, as [below](#in-marimo). Nothing else is installed (behind

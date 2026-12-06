@@ -1,0 +1,48 @@
+# Weekly updates (koszullab/.github's CONVENTIONS.md § 7, § 23).
+#
+# Merged by hand, not by themselves: the Tests workflow's test job rebuilds
+# every fixture from PyPI packages and runs long, and a dependency of the app
+# is a reader of other people's files. Minor and patch updates come grouped,
+# one pull request per ecosystem and directory; a major update comes alone.
+version: 2
+
+updates:
+  # Three lockfiles: the app, the documentation site (SPECS §32), and the two
+  # viewers notebooks/viewers.qmd times the app against. Those last are pinned
+  # to the versions the notebook names, so a bump there is merged with the
+  # notebook's text, or closed.
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /documentation
+      - /notebooks/viewers
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  # The Jupyter widget (SPECS §21.5) declares floors, not pins: a floor moves
+  # only when a release it allows no longer installs.
+  - package-ecosystem: pip
+    directory: /widgets/python
+    schedule:
+      interval: weekly
+    versioning-strategy: increase-if-necessary
+    groups:
+      pip-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The command line's image (SPECS §22.5): its micromamba base.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

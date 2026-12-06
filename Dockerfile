@@ -5,8 +5,10 @@
 # release's tag, which is what npm publishes: the image holds the command line
 # of that release and nothing it would fetch when it runs, since a cluster's
 # nodes may have no network. Its context is that tarball alone (.dockerignore).
-ARG BASE=ghcr.io/mamba-org/micromamba:2.10.0
-FROM ${BASE}
+#
+# The base is named on the FROM line itself, pinned, so that Dependabot, which
+# does not follow a build argument, finds it and proposes the next one.
+FROM ghcr.io/mamba-org/micromamba:2.10.0
 
 # nodejs: the command line's engine, 22.12 or newer (package.json's `engines`).
 # procps-ng: ps, which Nextflow runs in every step's container to measure it.

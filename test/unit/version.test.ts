@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { COMMIT, COMMIT_DATE, PRODUCER, VERSION, buildLine } from '@/version'
+import { readVersions, releaseVersion } from '../../scripts/version-files.mjs'
 
 const root = new URL('../../', import.meta.url)
 const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8')) as {
@@ -90,6 +91,21 @@ describe('the package', () => {
   it('says where it lives and what it needs', () => {
     expect(pkg.repository?.url).toContain('github.com/js2264/chromosomix')
     expect(pkg.engines?.node).toBeTruthy()
+  })
+})
+
+describe('the widgets and the citation', () => {
+  it('carry the version the package claims to be (§21.5)', () => {
+    // Released from the same tag, so written by the same `npm version`
+    // (scripts/version-files.mjs). The widgets had numbers of their own once,
+    // and drifted four releases behind the app they frame.
+    const version = pkg.version
+    expect(readVersions(root)).toEqual({ pyproject: version, python: version, r: version, citation: version })
+  })
+
+  it('refuse a pre-release, which R cannot spell', () => {
+    expect(releaseVersion('0.22.0')).toBe('0.22.0')
+    expect(releaseVersion('0.22.0-rc.1')).toBeNull()
   })
 })
 
