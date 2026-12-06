@@ -1,0 +1,409 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for src/curate/changes.ts</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../prettify.css" />
+    <link rel="stylesheet" href="../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../index.html">All files</a> / <a href="index.html">src/curate</a> changes.ts</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>62/62</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">97.05% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>66/68</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>4/4</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>62/62</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line high'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a>
+<a name='L59'></a><a href='#L59'>59</a>
+<a name='L60'></a><a href='#L60'>60</a>
+<a name='L61'></a><a href='#L61'>61</a>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a>
+<a name='L85'></a><a href='#L85'>85</a>
+<a name='L86'></a><a href='#L86'>86</a>
+<a name='L87'></a><a href='#L87'>87</a>
+<a name='L88'></a><a href='#L88'>88</a>
+<a name='L89'></a><a href='#L89'>89</a>
+<a name='L90'></a><a href='#L90'>90</a>
+<a name='L91'></a><a href='#L91'>91</a>
+<a name='L92'></a><a href='#L92'>92</a>
+<a name='L93'></a><a href='#L93'>93</a>
+<a name='L94'></a><a href='#L94'>94</a>
+<a name='L95'></a><a href='#L95'>95</a>
+<a name='L96'></a><a href='#L96'>96</a>
+<a name='L97'></a><a href='#L97'>97</a>
+<a name='L98'></a><a href='#L98'>98</a>
+<a name='L99'></a><a href='#L99'>99</a>
+<a name='L100'></a><a href='#L100'>100</a>
+<a name='L101'></a><a href='#L101'>101</a>
+<a name='L102'></a><a href='#L102'>102</a>
+<a name='L103'></a><a href='#L103'>103</a>
+<a name='L104'></a><a href='#L104'>104</a>
+<a name='L105'></a><a href='#L105'>105</a>
+<a name='L106'></a><a href='#L106'>106</a>
+<a name='L107'></a><a href='#L107'>107</a>
+<a name='L108'></a><a href='#L108'>108</a>
+<a name='L109'></a><a href='#L109'>109</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">422x</span>
+<span class="cline-any cline-yes">422x</span>
+<span class="cline-any cline-yes">422x</span>
+<span class="cline-any cline-yes">422x</span>
+<span class="cline-any cline-yes">422x</span>
+<span class="cline-any cline-yes">422x</span>
+<span class="cline-any cline-yes">422x</span>
+<span class="cline-any cline-yes">422x</span>
+<span class="cline-any cline-yes">422x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">1634x</span>
+<span class="cline-any cline-yes">1634x</span>
+<span class="cline-any cline-yes">1634x</span>
+<span class="cline-any cline-yes">40x</span>
+<span class="cline-any cline-yes">761x</span>
+<span class="cline-any cline-yes">39x</span>
+<span class="cline-any cline-yes">39x</span>
+<span class="cline-any cline-yes">39x</span>
+<span class="cline-any cline-yes">1634x</span>
+<span class="cline-any cline-yes">34x</span>
+<span class="cline-any cline-yes">34x</span>
+<span class="cline-any cline-yes">34x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">422x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-yes">86x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">621x</span>
+<span class="cline-any cline-yes">618x</span>
+<span class="cline-any cline-yes">621x</span>
+<span class="cline-any cline-yes">621x</span>
+<span class="cline-any cline-yes">621x</span>
+<span class="cline-any cline-yes">621x</span>
+<span class="cline-any cline-yes">621x</span>
+<span class="cline-any cline-yes">621x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">989x</span>
+<span class="cline-any cline-yes">989x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-yes">17x</span>
+<span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
+ * What a curation changed, genome by genome and contig by contig (SPECS §33.3):
+ * the chips the list, the maps and the cards wear — `+30`, `−2`, `new`,
+ * `renamed`, `was an element` — and where a moved contig came from. Pure:
+ * the answer as it stands against the file's binning.
+ */
+&nbsp;
+import type { BaseBinning, GenomeKind } from '../genome/curation'
+import { fmt } from '../units'
+import type { CurationStateResult } from '../worker/curateProtocol'
+&nbsp;
+/** One genome's change since the file. */
+export interface GenomeChange {
+  /** A genome a step created: in no file. */
+  created: boolean
+  /** Contigs it holds now that its file genome did not, and its file genome's it no longer holds. */
+  gained: number
+  lost: number
+  /** Its name in the file, where a step renamed it. */
+  renamedFrom: string | null
+  /** Its kind in the file, where a step retyped it. */
+  retypedFrom: GenomeKind | null
+  /** File genomes merged into it, by name. */
+  absorbed: string[]
+}
+&nbsp;
+/** Every genome's change, by index of the answer's genomes, and each contig's file genome. */
+export interface CurationChanges {
+  genomes: GenomeChange[]
+  /** Each contig's genome in the file, by name; `null` for the pool. */
+  fileGenomeOf: Array&lt;string | null&gt;
+  /** Contigs whose genome is not the file's. */
+  moved: number
+}
+&nbsp;
+/** What the curation changed, against the file. */
+export function curationChanges(answer: CurationStateResult, file: BaseBinning): CurationChanges {
+  const fileIndex = new Map(file.genomes.map((genome, g) =&gt; [genome.name, g]))
+  const fileGenomeOf = Array.from(file.genomeOf, (g) =&gt; (g &lt; 0 ? null : file.genomes[g].name))
+  const genomes: GenomeChange[] = answer.genomes.map((genome) =&gt; {
+    const f = fileIndex.get(genome.id)
+    return {
+      created: f === undefined,
+      gained: 0,
+      lost: 0,
+      renamedFrom: f !== undefined &amp;&amp; file.genomes[f].name !== genome.name ? file.genomes[f].name : null,
+      retypedFrom: f !== undefined &amp;&amp; file.genomes[f].kind !== genome.kind ? file.genomes[f].kind : null,
+      absorbed: [],
+    }
+  })
+  const byId = new Map(answer.genomes.map((genome, g) =&gt; [genome.id, g]))
+  // Of each file genome that is gone, how many of its contigs each genome holds now.
+  const goneHeld = genomes.map(() =&gt; new Map&lt;string, number&gt;())
+  const fileSize = new Map&lt;string, number&gt;()
+  for (const name of fileGenomeOf) if (name !== null) fileSize.set(name, (fileSize.get(name) ?? 0) + 1)
+  let moved = 0
+  answer.genomeOf.forEach((g, c) =&gt; {
+    const was = fileGenomeOf[c]
+    const now = g &lt; 0 ? null : answer.genomes[g].id
+    if (was === now) return
+    moved++
+    if (g &gt;= 0) {
+      genomes[g].gained++
+      if (was !== null &amp;&amp; !byId.has(was)) goneHeld[g].set(was, (goneHeld[g].get(was) ?? 0) + 1)
+    }
+    if (was !== null) {
+      const from = byId.get(was)
+      if (from !== undefined) genomes[from].lost++
+    }
+  })
+  // A genome that is gone was merged into the one holding most of it — more
+  // than half its contigs: one contig of a dissolved genome recruited, or
+  // moved out before a merge, says nothing of a merge.
+  goneHeld.forEach((held, g) =&gt; {
+    genomes[g].absorbed = [...held].filter(([name, n]) =&gt; 2 * n &gt; (fileSize.get(name<span class="branch-0 cbranch-no" title="branch not covered" >) ?? 0))</span>.map(([name]) =&gt; name).sort()
+  })
+  return { genomes, fileGenomeOf, moved }
+}
+&nbsp;
+/** A genome's change as the chip it wears, or `null` for one as in the file. */
+export function changeChip(change: GenomeChange): string | null {
+  if (change.created) return 'new'
+  const parts: string[] = []
+  if (change.gained &gt; 0) parts.push(`+${fmt.int(change.gained)}`)
+  if (change.lost &gt; 0) parts.push(`−${fmt.int(change.lost)}`)
+  if (change.retypedFrom !== null) parts.push(change.retypedFrom === 'element' ? 'was an element' : 'was a MAG')
+  if (change.renamedFrom !== null) parts.push('renamed')
+  return parts.length === 0 ? null : parts.join(' ')
+}
+&nbsp;
+/** A count and its noun, one or many: `1 contig`, `30 contigs`. */
+export function counted(n: number, one: string, many = `${one}s`): string {
+  // Grouped as the reader's locale groups, as every count (§26.2).
+  return `${fmt.int(n)} ${n === 1 ? one : many}`
+}
+&nbsp;
+/** A genome's change in a sentence, for the chip's title. */
+export function changeWords(change: GenomeChange): string {
+  if (change.created) return `Made by the curation: ${counted(change.gained, 'contig')}.`
+  const parts: string[] = []
+  if (change.absorbed.length &gt; 0) parts.push(`merged with ${change.absorbed.join(', ')}`)
+  if (change.gained &gt; 0 || change.lost &gt; 0) parts.push(`${counted(change.gained, 'contig')} in, ${fmt.int(change.lost)} out`)
+  if (change.renamedFrom !== null) parts.push(`${change.renamedFrom} in the file`)
+  if (change.retypedFrom !== null) parts.push(`${change.retypedFrom === <span class="branch-0 cbranch-no" title="branch not covered" >'element' ? 'an element' : '</span>a MAG'} in the file`)
+  if (parts.length === 0) return 'As in the file.'
+  const sentence = parts.join('; ')
+  return `${sentence[0].toUpperCase()}${sentence.slice(1)}.`
+}
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-12-06T14:41:07.645Z
+            </div>
+        <script src="../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../sorter.js"></script>
+        <script src="../../block-navigation.js"></script>
+    </body>
+</html>
+    

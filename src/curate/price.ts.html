@@ -1,0 +1,514 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for src/curate/price.ts</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../prettify.css" />
+    <link rel="stylesheet" href="../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../index.html">All files</a> / <a href="index.html">src/curate</a> price.ts</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>94/94</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">91.56% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>76/83</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>8/8</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>94/94</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line high'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a>
+<a name='L59'></a><a href='#L59'>59</a>
+<a name='L60'></a><a href='#L60'>60</a>
+<a name='L61'></a><a href='#L61'>61</a>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a>
+<a name='L85'></a><a href='#L85'>85</a>
+<a name='L86'></a><a href='#L86'>86</a>
+<a name='L87'></a><a href='#L87'>87</a>
+<a name='L88'></a><a href='#L88'>88</a>
+<a name='L89'></a><a href='#L89'>89</a>
+<a name='L90'></a><a href='#L90'>90</a>
+<a name='L91'></a><a href='#L91'>91</a>
+<a name='L92'></a><a href='#L92'>92</a>
+<a name='L93'></a><a href='#L93'>93</a>
+<a name='L94'></a><a href='#L94'>94</a>
+<a name='L95'></a><a href='#L95'>95</a>
+<a name='L96'></a><a href='#L96'>96</a>
+<a name='L97'></a><a href='#L97'>97</a>
+<a name='L98'></a><a href='#L98'>98</a>
+<a name='L99'></a><a href='#L99'>99</a>
+<a name='L100'></a><a href='#L100'>100</a>
+<a name='L101'></a><a href='#L101'>101</a>
+<a name='L102'></a><a href='#L102'>102</a>
+<a name='L103'></a><a href='#L103'>103</a>
+<a name='L104'></a><a href='#L104'>104</a>
+<a name='L105'></a><a href='#L105'>105</a>
+<a name='L106'></a><a href='#L106'>106</a>
+<a name='L107'></a><a href='#L107'>107</a>
+<a name='L108'></a><a href='#L108'>108</a>
+<a name='L109'></a><a href='#L109'>109</a>
+<a name='L110'></a><a href='#L110'>110</a>
+<a name='L111'></a><a href='#L111'>111</a>
+<a name='L112'></a><a href='#L112'>112</a>
+<a name='L113'></a><a href='#L113'>113</a>
+<a name='L114'></a><a href='#L114'>114</a>
+<a name='L115'></a><a href='#L115'>115</a>
+<a name='L116'></a><a href='#L116'>116</a>
+<a name='L117'></a><a href='#L117'>117</a>
+<a name='L118'></a><a href='#L118'>118</a>
+<a name='L119'></a><a href='#L119'>119</a>
+<a name='L120'></a><a href='#L120'>120</a>
+<a name='L121'></a><a href='#L121'>121</a>
+<a name='L122'></a><a href='#L122'>122</a>
+<a name='L123'></a><a href='#L123'>123</a>
+<a name='L124'></a><a href='#L124'>124</a>
+<a name='L125'></a><a href='#L125'>125</a>
+<a name='L126'></a><a href='#L126'>126</a>
+<a name='L127'></a><a href='#L127'>127</a>
+<a name='L128'></a><a href='#L128'>128</a>
+<a name='L129'></a><a href='#L129'>129</a>
+<a name='L130'></a><a href='#L130'>130</a>
+<a name='L131'></a><a href='#L131'>131</a>
+<a name='L132'></a><a href='#L132'>132</a>
+<a name='L133'></a><a href='#L133'>133</a>
+<a name='L134'></a><a href='#L134'>134</a>
+<a name='L135'></a><a href='#L135'>135</a>
+<a name='L136'></a><a href='#L136'>136</a>
+<a name='L137'></a><a href='#L137'>137</a>
+<a name='L138'></a><a href='#L138'>138</a>
+<a name='L139'></a><a href='#L139'>139</a>
+<a name='L140'></a><a href='#L140'>140</a>
+<a name='L141'></a><a href='#L141'>141</a>
+<a name='L142'></a><a href='#L142'>142</a>
+<a name='L143'></a><a href='#L143'>143</a>
+<a name='L144'></a><a href='#L144'>144</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">50x</span>
+<span class="cline-any cline-yes">50x</span>
+<span class="cline-any cline-yes">50x</span>
+<span class="cline-any cline-yes">50x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">128x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">763x</span>
+<span class="cline-any cline-yes">123x</span>
+<span class="cline-any cline-yes">123x</span>
+<span class="cline-any cline-yes">123x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">417x</span>
+<span class="cline-any cline-yes">417x</span>
+<span class="cline-any cline-yes">412x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">950x</span>
+<span class="cline-any cline-yes">50x</span>
+<span class="cline-any cline-yes">50x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">71x</span>
+<span class="cline-any cline-yes">50x</span>
+<span class="cline-any cline-yes">50x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1050x</span>
+<span class="cline-any cline-yes">1050x</span>
+<span class="cline-any cline-yes">1050x</span>
+<span class="cline-any cline-yes">505x</span>
+<span class="cline-any cline-yes">1050x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">1050x</span>
+<span class="cline-any cline-yes">493x</span>
+<span class="cline-any cline-yes">1050x</span>
+<span class="cline-any cline-yes">28x</span>
+<span class="cline-any cline-yes">1050x</span>
+<span class="cline-any cline-yes">20x</span>
+<span class="cline-any cline-yes">1050x</span>
+<span class="cline-any cline-yes">1050x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">527x</span>
+<span class="cline-any cline-yes">525x</span>
+<span class="cline-any cline-yes">525x</span>
+<span class="cline-any cline-yes">527x</span>
+<span class="cline-any cline-yes">527x</span>
+<span class="cline-any cline-yes">85x</span>
+<span class="cline-any cline-yes">85x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">20x</span>
+<span class="cline-any cline-yes">20x</span>
+<span class="cline-any cline-yes">20x</span>
+<span class="cline-any cline-yes">20x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1738x</span>
+<span class="cline-any cline-yes">1738x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">1738x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">423x</span>
+<span class="cline-any cline-yes">423x</span>
+<span class="cline-any cline-yes">423x</span>
+<span class="cline-any cline-yes">423x</span>
+<span class="cline-any cline-yes">423x</span>
+<span class="cline-any cline-yes">846x</span>
+<span class="cline-any cline-yes">423x</span>
+<span class="cline-any cline-yes">423x</span>
+<span class="cline-any cline-yes">423x</span>
+<span class="cline-any cline-yes">423x</span>
+<span class="cline-any cline-yes">423x</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
+ * A step's price (SPECS §33.3): what it does to the genomes it touches, in the
+ * reader's own grades — every changed genome's completeness and redundancy,
+ * before → after — printed before a key is pressed. Pure: two answers, the
+ * binning as it stands and as it would be.
+ */
+&nbsp;
+import type { CurationStateResult } from '../worker/curateProtocol'
+import type { Quality } from './quality'
+import { grade } from './ui/grade'
+&nbsp;
+/** One genome a step changes. */
+export interface PriceRow {
+  id: string
+  name: string
+  kind: 'mag' | 'element'
+  /** Its quality as it would be; `null` without markers. */
+  after: Quality | null
+  /** The genomes its contigs come from, with their quality now, itself first where it was there. */
+  from: Array&lt;{ id: string; name: string; quality: Quality | null; contigs: number }&gt;
+  /** Its grade now (its own, or its first source's) and after. */
+  gradeBefore: ReturnType&lt;typeof grade&gt;
+  gradeAfter: ReturnType&lt;typeof grade&gt;
+}
+&nbsp;
+/** The genomes a step changes, as it would leave them, MAGs first. */
+export function priceOf(before: CurationStateResult, after: CurationStateResult): PriceRow[] {
+  const sources = new Map&lt;number, Map&lt;number, number&gt;&gt;()
+  const n = Math.min(before.genomeOf.length, after.genomeOf.length)
+  const touched = new Set&lt;number&gt;()
+  for (let c = 0; c &lt; n; c++) {
+    const a = after.genomeOf[c]
+    const b = before.genomeOf[c]
+    const was = b &lt; 0 ? null : before.genomes[b].id
+    const now = a &lt; 0 ? null : after.genomes[a].id
+    if (was === now) continue
+    if (a &gt;= 0) touched.add(a)
+    // A genome that lost a contig is touched too, where it is still there.
+    if (b &gt;= 0) {
+      const still = after.genomes.findIndex((genome) =&gt; genome.id === was)
+      if (still &gt;= 0) touched.add(still)
+    }
+  }
+  for (let c = 0; c &lt; n; c++) {
+    const a = after.genomeOf[c]
+    if (a &lt; 0 || !touched.has(a)) continue
+    const b = before.genomeOf[c]
+    if (b &lt; 0) continue
+    let from = sources.get(a)
+    if (from === undefined) sources.set(a, (from = new Map()))
+    from.set(b, (from.get(b) ?? 0) + 1)
+  }
+  const rows: PriceRow[] = []
+  for (const a of touched) {
+    const genome = after.genomes[a]
+    const self = before.genomes.findIndex((g) =&gt; g.id === genome.id)
+    const from = [...(sources.get(a<span class="branch-0 cbranch-no" title="branch not covered" >) ?? new Map&lt;number, number&gt;())]</span>
+      .sort((x, y) =&gt; (x[0] === self ? -1 : y[0] === self ? 1 : y[1] - x[1] || x[0] - y[0]))
+      .map(([b, contigs]) =&gt; ({ id: before.genomes[b].id, name: before.genomes[b].name, quality: before.genomes[b].quality, contigs }))
+    if (self &gt;= 0 &amp;&amp; !from.some((f) =&gt; f.id === genome.id)) <span class="branch-0 cbranch-no" title="branch not covered" >from.unshift({ id: genome.id, name: before.genomes[self].name, quality: before.genomes[self].quality, contigs: 0 })</span>
+    const first = from[0]?.quality ?? null
+    rows.push({
+      id: genome.id,
+      name: genome.name,
+      kind: genome.kind,
+      after: genome.quality,
+      from,
+      gradeBefore: first === null ? null : grade(first.weightedCompleteness, first.weightedRedundancy),
+      gradeAfter: genome.quality === null ? null : grade(genome.quality.weightedCompleteness, genome.quality.weightedRedundancy),
+    })
+  }
+  return rows.sort((x, y) =&gt; (x.kind === y.kind ? 0 : x.kind === <span class="branch-0 cbranch-no" title="branch not covered" >'mag' ? -1 : 1</span>) || x.name.localeCompare(y.name))
+}
+&nbsp;
+/** A grade's rank: higher is better; contaminated is the lowest. */
+function rank(g: ReturnType&lt;typeof grade&gt;): number {
+  switch (g) {
+    case 'high':
+      return 4
+    case 'medium':
+      return 3
+    case 'low':
+      return 2
+    case null:
+      return 1
+    case 'contaminated':
+      return 0
+  }
+}
+&nbsp;
+/** Whether a row's grade falls, and whether it reaches high quality. */
+export function priceVerdict(row: PriceRow): 'demoted' | 'promoted' | null {
+  if (row.kind !== 'mag' || row.after === null) return null
+  const before = rank(row.gradeBefore)
+  const after = rank(row.gradeAfter)
+  if (after &lt; before) return 'demoted'
+  if (row.gradeAfter === 'high' &amp;&amp; row.gradeBefore !== 'high') return 'promoted'
+  return null
+}
+&nbsp;
+/**
+ * The markers a step makes duplicated that none of a row's sources held
+ * twice: what a rise in redundancy is made of — two organisms, or a contig a
+ * genome has the like of already.
+ */
+export function newlyDuplicated(row: PriceRow): string[] {
+  if (row.after === null) <span class="branch-0 cbranch-no" title="branch not covered" >return []</span>
+  const before = new Set(row.from.flatMap((f) =&gt; f.quality?.<span class="branch-0 cbranch-no" title="branch not covered" >duplicated ?? [])</span>)
+  return row.after.duplicated.filter((marker) =&gt; !before.has(marker))
+}
+&nbsp;
+/**
+ * A redundancy as printed: two decimals, and a third within half a hundredth of
+ * a grade's bound — 1.05 for high quality, 1.10 for contaminated — so the
+ * number says which side of it the grade went: `1.102 · contaminated`, never
+ * `1.10 · contaminated`.
+ */
+export function redundancyText(x: number): string {
+  const bound = REDUNDANCY_BOUNDS.find((b) =&gt; Math.abs(x - b) &lt; 0.005)
+  if (bound === undefined) return x.toFixed(2)
+  // Rounded onto the bound from either side, it is put a thousandth to its own
+  // side: 1.1004 is `1.101`, past it, and 1.0996 `1.099`; the bound itself is the bound.
+  const text = x.toFixed(3)
+  if (Number(text) === bound &amp;&amp; x !== bound) return (bound + (x &gt; bound ? 0.001 : -0.001)).toFixed(3)
+  return text
+}
+&nbsp;
+/** metaTOR's grade bounds on weighted redundancy (`ui/grade.ts`). */
+const REDUNDANCY_BOUNDS = [1.05, 1.1]
+&nbsp;
+/** `64% + 35% → 99%` and `1.01 + 1.00 → 1.04`: a row's numbers, weighted, in a line each. */
+export function priceLines(row: PriceRow): { completeness: string; redundancy: string } | null {
+  if (row.after === null) <span class="branch-0 cbranch-no" title="branch not covered" >return null</span>
+  const parts = row.from.filter((f) =&gt; f.quality !== null)
+  const pct = (x: number): string =&gt; `${Math.round(x * 100)}%`
+  const ratio = redundancyText
+  const was = (pick: (q: Quality) =&gt; number, form: (x: number) =&gt; string): string =&gt;
+    parts.length === <span class="branch-0 cbranch-no" title="branch not covered" >0 ? 'none' : p</span>arts.map((f) =&gt; form(pick(f.quality as Quality))).join(' + ')
+  return {
+    completeness: `${was((q) =&gt; q.weightedCompleteness, pct)} → ${pct(row.after.weightedCompleteness)}`,
+    redundancy: `${was((q) =&gt; q.weightedRedundancy, ratio)} → ${ratio(row.after.weightedRedundancy)}`,
+  }
+}
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-12-06T14:41:07.645Z
+            </div>
+        <script src="../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../sorter.js"></script>
+        <script src="../../block-navigation.js"></script>
+    </body>
+</html>
+    
