@@ -1,6 +1,13 @@
 {
-  "latest": "7b0f31f",
+  "latest": "47e2757",
   "versions": [
+    {
+      "commit": "47e2757",
+      "version": "0.21.0",
+      "date": "2026-12-06T15:02:12+01:00",
+      "subject": "feat(widgets)!: the R package as a Bioconductor package, its view an S4 value (§21.4, §21.5) (#198)",
+      "tag": ""
+    },
     {
       "commit": "7b0f31f",
       "version": "0.21.0",
@@ -135,13 +142,6 @@
       "tag": ""
     },
     {
-      "commit": "9c5732c",
-      "version": "0.21.0",
-      "date": "2026-11-13T11:27:13+01:00",
-      "subject": "Stores: ask a host again when it does not answer, and keep a failed portal's shelf (§24.3) (#172)",
-      "tag": ""
-    },
-    {
       "commit": "f2ac3bb",
       "version": "0.21.0",
       "date": "2026-11-05T22:54:58+01:00",
@@ -268,13 +268,5 @@
       "tag": ""
     }
   ],
-  "pulls": [
-    {
-      "number": 198,
-      "commit": "9a3d7bb",
-      "title": "feat(widgets)!: the R package as a Bioconductor package, its view an S4 value (§21.4, §21.5)",
-      "branch": "js/magical-franklin-94gnh6",
-      "date": "2026-12-06T00:49:48Z"
-    }
-  ]
+  "pulls": []
 }
