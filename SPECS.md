@@ -13453,6 +13453,9 @@ writes the same fragment in the same order; `chromosomix_goto()`, `chromosomix_n
   the viewer's to read, and refused. A resolution the viewer draws by adding a file's bins up is read
   at the file's nearest it is a multiple of, with a message. A `.cool` holds one resolution, and is
   read with none named: named, HiCExperiment looks for it where an `.mcool` keeps its own.
+  HiCExperiment reads every `~` in a path as the home directory, so a path with one — each short
+  name Windows writes has one, `C:\Users\RUNNER~1\...` — is given in its long form, and one
+  that still holds a `~` is refused, said why.
 - **Requests are laid on a view before it is drawn**, piped onto `chromosomix()` — a static page has
   no R behind it once rendered, and this is how it moves its views: of a `ChromosomixView` a request
   returns the view changed. Of one on screen — in Shiny through `chromosomixProxy()`, as custom

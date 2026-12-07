@@ -66,6 +66,32 @@ test_that("a .cool, which holds one resolution, is read without naming it", {
     expect_equal(HiCExperiment::resolution(coarser), 4000L)
 })
 
+test_that("a map whose path holds a ~ is read from its long form, or refused", {
+    # HiCExperiment reads every ~ as the home directory; Windows writes one
+    # in each short name, its temporary directory's among them.
+    dir <- withr::local_tempdir()
+    held <- file.path(dir, "maps~1")
+    dir.create(held)
+    file.copy(yeast_mcool(), file.path(held, "a.mcool"))
+    view <- chromosomix(file.path(held, "a.mcool"), focus = "II:1-50000",
+        resolution = 4000)
+    expect_error(import(view), "has a ~ in it")
+    expect_null(resolutions(view))
+    # A path that is another's name for one without: a link, here, as a
+    # short name is on Windows.
+    skip_on_os("windows")
+    long <- file.path(dir, "long")
+    dir.create(long)
+    file.copy(yeast_mcool(), file.path(long, "a.mcool"))
+    file.symlink(file.path(long, "a.mcool"), file.path(dir, "b~1.mcool"))
+    linked <- chromosomix(file.path(dir, "b~1.mcool"), focus = "II:1-50000",
+        resolution = 4000)
+    expect_equal(resolutions(linked), c(4000, 16000))
+    hic <- import(linked)
+    expect_equal(HiCExperiment::resolution(hic), 4000L)
+    expect_equal(HiCExperiment::focus(hic), "II:1-50000")
+})
+
 test_that("a map is read on this machine, as HiCExperiment reads one", {
     expect_error(import(chromosomix("https://d.example/a.mcool")),
         "is an address, read by the viewer")

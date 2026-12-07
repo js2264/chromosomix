@@ -117,7 +117,7 @@ hic <- import(view)
 import(zoom(refocus(view, "II:150001-250000|III:1-100000"), 8000))
 ```
 
-The map is read where it is, on this machine; one named by an address is the viewer's to read. A resolution the viewer draws by adding up a file's bins is read at the file's nearest resolution it is a multiple of, with a message.
+The map is read where it is, on this machine; one named by an address is the viewer's to read. A resolution the viewer draws by adding up a file's bins is read at the file's nearest resolution it is a multiple of, with a message. HiCExperiment reads every `~` in a path as your home folder, so a map is read from a path without one: a Windows short name such as `RUNNER~1` is read in its long form, and a folder or file whose own name has a `~` in it is refused — move or link the map elsewhere.
 
 ## Bookmarks and marks
 
