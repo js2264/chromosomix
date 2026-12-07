@@ -266,7 +266,10 @@ test_that("the server reads a range end to end, from another process", {
         env = c(callr::rcmd_safe_env(), TMPDIR = dir)
     )
     on.exit(server$kill(), add = TRUE)
-    for (i in 1:100) if (file.exists(ready) && length(readLines(ready)) > 0) break else Sys.sleep(0.1)
+    # Up to a minute: the other process loads Bioconductor first, which takes
+    # ten seconds and more on a slow runner.
+    for (i in 1:600) if (file.exists(ready) && length(readLines(ready)) > 0) break else Sys.sleep(0.1)
+    expect_true(file.exists(ready), info = server$read_error())
     at <- readLines(ready)
     expect_match(at, "^http://127\\.0\\.0\\.1:[0-9]+/[0-9a-f]{32}/sample\\.mcool$")
     con <- url(at, open = "rb", method = "libcurl", headers = c(Range = "bytes=16-31"))
