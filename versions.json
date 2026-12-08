@@ -1,6 +1,13 @@
 {
-  "latest": "5280d8e",
+  "latest": "06c4e0a",
   "versions": [
+    {
+      "commit": "06c4e0a",
+      "version": "0.22.0",
+      "date": "2026-12-08T22:49:20+01:00",
+      "subject": "fix(deck): line a deck's maps up on screen and in its tighter saved figure, fill turned bands, draw the PDF key's triangles (§7.2, §16.5, §16.8, §17.3) (#204)",
+      "tag": ""
+    },
     {
       "commit": "5280d8e",
       "version": "0.22.0",
@@ -135,13 +142,6 @@
       "tag": ""
     },
     {
-      "commit": "ea8a1a8",
-      "version": "0.21.0",
-      "date": "2026-11-20T14:08:49+01:00",
-      "subject": "Landing page: remove the half mark from the right margin (#179)",
-      "tag": ""
-    },
-    {
       "commit": "f2ac3bb",
       "version": "0.21.0",
       "date": "2026-11-05T22:54:58+01:00",
@@ -268,13 +268,5 @@
       "tag": ""
     }
   ],
-  "pulls": [
-    {
-      "number": 204,
-      "commit": "ed6f50f",
-      "title": "Deck figures: line up maps by row and column, not all the same size",
-      "branch": "js/jolly-keller-t7zojq",
-      "date": "2026-12-08T19:12:57Z"
-    }
-  ]
+  "pulls": []
 }
