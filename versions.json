@@ -270,6 +270,13 @@
   ],
   "pulls": [
     {
+      "number": 202,
+      "commit": "ec51665",
+      "title": "fix(ui): leave the diagonal of a long sequence, and come back to it from anywhere (§2, §8.9, §17.2)",
+      "branch": "js/jolly-dirac-79w5ej",
+      "date": "2026-12-08T16:10:31Z"
+    },
+    {
       "number": 201,
       "commit": "6228463",
       "title": "fix(licences): credit three ports, take the chi-square tail from cephes, and name a task's tool on its row (§18.1, §18.8, §22.4)",
