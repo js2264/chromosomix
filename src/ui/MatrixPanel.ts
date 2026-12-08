@@ -2504,6 +2504,7 @@ export class MatrixPanel {
       this.box.grips.bottom,
       this.box.grips.left,
       this.box.grips.right,
+      this.box.corner,
       ...LANE_EDGES.map((edge) => this.laneGestures.edgeZone(edge)),
       this.laneGestures.faceZone(),
     ))
@@ -4237,6 +4238,7 @@ export class MatrixPanel {
       border: this.laneGestures.laneBorder,
       handles: true,
       grip: this.laneGestures.laneHandle,
+      pill: this.laneGestures.lanePill,
       scaling: this.laneGestures.laneScaling,
       palette: {
         guide: palette.labelColor,

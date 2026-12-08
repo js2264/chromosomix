@@ -26,7 +26,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { MatrixPanel } from '@/ui/MatrixPanel'
-import { getMapSize, setMapSize } from '@/ui/mapSize'
+import { MIN_MAP_SIZE, getMapSize, setMapSize } from '@/ui/mapSize'
 import { MIN_TURN_WIDTH, getTurnBox, setTurnBox } from '@/ui/turnBox'
 import type { MatrixResult } from '@/worker/protocol'
 import { setUpDom, type DomTeardown } from '../support/dom'
@@ -122,6 +122,20 @@ function harness(turn = true): Harness {
     },
     turned: () => grid.classList.contains('is-turned'),
   }
+}
+
+/** One of the map's handles, held by a hand that jsdom cannot capture. */
+function handle(fit: Harness, which: 'top' | 'bottom' | 'left' | 'right' | 'corner'): HTMLElement {
+  const selector = which === 'corner' ? '.plot-corner' : `.plot-grip-${which}`
+  const node = fit.panel.el.querySelector<HTMLElement>(selector)
+  if (node === null) throw new Error(`no ${which} handle`)
+  Object.assign(node, { setPointerCapture: () => {}, releasePointerCapture: () => {} })
+  return node
+}
+
+/** A pointer event of the main button at a point of the window. */
+function point(node: HTMLElement, type: string, clientX: number, clientY: number): void {
+  node.dispatchEvent(new MouseEvent(type, { button: 0, clientX, clientY, bubbles: true, cancelable: true }))
 }
 
 /** The edges a panel is offering a handle on, in the order they are built. */
@@ -328,14 +342,107 @@ describe('a square map', () => {
     expect(shownGrips(band)).toEqual(['top', 'left', 'right'])
   })
 
+  it('marks its lower-right corner as a handle too, where a band has none', () => {
+    // On the frame's corner itself: where the bottom edge meets the right end,
+    // which are two of the three edges it moves.
+    const square = harness(false)
+    square.panel.setData(block(64), 'IV')
+    square.paint()
+    const corner = handle(square, 'corner')
+    expect(corner.classList.contains('hidden')).toBe(false)
+    expect(corner.style.left).not.toBe('')
+    expect(corner.style.left).toBe(handle(square, 'right').style.left)
+    expect(corner.style.top).toBe(handle(square, 'bottom').style.top)
+    // A band's lower corners are on the diagonal it stands on.
+    const band = harness(true)
+    band.panel.setData(block(64), 'IV')
+    band.paint()
+    expect(handle(band, 'corner').classList.contains('hidden')).toBe(true)
+  })
+
+  it('takes the size the corner is dragged to, which every edge then shows', () => {
+    setMapSize(300)
+    const fit = harness(false)
+    fit.panel.setData(block(64), 'IV')
+    fit.paint()
+    const corner = handle(fit, 'corner')
+    point(corner, 'pointerdown', 100, 100)
+    expect(corner.classList.contains('is-dragging')).toBe(true)
+    // Along the line the corner itself travels — half as far right as down,
+    // because both ends move about the middle and the top stays where it is —
+    // the hand and the corner go together.
+    point(corner, 'pointermove', 120, 140)
+    expect(getMapSize()).toBe(340)
+    expect(sizeOf(fit)).toBe(340)
+    // Straight down is four fifths of the travel: the size whose corner lands
+    // nearest the pointer.
+    point(corner, 'pointermove', 100, 200)
+    expect(getMapSize()).toBe(380)
+    point(corner, 'pointerup', 100, 200)
+    expect(corner.classList.contains('is-dragging')).toBe(false)
+    // Over now: a move with no button down is not a drag.
+    point(corner, 'pointermove', 300, 300)
+    expect(getMapSize()).toBe(380)
+  })
+
+  it('sizes every map of a deck from one corner, since the size is the session’s', () => {
+    setMapSize(300)
+    const one = harness(false)
+    const two = harness(false)
+    for (const fit of [one, two]) {
+      fit.panel.setData(block(64), 'IV')
+      fit.paint()
+    }
+    // Each map has its own corner…
+    expect(handle(two, 'corner').classList.contains('hidden')).toBe(false)
+    // …and the hand on the first one sizes both.
+    const corner = handle(one, 'corner')
+    point(corner, 'pointerdown', 100, 100)
+    point(corner, 'pointermove', 80, 60)
+    point(corner, 'pointerup', 80, 60)
+    expect(getMapSize()).toBe(260)
+    expect(sizeOf(one)).toBe(260)
+    expect(sizeOf(two)).toBe(260)
+  })
+
+  it('gives back all the room on a double-click of the corner, as on an edge', () => {
+    setMapSize(300)
+    const fit = harness(false)
+    fit.panel.setData(block(64), 'IV')
+    fit.paint()
+    point(handle(fit, 'corner'), 'dblclick', 0, 0)
+    expect(getMapSize()).toBeNull()
+  })
+
+  it('stops at the smallest map when a hand drags in past it, rather than jumping to the biggest', () => {
+    // The store takes a size of zero or less as no answer, which is all the
+    // room: an end dragged in past the middle — at twice the hand — used to
+    // hand it one, and the map sprang open under a hand closing it.
+    setMapSize(300)
+    const fit = harness(false)
+    fit.panel.setData(block(64), 'IV')
+    fit.paint()
+    const right = handle(fit, 'right')
+    point(right, 'pointerdown', 500, 100)
+    point(right, 'pointermove', 300, 100)
+    expect(getMapSize()).toBe(MIN_MAP_SIZE)
+    point(right, 'pointerup', 300, 100)
+    const corner = handle(fit, 'corner')
+    point(corner, 'pointerdown', 400, 400)
+    point(corner, 'pointermove', 0, 0)
+    expect(getMapSize()).toBe(MIN_MAP_SIZE)
+    point(corner, 'pointerup', 0, 0)
+  })
+
   it('says what its handles do, in the words of the picture on screen', () => {
     const fit = harness(false)
     fit.panel.setData(block(64), 'IV')
     fit.paint()
-    for (const grip of fit.panel.el.querySelectorAll<HTMLElement>('.plot-grip')) {
+    for (const grip of fit.panel.el.querySelectorAll<HTMLElement>('.plot-grip, .plot-corner')) {
       expect(grip.title).toContain('how big this map is drawn')
       expect(grip.title).toContain('Double-click')
     }
+    expect(handle(fit, 'corner').title).toContain('stays square')
     fit.panel.rederive(undefined, undefined, {
       on: true,
       onChange: () => {},

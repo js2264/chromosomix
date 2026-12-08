@@ -154,7 +154,9 @@ Only while a 3D model is enlarged; elsewhere these letters keep the meanings abo
 | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> | Pan by a tenth of the view (half a view with Shift) |
 | <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | Zoom in and out about the centre |
 | <kbd>Home</kbd> | Fit the block to the canvas |
-| drag a lane's far edge | Resize that track |
+| drag the map's lower-right corner, or the bar along an edge | Make the map bigger or smaller; it stays square |
+| double-click that corner or a bar | The size the map opens at |
+| drag a lane's far edge, where the pill is | Resize that track |
 | drag across a lane | Raise or lower that track's ceiling |
 | drag a lane's grip | Reorder it, or drop it round this map or another, on a + or an empty cell for a cell of its own, or on a tracks cell |
 | drag a track's row from the panel | Reorder it, or drop it round any map, on a + or an empty cell |
@@ -169,7 +171,7 @@ Only while a 3D model is enlarged; elsewhere these letters keep the meanings abo
 | drag | Pan along the genome |
 | drag on the chromosome bar | Select a span, both ends written out to the base |
 | <kbd>Alt</kbd> + drag (<kbd>⌥</kbd> on a Mac) | The same selection, over the tracks |
-| drag a track's lower edge | Make that track taller or shorter |
+| drag a track's lower edge, where the pill is | Make that track taller or shorter |
 | drag the bar under the tracks | Make every track taller or shorter, in proportion |
 | drag a track's grip | Move it up or down the stack |
 | double click | The whole genome |

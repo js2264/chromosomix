@@ -46,11 +46,14 @@ import {
   type FeatureLayout,
 } from '../render/features'
 import {
+  BORDER_PILL_ACROSS,
   BORDER_RULE,
   GRIP_ROOM,
   GROUP_BAR,
+  borderPillAlong,
   borderRuleAt,
   clipLane,
+  drawBorderPill,
   drawGrip,
   drawGroupBars,
   drawnFlip,
@@ -228,6 +231,17 @@ export interface LaneGeometry {
   handles: boolean
   /** The id of the lane under the pointer, whose handle is drawn full strength. */
   grip: string | null
+  /**
+   * Where the pill on a lane's far border goes: the lane under the pointer, and
+   * the pointer's place along it in that stack's canvas pixels (`render/lane.ts`,
+   * `drawBorderPill`). Drawn in the crosshair's blue where that lane is also
+   * {@link border}, and faint otherwise.
+   *
+   * `null` in a figure, and while the hand is busy with another gesture on the
+   * stack — carrying a lane by its handle or dragging its ceiling — which a mark
+   * offering a third would only get in the way of.
+   */
+  pill: { id: string; along: number } | null
   /**
    * A lane whose ceiling is being dragged, and how far it has moved.
    *
@@ -1981,6 +1995,22 @@ export class AnnotationLanes {
         }
         ctx.stroke()
         ctx.restore()
+      }
+      // …and the pill that says the border is there before the pointer is on
+      // it, on the lane under the pointer and under the pointer along it: faint
+      // while the hand is anywhere on the track, and the rule's blue on the
+      // rule once it is on the border — where it sits a pixel proud of the
+      // rule, as the knob the hand has hold of.
+      if (geometry.pill !== null && geometry.pill.id === entry.id) {
+        const held = geometry.border === entry.id
+        drawBorderPill(
+          ctx,
+          frame,
+          borderPillAlong(frame, geometry.pill.along),
+          borderRuleAt(lane.border, laneOutward(edge), this.thicknessOf(edge), BORDER_PILL_ACROSS),
+          held ? geometry.palette.crosshair : geometry.palette.guide,
+          held ? 1 : GRIP_IDLE,
+        )
       }
 
       // The reader's hand-drawn lines, continued off the map. Only the ones

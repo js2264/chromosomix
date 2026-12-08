@@ -19,11 +19,15 @@ import { describe, expect, it } from 'vitest'
 
 import { LANE_EDGES, type LaneEdge } from '../../src/annotations/types'
 import {
+  BORDER_PILL_ACROSS,
+  BORDER_PILL_ALONG,
   BORDER_RULE,
   GRIP_GAP,
   acrossToCanvas,
+  borderPillAlong,
   borderRuleAt,
   canvasToAcross,
+  drawBorderPill,
   drawnFlip,
   gripBox,
   gripFrom,
@@ -294,6 +298,72 @@ describe('the rule on a lane’s draggable border', () => {
         const at = borderRuleAt(border, outward, total)
         expect(at - BORDER_RULE / 2).toBeGreaterThanOrEqual(0)
         expect(at + BORDER_RULE / 2).toBeLessThanOrEqual(total)
+      }
+    }
+  })
+})
+
+/**
+ * The pill on the far border of the lane under the pointer: where along the
+ * lane it is centred, where across, and the box it fills on each edge.
+ */
+describe('the pill on a lane’s far border', () => {
+  it('starts at the lane’s edge, as the rule does, and stays inside the canvas', () => {
+    // Out into the gap from the same edge the rule starts at, a pixel further.
+    expect(borderRuleAt(90, 1, 200, BORDER_PILL_ACROSS)).toBe(90 + BORDER_PILL_ACROSS / 2)
+    expect(borderRuleAt(110, -1, 200, BORDER_PILL_ACROSS)).toBe(110 - BORDER_PILL_ACROSS / 2)
+    for (const outward of [1, -1] as const) {
+      for (let border = 0; border <= 200; border += 1) {
+        const at = borderRuleAt(border, outward, 200, BORDER_PILL_ACROSS)
+        expect(at - BORDER_PILL_ACROSS / 2).toBeGreaterThanOrEqual(0)
+        expect(at + BORDER_PILL_ACROSS / 2).toBeLessThanOrEqual(200)
+      }
+    }
+  })
+
+  it('is centred under the pointer along the lane', () => {
+    const frame = frameOf('bottom')
+    expect(borderPillAlong(frame, 120)).toBe(120)
+    expect(borderPillAlong(frame, 333)).toBe(333)
+  })
+
+  it('never hangs off either end of the data, however far the pointer is past it', () => {
+    // The handle's margin before the lane is where a pointer on the lane's
+    // handle is, and the pill stops at the data rather than following it there.
+    for (const edge of LANE_EDGES) {
+      const frame = frameOf(edge)
+      for (const pointer of [-50, 0, 40, 45, 395, 400, 900]) {
+        const along = borderPillAlong(frame, pointer)
+        expect(along - BORDER_PILL_ALONG / 2).toBeGreaterThanOrEqual(frame.alongFrom)
+        expect(along + BORDER_PILL_ALONG / 2).toBeLessThanOrEqual(frame.alongTo)
+      }
+    }
+  })
+
+  it('sits in the middle of a lane too short to hold it', () => {
+    const frame = { ...frameOf('bottom'), alongFrom: 100, alongTo: 110 }
+    expect(borderPillAlong(frame, 0)).toBe(105)
+    expect(borderPillAlong(frame, 500)).toBe(105)
+  })
+
+  it('lies along the lane on every edge: long along it, thin across it', () => {
+    for (const edge of LANE_EDGES) {
+      const boxes: number[][] = []
+      const ctx = {
+        save() {},
+        restore() {},
+        beginPath() {},
+        fill() {},
+        globalAlpha: 1,
+        fillStyle: '',
+        roundRect: (x: number, y: number, w: number, h: number) => boxes.push([x, y, w, h]),
+      } as unknown as CanvasRenderingContext2D
+      drawBorderPill(ctx, frameOf(edge), 200, 141.5, '#000', 1)
+      const [x, y, w, h] = boxes[0]
+      if (laneIsHorizontal(edge)) {
+        expect([x, y, w, h]).toEqual([200 - BORDER_PILL_ALONG / 2, 140, BORDER_PILL_ALONG, BORDER_PILL_ACROSS])
+      } else {
+        expect([x, y, w, h]).toEqual([140, 200 - BORDER_PILL_ALONG / 2, BORDER_PILL_ACROSS, BORDER_PILL_ALONG])
       }
     }
   })

@@ -19,6 +19,17 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   task list: one pressed shows only its card's tasks, several show theirs together, and a lit one
   pressed again lets its card go. The box filters what they keep and counts it (`filter 3 tasks…`),
   and a filter that leaves nothing says which cards it looked in: *No 1D or 3D task matches “…”*.
+- **A map's lower-right corner says it can be resized, and resizes it (§7.2).** Two short strokes
+  cut across the corner, outside the picture, mark a square map as resizable the way a text box is
+  marked. Drag them and the map grows or shrinks from that corner, staying square — the bottom edge
+  and both ends move together, and are lit while the corner is pointed at; double-click them for
+  the size the map opens at. In a deck every map has its own, and they all set the one size.
+- **A track shows the border that resizes it (§8.8).** Point at a track and a short pill appears,
+  under the pointer, on the edge a drag resizes it by — the edge away from the map, the lower edge
+  in the genome browser — and slides along with the pointer; on that edge it turns blue, and it goes
+  with the hand while the edge is dragged, the readout stepping aside until it is let go, as it
+  already did in the genome browser. On every side of a map, in the genome browser and in a deck's
+  tracks cells alike.
 
 ### Changed
 
@@ -29,6 +40,9 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A map dragged smaller by an end stops at its smallest (§7.2).** An end dragged in past the
+  middle of the map made it spring to the biggest it could be, the opposite of what the hand was
+  asking; it now stops at the smallest size a map is drawn at, from an edge or from the corner.
 - **The Analysis panel's box filters a column whose cards you have moved (§18.1).** Once a card of
   the column had been dragged, typing in the box narrowed nothing on screen: the rows it took away
   were still drawn.

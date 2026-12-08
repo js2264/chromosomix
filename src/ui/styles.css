@@ -4553,6 +4553,70 @@ body.is-carrying-tab * {
   outline: none;
 }
 
+/* The square map's lower-right corner, marked as a text box marks its own: two
+   short strokes cut across it (`MapBox.corner`).
+
+   The box is centred on the frame's corner by its negative margins and the
+   strokes lie in its outer half, in the six pixels of gutter the plot keeps on
+   its right and under it — outside the picture, where they cannot be read as
+   data. Drawn at full strength where the edges are faint, because this is the
+   mark that says the map can be resized at all; the edges are where it then
+   turns out the hand can also go. The strokes are a mask over the colour, so
+   the two themes need nothing of their own, and on a pseudo-element, so the
+   whole box answers the pointer and not only the pixels painted. */
+.plot-corner {
+  position: absolute;
+  z-index: 6;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.plot-corner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--border-strong);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M11 4L4 11M11 8L8 11' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M11 4L4 11M11 8L8 11' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  transition: background 120ms ease;
+}
+
+.plot-corner:hover::before,
+.plot-corner.is-dragging::before {
+  background: var(--accent);
+}
+
+/* And the three edges it moves, lit with it: the bottom edge and both ends, not
+   the top, which the map hangs from. What a hand has hold of is then on screen
+   before it moves. Rules of their own rather than more selectors on the edges'
+   hover rules, so a browser that cannot read `:has()` loses only these. */
+.heatmap-wrap:has(> .plot-corner:hover) > .plot-grip-bottom,
+.heatmap-wrap:has(> .plot-corner.is-dragging) > .plot-grip-bottom {
+  opacity: 1;
+  background: linear-gradient(
+    to bottom,
+    transparent 3px,
+    var(--accent) 3px,
+    var(--accent) 6px,
+    transparent 6px
+  );
+}
+
+.heatmap-wrap:has(> .plot-corner:hover) > .plot-grip-x,
+.heatmap-wrap:has(> .plot-corner.is-dragging) > .plot-grip-x {
+  opacity: 1;
+  background: linear-gradient(
+    to right,
+    transparent 3px,
+    var(--accent) 3px,
+    var(--accent) 6px,
+    transparent 6px
+  );
+}
+
 .map-key-slot {
   position: absolute;
   display: flex;
@@ -9920,7 +9984,8 @@ body.is-carrying-card * {
     width: 100%;
   }
 
-  .plot-grip {
+  .plot-grip,
+  .plot-corner {
     display: none;
   }
 

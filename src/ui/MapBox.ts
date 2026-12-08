@@ -21,7 +21,7 @@ import type { HeatmapView } from '../render/heatmap'
 import type { RotatedBlock } from '../render/rotate'
 import type { AnnotationLanes } from './AnnotationLanes'
 import { el } from './dom'
-import { fitMapSize, getMapSize, setMapSize, subscribeMapSize } from './mapSize'
+import { MIN_MAP_SIZE, fitMapSize, getMapSize, setMapSize, subscribeMapSize } from './mapSize'
 import type { MatrixPanel } from './MatrixPanel'
 import {
   MIN_TURN_HEIGHT,
@@ -83,6 +83,26 @@ export class MapBox {
     left: plotGrip('left'),
     right: plotGrip('right'),
   }
+  /**
+   * The square map's lower-right corner, as the handle a reader already knows.
+   *
+   * The edges are right, but they are a line along the frame, and a line along
+   * the frame of a figure reads as the frame: readers did not find them. A mark
+   * cut across the corner is what a text box has, and what every window has
+   * had, to say *this can be made bigger*, so it says it without a word. Two
+   * short strokes in the six pixels of gutter the plot keeps on its right and
+   * under it, so they lie outside the picture rather than on its data.
+   *
+   * A drag on it does what the three edges it joins do, at once: the bottom
+   * edge follows the hand and both ends move about the middle, so the map stays
+   * square and stays centred, and its size is the one number every edge sets
+   * (`ui/mapSize.ts`). The square map's alone: a band's lower edge is the
+   * diagonal it stands on, which is not something to take hold of.
+   *
+   * Not focusable: the four edges already take the keys, and a fifth stop on
+   * the way through the panel would be one more press to the same number.
+   */
+  readonly corner: HTMLElement = plotCorner()
   /** Which presentation the grips are labelled for; see {@link placeGrips}. */
   private gripMode: 'square' | 'band' | null = null
   /** The room the box has, measured once per resize. See {@link measureRoom}. */
@@ -102,6 +122,7 @@ export class MapBox {
     // reader, one shape, however many pictures are drawn from it.
     this.unsubscribeMapSize = subscribeMapSize(() => this.applyTurnBox())
     this.watchGrips()
+    this.watchCorner()
   }
 
   /** The turned band on screen, as the panel holds it now. */
@@ -191,6 +212,12 @@ export class MapBox {
       this.grips[edge].classList.toggle('hidden', edge === idle)
     }
     this.labelGrips(turned === null ? 'square' : 'band')
+    // On the frame's corner itself; the stylesheet centres the box on it.
+    this.corner.classList.toggle('hidden', turned !== null)
+    if (turned === null) {
+      this.corner.style.left = `${Math.round(plot.x + plot.width)}px`
+      this.corner.style.top = `${Math.round(plot.y + plot.height)}px`
+    }
 
     for (const edge of ['left', 'right'] as const) {
       const grip = this.grips[edge]
@@ -280,7 +307,7 @@ export class MapBox {
         // Both ends of a centred box move; one horizontal edge moves alone.
         gain: axis === 'x' ? 2 : 1,
         set: (value) => {
-          if (this.turned === null) setMapSize(value)
+          if (this.turned === null) this.setSquare(value)
           else if (axis === 'x') this.setTurnBox({ width: value })
           else this.setTurnBox({ height: value })
         },
@@ -357,6 +384,46 @@ export class MapBox {
     // A double-click puts the default back, which is the way out of an edge
     // dragged somewhere useless.
     grip.addEventListener('dblclick', () => rule.reset())
+  }
+
+  /**
+   * A drag on the {@link corner} sets the square map's size from both
+   * directions the hand moves in.
+   *
+   * The corner is where the bottom edge meets the right end, so a hand on it
+   * moves in two directions and the box has one number to move: how far the
+   * corner goes for a size is fixed by the layout ({@link cornerGrowth}), and
+   * the size taken is the one that keeps the corner nearest the pointer. Down,
+   * right, or down and to the right all grow the map, and their reverse shrinks
+   * it; only a hand going square across the corner's own path — two to the
+   * right for every one up — leaves it as it is, as no size puts the corner
+   * there.
+   */
+  private watchCorner(): void {
+    const corner = this.corner
+    let from: { x: number; y: number; size: number } | null = null
+    corner.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      from = { x: event.clientX, y: event.clientY, size: this.mapSize() }
+      corner.setPointerCapture(event.pointerId)
+      corner.classList.add('is-dragging')
+    })
+    corner.addEventListener('pointermove', (event) => {
+      if (from === null) return
+      this.setSquare(from.size + cornerGrowth(event.clientX - from.x, event.clientY - from.y))
+    })
+    const release = (event: PointerEvent): void => {
+      if (from === null) return
+      from = null
+      corner.releasePointerCapture(event.pointerId)
+      corner.classList.remove('is-dragging')
+    }
+    corner.addEventListener('pointerup', release)
+    corner.addEventListener('pointercancel', release)
+    // What a double-click on any edge does, for the same reason.
+    corner.addEventListener('dblclick', () => setMapSize(null))
   }
 
   /**
@@ -487,6 +554,20 @@ export class MapBox {
   }
 
   /**
+   * Set the square map's size from a hand, in CSS pixels.
+   *
+   * Floored at the smallest map worth drawing before it reaches the store,
+   * because the store takes a size that is not one — zero or less — as no
+   * answer, and no answer is all the room there is: an end dragged in past the
+   * middle of the map, at twice the hand, made it jump to the biggest it could
+   * be, the opposite of what the hand was asking for. The ceiling is left to
+   * {@link mapSize}, which fits what is asked to the room on the way out.
+   */
+  private setSquare(value: number): void {
+    setMapSize(Math.max(MIN_MAP_SIZE, value))
+  }
+
+  /**
    * Resize the box, in CSS pixels. `null` on either axis puts the default back.
    *
    * Written to the store rather than to a field here, so it outlives this panel:
@@ -542,6 +623,34 @@ type PlotEdge = 'top' | 'bottom' | 'left' | 'right'
 /** Whether an edge is dragged along x or along y. */
 function edgeAxis(edge: PlotEdge): 'x' | 'y' {
   return edge === 'left' || edge === 'right' ? 'x' : 'y'
+}
+
+/**
+ * How much a square map's side grows for a drag of its lower-right corner by
+ * `dx`, `dy` CSS pixels.
+ *
+ * The map hangs from the top of its column and is centred across it, so a side
+ * longer by `s` puts its corner `s / 2` further right and `s` further down. A
+ * hand does not move along that line, so the side taken is the one whose corner
+ * lands nearest the pointer — the least-squares solution of `(s / 2, s) =
+ * (dx, dy)`, which is `(2·dx + 4·dy) / 5`. A drag straight down grows the side
+ * by four fifths of the travel where the bottom edge gives one for one: near
+ * enough that the hand does not notice.
+ */
+export function cornerGrowth(dx: number, dy: number): number {
+  return (2 * dx + 4 * dy) / 5
+}
+
+/** The square map's lower-right corner; see {@link MapBox.corner}. */
+function plotCorner(): HTMLElement {
+  return el('div', {
+    class: 'plot-corner hidden',
+    title:
+      'Drag to set how big this map is drawn — the corner moves the bottom edge and both ' +
+      'ends together, so the map stays square. Double-click for as much room as there is.',
+    // The edges carry the role and the keys; this is the same control again.
+    attrs: { 'aria-hidden': 'true' },
+  })
 }
 
 /** One end of the turned band's box, as a bar a hand can take hold of. */

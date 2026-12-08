@@ -53,7 +53,8 @@ On a lane:
 - click the colour chip to recolour the track, and the name to rename it;
 - click either end of the value range to type a bound, which turns autoscale off; ⇅ turns it back
   on, and <kbd>Tab</kbd> moves to the next bound, then the next track;
-- drag the lane's lower border to resize it, and its handle, in the margin, to move it;
+- drag the lane's lower border to resize it: a short pill on the border, below the pointer, shows
+  where it is and turns blue once the pointer is on it. Drag its handle, in the margin, to move it;
 - drag across the lane, or scroll over it with <kbd>⌘</kbd> held (<kbd>Alt</kbd> on Windows and
   Linux), to move its ceiling;
 - right-click it for **Copy this** (the lane as a PNG), **Colour…**, **Range** (**Auto**, or fixed),
@@ -174,7 +175,8 @@ longrange file — and called loops are drawn on the map as circles, or as arcs 
 **name column** (<kbd>u</kbd>) moves the tracks' names from over their lanes to beside them. In a
 [deck](/browse/deck/) each map has its own lanes.
 
-A lane beside a map shares its axis: drag along it to pan the map, scroll to zoom, and
+A lane beside a map is resized by its far border, the one away from the map, which carries the same
+pill as the 1D browser's. It shares the map's axis: drag along it to pan the map, scroll to zoom, and
 <kbd>Shift</kbd>-drag to zoom the map to that stretch on the diagonal and copy its coordinates. A
 form that asks for a place, such as the [4C profile](/analyses/fourc/)'s anchor, has a **pick on
 map** button: press it, and your next drag on a map names the place.

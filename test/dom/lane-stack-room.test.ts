@@ -269,6 +269,7 @@ describe('a box on the tracks beside a map (§8.1)', () => {
       border: null,
       handles: true,
       grip: null,
+      pill: null,
       scaling: null,
       palette: { guide: '#333', halo: '#fff', crosshair: '#f00' },
     }

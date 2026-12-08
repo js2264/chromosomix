@@ -466,10 +466,77 @@ export const BORDER_RULE = 2
  * @param border Canvas coordinate of the lane's far edge.
  * @param outward `+1` or `-1`; see {@link laneOutward}.
  * @param total The stack's whole thickness — the canvas's extent across.
+ * @param width How thick the mark is: the rule's by default, the
+ *   {@link BORDER_PILL_ACROSS | pill}'s for the pill, which starts at the same
+ *   edge and is held inside the canvas by the same rule.
  */
-export function borderRuleAt(border: number, outward: 1 | -1, total: number): number {
-  const room = BORDER_RULE / 2
+export function borderRuleAt(
+  border: number,
+  outward: 1 | -1,
+  total: number,
+  width: number = BORDER_RULE,
+): number {
+  const room = width / 2
   return Math.max(room, Math.min(total - room, border + outward * room))
+}
+
+/** How long the pill on a lane's far border is, along the lane. */
+export const BORDER_PILL_ALONG = 24
+/** …and how thick: a pixel more than the rule, so it reads on top of one. */
+export const BORDER_PILL_ACROSS = 3
+
+/**
+ * Where along its lane the pill on the far border is centred: under the
+ * pointer, so the mark is where the hand already is.
+ *
+ * A mark at a fixed place on the border — its middle, as a sheet's grabber has
+ * — would sit wherever the reader is not looking, which on a lane as long as
+ * the map is most of the window away. Following the pointer, it is always the
+ * nearest place to take hold of. Clamped to the data so that it never hangs off
+ * either end of the lane, and centred on a lane too short to hold it at all.
+ *
+ * @param pointer Canvas coordinate of the pointer along the lane.
+ */
+export function borderPillAlong(frame: LaneFrame, pointer: number): number {
+  const half = BORDER_PILL_ALONG / 2
+  const low = Math.min(frame.alongFrom, frame.alongTo) + half
+  const high = Math.max(frame.alongFrom, frame.alongTo) - half
+  if (low > high) return (frame.alongFrom + frame.alongTo) / 2
+  return Math.max(low, Math.min(high, pointer))
+}
+
+/**
+ * Paint the pill on a lane's far border: a short rounded bar, the grabber a
+ * sheet or a panel puts on the edge it can be dragged by (§8.8).
+ *
+ * The rule is drawn only once the pointer is *on* the border, which is a few
+ * pixels a reader has to find first — and a resizable track whose border looks
+ * like every other border was not found. The pill is drawn on the lane under
+ * the pointer as soon as the pointer is on the track, on the border it would
+ * take, which is the step that was missing between them.
+ *
+ * @param along Canvas coordinate of the pill's middle along the lane; see
+ *   {@link borderPillAlong}.
+ * @param at Canvas coordinate of its middle across; see {@link borderRuleAt}.
+ */
+export function drawBorderPill(
+  ctx: CanvasRenderingContext2D,
+  frame: LaneFrame,
+  along: number,
+  at: number,
+  colour: string,
+  alpha: number,
+): void {
+  const from = along - BORDER_PILL_ALONG / 2
+  const side = at - BORDER_PILL_ACROSS / 2
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = colour
+  ctx.beginPath()
+  if (laneIsHorizontal(frame.orientation)) barPath(ctx, from, side, BORDER_PILL_ALONG, BORDER_PILL_ACROSS)
+  else barPath(ctx, side, from, BORDER_PILL_ACROSS, BORDER_PILL_ALONG)
+  ctx.fill()
+  ctx.restore()
 }
 
 /**

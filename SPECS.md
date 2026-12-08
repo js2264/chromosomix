@@ -2903,6 +2903,23 @@ is, and a turned map's box is its own (§17.2). A box drawn as a rectangle, each
 one side, and *Fit the view* putting the size back too, were offered for a while and taken back: a map
 is read as a square, and undoing a zoom is not resizing the map.
 
+**The lower-right corner is marked as a text box marks its own**: two short strokes cut across it,
+in the six pixels of gutter the plot keeps on its right and under it, so they lie outside the
+picture, and drawn at full strength where the bars are faint (`MapBox.corner`). The bars alone were
+not found: a line along the frame of a figure reads as the frame. A drag on the corner moves the
+bottom edge and both ends together — the map hangs from the top of its column and is centred across
+it, so a side longer by *s* puts the corner *s*/2 further right and *s* further down, and the side
+taken is the one whose corner lands nearest the pointer (`cornerGrowth`, `(2·dx + 4·dy)/5`); along
+the corner's own line the corner stays under the hand. While it is pointed at or held, the three bars
+it moves are lit with it, and a double click gives back the size the map opens at, as on a bar. It
+takes no keys and no focus, the bars having both. A turned map has none: its lower corners are on the
+diagonal it stands on (§17.2). In a deck every map carries its own, and each sets the one size.
+
+**Dragged in, the map stops at its smallest** (`MIN_MAP_SIZE`, 160 pixels), from a bar or from the
+corner. The store reads a size of nought or less as no size — as much room as there is — and an end
+dragged in past the middle of the map, at twice the hand, handed it one: the map sprang to its
+biggest under a hand making it smaller.
+
 A track grown under the map takes its room out of both sides of the square. It used to leave the box
 at its old side under a ceiling that had come down — the grid's own box does not move when the map
 gives up exactly the height a lane took, and nothing else fitted the box again: a rectangle nobody had
@@ -4785,6 +4802,24 @@ a step from blank starts at their middle height; the browser's was built without
 showed the last number it had applied. **The map drawn round** (§7.6) is a third reader of all of
 it: its rings are `planStack`'s slots against `resolveGroupExtents`'s ranges, and while it is drawn
 the bulk controls and the box act on the rings rather than on the square's put-away lanes.
+
+**A lane shows the border it is resized by before the pointer is on it.** That border is the few
+pixels at the lane's far edge — under it in the browser, away from the map beside one — and the rule
+that marks it is drawn only once the pointer is there, so a reader had to find the gesture before
+being told of it. The lane under the pointer therefore carries a **pill** on that border, 24 pixels
+along and 3 across, centred under the pointer along the lane and sliding with it, held to the data's
+ends and inside the canvas on the last lane (`render/lane.ts`, `drawBorderPill`, `borderPillAlong`):
+faint, in the handles' grey, while the hand is anywhere on the track; the rule's blue at full
+strength, a pixel proud of the rule, once it is on the border; and along the border with the hand
+for as long as it drags it. Beside a map that last needs the hover read from the drag itself
+(`LaneGestures.lanePill`): the press is a pointer gesture, and no `mousemove` arrives until it is let
+go — which is also why the readout goes while the border is held, as the 1D browser's goes on any
+press: left up, it named the place pressed while the pill and the hairline went on with the hand.
+One lane's, never every lane's — a pill on each would be a ladder down the stack, over the data
+of the thinner lanes. Not in a figure, and not through any other gesture on the stack — a pan, a
+ceiling, a lane carried by its handle, a stretch being marked — which is the hand busy with
+something the pill does not offer. The same on all four edges of a map, in the 1D browser and in a
+deck's tracks cell.
 
 **A lane's limits are the colour clip's control** (§7.1, `ui/ClipRange.ts`'s idiom): two number
 boxes, the `⇅` mark every autoscale in the app wears — never greyed, here as beside the map (§7.1),

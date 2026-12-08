@@ -143,6 +143,29 @@ export class LaneGestures {
    */
   private laneGripping = false
   /**
+   * Set while the hand is busy on a stack with a gesture other than a resize:
+   * carrying a lane by its handle, dragging its ceiling, panning, or marking a
+   * stretch to zoom into. Cleared with the gesture.
+   */
+  private laneBusy = false
+
+  /**
+   * Where the pill on a lane's far border is drawn: on the lane under the
+   * pointer ({@link laneHandle}), where the pointer is along it
+   * ({@link laneHover}).
+   *
+   * Through a resize too, since the border keeps its lane for the length of
+   * the drag and the hover follows the hand along it. Not through any other
+   * gesture on the stack: the hover is not read while the button is down, so
+   * the pill would be left where the press was, offering a resize to a hand
+   * that is busy with something else — the 1D browser's rule too.
+   */
+  get lanePill(): { id: string; along: number } | null {
+    if (this.laneBusy || this.laneScaling !== null) return null
+    if (this.laneHandle === null || this.laneHover === null) return null
+    return { id: this.laneHandle, along: this.laneHover.along }
+  }
+  /**
    * The two edge rectangles, by the edge they stand for.
    *
    * Kept because two gestures aim at them and only one of them is a DOM event
@@ -821,6 +844,8 @@ export class LaneGestures {
         carry: null,
         landing: null,
       }
+      // A press is no gesture yet, and a resize is the one the pill offers.
+      this.laneBusy = kind === 'grip' || kind === 'zoom'
       canvas.setPointerCapture(event.pointerId)
       event.preventDefault()
     }
@@ -909,7 +934,13 @@ export class LaneGestures {
         within,
         hit.members.filter((member) => hasAMovableAxis(member.kind)),
       )
-      if (!hit.onBorder) canvas.classList.add('grabbing')
+      // The readout goes while a border is held: it names where the hand was
+      // pressed, no `mousemove` arrives to move it until the button is up, and
+      // the hairline and the pill go on with the hand (§8.8) — left up, it
+      // names a place the hairline has left. The 1D browser hides its own on a
+      // press for the same reason.
+      if (hit.onBorder) this.readout.hide()
+      else canvas.classList.add('grabbing')
     }
 
     const onMove = (event: PointerEvent): void => {
@@ -983,6 +1014,7 @@ export class LaneGestures {
         // its axis stays the pan it started as.
         drag.kind =
           Math.abs(across) > Math.abs(along) && drag.members.length > 0 ? 'scale' : 'pan'
+        this.laneBusy = true
         // `drag.along` is still where the press landed, so the pan below applies
         // the whole travel in this one event: the gesture catches up rather than
         // starting three pixels late, which on a canvas glued to the map is the
@@ -1069,6 +1101,18 @@ export class LaneGestures {
         return
       }
 
+      // The hand along the border it holds, which the pill follows
+      // ({@link lanePill}) and the hairline with it. Read here because the press
+      // was taken as a pointer gesture, and the `mousemove` the hover is
+      // otherwise read from does not arrive until the button is let go: the
+      // pill stayed where the press was while the hand went along the border.
+      const along = alongNow - (horizontal ? box.left : box.top)
+      if (this.laneHover === null || this.laneHover.edge !== edge || this.laneHover.along !== along) {
+        this.laneHover = { edge, along }
+        this.reportLaneHover()
+        this.host.schedule()
+      }
+
       // Thickness grows *away* from the map on every edge, so the delta is the
       // pointer's displacement in the outward direction — which above the map
       // and to its left is the canvas direction reversed.
@@ -1090,6 +1134,7 @@ export class LaneGestures {
         const alongNow = horizontal ? event.clientX : event.clientY
         this.bandOnLane(edge, drag.along0 - origin, alongNow - origin)
         drag = null
+        this.laneBusy = false
         canvas.style.cursor = ''
         canvas.classList.remove('grabbing')
         canvas.releasePointerCapture(event.pointerId)
@@ -1147,6 +1192,7 @@ export class LaneGestures {
         if (drag.carry !== null) endCarry()
       }
       drag = null
+      this.laneBusy = false
       canvas.style.cursor = ''
       canvas.classList.remove('grabbing')
       canvas.releasePointerCapture(event.pointerId)
