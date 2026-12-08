@@ -9253,9 +9253,22 @@ list rather than a control over any task: every word typed must be found in a ta
 blurb, its card's heading or its other names — a descriptor's `keywords`, the words a reader looks
 for a task by that neither of the first two says: *TAD* for insulation and the directionality index,
 *pileup* for APA, *A/B* and *eigenvector* for the compartments, *decay* for P(s). A card with nothing
-left in it goes, a list narrowed to nothing says *No task matches “…”*, Escape gives the list back
-and Enter opens the first task left that can run. The rows are hidden rather than rebuilt, so a job
+left in it goes, a list narrowed to nothing says *No task matches “…”*, Escape empties the box and
+Enter opens the first task left that can run. The rows are hidden rather than rebuilt, so a job
 running under a filter that has taken its row away keeps counting and comes back as it is.
+
+**Under the box, a pill per card** — `1D`, `2D`, `3D`, and `meta` where the Metagenome card is, so
+only with the dev features on (§29) — for the reader who knows the kind of question before its
+name. A pill is a toggle, lit while it holds: one pressed keeps its card's tasks alone, several keep
+all of theirs — *1D and 3D* is a question a reader asks, so they are switches rather than a choice of
+one — and a second press lets its card go; none pressed is every card, as an empty box is every task.
+The box then narrows what the pills keep, its placeholder counts those (`filter 3 tasks…`), and a
+list it narrows to nothing names them: *No 1D or 3D task matches “…”*. Escape leaves them as they
+are. They go in the order a reader counts — 1, 2, 3, and the one card that is not a dimension last —
+rather than the cards' own, which lead with the matrix: `2D 3D 1D` across one line reads as a list
+shuffled. A pill is offered only for a card the list has, and none at all where it has one card or
+none, since a pill that narrows the list to the whole of it does nothing when pressed; a pressed
+pill whose card a new file takes away is let go with it.
 
 **A task that could never mean anything here is absent; one that is waiting for a file is listed and
 greyed.** The first half is §8.5's doctrine and it stands: a disabled row is a promise the file cannot
@@ -10178,11 +10191,11 @@ task that **makes** the thing the others read comes first: *model from the map* 
 because a reader with no structure loaded has exactly one thing to do in it; *find a motif* and
 *peak calling* open the 1D card for the same reason, one making an interval set from the sequence and
 the other from a track. Five tasks are **dev features** (§29.3), absent rather than greyed while the
-switch is off and in every embed: the four metagenome tasks (`metacool`), and their card with them,
-and the 1D card's last, *Two sequences against each other* (`dotplot`); `chromosomix` lists and
-runs all thirty-six (§29.5). The 3D card's three — *Model from the map*, *Model versus map* and
-*Spatial tracks* — are specified beside the structures they make and read (§25.6), and the dot plot
-beside the view it draws (§28); every other task is below.
+switch is off and in every embed: the four metagenome tasks (`metacool`), and their card and its
+pill under the box (§18.1) with them, and the 1D card's last, *Two sequences against each other*
+(`dotplot`); `chromosomix` lists and runs all thirty-six (§29.5). The 3D card's three — *Model from
+the map*, *Model versus map* and *Spatial tracks* — are specified beside the structures they make and
+read (§25.6), and the dot plot beside the view it draws (§28); every other task is below.
 
 **Which card each sits on**, in the registry's order: *2D tasks* — coverage and marginals, cis and
 trans per sequence, per-cell contact QC, P(s), Pairs QC, the map report, the scalogram, the 4C profile, diamond insulation, the

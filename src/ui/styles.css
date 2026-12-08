@@ -9181,8 +9181,31 @@ body.is-carrying-card * {
   margin-bottom: 0.5rem;
 }
 
-/* Taken away by that box: a class of its own rather than `.hidden`, which the
-   list's ten-hertz paint already toggles on the same nodes for another reason. */
+/* The pills under it, one per card (§18.1): close under the box, since the two
+   narrow one list, so the box's margin moves under them; wrapping rather than
+   scrolling, in a column narrowed until four will not fit on a line. */
+.analysis-filter:has(+ .analysis-pills:not(.hidden)) {
+  margin-bottom: 0;
+}
+
+.analysis-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: -0.2rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Capsules rather than the chip's rounded box: a row of them reads as a set of
+   filters over the list, and not as one more row of buttons that act. */
+.analysis-pill {
+  border-radius: 999px;
+  padding-inline: 0.6rem;
+}
+
+/* Taken away by that box and its pills: a class of its own rather than
+   `.hidden`, which the list's ten-hertz paint already toggles on the same nodes
+   for another reason. */
 .analysis-tasks .is-filtered-out {
   display: none;
 }

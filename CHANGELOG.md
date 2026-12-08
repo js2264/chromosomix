@@ -12,6 +12,14 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ## [Unreleased]
 
+### Added
+
+- **Pills under the Analysis panel's box keep one card each (§18.1).** `1D`, `2D` and `3D` — and
+  `meta`, the Metagenome card's, where there is one (a dev feature, §29) — sit under the box over the
+  task list: one pressed shows only its card's tasks, several show theirs together, and a lit one
+  pressed again lets its card go. The box filters what they keep and counts it (`filter 3 tasks…`),
+  and a filter that leaves nothing says which cards it looked in: *No 1D or 3D task matches “…”*.
+
 ### Changed
 
 - **The diagonal lock is off whenever the app opens (§8.9).** A map goes where the hand does until

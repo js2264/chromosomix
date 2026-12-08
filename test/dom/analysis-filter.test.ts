@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 /**
- * The box over the Analysis column's task list (§18.1).
+ * The box over the Analysis column's task list, and the pills under it (§18.1).
  *
  * Thirty tasks in four cards is a list read top to bottom by somebody who
  * already knows the one they want. The box narrows it to the tasks a reader
  * names — by title, by what the task is for, or by another name for it, the
  * descriptor's `keywords` (*TAD* for insulation, *pileup* for APA) — takes away
  * a card with nothing left in it, says so where nothing is left at all, and
- * gives the list back on Escape.
+ * gives the list back on Escape. The pills under it narrow it by card — `1D`,
+ * `2D`, `3D` — one or several at once, and the box narrows what they keep.
+ * `meta`, the Metagenome card's, is a dev feature's and is pinned in
+ * `analysis-filter-metagenome.test.ts`; that it is absent with the switch off
+ * is pinned here, since that is what every reader gets.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -16,6 +20,7 @@ import type { AnalysisContext, AnalysisFraming } from '@/analysis/types'
 import type { BedGraphContig } from '@/analysis/write/bedgraph'
 import { AnalysisWorkspace, type AnalysisWorkspaceHost } from '@/analysis/workspace'
 import { AnnotationStore } from '@/annotations/store'
+import { resetDevFeatures } from '@/state/devFeatures'
 import { setUpDom, type DomTeardown } from '../support/dom'
 
 let teardown: DomTeardown
@@ -26,6 +31,7 @@ beforeEach(() => {
 
 afterEach(() => {
   teardown()
+  resetDevFeatures()
 })
 
 const CONTIGS: BedGraphContig[] = [{ name: 'chr1', startBin: 0, bins: 8, length: 8000 }]
@@ -45,18 +51,24 @@ function framing(): AnalysisFraming {
   }
 }
 
-function context(): AnalysisContext {
+/** A cooler — or, with `genomes`, a file of two genomes, which a metagenome task reads. */
+function context(genomes = false): AnalysisContext {
   return {
     uri: 'lead.cool',
-    layout: 'cool',
+    layout: genomes ? 'metacool' : 'cool',
     hasMap: true,
-    hasGenomes: false,
+    hasGenomes: genomes,
     hasWeights: false,
     scoreColumns: [],
     binsize: 1000,
     nBins: 8,
     contigs: CONTIGS.map((contig) => ({ ...contig, genome: 0 })),
-    genomes: [],
+    genomes: genomes
+      ? [
+          { name: 'MAG_1', extent: [0, 4], contigs: 1 },
+          { name: 'MAG_2', extent: [4, 8], contigs: 1 },
+        ]
+      : [],
     entries: [],
     framing: framing(),
     blockLoaded: false,
@@ -64,11 +76,13 @@ function context(): AnalysisContext {
   } as unknown as AnalysisContext
 }
 
-function panel(): { el: HTMLElement; box: HTMLInputElement; workspace: AnalysisWorkspace } {
+function panel(
+  open: AnalysisContext | null = context(),
+): { el: HTMLElement; box: HTMLInputElement; workspace: AnalysisWorkspace } {
   const store = new AnnotationStore(`filter|${Math.random()}`, { persist: false })
   const host: AnalysisWorkspaceHost = {
     source: () => null,
-    context: () => context(),
+    context: () => open,
     framing: () => framing(),
     block: () => null,
     store: () => store,
@@ -102,6 +116,35 @@ function cards(root: HTMLElement): string[] {
   return [...root.querySelectorAll<HTMLElement>('.analysis-card')]
     .filter((card) => !card.classList.contains('is-filtered-out'))
     .map((card) => card.querySelector('.card-title, h3, .card-head')?.textContent?.trim() ?? '')
+}
+
+/** The pills under the box, by what they say, a pressed one starred. */
+function pills(root: HTMLElement): string[] {
+  return [...root.querySelectorAll<HTMLButtonElement>('.analysis-pill')].map(
+    (pill) => `${pill.textContent ?? ''}${pill.getAttribute('aria-pressed') === 'true' ? '*' : ''}`,
+  )
+}
+
+/** Press one card's pill, by its group. */
+function press(root: HTMLElement, group: string): void {
+  const pill = root.querySelector<HTMLButtonElement>(`.analysis-pill[data-group="${group}"]`)
+  if (pill === null) throw new Error(`no ${group} pill`)
+  pill.click()
+}
+
+/** The titles of the rows on one card, by its heading, filtered or not. */
+function rowsOn(root: HTMLElement, heading: string): string[] {
+  const card = [...root.querySelectorAll<HTMLElement>('.analysis-card')].find(
+    (each) => each.querySelector('.card-title, h3, .card-head')?.textContent?.trim() === heading,
+  )
+  return [...(card?.querySelectorAll<HTMLElement>('.analysis-row') ?? [])].map(
+    (row) => row.querySelector('.analysis-row-title')?.textContent ?? '',
+  )
+}
+
+const note = (root: HTMLElement): string | null => {
+  const node = root.querySelector('.analysis-no-match')
+  return node === null || node.classList.contains('hidden') ? null : node.textContent
 }
 
 describe('the box over the task list', () => {
@@ -157,5 +200,100 @@ describe('the box over the task list', () => {
     type(box, 'scalogram')
     workspace.refresh()
     expect(shown(el)).toEqual(['Scalogram'])
+  })
+})
+
+describe('the pills under the box', () => {
+  it('are one per card, under the box, in the order a reader counts', () => {
+    const { el, box } = panel()
+    expect(box.nextElementSibling?.classList.contains('analysis-pills')).toBe(true)
+    expect(box.nextElementSibling?.classList.contains('hidden')).toBe(false)
+    // Counted 1, 2, 3, though the cards lead with the matrix.
+    expect(pills(el)).toEqual(['1D', '2D', '3D'])
+    expect(cards(el)).toEqual(['2D tasks', '3D tasks', '1D tasks'])
+  })
+
+  it('narrow the list to a pressed pill’s card, and the box counts what that leaves', () => {
+    const { el, box } = panel()
+    press(el, '3d')
+    expect(pills(el)).toEqual(['1D', '2D', '3D*'])
+    expect(cards(el)).toEqual(['3D tasks'])
+    const three = rowsOn(el, '3D tasks')
+    expect(three.length).toBeGreaterThan(0)
+    expect(shown(el)).toEqual(three)
+    expect(box.placeholder).toBe(`filter ${three.length} task${three.length === 1 ? '' : 's'}…`)
+  })
+
+  it('keep several cards at once, and a second press lets a card go', () => {
+    const { el, box } = panel()
+    const rows = el.querySelectorAll('.analysis-row').length
+    press(el, '3d')
+    press(el, '1d')
+    expect(pills(el)).toEqual(['1D*', '2D', '3D*'])
+    // The cards in their own order, whichever pill was pressed first.
+    expect(cards(el)).toEqual(['3D tasks', '1D tasks'])
+    expect(shown(el)).toEqual([...rowsOn(el, '3D tasks'), ...rowsOn(el, '1D tasks')])
+    press(el, '3d')
+    expect(pills(el)).toEqual(['1D*', '2D', '3D'])
+    expect(cards(el)).toEqual(['1D tasks'])
+    press(el, '1d')
+    expect(pills(el)).toEqual(['1D', '2D', '3D'])
+    expect(shown(el)).toHaveLength(rows)
+    expect(box.placeholder).toBe(`filter ${rows} tasks…`)
+  })
+
+  it('leave the box to narrow what they keep, and are named where it leaves nothing', () => {
+    const { el, box } = panel()
+    press(el, '2d')
+    type(box, 'TAD')
+    expect([...shown(el)].sort()).toEqual(['Diamond insulation', 'Directionality index', 'TAD annotation'])
+    press(el, '2d')
+    press(el, '1d')
+    press(el, '3d')
+    expect(shown(el)).toEqual([])
+    expect(cards(el)).toEqual([])
+    expect(note(el)).toBe('No 1D or 3D task matches “TAD”.')
+    press(el, '1d')
+    expect(note(el)).toBe('No 3D task matches “TAD”.')
+    // Escape empties the box and leaves the pills as they are.
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(box.value).toBe('')
+    expect(note(el)).toBeNull()
+    expect(pills(el)).toEqual(['1D', '2D', '3D*'])
+    expect(cards(el)).toEqual(['3D tasks'])
+  })
+
+  it('take every row of a card they let go of, the waiting lines under them included', () => {
+    const { el } = panel()
+    press(el, '2d')
+    const outside = [...el.querySelectorAll<HTMLElement>('.analysis-card')].filter(
+      (card) => card.querySelector('.card-title, h3, .card-head')?.textContent?.trim() !== '2D tasks',
+    )
+    for (const card of outside) {
+      for (const node of card.querySelectorAll<HTMLElement>('.analysis-row, .analysis-row-needs')) {
+        expect(node.classList.contains('is-filtered-out')).toBe(true)
+      }
+    }
+  })
+
+  it('keep what they keep through a repaint of the list', () => {
+    const { el, workspace } = panel()
+    press(el, '3d')
+    workspace.refresh()
+    expect(pills(el)).toEqual(['1D', '2D', '3D*'])
+    expect(cards(el)).toEqual(['3D tasks'])
+  })
+
+  it('are not offered where there is no list to narrow', () => {
+    const { el } = panel(null)
+    expect(el.querySelectorAll('.analysis-pill')).toHaveLength(0)
+    expect(el.querySelector('.analysis-pills')?.classList.contains('hidden')).toBe(true)
+  })
+
+  it('offer no Metagenome pill with the dev features off, whatever the file holds', () => {
+    resetDevFeatures(false)
+    const { el } = panel(context(true))
+    expect(pills(el)).toEqual(['1D', '2D', '3D'])
+    expect(el.querySelector('.analysis-pill[data-group="metagenome"]')).toBeNull()
   })
 })
