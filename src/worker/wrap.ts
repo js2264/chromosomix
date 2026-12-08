@@ -118,6 +118,48 @@ export function wrapPieces(extent: Extent, wrap: Extent): WrapPiece[] {
 }
 
 /**
+ * An unwrapped window carried onto another resolution of the same file.
+ *
+ * A rung's bins are not the open map's, and `crossResolution`
+ * (`metacooler/coords.ts`) — the conversion every read naming a rung goes
+ * through — is written for a window **inside** the file: it holds an end that
+ * runs past a sequence at that sequence's end. A window across a circle's
+ * origin runs past it by construction, so carried that way `ori`'s frame came
+ * back as the half before the junction and nothing after it, the origin in the
+ * corner of the picture rather than in its middle (§8.15). That stayed out of
+ * sight while a window across the origin was read at the open map's bins, and
+ * came into it once the first read of a view, and every refine of it, could
+ * name a rung.
+ *
+ * So each end is carried on the lap it is on: its place inside the stored
+ * sequence crossed by `cross`, as any window's is, and its laps counted in
+ * the sequence's length on the other side, `onto`. The start's lap is its
+ * first bin's and the end's its last bin's — not the exclusive end's, which is
+ * on the next lap whenever the window ends at the junction.
+ *
+ * `wrap` is the sequence's bin extent in the space `extent` is written in and
+ * `onto` its extent in the space it is carried to. A window on the stored lap
+ * is `cross`'s own answer, so a read that does not leave the sequence is
+ * carried exactly as it was.
+ */
+export function crossWrapped(
+  extent: Extent,
+  wrap: Extent,
+  onto: Extent,
+  cross: (inside: Extent) => Extent,
+): Extent {
+  const lap = wrap[1] - wrap[0]
+  const lapOnto = onto[1] - onto[0]
+  if (!(lap > 0) || !(lapOnto > 0) || !(extent[1] > extent[0])) return cross(extent)
+  const first = Math.floor((extent[0] - wrap[0]) / lap)
+  const last = Math.floor((extent[1] - 1 - wrap[0]) / lap)
+  if (first === 0 && last === 0) return cross(extent)
+  const lo = cross([extent[0] - first * lap, wrap[1]])[0] + first * lapOnto
+  const hi = cross([wrap[0], extent[1] - last * lap])[1] + last * lapOnto
+  return [lo, Math.max(lo + 1, hi)]
+}
+
+/**
  * Whether a window needs the wrapped path at all.
  *
  * A window that happens to lie entirely inside the sequence is read by the

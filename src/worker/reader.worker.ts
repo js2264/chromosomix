@@ -42,7 +42,7 @@ import {
   selectionDrawsGenomes,
 } from './groups'
 import { overviewUnitCap, poolUnits, TriangleAccumulator, type UnitPooling } from './overview'
-import { needsWrapping } from './wrap'
+import { crossWrapped, needsWrapping } from './wrap'
 import { readWrapped, type WrapEnv } from './wrappedMatrix'
 import { denseCellCap, deviceDenseBudgetBytes } from '../metacooler/matrix'
 import {
@@ -1446,18 +1446,24 @@ async function readMatrixAt(
   // Both are no-ops for the ordinary read, which names no rung: `mapFor` hands
   // back the open map and `crossRung` returns the extent it was given.
   const mc = await mapFor(request.rung)
-  const cols = crossRung(open, mc, request.cols ?? request.rows)
-  const rows = crossRung(open, mc, request.rows)
+  // A circle's window is unwrapped (§8.15): it runs off the end of its sequence,
+  // and is carried onto the rung a lap at a time. `crossRung` alone held its far
+  // end at the sequence's end, which read `ori`'s frame at any rung but the open
+  // one as the half before the junction.
+  const wrap = request.wrap === undefined ? undefined : crossRung(open, mc, request.wrap)
+  const carry = (extent: Extent): Extent =>
+    request.wrap === undefined || wrap === undefined || mc === open
+      ? crossRung(open, mc, extent)
+      : crossWrapped(extent, request.wrap, wrap, (inside) => crossRung(open, mc, inside))
+  const cols = carry(request.cols ?? request.rows)
+  const rows = carry(request.rows)
   const asked = planOf(request.binsPerCell, request.contigsPerCell)
   const asked_ = { rows: request.rows, cols: request.cols ?? request.rows }
   // A circular window, and one that actually crosses the junction — a request
   // carrying `wrap` whose extents happen to lie inside the sequence takes the
   // ordinary road below, which reads the same bins onto the same grid.
-  if (request.wrap !== undefined) {
-    const wrap = crossRung(open, mc, request.wrap)
-    if (needsWrapping(rows, wrap) || needsWrapping(cols, wrap)) {
-      return atRung(mc, open, asked_, await readWrapped(mc, request, rows, cols, wrap, wrapEnvFor(mc, request.id, request.budgetBytes)))
-    }
+  if (wrap !== undefined && (needsWrapping(rows, wrap) || needsWrapping(cols, wrap))) {
+    return atRung(mc, open, asked_, await readWrapped(mc, request, rows, cols, wrap, wrapEnvFor(mc, request.id, request.budgetBytes)))
   }
   if (asked.binsPerCell > 1 || asked.contigsPerCell > 1) {
     // **Snapped, exactly as a plan this worker chose for itself is.** The grid

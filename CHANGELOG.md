@@ -14,6 +14,14 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A window across a circle's origin is drawn whole again when it is read from another rung
+  (§8.15).** Since 0.22.0 a view is read from the rung of its `.mcool` nearest the screen, and a
+  window across a declared circle's origin read from any rung but the one the map was opened at came
+  back as the half before the origin: `ori` framed half the circle — the origin at the picture's
+  edge, the button unlit, a second press doing nothing — on a map opened at the file's root and on
+  every map of a deck, and a window typed across the origin, such as
+  `NC_000913.3:4,441,652-200,000` on a map opened at 2 kb, drew its first 200 kb alone. The window is
+  now carried onto the rung a lap at a time, so it keeps both sides of the origin at every rung.
 - **The R package's `import()` of a view reads a map under a Windows short name (§21.5).** A path
   such as `C:\Users\RUNNER~1\AppData\Local\Temp\...` — where R puts its temporary files on many
   Windows machines — was said not to exist, as was `resolutions()` of its view, because
