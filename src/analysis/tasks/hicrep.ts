@@ -177,7 +177,7 @@ function estimate(context: AnalysisContext, params: Params): CostEstimate {
 export const HICREP_TASK: AnalysisTask = {
   id: 'hicrep',
   title: 'Reproducibility',
-  blurb: 'How much the maps on screen agree, stratum by stratum and pooled.',
+  blurb: 'How much the maps on screen agree, stratum by stratum and pooled (HiCRep).',
   keywords: ['HiCRep', 'SCC', 'replicates', 'similarity', 'correlation'],
   group: '2d',
   venue: 'analysis',

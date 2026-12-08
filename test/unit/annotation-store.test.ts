@@ -819,6 +819,33 @@ describe('everything one map draws', () => {
     expect(store.drawnAnywhereOn('p1').map((row) => row.id)).toEqual([a])
     expect(store.drawnAnywhereOn('lead').map((row) => row.id)).toEqual([a, b])
   })
+
+  it('gives the stack a set of edges draws, each track once and in the list’s order (§17.4)', () => {
+    // A turned map's two stacks: the one above its band is the square's top and
+    // left, the one below its bottom and right.
+    const store = freshStore()
+    const left = ready(store, 'a.bw', placementOn('left'))
+    const below = ready(store, 'b.bw', placementOn('bottom'))
+    const both = ready(store, 'c.bw', { ...placementOn('top'), left: true })
+    const across = ready(store, 'd.bw', { ...placementOn('right'), left: true })
+    expect(store.drawnAnywhereOn('lead', ['top', 'left']).map((row) => row.id)).toEqual([left, both, across])
+    expect(store.drawnAnywhereOn('lead', ['bottom', 'right']).map((row) => row.id)).toEqual([below, across])
+    expect(store.drawnAnywhereOn('lead', []).map((row) => row.id)).toEqual([])
+  })
+
+  it('counts a track still loading into the stack of a set of edges too', () => {
+    const store = freshStore()
+    const loading = store.begin({
+      card: 'linear',
+      kind: 'track',
+      source: { ...localSource, name: 'a.bw' },
+      placement: placementOn('left'),
+    }).id
+    const shown = ready(store, 'b.bw', placementOn('top'))
+    ready(store, 'c.bw', placementOn('right'))
+    expect(store.drawnOrLoadingOn('lead', ['top', 'left']).map((row) => row.id)).toEqual([loading, shown])
+    expect(store.drawnOrLoadingOn('lead', 'left').map((row) => row.id)).toEqual([loading])
+  })
 })
 
 /**
@@ -1137,6 +1164,21 @@ describe('moving a lane on one map', () => {
     expect(store.drawnOnMap('slot-2', 'bottom')).toHaveLength(1)
     expect(store.drawnOnMap('slot-2', 'left')).toHaveLength(1)
     expect(store.drawnOnMap('slot-2', 'right')).toHaveLength(0)
+  })
+
+  it('moves every edge one stack of a turned map draws, and leaves the other stack’s (§17.4)', () => {
+    // A lane dragged from above a turned band to below it: the track along the
+    // square's top and left is drawn there once, and leaves both for the bottom;
+    // its right-hand lane was in the stack below already, and stays.
+    const store = freshStore(`deck-${Math.random()}.cool`)
+    const id = loaded(store, 'coverage', { ...placementOn('top'), left: true, right: true })
+    store.moveEdges(id, LEAD_MAP, ['top', 'left'], 'bottom')
+    expect(store.byId(id)?.placement).toEqual({ ...placementOn('bottom'), right: true })
+    store.placeAt(id, 'slot-2', { ...placementOn('left'), top: true })
+    store.moveEdges(id, 'slot-2', ['top', 'left'], 'bottom')
+    expect(store.drawnOnMap('slot-2', 'bottom')).toHaveLength(1)
+    expect(store.drawnOnMap('slot-2', 'left')).toHaveLength(0)
+    expect(store.drawnOnMap('slot-2', 'top')).toHaveLength(0)
   })
 
   it('turns a track new to a map for the edge it lands on, from the edge the track reads for', () => {

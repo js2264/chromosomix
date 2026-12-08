@@ -12,16 +12,16 @@
  * panels got six photographs of axes and track names in a file that could not
  * be restyled. Now a cell is drawn onto the deck's page as itself.
  *
- * **One composition, two destinations.** The layout — how wide a cell is, how
- * much air between two, where the *n*-th stands — is {@link deckLayout}, and
- * the drawing is {@link paintDeck}, which lays the page down and asks each cell
- * to draw itself at its place. The PNG and the PDF differ only in what *at its
- * place* means: on a canvas a cell is rasterised on its own and drawn in at
- * that offset, since nothing a cell draws with knows where it is on somebody
- * else's canvas; on a page, `VectorPage.setOrigin` puts everything the cell
- * draws there, as itself. So the two files cannot disagree about the
- * arrangement — there is one arrangement, and two ways of putting a cell into
- * it.
+ * **One composition, two destinations.** The layout — how wide a column is and
+ * how tall a row, how much air between two, where the *n*-th cell stands — is
+ * {@link deckLayout}, and the drawing is {@link paintDeck}, which lays the
+ * page down and asks each cell to draw itself at its place. The PNG and the
+ * PDF differ only in what *at its place* means: on a canvas a cell is
+ * rasterised on its own and drawn in at that offset, since nothing a cell
+ * draws with knows where it is on somebody else's canvas; on a page,
+ * `VectorPage.setOrigin` puts everything the cell draws there, as itself. So
+ * the two files cannot disagree about the arrangement — there is one
+ * arrangement, and two ways of putting a cell into it.
  *
  * The deck's own furniture is the page under the cells and nothing else: each
  * cell's picture carries its own caption, key and frame, as on screen, and a
@@ -58,15 +58,17 @@ export interface CellFigure {
   vector(ctx: CanvasRenderingContext2D): void
 }
 
-/** The air between cells, as a share of a cell's width. */
+/** The air between cells, as a share of the widest cell's width. */
 export const DECK_FIGURE_GAP = 0.02
 
 /** Where everything on the deck's figure goes, in CSS pixels. */
 export interface DeckLayout {
   width: number
   height: number
-  cellWidth: number
-  cellHeight: number
+  /** How wide each column is, left to right: its widest cell. */
+  columnWidths: readonly number[]
+  /** How tall each row is, top to bottom: its tallest cell. */
+  rowHeights: readonly number[]
   gap: number
   columns: number
   rows: number
@@ -75,32 +77,68 @@ export interface DeckLayout {
 }
 
 /**
- * The grid the reader drew, with every cell the size of the largest so the
- * columns line up.
+ * The grid the reader drew, each column as wide as its widest cell and each
+ * row as tall as its tallest, so a column's cells start at one left edge and
+ * a row's at one top.
  *
- * `cells` is in reading order, an empty cell `null` and still a cell.
+ * Not every cell the size of the largest, as it was: a figure of a map with
+ * tracks above it and to its left, beside a map and over another with none,
+ * gave the cell beside it the first map's tracks' width and the cell under it
+ * their height, as air. Each row now takes the room its own cells need and
+ * each column its own, which is what lets a deck's maps leave room only for
+ * the tracks along their own row and down their own column (§16.5).
+ *
+ * `cells` is in reading order, an empty cell `null` and still a cell: it takes
+ * its row's height and its column's width, and a row or a column with nothing
+ * else in it keeps the largest cell's, so an empty card is left as a gap the
+ * size of a cell rather than closed up.
  */
 export function deckLayout(
   cells: ReadonlyArray<{ readonly width: number; readonly height: number } | null>,
   columns: number,
 ): DeckLayout {
   const across = Math.max(1, Math.floor(columns))
-  const cellWidth = Math.max(1, ...cells.map((cell) => cell?.width ?? 0))
-  const cellHeight = Math.max(1, ...cells.map((cell) => cell?.height ?? 0))
   const rows = Math.max(1, Math.ceil(cells.length / across))
-  const gap = cellWidth * DECK_FIGURE_GAP
+  const largest = {
+    width: Math.max(1, ...cells.map((cell) => cell?.width ?? 0)),
+    height: Math.max(1, ...cells.map((cell) => cell?.height ?? 0)),
+  }
+  // The largest cell of those `where` picks out, or the largest of all where it
+  // picks out none that holds anything.
+  const widest = (where: (index: number) => boolean, side: 'width' | 'height'): number => {
+    const held = cells.filter((cell, index) => cell !== null && where(index))
+    return held.length === 0 ? largest[side] : Math.max(1, ...held.map((cell) => cell?.[side] ?? 0))
+  }
+  const columnWidths = Array.from({ length: across }, (_, column) =>
+    widest((index) => index % across === column, 'width'),
+  )
+  const rowHeights = Array.from({ length: rows }, (_, row) =>
+    widest((index) => Math.floor(index / across) === row, 'height'),
+  )
+  const gap = largest.width * DECK_FIGURE_GAP
+  // Where each column and row starts: the ones before it and the air after each.
+  const starts = (sizes: readonly number[]): number[] => {
+    const out: number[] = []
+    let at = 0
+    for (const size of sizes) {
+      out.push(at)
+      at += size + gap
+    }
+    return out
+  }
+  const lefts = starts(columnWidths)
+  const tops = starts(rowHeights)
+  const total = (sizes: readonly number[]): number =>
+    sizes.reduce((sum, size) => sum + size, 0) + (sizes.length - 1) * gap
   return {
-    width: across * cellWidth + (across - 1) * gap,
-    height: rows * cellHeight + (rows - 1) * gap,
-    cellWidth,
-    cellHeight,
+    width: total(columnWidths),
+    height: total(rowHeights),
+    columnWidths,
+    rowHeights,
     gap,
     columns: across,
     rows,
-    at: (index) => ({
-      x: (index % across) * (cellWidth + gap),
-      y: Math.floor(index / across) * (cellHeight + gap),
-    }),
+    at: (index) => ({ x: lefts[index % across] ?? 0, y: tops[Math.floor(index / across)] ?? 0 }),
   }
 }
 

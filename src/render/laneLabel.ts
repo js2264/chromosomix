@@ -24,9 +24,9 @@
  * quarter turn is `render/lane.ts`'s business and not this module's (§8.4).
  */
 
-import { laneIsHorizontal, laneRect, laneText, valueAcross, type LaneFrame } from './lane'
+import { borderIsFar, laneIsHorizontal, laneRect, laneText, valueAcross, type LaneFrame } from './lane'
 import { formatScaledLimit, normaliser } from './tracks'
-import type { TrackScale } from '../annotations/types'
+import type { LaneEdge, TrackScale } from '../annotations/types'
 import { formatPosition } from '../genome/assembly'
 import { fmt } from '../units'
 
@@ -72,7 +72,9 @@ export interface LaneLabelStyle {
   /** Room kept after the range for the lane's autoscale button. `0` for none. */
   autoSlot: number
   /**
-   * How close to the lane's far border counts as being on it.
+   * How close to the lane's resize border counts as being on it — its lower
+   * edge, or its right one down a side of the map (`render/lane.ts`,
+   * `borderIsFar`).
    *
    * Not decoration: it is what the resize drag grabs, and a limit's click target
    * that reached into it would promise a caret where the press resizes.
@@ -513,15 +515,25 @@ export function drawLaneLabel(
     return horizontal ? Math.max(first, at) : Math.min(first, at)
   }
   /**
-   * Whether a click target on this line would clear the lane's resize border.
+   * Whether a click target on this line would clear the lane's resize border:
+   * its far edge below the map and right of it, its edge against the map above
+   * it and left of it (`borderIsFar`).
    *
    * The one rule both the names and the limits answer to, written once: an
    * overlap is worse than either mark alone, because the canvas draws the resize
    * hairline — promising a drag — and the press opens a text box instead. A lane
    * too short for both keeps the gesture and gives up the caret.
+   *
+   * Where the border is the near end, the target is held inside the far edge
+   * too: past it, in the gap, is the next lane's border, whose slack a plate
+   * hanging over the edge of a thin lane would take for a caret. Below the map
+   * the next lane's border is at *its* far end, nowhere near this one.
    */
+  const borderFar = borderIsFar(frame.orientation)
   const clearOfGrip = (across: number): boolean =>
-    across + style.hitHeight / 2 <= frame.thickness - style.grip
+    borderFar
+      ? across + style.hitHeight / 2 <= frame.thickness - style.grip
+      : across - style.hitHeight / 2 >= style.grip && across + style.hitHeight / 2 <= frame.thickness
 
   ctx.save()
   ctx.font = style.nameFont
@@ -625,19 +637,21 @@ export function drawLaneLabel(
   // level with the middle of the thing it names. Over the data it stays at the
   // end of the lane the signal is *not* growing from, which for an unflipped
   // track is where it has always been.
-  // At the far end the block is measured back from that edge — and back by
-  // enough that its *last* line still clears the lane's own resize border. The
-  // near end can use the plain inset because the border is at the other end;
-  // here `nameTop` on its own would put the range inside the grip, which is
-  // exactly the overlap that costs a lane its caret (see `clear`, below). A
-  // flipped track used to lose the ability to type its limits for that reason.
-  const farGuard = Math.max(style.nameTop, style.grip + style.hitHeight / 2)
+  // At the far end the block is measured back from that edge, and at the near
+  // end out from it — at the end the lane's resize border is on, by enough that
+  // the line nearest it still clears the grip; at the other, by the plain
+  // inset. `nameTop` on its own would put that line inside the grip, which is
+  // exactly the overlap that costs a lane its caret (see `clear`, below): a
+  // flipped track used to lose the ability to type its limits for that reason,
+  // and a feature lane above the map its name, once its border moved to the
+  // edge against the map ({@link nearTop}).
+  const farGuard = borderFar ? gripGuard(style) : style.nameTop
   const nameTop =
     column !== null
       ? Math.max(6, Math.round((frame.thickness - label) / 2))
       : spec.labelAt === 'far'
         ? Math.max(6, frame.thickness - farGuard - (stacked ? style.detailDrop : 0) - block)
-        : style.nameTop
+        : nearTop(style, frame.orientation)
   /**
    * Where a line set `across` into the block stands across the lane: as set,
    * or mirrored about the lane's middle for a column that sets its lines the
@@ -878,8 +892,8 @@ export function drawLaneLabel(
   const from = column !== null && stacked ? inColumn(column, range + style.autoSlot) : along
   if (column !== null && stacked) want(range + style.autoSlot + column.pad)
   // …but the click targets are recorded only where the box is clear of the
-  // lane's own far border, which is the resize grip — see `clearOfGrip`, which
-  // the names answer to as well.
+  // lane's own resize border, the grip — see `clearOfGrip`, which the names
+  // answer to as well.
   const clear = clearOfGrip(across)
   let at = from
   for (const part of ['min', 'max'] as const) {
@@ -946,14 +960,29 @@ export function drawLaneLabel(
  * drawn. A block at the far end ({@link labelEndFor}) is set back at least half
  * a plate from that edge, or six pixels in on a lane too thin for that, and
  * `nameTop` is past six at every text size offered, so the near-end placement
- * is the one that reaches furthest.
+ * is the one that reaches furthest — further still on an edge whose resize
+ * border is the near end, which sets that block out from it ({@link nearTop}).
  */
-export function labelReach(thickness: number, style: LaneLabelStyle): number {
+export function labelReach(thickness: number, style: LaneLabelStyle, edge: LaneEdge = 'bottom'): number {
+  const top = nearTop(style, edge)
   const line =
-    thickness >= style.nameTop + style.detailDrop + STACK_AIR
-      ? style.nameTop + style.detailDrop
-      : style.nameTop
+    thickness >= style.nameTop + style.detailDrop + STACK_AIR ? top + style.detailDrop : top
   return Math.max(thickness, line + style.hitHeight / 2)
+}
+
+/**
+ * Where the first line of a block at a lane's near end sits, across: the plain
+ * inset — or, on a lane whose resize border is that end, above the map and left
+ * of it (`render/lane.ts`, `borderIsFar`), far enough out for its click target
+ * to clear the grip, as a block at the far end is set back from a border there.
+ */
+export function nearTop(style: LaneLabelStyle, edge: LaneEdge): number {
+  return borderIsFar(edge) ? style.nameTop : gripGuard(style)
+}
+
+/** How far from a resize border a line stands for its click target to clear the grip. */
+function gripGuard(style: LaneLabelStyle): number {
+  return Math.max(style.nameTop, style.grip + style.hitHeight / 2)
 }
 
 /**

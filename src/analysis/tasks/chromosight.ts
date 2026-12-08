@@ -444,7 +444,7 @@ function availability(context: AnalysisContext): TaskAvailability {
 export const CHROMOSIGHT_TASK: AnalysisTask = {
   id: 'chromosight',
   title: 'Pattern detection',
-  blurb: 'Find loops, borders, hairpins, centromeres or stripes by template matching.',
+  blurb: 'Find loops, borders, hairpins, centromeres or stripes by template matching (Chromosight).',
   keywords: ['template', 'borders', 'stripes', 'hairpins', 'centromeres'],
   group: '2d',
   venue: 'analysis',

@@ -140,6 +140,20 @@ show. The properties that keep this inside §2 rather than beside it:
   showing, read blocks that did not cover it, and read again on the next notch; and a band landing
   under a zoom made for a coarser block was cut as deep as that block's cells, a fraction of the box,
   and cut again on the next frame. Both made the triangle stutter where the square map did not;
+- **off the diagonal, each axis is read for itself.** A map of one sequence against itself is read
+  as a square — the same window on both axes, the hull of the view's rows and columns padded as
+  above — only while the diagonal crosses the view, so the block has a diagonal to turn on (§17) and
+  to lock to (§8.9); a view off it is read as two windows, each axis padded, recentred and read
+  ahead on its own, and a block of two windows is read again as a square once the view comes back
+  across the line. The read named its rows alone, which the reader takes for both axes: every block
+  was the square of the rows, the view was put back inside it at each landing, and a drag away from
+  the diagonal of a map too large to be read whole slid along it instead — chr4 at 10 kb, its
+  columns pulled back 1 to 2.5 Mb at every block, never more than about 6 Mb from the line however
+  far the hand went. A map read whole — a yeast chromosome until it is zoomed to a few hundred
+  kilobases — never showed it. The square costs less than three
+  views a side, since the view it is read for crosses the line; with the memory cap of a map read
+  without the screen-sized plan (§7.2) a square that would pass the cap is read as two windows. A
+  press of the diagonal lock or the turn far off the line reads its way back to it (§8.9, §17.2);
 - **one block, never tiles.** The picture is always exactly one bounded read, drawn whole. Up to eight
   are *retained*, within 160 MB, so that zooming back out is a swap rather than a request, which is a
   small bounded cache of blocks and not a tile cache: nothing is evicted mid-picture and nothing is
@@ -1071,6 +1085,11 @@ contig with coordinates, read 1-based and inclusive (§26.1). Last in the row, *
 ticked genomes drawn round, or every genome where none is ticked (§7.6, a dev feature): its tooltip
 says which of the two a press will draw, so it is never greyed.
 
+The table is as tall as its rows, and no taller than the window leaves it once the page has had its
+share — the header, the tabs, a banner over the content, the heading and the box under it — which is
+measured, as a map's is (§7.2); past that its rows scroll inside its border, and the border ends in the
+window. So do the Contigs, Chromosomes and Cells tables.
+
 The four columns the format guarantees are labelled in the application's own words — `name`,
 `length`, `contigs`, `bins` — with the file's identifier in the header's tooltip. Only those four:
 a discovered column is the creator's to name and is rendered under the name they gave it, including
@@ -1538,7 +1557,10 @@ there is no session storage at all, which is what closing the browser leaves. A 
 build that wrote it, so what each tab was looking at is read by §5.5's reader like a link's. The window then says
 *You had 3 tabs open 2 days ago: …* with *restore*, and its × forgets the record rather than hiding
 the note: reopening a week's files unasked would reverse the reader's own closing of them, and on a
-shared machine would put somebody's unpublished data in front of whoever sat down next.
+shared machine would put somebody's unpublished data in front of whoever sat down next. While it
+stands over the content, a map opened under it is fitted to the height it leaves, and given that
+height back when it goes (§7.2): it used to push the tracks and the `+` edge under them off the
+bottom of the window.
 
 **The reader's word is *tab*.** Every string on screen says tab — *New tab*, *Rename this tab*,
 *Close this tab*, *Share this tab* — and so does every label a screen reader speaks, the rename box's
@@ -2903,11 +2925,117 @@ is, and a turned map's box is its own (§17.2). A box drawn as a rectangle, each
 one side, and *Fit the view* putting the size back too, were offered for a while and taken back: a map
 is read as a square, and undoing a zoom is not resizing the map.
 
+**The lower-right corner is marked as a text box marks its own**: two short strokes cut across it,
+in the six pixels of gutter the plot keeps on its right and under it, so they lie outside the
+picture, and drawn at full strength where the bars are faint (`MapBox.corner`). The bars alone were
+not found: a line along the frame of a figure reads as the frame. A drag on the corner moves the
+bottom edge and both ends together — the map hangs from the top of its column and is centred across
+it, so a side longer by *s* puts the corner *s*/2 further right and *s* further down, and the side
+taken is the one whose corner lands nearest the pointer (`cornerGrowth`, `(2·dx + 4·dy)/5`); along
+the corner's own line the corner stays under the hand. While it is pointed at or held, the three bars
+it moves are lit with it, and a double click gives back the size the map opens at, as on a bar. It
+takes no keys and no focus, the bars having both. A turned map has one too, on its box's lower-right
+corner, which sets the box's width and height at once (§17.2). In a deck every map carries its own,
+and each sets the one size.
+
+**Dragged in, the map stops at its smallest** (`MIN_MAP_SIZE`, 160 pixels), from a bar or from the
+corner. The store reads a size of nought or less as no size — as much room as there is — and an end
+dragged in past the middle of the map, at twice the hand, handed it one: the map sprang to its
+biggest under a hand making it smaller.
+
 A track grown under the map takes its room out of both sides of the square. It used to leave the box
 at its old side under a ceiling that had come down — the grid's own box does not move when the map
 gives up exactly the height a lane took, and nothing else fitted the box again: a rectangle nobody had
 drawn, which the next touch of a bar snapped back to a smaller square. Every change to the room the
 stacks leave now fits the box again (`MatrixPanel.writeLaneMetrics`).
+
+**Dragged past its room, the map takes the room from its tracks, every one in proportion**
+(`ui/laneSqueeze.ts`). The room is what the window leaves once the stacks above, under and beside the
+map are taken out of it, so a map with seven tracks under it stopped where they began, and the bar
+went on with the hand alone. A size asked past the room — from a bar, the corner or a key — now
+shrinks the tracks across the axis that is short of it: the stacks above and under the map for its
+height, the ones beside it for its width, each track at one fraction of the height it had and held to
+what a lane may be (`trackControls.ts`), as the 1D browser's stack bar scales them (§5.8). Only as
+far as it buys the map something: a square is as big as the tighter of its two rooms, so the most it
+can be is the room it has with every track in its way at the floor, and on each axis the tracks give
+up the least that reaches the smaller of that and the size asked — tracks under a map its column
+holds narrower give up nothing. The height is the stylesheet's own budget worked forward:
+`--map-room`, the window less its furniture and the two stacks before the clamp, is registered as a
+length so that it reads back as pixels (`styles.css`), and the stacks are worked out by the panel's
+own arithmetic, the names hanging past the last lane included (`AnnotationLanes.thicknessOf`). In a
+deck every map is told the deepest stack on each edge (§16.8), so the deepest is the one that gives
+way, from whichever map the hand is on; a track has one height whichever map it stands by. The drag
+is elastic until it is let go — each move is taken from the heights the tracks had when the hand went
+down, so a hand that comes back gives them back — and Escape before letting go puts the size and
+every track as they were, as it puts a band's box back (§17.2). A key press is a drag of one step. A
+turned map takes nothing from its tracks: its box is its own.
+
+**Made smaller again, the map gives the room back.** What a drag took is noted when it is let go —
+each track's height before the first map that took from it, and the height it was left at
+(`MapBox`'s `taken`) — and a map later made smaller than it is drawn, from a bar, the corner or a
+key, gives the room it leaves to the tracks it took it from: every one the same share of what it gave
+up, as far as the size asked for leaves room on that axis, and all of it once the map is back at the
+size it took it at (`giveBackShares`, `givenSize`). It used to be kept: a map made big and then small
+again sat in a column of paper over tracks as thin as the biggest it had been, and only a hand on
+each track could put them back. The same drag taken out past where it began takes again, from the
+heights the tracks have; a track a hand has resized since — its border, its box, a stretch — is the
+reader's, and is owed nothing from then on. A double click on a bar or the corner, or Home on a bar,
+gives every track its height back with the size the map opens at, so that size is the one the map
+opened with. What is owed is the session's tracks', not one map's — what one map of a deck took,
+another made smaller gives back — and is kept for as long as the page is open: it is not in a saved
+view, whose tracks are kept at the heights they are drawn at.
+
+**What the page spends round the maps is measured, not assumed.** A square map's height is the
+window's less the page's furniture and the two stacks, and the furniture was a constant: right for a
+single map with its heading on one line and nothing over the content. The offer to restore a closed
+browser's tabs (§5.6), a deck's bar and its cells' headings (§16.5), a heading pushed onto a second line
+by the columns beside it, and the tail a stack beside the map runs on past it all took height the
+constant did not count, and each ran the last tracks and the `+` edge under them (§16.9) off the
+bottom of the window. The page now measures it (`ui/furniture.ts`): how far down the window the
+maps begin, with the content scrolled to its top, and what stands under the frame that holds them —
+the `+` edge, the content's padding, the status bar — or, for a map in no frame, as the whole
+metagenome's overview is (§7.3), whatever the view draws under the map itself. The stylesheet takes
+that off `100vh` as it took the constant (`--map-furniture`, written on the panel's body, which
+`--map-room` is worked out from), so a window resized is still followed at once, and the constant
+stands only until a map has measured. It is measured again on every refit of the box and whenever the
+content area's height moves (`App`), so a banner that comes or goes resizes the map with it. In a deck
+it is the first row's top and the deepest heading of any map's cell, less what a taller neighbour
+stretched a cell by — the maps of a row are pushed to the foot of their cells (§16.5), and counting
+that as furniture would shrink a map beside a model the reader made taller until it reached its floor
+— so every map of a deck has one budget, and every row the first row's: a deck of several rows is
+taller than the window, and scrolling to the next row is expected. The tail of a stack beside a map
+is left out there: the deck's floor counts it under every map (§16.8), so the budget it hands them
+holds it already. **The map drawn round is fitted
+the same way** (§7.6): measured from its own host, which starts where the square's grid did, with no
+stack beside it to run on under it, and read by the circle's budget and the two lines' from the same
+`--map-furniture`. **So is a table** (§5.1): its ceiling is the window less where it begins and what
+stands under it (`--table-furniture`, `watchTableFurniture`), measured when it is laid out and again
+when the content area or its view changes size; the constant before it, `15rem` and the tab strip,
+ran the Genomes table's last rows and its foot under the window even with no banner up, by the box
+under its heading.
+
+**Past the map's floor, the tracks give way on screen.** The map takes what the page and its tracks
+leave it, down to its floor (20rem). A window too short for the map at its floor and the tracks above
+and under it at their heights used to scroll, the `+` edge below the fold; those tracks are now drawn
+at the share of their heights that fits, every one the same share and held to what a lane may be, as
+a map dragged into them shrinks them (`MapBox.fitTracks`, `AnnotationLanes.setFit`). Unlike that
+drag, nothing is written: the heights the reader gave are kept, shown in their boxes and saved with
+the view, and the tracks are drawn at them again as soon as the window has the room — a banner
+dismissed, the window made taller, a deck put away. What the map needs is what it is drawn at, up to
+its floor: one narrower than that, four across a deck, or one the reader made smaller, does not have
+its tracks shrunk for height it would not use. One share for every map of a deck, from the deepest
+stack on each edge of any of them, which is what the deck reserves for all of them (§16.8). The
+stacks beside a map are not touched, since they come out of its width.
+
+A lane's border dragged while its stack is drawn at a share changes the track's height by the hand's
+travel, as it does anywhere: the height is the track's own, the one it is drawn at whole wherever
+there is room, and a track on two edges has one. Divided by the share, a drag under the map made the
+same track wider beside it, where nothing is drawn at a share, by the travel over the share — at a
+share of a half, twice what the hand moved. The window has no more room to give the stack, which is
+fitted again as the track grows: the track takes what it gains from the others of its stack, at the
+share they are all drawn at, and its border trails the hand — one with nothing after it but lanes at
+their floor, the stack's foot at the last, stays where it is while the lane grows up into the ones
+before it.
 
 The size is a preference about the window, like the band's (§17.2): kept in this browser's storage
 (`ui/mapSize.ts`) rather than in a link, shared by every map on screen, and fitted to each panel on the
@@ -3185,7 +3313,12 @@ browser is: every mark there is a rectangle, a polyline or a word. So the browse
 paths and text, and a figure dropped into a manuscript can be restyled, recoloured and scaled by
 whoever receives it. It is produced by handing the *same renderers* a context that emits PDF
 operators instead of pixels, so there is no second drawing of the view to keep in step; text is
-Helvetica, one of the fourteen fonts every reader has, so nothing is embedded. A vector page has no
+Helvetica, one of the fourteen fonts every reader has, so nothing is embedded. **A mark that says
+where is drawn, not written.** Helvetica's encoding has no triangle, and the key of a map comparing
+two files names the half each measures with one — `◥` and `◣`, `▲` and `▼` under a turn — so a saved
+PDF read `? Balanced (log10)`. Those marks, and the `◤` a reader's pair of points is named with, are
+drawn as the shapes they are, in the box the glyph stood in on screen and in the text's colour, and
+the words round them are written as text. A vector page has no
 resolution, so the DPI control is *absent* while one is chosen rather than greyed out — which is also
 what puts the format's full name and the button on one line. The clipboard button in the same row
 takes a PNG whatever the format beside it says, so while the select is away **its tooltip names the
@@ -4031,7 +4164,7 @@ the dim ink, over the ends of the tracks either side, the opening only as wide a
 sections need. A ring is held by its line in the column as by its name without one, its foot is
 nowhere in the opening, and a zoom keeps its opening as it keeps every angle.
 
-**A ring is resized by its foot** — its inner edge, the one a thicker ring moves, as a lane's far
+**A ring is resized by its foot** — its inner edge, the one a thicker ring moves, as a lane's lower
 border is the one a taller lane moves in the 1D browser (§8.8). Within three pixels of it, anywhere
 but the opening before twelve o'clock where the rings are held, the browser's own rule is drawn round it in
 the crosshair's blue, under the double arrow along the radius (`ringEdgeAt`, `radialCursor`); a drag
@@ -4790,6 +4923,36 @@ showed the last number it had applied. **The map drawn round** (§7.6) is a thir
 it: its rings are `planStack`'s slots against `resolveGroupExtents`'s ranges, and while it is drawn
 the bulk controls and the box act on the rings rather than on the square's put-away lanes.
 
+**A lane is resized by its lower edge** — or by its right edge, on a lane down a side of the map — on
+all four edges of a map as under every lane in the browser, and a drag down or to the right makes it
+taller (`render/lane.ts`, `borderAcross`). Under the map and right of it that is the edge away from
+the map; above it and left of it, the edge against it, so on every edge the gap under a lane, or to
+its right, is that lane's border. It was the far edge on all four, away from the map: above the map a
+lane's top and left of it its left, so a reader who had learned the gesture under the map found the
+border at the other end of the lane above it and the drag the other way round — and above the map
+that top edge did not even move under the hand, since the stack hangs from the top of the panel and
+the lane grew down from it, into the map's room. A label at the end its lane's border is on stands
+out from the border by as much as its click target needs to clear it (`render/laneLabel.ts`,
+`nearTop`), as one at the far end was always set back from a border there, so the names of a lane
+above the map keep their caret.
+
+**A lane shows the border it is resized by before the pointer is on it.** That border is the few
+pixels at the lane's lower edge, or its right one, and the rule that marks it is drawn only once the
+pointer is there, so a reader had to find the gesture before being told of it. The lane under the
+pointer therefore carries a **pill** on that border, 24 pixels along and 3 across, centred under the
+pointer along the lane and sliding with it, held to the data's ends and inside the canvas on the
+last lane (`render/lane.ts`, `drawBorderPill`, `borderPillAlong`): faint, in the handles' grey,
+while the hand is anywhere on the track; the rule's blue at full strength, a pixel proud of the
+rule, once it is on the border; and along the border with the hand for as long as it drags it.
+Beside a map that last needs the hover read from the drag itself (`LaneGestures.lanePill`): the
+press is a pointer gesture, and no `mousemove` arrives until it is let go — which is also why the
+readout goes while the border is held, as the 1D browser's goes on any press: left up, it named the
+place pressed while the pill and the hairline went on with the hand. One lane's, never every lane's
+— a pill on each would be a ladder down the stack, over the data of the thinner lanes. Not in a
+figure, and not through any other gesture on the stack — a pan, a ceiling, a lane carried by its
+handle, a stretch being marked — which is the hand busy with something the pill does not offer. The
+same on all four edges of a map, in the 1D browser and in a deck's tracks cell.
+
 **A lane's limits are the colour clip's control** (§7.1, `ui/ClipRange.ts`'s idiom): two number
 boxes, the `⇅` mark every autoscale in the app wears — never greyed, here as beside the map (§7.1),
 where it was unavailable while there was nothing to go back to — and a line under them reading
@@ -4937,7 +5100,9 @@ stacking direction), **across always runs outward, away from the map**, and that
 place that knows which of the two is x and which way each of them points. The consequence is that
 "the far border", "the end the handle hangs off" and "where the baseline is" are one answer each
 rather than four — which is what made adding the two mirrored stacks a coordinate conversion rather
-than a second renderer.
+than a second renderer. The one border that is about the page rather than the map is the one a lane
+is resized by, its lower edge or its right one wherever the lane stands (§8.8), and `borderAcross`
+says where that is in these terms.
 
 Which way a lane *grows* is the one thing that is not a coordinate, and the two axes answer it
 differently. A **horizontal** lane grows up the page wherever it is, above the map and below it
@@ -5047,18 +5212,30 @@ the pointer; the arrow keys walk along it; a sideways scroll slides down it (§7
 Option-drag draws its box on the diagonal, as Option and Shift do. A second press lets go, and every
 gesture goes where the hand does again. It used to be **Recentre on the diagonal**, the slide alone,
 once: every gesture after it landed a little off the line again, so a reader reading along the
-diagonal pressed it after every drag. Greyed where the block has no diagonal, and while the map is
-turned, where the picture already is one — lit and greyed together on a block the diagonal does not
-cross, a lock waiting for the next one that it does. It is **every map's**: a deck's maps move as one
+diagonal pressed it after every drag. **Far off the line it reads its way back.** On a sequence
+too long to be read whole, a view dragged well off the diagonal is read for its own two stretches
+(§2), and its block has no diagonal in it; a press there — Space, the button or the palette — takes
+the lock as anywhere, and the window the view would slide to, the foot of its centre on the line at
+the zoom it is at, is read as a square on the diagonal (`MatrixPanel.reachDiagonal`, read as a
+deck's window past the block is, §16.3). The view goes there when that block lands — at once where a
+block held from before already holds it, the whole sequence's first read most often, and again
+exactly on the finer block read for it after — and is held; a reader who moves before it lands keeps
+their place, and the read is called off. It was greyed there, as on any block with no diagonal,
+and a reader who had dragged off the line of a human chromosome had to drag all the way back before
+the lock would take them. Greyed where the block has no diagonal and no read can bring one in — the
+trans corner of two sequences, a window against another — and while the map is turned, where the
+picture already is one — lit and greyed together on a block the diagonal does not cross, a lock
+waiting for the next one that it does. It is **every map's**: a deck's maps move as one
 (§16.2), and one held on its diagonal beside one that was not would be dragged off it by its own
 neighbour. It outlives a navigation, so a reader stepping along a genome on its diagonal stays on it
-at the next sequence, and it is not in the hash. **It is on whenever the app opens**: a contact map is
-read along its diagonal, and a drag that drifts off the line is the commonest way a reader loses
-their place in one. It was off until pressed and the press was kept by the browser, so a reader who
-let go once to look at a contact off the line found every map unlocked in every later visit; a
-release now lasts as long as the page — every map, every navigation — and the next visit starts
-held. The key it used to be kept under is cleared on the first read, so an unlock stored before
-this does not outlive it.
+at the next sequence, and it is not in the hash. **It is off whenever the app opens**, and a map goes
+where the hand does until the reader takes it. It was off until pressed and the press kept by the
+browser; then on whenever the app opened, a release lasting as long as the page. Held from the
+start, every map opened with its gestures bound to the line — a drag that would not leave it, an
+Option-drag's box drawn on it — so a reader who had pressed nothing met a map that would not go
+where the hand did. A press lasts as long as the page — every map, every navigation — and the next
+visit starts free. The key it was once kept under is cleared on the first read, so a lock stored
+then does not outlive it.
 
 **Space presses it**, from anywhere the keyboard is not already a control's: the one key a hand finds
 without looking. It stands down wherever Space already has a job: a focused button it presses, a
@@ -6021,6 +6198,22 @@ and is two stored pieces: the last 100 kb and the first 100 kb. On both axes at
 once, so a square window across the junction is up to **four** stored blocks, one
 of which is that far corner. `worker/wrap.ts` says which pieces and
 `worker/wrappedMatrix.ts` reads and assembles them.
+
+**It is carried onto a rung a lap at a time.** A view asks in the bins of the map
+it opened, and a read that names a sibling rung (§7.2) — any screen-sized read, a
+map's first among them, every refine of a zoom, every map of a deck — has its
+window carried onto that rung's bins by base pairs. Each end goes on the lap it is
+on: its place inside the stored sequence converted as any window's is, and its laps
+counted in the sequence's length at the rung (`crossWrapped`), so a frame that holds
+both sides of the origin at one rung holds them at every rung, and a window that
+does not leave the sequence is carried exactly as before. The conversion every
+other window takes holds an end past a sequence at that sequence's end, which is
+right for a window inside the file and was wrong here, where running past the end
+is the point: once a view's reads were screen-sized, a window across the origin
+read off another rung came back as the half before the junction — `ori` on a map
+opened at the root of its ladder framed half the circle, with the origin at its
+edge rather than in its middle, and a window typed across the origin drew the
+stretch before it alone.
 
 **Such a window is a frame, and a map does not slide round the circle.** The
 extent is the view's ceiling: a zoom inside it refines as it does anywhere (§2),
@@ -8369,11 +8562,15 @@ off out of reach, and the scroll starts with the map in the middle of the cell �
 a cell with a stack down its left edge showed that stack and no map at all.
 
 **And a short window does not shrink the map away.** A deck map's side is the window's height less
-the stacks over and under it, as the single view's is — and has the single view's 20rem floor, past
-which the page scrolls rather than the map giving way. Without it a deck of two in a 620-pixel-tall
-window — a notebook's frame (§21.5), a laptop with its tools open — drew a map with three tracks
-under it as a 42-pixel thumbnail. The map's measured size is still bounded by its cell, so the floor
-never pushes one out of its column.
+the page's furniture and the stacks over and under it, as the single view's is — the deck's bar, the
+cells' headings and the `+` edge under the grid measured into the furniture, so a deck of one row
+fits the window as one map does (§7.2) — and has the single view's 20rem floor, past which the tracks
+over and under the maps are drawn at a share of their heights rather than the map giving way. Without
+the floor a deck of two in a 620-pixel-tall window — a notebook's frame (§21.5), a laptop with its
+tools open — drew a map with three tracks under it as a 42-pixel thumbnail. The map's measured size
+is still bounded by its cell, so the floor never pushes one out of its column. A deck of several rows
+is the one page taller than the window: every row is given the first row's budget, and the page
+scrolls to the next.
 
 **Rearranging is a drag, not a pair of arrows.** Every cell but an empty one has a grip before its
 name, **the first map's included** — an empty cell is where the others are dragged *to*; taking hold
@@ -8410,8 +8607,9 @@ The deck's figure is **one arrangement written two ways**: a PNG at a resolution
 dpi, or the Export card's — and a PDF that is a vector page, each cell drawn on it as its own PDF
 draws it: a map's cells the one image of that map, its axes, lanes, key and caption round them
 paths and text; the tracks, the browser as lead and a model paths and text throughout. One
-composition lays both out (`panels/deckFigure.ts`) — every cell the size of the largest, the same
-air between — so the two files cannot disagree about where a cell stands; the PNG rasterises each
+composition lays both out (`panels/deckFigure.ts`) — each column as wide as its widest cell and each
+row as tall as its tallest, the same air between — so the two files cannot disagree about where a
+cell stands; the PNG rasterises each
 cell and places it, the page places each cell's own drawing. **Each cell is cut at its own edge in
 both**: the PNG's cell is a canvas of the cell's size, and the page draws each cell under the clip of
 its rectangle. Without it a model zoomed past its cell was cut at the frame in the PNG and ran out of
@@ -8420,6 +8618,30 @@ page under them, which is white in either theme (§7.2): each cell carries its o
 frame, as on screen, and an empty cell stays empty. The PDF used to be the PNG on a page, so six panels' axes and track names left as
 pixels in the one file meant to be a drawing. A PDF's file name carries no resolution; a PNG's
 does.
+
+**Its maps are lined up, and no looser than that takes.** A row's cells are placed from one top
+and a column's from one left edge, so the plots stand at one height along a row and at one place
+down a column only if the maps of a row hold the same room above and below their plots, and the
+maps of a column the same room to either side. So each map's figure leaves room, above and below,
+for the deepest stack any map **of its row** has there, and to its left and right for the deepest
+any map **of its column** has — padding out the difference between that and its own — the caption
+starting under that room, so the captions of a row are level too (`PanelDeck.deckFigures`). The
+room is measured in the figure, over the maps it draws (`MapFigure.figureRoom`), and not taken from
+the screen's reservation, which counts the four pixels of air between a stack and its map that a
+figure does not draw, and a hidden first map that is not in the figure. Without it a deck lined up
+to the pixel on screen was saved and copied with its maps out of line: a map with tracks above it
+and to its left stood lower than the map beside it and further right than the one under it, by
+exactly those tracks, in the PNG, the PDF and the clipboard alike.
+
+**Tighter than the screen**, and on purpose. On screen every map leaves room for the deepest stack
+on each edge of the whole deck (§16.8), in columns of one width; a figure is for a page, and the
+same rule, with every cell the size of the largest, gave the map beside one with tracks above it and
+to its left those tracks' width as air on its left, and the map under it their height as air above
+it. The map beside it shares its row and stands at its height; the map under it shares its column
+and stands under its plot; and neither leaves room for tracks it is not lined up with. An empty cell
+keeps its row's height and its column's width, and a row or column of nothing but empty cells the
+largest cell's, so the arrangement is still the one on screen. A map's own figure — its Export
+card's, with nothing beside it — leaves no room but its own tracks'.
 
 The Aesthetics column's **Export** card saves and copies that same figure whenever any cell beside
 the first map has a picture of its own — a map, a structure, a stack of tracks — and the first map's
@@ -8631,7 +8853,17 @@ strip above it stands lower than a map without one, and two pictures of one plac
 corrected for before they can be read against each other — which is the whole thing a deck is for.
 The figure is asked of every panel at the moment it is used rather than accumulated as the panels
 report: they announce their stacks in whatever order they finish reading, and a running maximum is a
-maximum over whoever has spoken so far.
+maximum over whoever has spoken so far. The deck's saved and copied figure keeps the rule along
+each row and down each column, in its own measure, rather than across the whole deck (§16.5).
+
+**The room under a map counts the tail of the stacks beside it.** A stack down a map's left or right
+edge runs on past the map's foot by the few pixels its handles hang in (§8.8,
+`AnnotationLanes.tailBelow`), which lengthens the map's row of the grid by as much: in neither the
+stack under the map nor the map itself. The cells stand on their feet (§16.5), so a map with genes
+down its left edge stood four pixels higher than the map beside it however much room the deck
+reserved — 408 against 412 in the yeast deck. Each map now reports that tail as part of its room
+under the map (`MatrixPanel.reachOn`), the others pad it out, and every map of a row starts at one
+height. None under a turn, whose stacks are above and below the band.
 
 ### 16.9 Drawing the deck
 
@@ -8759,7 +8991,8 @@ on is turned for the edge it lands on (§8.9); and what it held of its own on th
 ceiling, set on that library's depth — stays behind with that map. **The lane is one edge's**: a
 track drawn along two sides of a map, one of them carried away, is still drawn along the other — the
 carry used to take it off the map altogether — and a grip let go on another of the same map's
-rectangles moves that lane there and leaves the track's lane on a third side where it is. Whatever
+rectangles moves that lane there and leaves the track's lane on a third side where it is. Beside a
+turned map the lane is one *stack*'s, and a stack there is two of the square's edges (§17.4). Whatever
 stays behind is turned for the edge it is left on before the lane lands, so the lane that left is not
 turned with it. The Tracks card is where a track is put somewhere *as well*. The grip drag is a
 pointer drag captured by the lane it began on, so nothing else on the page hears it as a drag: the
@@ -9043,7 +9276,14 @@ sequence, and it must be at bin level. Each is the same condition from a differe
 from the diagonal is the whole of the y axis, so a block without one has no picture to make, and
 "the distance across a boundary between two sequences" is not a distance. The toggle is **greyed
 rather than hidden** where this is false, so a reader looking at a whole metagenome can see that the
-control exists and find out what it wants of them.
+control exists and find out what it wants of them. **Off the diagonal of one sequence, a press reads
+the square first.** On a sequence too long to be read whole the block is a window around the view
+(§2), read as a square only while the diagonal crosses the view, so a view dragged well off the line
+holds a block of two stretches that cannot be turned. The toggle is offered there all the same: a
+press reads the square the stretch across the view cuts from its own sequence — the stretch a press
+keeps (below) — and turns once it is in, the band opening on that stretch; a view moved before it
+lands is left square. Greyed there, it asked a reader to drag back to the line before the turn would
+show them the band of what they were looking at.
 
 **And wherever it is offered it is off until it is asked for**, which is `flip` being absent meaning
 square and only an explicit `true` meaning turned (§11).
@@ -9087,8 +9327,15 @@ for. It is carried across a navigation of the same file exactly as the deck and 
 
 **A turned map is a rectangle of a size the reader chose.** Its height and its width are set by
 dragging its own edges — a bar along the top, and one at each end — and neither moves when the map is
-zoomed. What the zoom changes is what is *inside* the box: more or less genome across, more or less
-distance up.
+zoomed; Escape before the hand lets go puts the box back as the drag found it, as on a square map
+(§7.2). **And by its lower-right corner, both at once**, marked as the square map's is with two short
+strokes in the gutter beside the box's foot (`MapBox.corner`): the box is centred across its column
+and hangs from the top of it, so the corner sets the width at twice the hand's travel across and the
+height at its travel down, and stays under the hand (`bandGrowth`), within the room the panel has.
+Its foot is the diagonal the band stands on, which has no bar along it, but its corner is the end of
+the box like any other. While it is pointed at or held the two ends are lit with it; a double click
+gives the box back as much room as there is, as on a bar. What the zoom changes is what is *inside*
+the box: more or less genome across, more or less distance up.
 
 That is the whole of what the turn is for, and the alternative is what this used to do. A band was
 fitted like any other matrix, on whichever axis was tighter, so its height was `depth × zoom` and
@@ -9215,39 +9462,67 @@ window, and is cut to its own box as a lone band is: the first map's reach is a 
 map's zoom, and a band cut to it changed height under every notch of a wheel over the other map.
 Back on the chain, it is cut to the first map's reach again.
 
-### 17.4 Tracks under a turned map, and marks on one
+**And a turned companion is shown the deck's window on its columns alone**, the axis a band is
+fitted on: up the side is distance from the diagonal, which the band stands on whatever a window
+says and which follows the zoom (§17.2). The lock hands a window over rounded outward to whole cells
+(§16.3), and the yeast deck's band, fitted to its width, stands its top edge 182.34 rows up — handed
+back as 182, a row taller, to which the zoom was fitted, so every companion of a deck turned live was
+drawn 0.2 % narrower than its frame, under half a pixel short at either end, and the first map never
+was. Opened turned, the companions fitted themselves and were right, which is why a reload put it
+away (`HeatmapView.showCellWindow`).
 
-**Every track falls into the stack below the rectangle**, whichever edge it was put on, and a track
-placed on two edges arrives there once. There is nothing for a vertical lane to be drawn against:
-up the side is a distance, not a place.
+### 17.4 Tracks above and below a turned map, and marks on one
+
+**A turned map has two stacks, one above the band and one below it, and every track falls into one
+of them**, whichever edge it was put on: **above** from the square's top and its left, **below**
+from its bottom and its right (`render/lane.ts`, `stackEdges`). A track placed on two edges of one
+side arrives there once, and a track placed on both sides is drawn on both. There is nothing beside
+the band for a vertical lane to be drawn against — up the side is a distance, not a place — and the
+left stack is the top one turned over the diagonal, the right the bottom one (§8.9), so a map turned
+onto its diagonal folds each onto the stack it mirrors. Every track used to fall into the stack
+below, wherever it had been put: the tracks a reader had arranged above and left of the square map
+came out under the turned one, and nothing could be put above it at all.
 
 This is a *presentation* of the placement and not a rewrite of it. The turn is something a reader
-switches on and off, and a track that came back from it on the bottom edge because it happened to be
+switches on and off, and a track that came back from it on the top edge because it happened to be
 turned when they pressed the button would be the picture editing their settings behind them — so
 "back where it came from on the way home" costs nothing, the store never having moved.
 
-**And every lane grows towards the band.** A lane put beside the square map is turned on arrival to
-grow away from it on that side (§8.9) — where a computed track opens (§18.5), or a lane moved there —
-and drawn with that flip in the stack below the band it hung downwards, away from the picture, under
-lanes from above and below that rose to meet it. Under a turn every lane is drawn growing up towards
-the band whatever its flip (`render/lane.ts`, `drawnFlip`), and its labels and its ceiling drag go with
-the drawing. The flip it is stored with is the square map's and is not touched, so a reader turning
-the map and back finds each lane on its side growing the way it did, as each is on the side it was. A
-lane drawn as a heatmap keeps its flip, which reverses its colours rather than its direction; and the
-lane menu's *Grow away from the map* is greyed while the map is turned, where it could change nothing
-on screen.
+**So a turned map offers a track the two places it has.** While a file, a row of the Tracks card or
+a lane by its grip is dragged, its rectangles are *above the map* and *below the map*, along the
+band; the two down its sides are not offered, where they lit up and then landed a track that was
+drawn somewhere else (`LaneGestures.offers`, and `.is-turned` in the stylesheet). The lane menu's
+*Draw it* lists the same two, the one a track is wholly in greyed. Those *are* edits, made by the
+reader's hand: a lane moved from one stack to the other is taken off every edge of the square its
+stack draws and put on the other stack's own — `top` above the band, `bottom` below it — so it is
+where it was let go while the map is turned and on that edge once it is square, and a lane carried
+off a turned map, to another map, a cell or a `+`, leaves both edges of its stack too
+(`ui/laneCarry.ts`, `edges`). Taken off its own edge alone, a lane dragged below the band from the
+square's left would stay on the left, and still be drawn above it.
+
+**And every lane grows up the page.** A lane put beside the square map is turned on arrival to grow
+away from it on that side (§8.9) — where a computed track opens (§18.5), or a lane moved there — and
+drawn with that flip beside the band it hung from its ceiling, among lanes that rose from their
+floors. Under a turn every lane is drawn growing up the page whatever its flip (`render/lane.ts`,
+`drawnFlip`) — towards the band below it and away from it above, which is how a horizontal lane
+grows beside a square map — and its labels and its ceiling drag go with the drawing. The flip it is
+stored with is the square map's and is not touched, so a reader turning the map and back finds each
+lane on its side growing the way it did, as each is on the side it was. A lane drawn as a heatmap
+keeps its flip, which reverses its colours rather than its direction; and the lane menu's *Grow away
+from the map* is greyed while the map is turned, where it could change nothing on screen.
 
 Marks are placed by the **pair of loci they were always about**, since there is no row axis to ask
 where a locus is:
 
 - a **line** becomes the **V** its place makes: the two 45° rays of contacts that place anchors,
-  standing on the axis at its position and opening to the far edge of the band — one V in each band of
-  a mirrored pair — and it carries on **straight down the lanes** from the V's apex, where the x axis
-  is the tracks' own. Drawn straight up the band, as it was, it crossed contacts between two *other*
-  places the whole height of it, a column of a turned picture not being a place; the V is what a
-  pointer on a track draws there too. A mark stored as horizontal is the same V, and continues down the
-  lanes too, the axis it was drawn against being gone but the locus it names not; and a place just off
-  the side of the picture still draws the arm that reaches into it;
+  standing on the axis at its position and opening to the far edge of the band — one V in each band
+  of a mirrored pair — and it carries on **straight across the lanes** at that place, down the stack
+  below from the V's apex and through the stack above, where the x axis is the tracks' own. Drawn
+  straight up the band, as it was, it crossed contacts between two *other* places the whole height
+  of it, a column of a turned picture not being a place; the V is what a pointer on a track draws
+  there too, from either stack. A mark stored as horizontal is the same V, and crosses the lanes
+  too, the axis it was drawn against being gone but the locus it names not; and a place just off the
+  side of the picture still draws the arm that reaches into it;
 - a **domain** becomes a triangle standing on the axis, apex over its own midpoint at the height of
   its own span;
 - a **loop** becomes one dot at that height — the pair and its mirror rotate to the same point, so
@@ -9419,15 +9694,44 @@ the DOI; on a touch screen a tap shows it and a tap elsewhere puts it away. The 
 `src/analysis/references.ts`, and `test/unit/references.test.ts` holds each line to a task, each green
 one to a section of the validation's own table, and the tasks without one to having none.
 
+**The row's line of description names the tool as well, where a reader knows the method by it**, in
+brackets at its end — *Narrow peaks from a coverage track, where its smoothed signal curves down
+(yapc).* — so the tool a result is set beside is read on the row, without a hover: Pairs QC
+(pairtools), Diamond insulation (cooltools), the directionality index (domaincaller), TAD annotation
+(Arrowhead, Juicer Tools), loop calling (HiCCUPS, cooltools dots), pattern detection (Chromosight),
+reproducibility (HiCRep), the model from the map (ShRec3D or pastis-NB), the motif scan (seqkit), peak
+calling (yapc), the metaplot and track correlation (deepTools), the fraction in features (ENCODE's
+FRiP) and the overlap (bedtools). The rest name nothing and leave it to the `?`: a paper's method, with
+no package to name — the scalogram, the HiC score, per-cell contact QC, the map report — and the counts,
+sums and tests that come out the same whichever package they are checked against — coverage, cis and
+trans, P(s), the 4C profile, the compartments' eigenvector, the pile-up, the digest, the base
+composition and the tests by group — where a package's name on the row would read as a method of its
+own. A task with no `?` names nothing either. The same test holds each line to what it names, and
+every other to naming nothing.
+
 **Over the cards, a box narrows the list** — `filter 25 tasks…` — because thirty tasks in four cards
 is a list read top to bottom by somebody who already knows the one they want. It is a filter over the
 list rather than a control over any task: every word typed must be found in a task's title, its
 blurb, its card's heading or its other names — a descriptor's `keywords`, the words a reader looks
 for a task by that neither of the first two says: *TAD* for insulation and the directionality index,
 *pileup* for APA, *A/B* and *eigenvector* for the compartments, *decay* for P(s). A card with nothing
-left in it goes, a list narrowed to nothing says *No task matches “…”*, Escape gives the list back
-and Enter opens the first task left that can run. The rows are hidden rather than rebuilt, so a job
-running under a filter that has taken its row away keeps counting and comes back as it is.
+left in it goes, a list narrowed to nothing says *No task matches “…”*, Escape empties the box and
+Enter opens the first task left that can run. The rows are hidden rather than rebuilt, so a job
+running under a filter that has taken its row away keeps counting and comes back as it is — and
+hidden wherever the reader has moved their card, not only where the column built it.
+
+**Under the box, a pill per card** — `1D`, `2D`, `3D`, and `meta` where the Metagenome card is, so
+only with the dev features on (§29) — for the reader who knows the kind of question before its
+name. A pill is a toggle, lit while it holds: one pressed keeps its card's tasks alone, several keep
+all of theirs — *1D and 3D* is a question a reader asks, so they are switches rather than a choice of
+one — and a second press lets its card go; none pressed is every card, as an empty box is every task.
+The box then narrows what the pills keep, its placeholder counts those (`filter 3 tasks…`), and a
+list it narrows to nothing names them: *No 1D or 3D task matches “…”*. Escape leaves them as they
+are. They go in the order a reader counts — 1, 2, 3, and the one card that is not a dimension last —
+rather than the cards' own, which lead with the matrix: `2D 3D 1D` across one line reads as a list
+shuffled. A pill is offered only for a card the list has, and none at all where it has one card or
+none, since a pill that narrows the list to the whole of it does nothing when pressed; a pressed
+pill whose card a new file takes away is let go with it.
 
 **A task that could never mean anything here is absent; one that is waiting for a file is listed and
 greyed.** The first half is §8.5's doctrine and it stands: a disabled row is a promise the file cannot
@@ -10350,11 +10654,11 @@ task that **makes** the thing the others read comes first: *model from the map* 
 because a reader with no structure loaded has exactly one thing to do in it; *find a motif* and
 *peak calling* open the 1D card for the same reason, one making an interval set from the sequence and
 the other from a track. Five tasks are **dev features** (§29.3), absent rather than greyed while the
-switch is off and in every embed: the four metagenome tasks (`metacool`), and their card with them,
-and the 1D card's last, *Two sequences against each other* (`dotplot`); `chromosomix` lists and
-runs all thirty-six (§29.5). The 3D card's three — *Model from the map*, *Model versus map* and
-*Spatial tracks* — are specified beside the structures they make and read (§25.6), and the dot plot
-beside the view it draws (§28); every other task is below.
+switch is off and in every embed: the four metagenome tasks (`metacool`), and their card and its
+pill under the box (§18.1) with them, and the 1D card's last, *Two sequences against each other*
+(`dotplot`); `chromosomix` lists and runs all thirty-six (§29.5). The 3D card's three — *Model from
+the map*, *Model versus map* and *Spatial tracks* — are specified beside the structures they make and
+read (§25.6), and the dot plot beside the view it draws (§28); every other task is below.
 
 **Which card each sits on**, in the registry's order: *2D tasks* — coverage and marginals, cis and
 trans per sequence, per-cell contact QC, P(s), Pairs QC, the map report, the scalogram, the 4C profile, diamond insulation, the
@@ -13876,10 +14180,15 @@ order — a translation, which is a copy in another language and owes what a cop
 by the files that hold it, beside the material above: yapc's peak calling (GPL-3.0) and IDR's fit
 (GPL-2.0 or later), cooltools' HiCCUPS and peak prominence (MIT),
 cooler's region parsing (BSD-3-Clause), chromosight's detection functions (MIT, with its kernels),
-the cephes functions SciPy's `xsf` carries and SciPy's `fminbound` (BSD-3-Clause), NumPy's pairwise
+Juicer Tools' Arrowhead (MIT, from the Juicebox repository), pairtools' `stats` counts (MIT),
+pastis-NB (BSD-3-Clause), the cephes functions SciPy's `xsf` carries behind the Poisson and
+chi-square tails and SciPy's `fminbound` (BSD-3-Clause), NumPy's pairwise
 sum and its two samplers (BSD-3-Clause, and NCSA or BSD-3-Clause for `numpy.random`), scikit-learn's
 BIRCH (BSD-3-Clause), Boost-HiC (MIT) and fdlibm's `erf` (Sun's notice). An implementation written
 from a paper and checked against a tool's output owes that tool nothing, and is not listed.
+*Signal by group*'s chi-square tail is cephes' `igamc`, as SciPy's `chi2.sf` computes it, rather than
+the transcription of *Numerical Recipes*' `gser` and `gcf` it once was: that book's code is not free
+to copy, and SciPy's is.
 
 **chromosomix's own licence leads the texts**, because the desktop's asar and the standalone page
 carry no `LICENSE` beside them. **A package that ships no licence text** — `generic-filehandle2`,
@@ -16402,8 +16711,9 @@ ends boxes to type into, so neither picture had it: a model coloured by ATAC, by
 a compartment call left as colours nobody could name, on a deck whose map beside it carried its own
 key into the same figure. `structure/figureKey.ts` decides the content from what the cell's key is
 painted from and draws it, once for the PNG, the PDF, the copy and a deck's cell of either. The page
-spells the glyphs a mark is named with in the characters its font has (`│` as `|`, `▭` as `[]`, `◤`
-as `^`), where they printed as `?`. *Copy this* carries no key (§7.2).
+spells the glyphs a mark is named with in the characters its font has (`│` as `|`, `▭` as `[]`),
+where they printed as `?`, and draws the `◤` a pair of points is named with as the triangle it is
+(§7.2). *Copy this* carries no key (§7.2).
 
 **A model leaves as a bed3d** — `chrom start end x y z`, the haplotype column for a phased one, a
 `#` line naming the row, its framing and when it was made, six decimals — from the **bed3d**

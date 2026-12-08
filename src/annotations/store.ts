@@ -323,8 +323,18 @@ export class AnnotationStore {
    * left-hand lane as well.
    */
   moveEdge(track: string, map: MapId, from: LaneEdge, to: LaneEdge): void {
-    const placement = laneOf(this.lanes, track, map)?.placement ?? emptyPlacement()
-    this.placeAt(track, map, { ...placement, [from]: false, [to]: true })
+    this.moveEdges(track, map, [from], to)
+  }
+
+  /**
+   * {@link moveEdge} off several edges at once: every edge of the square a
+   * turned map's stack draws (§17.4), which a lane dragged out of that stack is
+   * taken off together — left on one of them, it would still be drawn there.
+   */
+  moveEdges(track: string, map: MapId, from: readonly LaneEdge[], to: LaneEdge): void {
+    const placement = { ...(laneOf(this.lanes, track, map)?.placement ?? emptyPlacement()) }
+    for (const edge of from) placement[edge] = false
+    this.placeAt(track, map, { ...placement, [to]: true })
   }
 
   /** Take a track off one map, keeping the import and every other placement. */
@@ -560,37 +570,40 @@ export class AnnotationStore {
   }
 
   /**
-   * Everything this map draws, on whichever edge, once each and in list order.
+   * Everything this map draws on any of `edges` — on whichever edge, unless
+   * told — once each and in list order.
    *
-   * What a turned map needs: it has one stack, below the rectangle, and a track
-   * put on two edges of the square has to arrive in it once rather than twice
-   * (`ui/AnnotationLanes.ts`). Asking edge by edge and merging is the same
-   * question asked four times and then repaired; asking it once is the question.
+   * What a turned map needs: it has a stack above the band and one below it,
+   * each drawing the tracks of two edges of the square (`render/lane.ts`'s
+   * `stackEdges`), and a track put on both of them has to arrive once rather
+   * than twice (`ui/AnnotationLanes.ts`). Asking edge by edge and merging is the
+   * same question asked twice and then repaired; asking it once is the question.
    */
-  drawnAnywhereOn(map: MapId): AnnotationEntry[] {
+  drawnAnywhereOn(map: MapId, edges: readonly LaneEdge[] = LANE_EDGES): AnnotationEntry[] {
     return this.entriesOn(map).filter(
       (entry) =>
         entry.card !== 'overlay' &&
         entry.visible &&
         entry.status === 'ready' &&
-        LANE_EDGES.some((edge) => entry.placement[edge]),
+        edges.some((edge) => entry.placement[edge]),
     )
   }
 
   /**
    * The rows a map will draw on `edge` once they have loaded: {@link drawnOnMap}'s
-   * rows and those still reading, in list order — or on any edge, for `null`,
-   * as {@link drawnAnywhereOn} asks. What a lane stack reserves its room from,
-   * so the picture beside it is laid out once rather than each time a track
-   * lands (§8.6).
+   * rows and those still reading, in list order — or on any of several edges,
+   * or on any edge for `null`, as {@link drawnAnywhereOn} asks. What a lane
+   * stack reserves its room from, so the picture beside it is laid out once
+   * rather than each time a track lands (§8.6).
    */
-  drawnOrLoadingOn(map: MapId, edge: LaneEdge | null): AnnotationEntry[] {
+  drawnOrLoadingOn(map: MapId, edge: LaneEdge | readonly LaneEdge[] | null): AnnotationEntry[] {
+    const edges: readonly LaneEdge[] = edge === null ? LANE_EDGES : typeof edge === 'string' ? [edge] : edge
     return this.entriesOn(map).filter(
       (entry) =>
         entry.card !== 'overlay' &&
         entry.visible &&
         (entry.status === 'ready' || entry.status === 'loading') &&
-        (edge === null ? LANE_EDGES.some((side) => entry.placement[side]) : entry.placement[edge]),
+        edges.some((side) => entry.placement[side]),
     )
   }
 

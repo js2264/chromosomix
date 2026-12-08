@@ -698,8 +698,9 @@ export interface MatrixResult {
    * Present only on a wrapped read (see the `matrix` request's `wrap`), and it is
    * what tells the view that `rowExtent` and `colExtent` are **unwrapped** — that
    * they may run off either end of the sequence, and that a bin of them is a bin
-   * of the file only after being taken modulo this. In bins of the open map, like
-   * the extents beside it.
+   * of the file only after being taken modulo this. In bins of the map the block
+   * was read from, like the extents beside it — a sibling rung's, where one was
+   * named, and `source` is then the window asked for in the open map's.
    *
    * The axis runs need no such warning, because they already carry the answer:
    * a run's `unitStart` is shifted a lap per revolution, which is what makes the
@@ -1134,10 +1135,12 @@ export type WorkerRequest =
        * runs off the ends.
        *
        * The sequence's own extent, in bins of the **open** map, exactly as `rows`
-       * and `cols` are: the worker converts both together when a rung is named.
-       * Absent is every ordinary read, and a window that happens to fall entirely
-       * inside the sequence takes the ordinary path whether this is set or not —
-       * same bins, same block, same grid.
+       * and `cols` are: the worker converts both together when a rung is named,
+       * `rows` and `cols` a lap at a time (`crossWrapped` in `worker/wrap.ts`),
+       * since a conversion for a window inside the file would hold their far end
+       * at the sequence's end. Absent is every ordinary read, and a window that
+       * happens to fall entirely inside the sequence takes the ordinary path
+       * whether this is set or not — same bins, same block, same grid.
        */
       wrap?: Extent
       balance?: boolean

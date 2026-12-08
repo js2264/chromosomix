@@ -64,3 +64,70 @@ describe('the references', () => {
     }
   })
 })
+
+/**
+ * The tool each row's line names in brackets at its end, as Peak calling's
+ * names yapc: what a reader knows the method by, read without the `?`.
+ */
+const NAMED: Readonly<Record<string, readonly string[]>> = {
+  pairsqc: ['(pairtools)'],
+  insulation: ['(cooltools)'],
+  di: ['(domaincaller)'],
+  arrowhead: ['(Arrowhead, Juicer Tools)'],
+  loops: ['(HiCCUPS, cooltools dots)'],
+  chromosight: ['(Chromosight)'],
+  hicrep: ['(HiCRep)'],
+  reconstruct3d: ['(ShRec3D or pastis-NB)'],
+  motif: ['(seqkit)'],
+  peaks: ['(yapc)'],
+  metaplot: ['(deepTools)'],
+  trackcorr: ['(deepTools)'],
+  frip: ['(ENCODE’s FRiP)'],
+  overlap: ['(bedtools)'],
+}
+
+/**
+ * A task with a reference whose line names none, and leaves it to the `?`: a
+ * paper's method, with no package to name, and the counts, sums and tests
+ * that are the same whatever package one checks them with.
+ */
+const UNNAMED = [
+  'cellqc',
+  'mapreport',
+  'scalogram',
+  'hicscore',
+  'coverage',
+  'cistrans',
+  'expected',
+  'fourc',
+  'compartments',
+  'apa',
+  'restriction',
+  'composition',
+  'groupsignal',
+]
+
+describe('the row’s line', () => {
+  it('ends with the tool a named task follows, in brackets', () => {
+    for (const [id, names] of Object.entries(NAMED)) {
+      const task = TASKS.find((candidate) => candidate.id === id)
+      expect(task, id).toBeDefined()
+      expect(referenceOf(id), id).not.toBeNull()
+      for (const name of names) expect(task?.blurb, id).toContain(name)
+      expect(task?.blurb, id).toMatch(/\)\.$/)
+    }
+  })
+
+  it('names nothing for every other task, with a reference or without', () => {
+    for (const task of TASKS) {
+      if (task.id in NAMED) continue
+      expect(task.blurb, task.id).not.toMatch(/\([^)]*\)\.$/)
+    }
+  })
+
+  it('sorts every task with a reference into one of the two', () => {
+    const sorted = [...Object.keys(NAMED), ...UNNAMED]
+    expect(new Set(sorted).size).toBe(sorted.length)
+    expect(new Set(sorted)).toEqual(new Set(Object.keys(TASK_REFERENCES)))
+  })
+})

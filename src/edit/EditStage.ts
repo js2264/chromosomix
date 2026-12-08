@@ -1463,6 +1463,7 @@ export class EditStage {
       border: null,
       handles: false,
       grip: null,
+      pill: null,
       scaling: null,
       palette: { guide: this.ink?.dim ?? '#555', halo: this.ink?.background ?? '#fff', crosshair: this.ink?.accent ?? '#1f5fa9' },
     }

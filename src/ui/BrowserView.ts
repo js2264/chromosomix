@@ -146,10 +146,13 @@ import {
   laneBand,
   laneBands,
   MARK_WASH,
+  BORDER_PILL_ACROSS,
   GRIP_ROOM,
   GROUP_BAR,
   GROUP_FONT,
+  borderPillAlong,
   clipLane,
+  drawBorderPill,
   drawGrip,
   drawGroupBars,
   gripAcross,
@@ -943,7 +946,8 @@ export class BrowserView {
     | { mode: 'pan'; x: number; from: number }
     | { mode: 'select'; x0: number; x: number }
     | { mode: 'column'; x0: number; from: number }
-    | { mode: 'resize'; entry: AnnotationEntry; y0: number; size: number }
+    // `x` is where the hand is along the border, which the pill follows.
+    | { mode: 'resize'; entry: AnnotationEntry; y0: number; size: number; x: number }
     | {
         mode: 'reorder'
         entry: AnnotationEntry
@@ -2916,6 +2920,31 @@ export class BrowserView {
       ctx.stroke()
       ctx.restore()
     }
+    // …and the pill that says the border is there before the pointer is on it
+    // (`render/lane.ts`, as beside a map): on the lane under the pointer, under
+    // the pointer along it — faint while the hand is anywhere on the track, the
+    // rule's blue on the rule once it is on the border, and along the border
+    // with the hand for as long as it drags it. Not through any other gesture,
+    // which is the hand busy with something the pill does not offer.
+    if (chrome) {
+      const sizing = this.drag?.mode === 'resize' ? this.drag : null
+      const free = this.drag === null || this.drag.mode === 'press'
+      const hit = sizing === null && free && this.hover !== null ? this.laneAt(this.hover.y) : null
+      const lane = sizing === null ? hit?.lane : this.lanes.find((one) => one.entry.id === sizing.entry.id)
+      const along = sizing === null ? this.hover?.x : sizing.x
+      if (lane !== undefined && along !== undefined) {
+        const held = sizing !== null || hit?.onBorder === true
+        drawBorderPill(
+          ctx,
+          lane.frame,
+          borderPillAlong(lane.frame, along),
+          // From the lane's floor outward, where the rule starts too.
+          lane.frame.acrossFrom + lane.frame.thickness + BORDER_PILL_ACROSS / 2,
+          held ? CROSSHAIR_COLOR : palette.labelColor,
+          held ? 1 : GRIP_IDLE,
+        )
+      }
+    }
     // The column's own edge, on the same terms: drawn where the pointer is on it
     // or while it is being dragged, and never on a figure. A column has no
     // visible boundary at rest — the names' right edge *is* the boundary — so
@@ -4761,7 +4790,7 @@ export class BrowserView {
         const dy = y - drag.y0
         if (Math.abs(dx) + Math.abs(dy) < DRAG_SLACK) return
         if (drag.onBorder && drag.lane !== null) {
-          this.drag = { mode: 'resize', entry: drag.lane.entry, y0: drag.y0, size: drag.lane.entry.style.size }
+          this.drag = { mode: 'resize', entry: drag.lane.entry, y0: drag.y0, size: drag.lane.entry.style.size, x }
         } else if (event.altKey || event.shiftKey) {
           // Either modifier, and Shift is the one that matters: it is what the
           // map takes for the same gesture, so a reader who learned "hold Shift
@@ -4818,9 +4847,12 @@ export class BrowserView {
         return
       }
       if (drag.mode === 'resize') {
+        drag.x = x
         this.props.store.restyle(drag.entry.id, {
           size: Math.max(LANE_MIN_SIZE, Math.round(drag.size + (y - drag.y0))),
         })
+        // A move along the border changes no height, and the pill still follows it.
+        this.schedule()
         return
       }
       // Off this cell, over a place another surface offers — a map's edge, a

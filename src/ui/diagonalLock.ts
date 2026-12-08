@@ -17,26 +17,28 @@
  * it is not in the hash: a link shares what is being looked at, and how the
  * recipient likes to move about in it is not that.
  *
- * **On, every time the app opens.** A contact map is read along its diagonal,
- * and a map that drifts off the line under a drag is the commonest way a reader
- * loses their place in one. It was off until pressed, and the press was kept in
- * `localStorage`, so a reader who let go once to look at a contact off the line
- * found every map unlocked in every later visit. A press that lets go now lasts
- * as long as the page — every map, every navigation — and the next visit starts
- * held again. The old key is cleared on the first read, so an unlock stored
- * before this cannot outlive it.
+ * **Off, every time the app opens.** It was off until pressed, the press kept
+ * in `localStorage`; then on every time the app opened, a release lasting as
+ * long as the page. Held from the start, every map opened with its gestures
+ * bound to the line — a drag that would not leave it, a box drawn on it — and
+ * a reader who had never pressed anything met a map that would not go where
+ * the hand did. So it is off again, and the lock is what a reader takes:
+ * Space, the toggle beside the turn, the palette. A press still lasts as long
+ * as the page — every map, every navigation — and the next visit starts free.
+ * The key an earlier version kept it under is cleared on the first read, so a
+ * press stored then cannot outlive it.
  */
 
 /** Where the lock used to be kept (`'on'` / `'off'`); cleared on the first read. */
 const STALE_KEY = 'chromosomix:diagonal-lock'
 
-/** Held, until the reader lets go. */
-export const DIAGONAL_LOCK_DEFAULT = true
+/** Free, until the reader takes the lock. */
+export const DIAGONAL_LOCK_DEFAULT = false
 
 let locked: boolean | null = null
 const listeners = new Set<(on: boolean) => void>()
 
-/** Whether the maps are held on their diagonal. On until the reader lets go. */
+/** Whether the maps are held on their diagonal. Off until the reader takes it. */
 export function diagonalLocked(): boolean {
   if (locked === null) {
     locked = DIAGONAL_LOCK_DEFAULT

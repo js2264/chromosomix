@@ -25,9 +25,34 @@ change the range.
 
 ## The size of the map
 
-A map opens square and as large as the window allows. Point near an edge of the map for a bar you
-can drag: any edge makes the map bigger or smaller, and it stays square. Double-click a bar for the
-size it opens at. Make a track above or below the map taller and the square shrinks to fit.
+A map opens square and as large as the window allows. Its lower-right corner carries two short
+strokes, as the corner of a text box you can resize does: drag it to make the map bigger or smaller.
+Point near any edge of the map for a bar that does the same. The map stays square either way;
+double-click the corner or a bar for the size it opens at, with every track it made shorter (below)
+back at its height. Make a track above or below the map taller and the square shrinks to fit.
+
+The map, its tracks and the `+` under them fit the window together, whatever else is on the page:
+the note offering your last tabs back, a [deck](/browse/deck/)'s bar and its maps' headings, a
+heading on two lines. The map takes the height they leave it and gets it back when they go, down to
+a smallest size it keeps. So does a metagenome's map drawn as a circle or as two lines, and the whole
+metagenome's square; a table of genomes, contigs, chromosomes or cells ends in the window too, its
+rows scrolling inside it. In a window too short even for that, the tracks above and under the map
+are drawn shorter instead, every one by the same share of its height, and at their own heights again
+as soon as there is room: the heights you gave them are kept, and saved with the view. Drag one of
+them taller meanwhile and it takes the room from the others.
+
+Drag the map bigger than the room its tracks leave it and the tracks make way: the ones above and
+under the map get shorter so that it can be taller, the ones beside it narrower so that it can be
+wider, every track by the same fraction of its height, until each is as thin as a track is drawn.
+They only shrink as far as the map can use: a map the window holds narrower takes nothing from the
+tracks under it. Drag back and the tracks come back, until you let go; press <kbd>Esc</kbd> before
+letting go to put the map and every track as they were. In a [deck](/browse/deck/) the tracks of
+every map make way together, whichever map you drag.
+
+Make the map smaller again later — a drag, the corner, or an arrow key on a bar — and the tracks it
+took the room from get it back: each the same share of what it gave up, as far as the map's new size
+leaves room, and all of it once the map is back at the size it took it at. A track you have resized
+yourself since is left at the height you gave it, and a reload forgets what the map took.
 
 This browser keeps the size for every tab and after a reload, and every map of a
 [deck](/browse/deck/) has the same one. A [turned map](/browse/turn/) has a size of its own.
@@ -47,16 +72,22 @@ This browser keeps the size for every tab and after a reload, and every map of a
 - A click on a window of one sequence opens all of it. On the whole genome, a click opens the
   chromosome under the pointer or, off the diagonal, the block between two.
 
-![A Micro-C map of yeast chromosome IV from 1.0 to 1.4 Mb with the pointer over it, and under the key in its top-right corner the lines "⇧ + drag to zoom", "⌥ + drag to refocus along the diagonal" and "click to see the whole of IV".](../../../assets/screens/browse/navigating-zoom-hint.webp "live: #uri=https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/yeast/Yeast_microC_G2M_1kb.cool&view=region&region=IV:1000000-1400000&balance=true&transform=log10")
+![A Micro-C map of yeast chromosome IV from 1.0 to 1.4 Mb with the pointer over it, and under the key in its top-right corner the lines "⇧ + drag to zoom", "⌥ + drag to refocus on a region", "⇧ + ⌥ + drag to refocus along the diagonal" and "click to see the whole of IV".](../../../assets/screens/browse/navigating-zoom-hint.webp "live: #uri=https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/yeast/Yeast_microC_G2M_1kb.cool&view=region&region=IV:1000000-1400000&balance=true&transform=log10")
 
 ## Stay on the diagonal
 
-Every map opens held on its diagonal: every drag, scroll, arrow key and <kbd>⌥ Option</kbd>-drag
-box runs along it. <kbd>Space</kbd>, or the diagonal button in the **picture** row, lets go, so a
-drag goes where your hand does; press again to slide the view back onto the diagonal and hold it
-there. The lock holds from one sequence to the next and on every map of a [deck](/browse/deck/); let
-go, it stays let go until you reload the page, and the app opens held again. It is greyed on a block
-the diagonal does not cross, and on a [turned map](/browse/turn/).
+A map opens free: a drag goes where your hand does. <kbd>Space</kbd>, or the diagonal button in the
+**picture** row, slides the view onto the diagonal and holds it there: every drag, scroll, arrow key
+and <kbd>⌥ Option</kbd>-drag box then runs along it, until you press again to let go. The lock holds
+from one sequence to the next and on every map of a [deck](/browse/deck/), until you let go or reload
+the page; the app always opens with it off. It is greyed where the map has no diagonal, as on two
+different sequences, and on a [turned map](/browse/turn/).
+
+A drag takes the view as far from the diagonal as your hand goes, on a yeast genome or a human
+chromosome alike. However far off you are, <kbd>Space</kbd> brings you back: the view goes to the
+nearest place on the diagonal, at the zoom it is at, and is held there. On a chromosome too long to
+read whole, the stretch there is read first, so the view moves a moment after the press; move before
+it does and the press is forgotten.
 
 Off the diagonal, contacts are orders of magnitude fainter than on it, so a map you drag away from
 the line has its automatic colour range measured on what is in view once you stop; back on the

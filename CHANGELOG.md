@@ -27,6 +27,72 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   it did and can be undone. A new Attributes card lists each attribute's values and colours, the
   Tracks card's and the Contact maps card's rows carry them as pills, maps can be sorted and named
   by theirs, and the table saves as a sample sheet IGV reads.
+- **Pills under the Analysis panel's box keep one card each (§18.1).** `1D`, `2D` and `3D` — and
+  `meta`, the Metagenome card's, where there is one (a dev feature, §29) — sit under the box over the
+  task list: one pressed shows only its card's tasks, several show theirs together, and a lit one
+  pressed again lets its card go. The box filters what they keep and counts it (`filter 3 tasks…`),
+  and a filter that leaves nothing says which cards it looked in: *No 1D or 3D task matches “…”*.
+- **A map's lower-right corner says it can be resized, and resizes it (§7.2).** Two short strokes
+  cut across the corner, outside the picture, mark a square map as resizable the way a text box is
+  marked. Drag them and the map grows or shrinks from that corner, staying square — the bottom edge
+  and both ends move together, and are lit while the corner is pointed at; double-click them for
+  the size the map opens at. In a deck every map has its own, and they all set the one size.
+- **A turned map's corner sets its width and its height at once (§17.2).** Turned 45°, a map is a
+  band in a box whose width its two ends set and whose height its top edge sets; its lower-right
+  corner now carries the same two strokes, and dragging it makes the box wider or narrower and taller
+  or shorter together, the corner staying under the pointer. Escape before letting go puts the box
+  back, and a double click gives it as much room as there is.
+- **A track shows the border that resizes it (§8.8).** Point at a track and a short pill appears,
+  under the pointer, on the edge a drag resizes it by — its lower edge, or its right one beside the
+  map — and slides along with the pointer; on that edge it turns blue, and it goes with the hand
+  while the edge is dragged, the readout stepping aside until it is let go, as it already did in the
+  genome browser. On every side of a map, in the genome browser and in a deck's tracks cells alike.
+
+### Changed
+
+- **The diagonal lock is off whenever the app opens (§8.9).** A map goes where the hand does until
+  the reader takes the lock — Space, the toggle beside the turn, or the palette's *Diagonal lock* —
+  and a press still lasts as long as the page, on every map and from one sequence to the next. Held
+  from the start, a plain drag could not leave the line until the lock was let go.
+- **A map dragged past its room takes the room from its tracks, each in proportion (§7.2).** With
+  tracks under a square map, making the map bigger stopped where the tracks began; now they give
+  way — the ones above and under it for its height, the ones beside it for its width — every track
+  shrinking by the same fraction, down to the smallest a track is drawn, and only as far as the map
+  can use. From an edge, the corner or the arrow keys, and in a deck from any of its maps. Dragging
+  back gives the tracks back until you let go, and Escape before letting go puts the map and every
+  track as they were — as it now puts back a turned map's box. Made smaller again later, the map
+  gives the tracks back what it took — each the same share of what it gave up, all of it once the
+  map is back at the size it took it at — except a track you have resized since; a double click on
+  the corner or a bar puts every track back with the size the map opens at.
+- **Every track is resized by its lower edge, or its right one beside the map (§8.8).** Above a map
+  and on its left, a track was resized by its far edge — its top, its left — dragged up or to the
+  left, the other way round from a track under the map; and above the map that edge stayed where it
+  was while the track grew down from it. There it is now the edge against the map, and on every side
+  of a map a drag down or to the right makes a track taller, as under every track in the genome
+  browser. A name or a range written at that end of a track stands clear of the edge, so it can still
+  be clicked.
+- **Tracks stand above a turned map as well as below it (§17.4).** Turned 45°, a map drew every
+  track under its band, the ones above and left of the square map with the rest, and nothing could
+  be put above it. Now the tracks above and left of the square map are drawn above the band, and the
+  ones below and right of it below, each growing up the page; turned square again, every track is
+  where it was. While a track or a file is dragged over a turned map, it offers *above the map* and
+  *below the map* and nothing down its sides, where a track used to land somewhere other than the
+  rectangle said, and a track's right-click menu offers the same two. A track moved from one to the
+  other there stays where it was let go: above the map, or below it, once the map is square.
+- **In a window too short for a map and its tracks, the tracks are drawn shorter (§7.2).** A map
+  gives up height to its tracks down to its smallest size; past that the page scrolled, with the
+  last tracks and the `+` under them below the bottom of the window. Now the tracks above and under
+  the map are drawn at the share of their heights that fits, every one the same share, and at their
+  own heights again as soon as there is room — the heights you gave them are kept, and saved with the
+  view. Only a deck of several rows is taller than the window.
+- **An analysis known by a tool names it on its row (§18.1).** A task whose method a reader knows by
+  a tool says which in brackets at the end of its line in the Analysis panel, as *Peak calling* named
+  yapc: *Pairs QC* (pairtools), *Diamond insulation* (cooltools), *Directionality index*
+  (domaincaller), *TAD annotation* (Arrowhead, Juicer Tools), *Loop calling* (HiCCUPS, cooltools
+  dots), *Pattern detection* (Chromosight), *Reproducibility* (HiCRep), *Model from the map* (ShRec3D
+  or pastis-NB), *Find a motif* (seqkit), the metaplot and *Track correlation* (deepTools), *Fraction
+  of signal in features* (ENCODE's FRiP) and *Interval set overlap* (bedtools). The filter over the
+  list finds a task by that name too.
 
 ### Fixed
 
@@ -38,11 +104,81 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   a lane with no room for a second line, a name longer than the column — held to a third of the view
   — was written whole past the column's end, over the handle and the data. It is cut in the middle,
   as a name with two lines is, and the attribute strip beside it stays clear.
+- **A deck saved or copied as one figure has its maps lined up, and no air where no track is (§16.5,
+  §16.8).** Where one map had tracks above it or to its left and the others did not, the PNG, the
+  PDF and the copy drew that map lower than the map beside it and further right than the one under
+  it, by exactly its tracks. The plots now stand at one height along a row and at one place down a
+  column, and the captions of a row are level: each map leaves room above and below it for the
+  tracks of its row, and to either side for the tracks of its column. Each row is as tall as its
+  tallest cell and each column as wide as its widest, where every cell was the size of the largest,
+  so the figure is tighter than the screen: the map beside one with tracks above it and to its left
+  no longer has those tracks' width as air on its left, nor the map under it their height above it.
+- **The maps of a deck stand at one height on screen when one has tracks beside it (§16.8).** A stack
+  of tracks down a map's left or right edge runs on a few pixels past the map's foot, where its
+  handles hang, and that map stood four pixels higher than the map beside it. Every map of the deck
+  now leaves room for that too.
+- **A deck turned 45° draws every map's band across its whole frame (§17.3).** Right after the
+  turn, the maps beside the first one were drawn a fraction narrower than their frames — under half
+  a pixel short at either end, enough to show a hairline of paper at the ends of the band and to
+  start their captions that much further in — until the deck was opened again. They now fill their
+  frames as the first map does.
+- **A saved PDF draws the triangle that marks each file's key on a map comparing two (§7.2).** PDF's
+  Helvetica has no triangle, so the key read `? Balanced (log10)` where the screen and the PNG read
+  `◣ Balanced (log10)`, and so did `◥`, and `▲` and `▼` under a turn. They are drawn as shapes now,
+  and so is the `◤` a pair of points is named with on a 3D model's key, which read `^`.
+- **A map and its tracks fit the window under the offer to restore your tabs, and in a deck (§7.2).**
+  While the blue note offering your last tabs back was up, a map opened under it ran its tracks and
+  the `+` under them off the bottom of the window by the note's height, as a deck of one row did by
+  its bar and its cells' headings, and a map whose heading went onto two lines by that line. The
+  height the page spends round a map is now measured, so the map is made smaller to fit — and bigger
+  again when the note is dismissed.
+- **The circle, the whole metagenome and the tables fit the window too (§5.1, §7.2, §7.6).** Under
+  the blue note, the foot of a metagenome drawn round — or as two lines — and of the whole
+  metagenome's square ran under the bottom of the window by the note's height. So did the last rows
+  of the Genomes, Contigs, Chromosomes and Cells tables, and the Genomes table's even without the
+  note, by the box under its heading. Each is now made smaller to fit, and bigger again when the note
+  is dismissed; a table's rows scroll inside its border, which ends in the window.
+- **A map dragged smaller by an end stops at its smallest (§7.2).** An end dragged in past the
+  middle of the map made it spring to the biggest it could be, the opposite of what the hand was
+  asking; it now stops at the smallest size a map is drawn at, from an edge or from the corner.
+- **The Analysis panel's box filters a column whose cards you have moved (§18.1).** Once a card of
+  the column had been dragged, typing in the box narrowed nothing on screen: the rows it took away
+  were still drawn.
+- **A drag away from the diagonal leaves it, on a map too large to be read whole (§2).** With the
+  lock let go, a drag straight off the diagonal of a human chromosome slid along it instead and
+  stayed within a few megabases of the line: every block was read on the rows' window for both
+  axes, so the view was put back inside that square each time one landed — chr4 at 10 kb pulled
+  1 to 2.5 Mb back at every block. Each axis is now read for its own window off the diagonal, and
+  the block is a square again while the diagonal crosses the view. A map read whole — a yeast
+  chromosome, until it is zoomed to a few hundred kilobases — never showed it. However far off the
+  line of such a map, the diagonal lock and the turn still work: Space reads the way back and puts
+  the view on the diagonal at the foot of its centre, at the zoom it was at, and the turn reads the
+  square the stretch across the view cuts from the sequence and turns it (§8.9, §17.2).
+- **A window across a circle's origin is drawn whole again when it is read from another rung
+  (§8.15).** Since 0.22.0 a view is read from the rung of its `.mcool` nearest the screen, and a
+  window across a declared circle's origin read from any rung but the one the map was opened at came
+  back as the half before the origin: `ori` framed half the circle — the origin at the picture's
+  edge, the button unlit, a second press doing nothing — on a map opened at the file's root and on
+  every map of a deck, and a window typed across the origin, such as
+  `NC_000913.3:4,441,652-200,000` on a map opened at 2 kb, drew its first 200 kb alone. The window is
+  now carried onto the rung a lap at a time, so it keeps both sides of the origin at every rung.
 - **The R package's `import()` of a view reads a map under a Windows short name (§21.5).** A path
   such as `C:\Users\RUNNER~1\AppData\Local\Temp\...` — where R puts its temporary files on many
   Windows machines — was said not to exist, as was `resolutions()` of its view, because
   HiCExperiment reads every `~` in a path as the home directory. The path is now given in its long
   form; one that still has a `~` in it is refused with a message that says why.
+- **The notices credit Juicer Tools, pairtools and pastis (§22.4).** Arrowhead is ported from Juicer
+  Tools' Java (MIT, the Juicebox repository), the statistics of a `.pairs` import from `pairtools
+  stats` (MIT), and *Model from the map*'s pastis-NB from pastis (BSD-3-Clause), each function for
+  function, and none of the three was in `THIRD-PARTY-NOTICES.txt`, *About → Licences* or the README,
+  though each licence asks for its copyright notice in every copy. All three are now, with their
+  licences under `licenses/`.
+- **Signal by group's Kruskal–Wallis P is SciPy's own (§18.8, §22.4).** The chi-square tail is now
+  cephes' `igamc`, which `scipy.stats.chi2.sf` runs, in place of a transcription of *Numerical
+  Recipes*' incomplete gamma, whose code is not free to copy. Over 2,091 points from 1 to 100 degrees
+  of freedom it agrees with SciPy 1.16.3 to 9 × 10⁻¹⁶, where it agreed to 3 × 10⁻¹⁴; a P can move in
+  its last digits. cephes' `lgam1p` is now ported whole, with the `zeta` its series is written in,
+  because `igamc` asks for it at one degree of freedom.
 
 ## [0.22.0] - 2026-12-06
 

@@ -12,8 +12,9 @@ The **Export** card, first in the Aesthetics panel (<kbd>3</kbd>), has a resolut
 button, a copy button and a **caption** switch.
 
 - **PDF (vector)**, the default: the axes, labels, tracks, key and caption are paths and text, set in
-  Helvetica, that you can restyle in a vector editor; a map's cells are one lossless image. The 1D
-  browser's PDF is paths and text throughout.
+  Helvetica, that you can restyle in a vector editor; a map's cells are one lossless image. The
+  triangles that say which half of a map comparing two files a key is for are drawn as shapes, since
+  Helvetica has none. The 1D browser's PDF is paths and text throughout.
 - **PNG**: 96 (the screen), 150, 300 (the default, for print) or 600 dpi.
 
 The figure is framed as the screen is; the map's **legend** switch removes the key. The **caption**
@@ -43,7 +44,12 @@ figure, laid out as it is on screen**, for a PNG at 300 dpi, and a copy button f
 <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it too. Once a cell beside the first map has a picture of its own,
 the **Export** card and <kbd>S</kbd> save the whole deck in the card's format and resolution. In its
 PDF each cell keeps its own caption, key and frame, and is cut at its own edge, as in the PNG: a 3D
-model zoomed past its cell stops at the cell's frame.
+model zoomed past its cell stops at the cell's frame. The maps are lined up, and the figure is
+tighter than the screen: a map leaves room above and below it for the tracks of the maps in its row,
+and to either side for those of the maps in its column, so a map with tracks above it or beside it
+stands at the height of the map next to it and over the one under it, and neither of those is given
+room for tracks it does not have. Each row is as tall as its tallest cell and each column as wide as
+its widest; an empty cell is left as a gap.
 
 ## Copy this: one object alone
 

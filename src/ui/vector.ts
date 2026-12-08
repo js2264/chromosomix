@@ -909,7 +909,7 @@ export class VectorPage {
    */
   private text(text: string, x: number, y: number, halo: boolean): void {
     if (text === '') return
-    const { size, bold } = parseFont(this.state.font)
+    const { size } = parseFont(this.state.font)
     const width = this.ctx.measureText(text).width
     const dx =
       this.state.textAlign === 'center'
@@ -933,9 +933,49 @@ export class VectorPage {
     // font size are both in: a canvas measures text before the transform and
     // scales the result with everything else. `point` then applies the matrix to
     // the whole thing, exactly as the canvas would.
+    //
+    // A mark WinAnsi has no byte for and that says *where* rather than what
+    // ({@link SHAPES}) is drawn as its shape, and the run is cut round it: each
+    // piece starts where the screen's font put it, measured from the run's start.
+    const characters = [...text]
+    if (!characters.some((character) => SHAPES.has(character))) {
+      this.run(text, x + dx, y + dy, halo)
+      return
+    }
+    // Everything so far, the text not yet written, and what stands before it.
+    let before = ''
+    let pending = ''
+    let from = ''
+    const flush = (): void => {
+      if (pending !== '') this.run(pending, x + dx + this.ctx.measureText(from).width, y + dy, halo)
+      pending = ''
+    }
+    for (const character of characters) {
+      const shape = SHAPES.get(character)
+      if (shape === undefined) {
+        if (pending === '') from = before
+        pending += character
+      } else {
+        flush()
+        const at = this.ctx.measureText(before).width
+        const advance = this.ctx.measureText(before + character).width - at
+        this.shape(shape, x + dx + at, advance, y + dy, size, halo)
+      }
+      before += character
+    }
+    flush()
+  }
+
+  /**
+   * One run of text that WinAnsi can write, its alphabetic baseline's start at
+   * (`x`, `y`) in the caller's units: {@link text}'s, once the alignment and the
+   * baseline are resolved.
+   */
+  private run(text: string, x: number, y: number, halo: boolean): void {
+    const { size, bold } = parseFont(this.state.font)
     const m = this.state.matrix
     const factor = scaleOf(m)
-    const [px, py] = this.point(x + dx, y + dy)
+    const [px, py] = this.point(x, y)
     this.alpha()
     if (halo) this.setStroke()
     else this.setFill()
@@ -951,6 +991,32 @@ export class VectorPage {
     )
     this.emit(`(${escapeText(text)}) Tj`)
     this.emit('ET')
+  }
+
+  /**
+   * One of the {@link SHAPES}, in the box a glyph `size` high stands in: on the
+   * baseline at `y`, as tall as a capital, and centred in the `advance` the
+   * screen's font gave it from `x`. Filled with the text's colour, or stroked
+   * where the run is a halo, as the glyph would have been.
+   */
+  private shape(
+    points: ReadonlyArray<readonly [number, number]>,
+    x: number,
+    advance: number,
+    y: number,
+    size: number,
+    halo: boolean,
+  ): void {
+    const side = Math.min(size * SHAPE_HEIGHT, Math.max(0, advance) * 0.9)
+    if (!(side > 0)) return
+    const left = x + (advance - side) / 2
+    const segments = points.map(([across, up], index) => {
+      const [px, py] = this.point(left + across * side, y - up * side)
+      return `${round(px)} ${round(py)} ${index === 0 ? 'm' : 'l'}`
+    })
+    segments.push('h')
+    if (halo) this.strokePath(segments)
+    else this.fillPath(segments, false)
   }
 
   /** The page as a one-page PDF. */
@@ -1174,6 +1240,34 @@ export function escapeText(text: string): string {
   }
   return out
 }
+
+/**
+ * The marks a figure writes that say *where* something is, which WinAnsi has
+ * no byte for: which triangle of a split square a map's key measures (`◥`, `◣`)
+ * and which band of a turned pair (`▲`, `▼`) — `MatrixPanel.upperMark` and
+ * `secondMark` — and the corner a reader's pair of points is named with
+ * (`◤`, `annotations/manual.ts`'s `describeMark`). The page draws each as the
+ * shape it is ({@link VectorPage}'s `shape`) rather than spelling it: a word
+ * for a triangle says nothing a reader can hold against the picture, and the
+ * key of a split map read `? Balanced (log10)`.
+ *
+ * Each is a polygon in a unit box, across from its left and up from the
+ * baseline.
+ */
+const SHAPES = new Map<string, ReadonlyArray<readonly [number, number]>>([
+  ['◣', [[0, 1], [0, 0], [1, 0]]],
+  ['◥', [[0, 1], [1, 1], [1, 0]]],
+  ['◢', [[1, 1], [1, 0], [0, 0]]],
+  ['◤', [[0, 1], [1, 1], [0, 0]]],
+  ['▲', [[0, 0], [0.5, 1], [1, 0]]],
+  ['▼', [[0, 1], [1, 1], [0.5, 0]]],
+])
+
+/**
+ * How tall a shape stands, as a fraction of the font's size: a capital's
+ * height in Helvetica, which the text beside it is written in.
+ */
+const SHAPE_HEIGHT = 0.72
 
 /**
  * The spaces WinAnsi has no byte for, folded onto its non-breaking one.

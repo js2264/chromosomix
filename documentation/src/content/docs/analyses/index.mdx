@@ -41,6 +41,10 @@ what it does, and its state:
 names: *TAD* finds the domain callers, *pileup* aggregate peak analysis, *A/B* the compartments, *decay*
 P(s). <kbd>Enter</kbd> opens the first task that can run; <kbd>Esc</kbd> empties the box.
 
+**The pills under the box**, **1D**, **2D** and **3D**, keep one card each: press one to see only its
+tasks, or several to see theirs together, and press a lit one again to let its card go. The box then
+filters what they keep, and counts it: *filter 3 tasks…* with **3D** pressed.
+
 **A greyed row is waiting for a file** and says what to load, such as *Load a loop set (BEDPE), or a
 feature set (BED, GTF).* A task that cannot apply to the open file is not listed: per-cell contact QC
 appears only for an `.scool`. With no contact map open, only the 1D tasks run. On a deck with no map
@@ -49,7 +53,9 @@ with a single map, they wait until you star it.
 
 **The `?`** after a task's state marks one that re-implements a published method. Point at it, or tap it,
 for the method, the paper's DOI and how the task came out in [the validation](/analyses/validation/):
-green if identical or equivalent, in the text's colour if not compared yet.
+green if identical or equivalent, in the text's colour if not compared yet. Where a tool is what the
+method is known by, the row's line also names it in brackets at its end, such as *(yapc)* or
+*(HiCCUPS, cooltools dots)*, and the filter finds the task by it.
 
 ## What a task reads
 

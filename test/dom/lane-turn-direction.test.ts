@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 /**
- * Which way a lane grows under a turned map (§17.4).
+ * Which way a lane grows beside a turned map (§17.4).
  *
- * A turned map has one stack, below the band, and every lane falls into it from
- * whichever edge it was put on. A lane put beside the square map is turned on
- * arrival to grow away from it on that side — which is where a computed track
- * opens — and drawn with that flip below the band it hung downwards, away from
- * the picture, under lanes that rose to meet it. Under the turn every lane grows
- * towards the band; the flip it is stored with is the square map's, untouched,
- * and drawn again when the map is square.
+ * A turned map has a stack above the band and one below it, and every lane falls
+ * into one of them from whichever edge it was put on: above from the square's
+ * top and left, below from its bottom and right. A lane put beside the square
+ * map is turned on arrival to grow away from it on that side — which is where a
+ * computed track opens — and drawn with that flip beside the band it hung from
+ * its ceiling among lanes that rose from their floors. Under the turn every lane
+ * grows up the page, as a track over a genomic axis does; the flip it is stored
+ * with is the square map's, untouched, and drawn again when the map is square.
  *
  * Read off the drawing itself: a loop set drawn as arcs needs no samples
  * fetched, so the flip the lane is painted with is the flip `drawArcs` is handed.
@@ -111,29 +112,42 @@ function geometry(): LaneGeometry {
     border: null,
     handles: true,
     grip: null,
+    pill: null,
     scaling: null,
     palette: { guide: '#333', halo: '#fff', crosshair: '#f00' },
   }
 }
 
-describe('a lane under a turned map', () => {
+describe('a lane beside a turned map', () => {
   it('is drawn beside the square map as it is stored', () => {
     paint(lanesWith('left', true, false))
     expect(drawn.length).toBeGreaterThan(0)
     expect(drawn.every((flip) => flip)).toBe(true)
   })
 
-  it('grows towards the band from the edge beside the map it was put on, stored as it is', () => {
-    // Stored turned round, as a lane arriving on the left is: below the band,
-    // drawn unflipped, which on the bottom edge is towards the map.
-    paint(lanesWith('left', true, true))
+  it('grows up the page above the band from the left of the square, stored as it is', () => {
+    // Stored turned round, as a lane arriving on the left is: above the band,
+    // drawn unflipped, which on the top edge is up the page.
+    const lanes = lanesWith('left', true, true)
+    paint(lanes)
+    expect(lanes.stackedOn('top').map((entry) => entry.id)).toEqual(['loops'])
     expect(drawn.length).toBeGreaterThan(0)
     expect(drawn.every((flip) => !flip)).toBe(true)
   })
 
-  it('grows towards the band from below the map too, even turned round there', () => {
-    paint(lanesWith('bottom', true, true))
+  it('grows up the page above the band from the top of the square, even turned round there', () => {
+    paint(lanesWith('top', true, true))
     expect(drawn.length).toBeGreaterThan(0)
     expect(drawn.every((flip) => !flip)).toBe(true)
+  })
+
+  it('grows up towards the band from below it, from the right of the square or its bottom', () => {
+    for (const edge of ['right', 'bottom'] as const) {
+      const lanes = lanesWith(edge, true, true)
+      paint(lanes)
+      expect(lanes.stackedOn('bottom').map((entry) => entry.id)).toEqual(['loops'])
+      expect(drawn.length).toBeGreaterThan(0)
+      expect(drawn.every((flip) => !flip)).toBe(true)
+    }
   })
 })

@@ -96,8 +96,11 @@ describe('on a map', () => {
     ])
   })
 
-  it('says Option alone under the diagonal lock, which already pins the box — the lock a map opens with', () => {
+  it('says Option alone under the diagonal lock, which already pins the box', () => {
     const panel = map([0, 40], [0, 40])
+    // Free as a map opens: three lines.
+    expect(lines(panel.el, '.map-hint')).toHaveLength(3)
+    setDiagonalLocked(true)
     expect(lines(panel.el, '.map-hint')).toEqual(['Shift + drag to zoom', 'Alt + drag to refocus along the diagonal'])
     setDiagonalLocked(false)
     expect(lines(panel.el, '.map-hint')).toHaveLength(3)
