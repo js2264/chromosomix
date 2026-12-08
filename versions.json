@@ -268,5 +268,13 @@
       "tag": ""
     }
   ],
-  "pulls": []
+  "pulls": [
+    {
+      "number": 204,
+      "commit": "ed6f50f",
+      "title": "Deck figures: line up maps by row and column, not all the same size",
+      "branch": "js/jolly-keller-t7zojq",
+      "date": "2026-12-08T19:12:57Z"
+    }
+  ]
 }
