@@ -8,6 +8,7 @@
  * told (spec §8.3).
  */
 
+import { cleanAttributes, type Attributes } from './attributes'
 import type { NamedSequence } from '../genome/naming'
 import { guessOf } from './addressed'
 
@@ -241,7 +242,7 @@ export class AnnotationLoader {
    * is a reader saying which stack they want it in, and a remote file has no
    * business taking the default just because its bytes are somewhere else.
    */
-  addUrl(url: string, label?: string, placement?: Placement): void {
+  addUrl(url: string, label?: string, placement?: Placement, attributes?: Attributes): void {
     // The rewrite table, at the one door a track's URL comes through (SPECS
     // §24.5). A track is remembered in session storage and named in a shared
     // link by this string, so a Dropbox page pasted here would be stored and
@@ -265,6 +266,7 @@ export class AnnotationLoader {
       label,
       undefined,
       placement,
+      attributes,
     )
   }
 
@@ -353,6 +355,8 @@ export class AnnotationLoader {
         // would look right and behave as two files, so a filter set on the pile
         // would stop reaching the depth beside it.
         ...(row.partner === undefined ? {} : { partner: row.partner }),
+        // What the track is, which a file gone missing has not changed (§8.24).
+        ...attributesOf(row),
       })
       this.store.update(row.id, {
         status: 'detached',
@@ -500,6 +504,7 @@ export class AnnotationLoader {
       // id. Both are in the list being carried — `carry` is called for every
       // row — so the link points at a row that is arriving too.
       ...(entry.partner === undefined ? {} : { partner: entry.partner }),
+      ...(entry.attributes === undefined ? {} : { attributes: entry.attributes }),
     })
   }
 
@@ -514,6 +519,7 @@ export class AnnotationLoader {
     label?: string,
     stored?: StoredEntry,
     placement?: Placement,
+    attributes?: Attributes,
   ): AnnotationEntry {
     // Where the browser gave a grant for this file, write it down: a track is as
     // worth remembering as the map it is drawn beside, and eight bigWigs to
@@ -560,7 +566,11 @@ export class AnnotationLoader {
             // that came back unlinked would look right and behave as two files:
             // a filter set on the pile would stop reaching the depth above it.
             ...(stored.partner === undefined ? {} : { partner: stored.partner }),
+            ...attributesOf(stored),
           }),
+      // What the place it came from says the track is (§8.24): a store's row
+      // or a hub's stanza, handed in by whoever opened it from there.
+      ...(stored === undefined && attributes !== undefined ? { attributes } : {}),
       ...(label === undefined ? {} : { label }),
     })
     // `stored === undefined` is what makes the style a *guess*: a restored row
@@ -597,6 +607,7 @@ export class AnnotationLoader {
       card: 'linear',
       kind: 'reads',
       source,
+      ...(entry.attributes === undefined ? {} : { attributes: entry.attributes }),
       // Named apart, because the Tracks list is a list of names and two rows
       // called `H3K9me3` differ there only by the picture beside them.
       label: `${entry.label} · reads`,
@@ -909,4 +920,14 @@ function refusal(format: DetectedFormat): string {
     return 'This is a contact map, not an annotation. Open it as a file, or drop it to compare.'
   }
   return 'This file is not one this viewer can draw along a genome.'
+}
+
+/**
+ * A stored row's attributes, cleaned on the way in (§8.24): a workspace is a
+ * file a stranger can write, so what it says a track is goes through the same
+ * rules as a sample sheet's cell.
+ */
+function attributesOf(row: Pick<StoredEntry, 'attributes'>): { attributes?: Attributes } {
+  const attributes = cleanAttributes(row.attributes)
+  return attributes === undefined ? {} : { attributes }
 }

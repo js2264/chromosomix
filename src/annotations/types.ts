@@ -33,6 +33,7 @@
  * it is kept because "the annotation" and "a peak set" are not the same thing on
  * screen even when the file format is.
  */
+import type { Attributes } from './attributes'
 import { DEFAULT_DIVERGING_COLORMAP } from '../render/colormaps'
 import { DEFAULT_GENETIC_CODE, isGeneticCode } from './codons'
 import type { TrackOp } from './derived'
@@ -1907,6 +1908,15 @@ export interface AnnotationEntry {
    * them is closed, so a write-through cannot chase an id that has gone.
    */
   partner?: string
+  /**
+   * What the track is, as names and values (§8.24): `biosample: K562`.
+   *
+   * Absent when it holds none. Brought by a store row or a hub, read from a
+   * sample sheet, typed in the table or split from the names — and from then on
+   * the track's own, like its colour, so it is saved with it and carried across
+   * a change of resolution and onto a duplicate.
+   */
+  attributes?: Attributes
 }
 
 /** The part of an entry that is worth remembering across a reload (§8.6). */
@@ -1992,6 +2002,8 @@ export interface StoredEntry {
    * link comes back pointing at the same two rows.
    */
   partner?: string
+  /** What the track is (§8.24); see {@link AnnotationEntry.attributes}. */
+  attributes?: Attributes
 }
 
 // ---------------------------------------------------------------------------

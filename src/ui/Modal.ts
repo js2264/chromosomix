@@ -24,6 +24,7 @@
 
 import { el } from './dom'
 import { iconButton } from './icons'
+import { menuIsOpen } from './Menu'
 import { TAB_WALKS } from './tabWalk'
 
 export interface ModalProps {
@@ -147,6 +148,9 @@ export class Modal {
         // edit over the curation (§27.10) — is the one Escape speaks to.
         const open = document.querySelectorAll('.modal-backdrop')
         if (open.length > 0 && open[open.length - 1] !== this.root) return
+        // Nor the dialog under a menu opened from it — a column's menu in the
+        // attributes table (§8.24): the menu is on top, and closes itself.
+        if (menuIsOpen()) return
         event.preventDefault()
         if (props.onEscape !== undefined) props.onEscape()
         else close()

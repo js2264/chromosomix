@@ -585,13 +585,23 @@ export function drawLaneLabel(
       : cutMiddle((part) => ctx.measureText(part).width, text, room)
   }
   const maxLines = column?.nameLines ?? 1
+  // …and on one line a name alone on its row is cut to the column all the
+  // same: written whole it ran on past the column's end, under the attribute
+  // strip that stands there (§8.24) and over the handle and the data before it.
   const planFor = (lines: number): Array<Array<string | null>> =>
     runs.map((run) =>
       lines > 1 && column !== null
         ? fitRun(run, lines)
-        : column === null && run.length === 1
-          ? [overData(run[0].text)]
-          : [null],
+        : column !== null && run.length === 1
+          ? fitName(
+              (text) => ctx.measureText(text).width,
+              run[0].text,
+              column.end - column.start - swatchRoom(style),
+              1,
+            )
+          : column === null && run.length === 1
+            ? [overData(run[0].text)]
+            : [null],
     )
   let plan = planFor(maxLines)
   const linesIn = (rows: Array<Array<string | null>>): number =>

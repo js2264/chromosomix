@@ -12,12 +12,32 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ## [Unreleased]
 
+### Added
+
+- **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
+  attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
+  ones as a strip of coloured cells between the names and the data, on screen and in every PNG and
+  PDF, which also gain a key. They come with the file where the app already knows them: a store
+  row's fields and `attributes` (§24.1), a hub track's `metadata` and `subGroups` (§24.10). The rest
+  are typed or pasted into one table of every track and map (*edit the table…*, where the arrows
+  move between cells and Escape puts a cell back or closes), loaded from a sample sheet — IGV's
+  sample information file, or any tab-, comma- or semicolon-separated table — or split from the
+  names through a preview. From one menu an attribute sorts, colours, groups, ticks, shows or hides
+  the tracks, and names them from a template such as `{biosample} {target}`; each change says what
+  it did and can be undone. A new Attributes card lists each attribute's values and colours, the
+  Tracks card's and the Contact maps card's rows carry them as pills, maps can be sorted and named
+  by theirs, and the table saves as a sample sheet IGV reads.
+
 ### Fixed
 
 - **A group's name in the 1D browser no longer crosses the track names (§8.8).** With the names in
   a column, the name of a group of tracks was written over the swatch and first letters of the
   track name level with the middle of its run. It is now written in a band of its own beside the
   group's bar, which the browser keeps only while a track it shows is in a group.
+- **A name too long for the 1D browser's name column is cut on a short lane too (§8.8, §8.24).** On
+  a lane with no room for a second line, a name longer than the column — held to a third of the view
+  — was written whole past the column's end, over the handle and the data. It is cut in the middle,
+  as a name with two lines is, and the attribute strip beside it stays clear.
 - **The R package's `import()` of a view reads a map under a Windows short name (§21.5).** A path
   such as `C:\Users\RUNNER~1\AppData\Local\Temp\...` — where R puts its temporary files on many
   Windows machines — was said not to exist, as was `resolutions()` of its view, because

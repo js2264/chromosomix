@@ -19,6 +19,18 @@
  * browser and which has no analogue on a map.
  */
 
+import { attributeSettingsFor, type AttributeSettings } from '../annotations/attributeSettings'
+import { openAttributeMenu } from './attributeMenu'
+import { AttributesCard } from './AttributesCard'
+import {
+  layoutKey,
+  paintKey,
+  paintStrip,
+  planStrip,
+  StripControls,
+  type StripKey,
+  type StripPlan,
+} from './AttributeStrip'
 import { BaseCache } from '../annotations/bases'
 import { featureLabel, featureRange } from '../annotations/featureset'
 import { findFeatures, hitLabel, hitLocus, paddedSpan } from '../annotations/search'
@@ -832,6 +844,15 @@ export class BrowserView {
    */
   private readonly zooms: HTMLButtonElement[]
   private readonly groupsCard: GroupsCard
+  /** What each track is (§8.24): the card above Groups. */
+  private readonly attributesCard: AttributesCard
+  /** The reader's choices about attributes, for this file. */
+  private readonly attributes: AttributeSettings
+  /** The attribute strip this frame draws in the name column, or `null` (§8.24). */
+  private strip: StripPlan | null = null
+  /** The buttons over the strip's cells and names. */
+  private readonly stripLayer = el('div', { class: 'browser-overlays attribute-strip-layer' })
+  private readonly stripControls: StripControls
   private readonly exportStatus = el('span', { class: 'clip-note export-note' })
   private readonly cache: SampleCache
   private readonly bases: BaseCache
@@ -1110,6 +1131,7 @@ export class BrowserView {
       { class: 'browser-stage' },
       this.canvas,
       this.overlays,
+      this.stripLayer,
       this.tooltip,
       this.reframeHint,
       this.residueCopy,
@@ -1280,8 +1302,24 @@ export class BrowserView {
       groups: props.groups,
       onChange: () => this.schedule(),
     })
+    // Attributes above Groups: what the tracks are comes before how they are
+    // drawn together, and a group is often made *from* an attribute (§8.24).
+    this.attributes = attributeSettingsFor(props.store.memoryKey)
+    this.attributesCard = new AttributesCard({ store: props.store, settings: this.attributes })
+    this.stripControls = new StripControls(this.stripLayer, {
+      store: props.store,
+      settings: this.attributes,
+      openMenu: (name, x, y) => openAttributeMenu({ store: props.store, settings: this.attributes, name, x, y }),
+    })
     this.tracksEl = this.tracksCard()
-    this.sideEl = el('aside', { class: 'side' }, this.exportCard(), this.tracksEl, this.groupsCard.el)
+    this.sideEl = el(
+      'aside',
+      { class: 'side' },
+      this.exportCard(),
+      this.tracksEl,
+      this.attributesCard.el,
+      this.groupsCard.el,
+    )
 
     // The two layers over the canvas. Both are handed the stage rather than
     // built into it, because beside a map the same two classes are given a layer
@@ -1312,6 +1350,7 @@ export class BrowserView {
       }),
     )
     this.unsubscribes.push(props.groups.subscribe(() => this.schedule()))
+    this.unsubscribes.push(this.attributes.subscribe(() => this.schedule()))
     if (props.look !== undefined) {
       this.unsubscribes.push(
         props.look.subscribe(() => {
@@ -1379,6 +1418,7 @@ export class BrowserView {
     this.editor.close()
     this.controls.destroy()
     this.groupsCard.destroy()
+    this.attributesCard.destroy()
     if (this.frameHandle !== 0) cancelAnimationFrame(this.frameHandle)
     this.surface?.forget()
     if (this.tipFrame !== 0) cancelAnimationFrame(this.tipFrame)
@@ -2433,6 +2473,14 @@ export class BrowserView {
     })
   }
 
+  /**
+   * Where the names in the column end: clear of the data, of the handle hanging
+   * before it, and of the attribute strip between the two (§8.24).
+   */
+  private get namesEnd(): number {
+    return this.gutter - GUTTER_PAD - GRIP_ROOM - (this.strip?.width ?? 0)
+  }
+
   /** The rows this view lays out as lanes, before they are planned into a stack. */
   private stackEntries(): AnnotationEntry[] {
     const held = this.props.map === undefined ? this.props.store.entries : this.props.store.entriesOn(this.props.map)
@@ -2628,7 +2676,9 @@ export class BrowserView {
     // is a panel, and the tracks are what this view is.
     this.nameColumn =
       options.gutter && options.text
-        ? clampNameColumn(this.pinnedColumn ?? Math.round(this.wantGutter), width)
+        ? // Up, not to the nearest: the widest name is the column's measure, and
+          // half a pixel short of it is a name cut for want of half a pixel.
+          clampNameColumn(this.pinnedColumn ?? Math.ceil(this.wantGutter), width)
         : 0
     // …and the handles' own margin before it, which is there whether or not the
     // names have a column: a handle hangs outside its lane, and outside the
@@ -2640,9 +2690,15 @@ export class BrowserView {
     // The groups' names have a band of their own before it (§8.8), whenever a
     // track shown here is in a group — whether or not its run is tall enough to
     // hold the word, so that the axis does not move when a track is resized.
+    //
+    // And the attribute strip (§8.24), inside the column after the names: only
+    // with a column, since without one there is no room that is not the data.
+    const shown = this.stackEntries()
+    this.strip = this.nameColumn > 0 ? planStrip(this.props.store, this.attributes, shown) : null
     const margin = stripMargins({
-      grouped: options.text && this.stackEntries().some((entry) => entry.style.group !== ''),
+      grouped: options.text && shown.some((entry) => entry.style.group !== ''),
       nameColumn: this.nameColumn,
+      strip: this.strip?.width ?? 0,
     })
     this.labelBand = margin.band
     this.gutter = margin.gutter
@@ -2757,6 +2813,18 @@ export class BrowserView {
     // which is the only order available: the width depends on the text and the
     // text is measured by drawing it.
     this.wantGutter = Math.max(40, this.measuredGutter)
+    // …and that next frame asked for, when the names drawn want another
+    // column than the one they were drawn in: names changed all at once — by a
+    // template (§8.24), a split — would otherwise wait in the old column for
+    // whatever moves next.
+    if (
+      chrome &&
+      this.nameColumn > 0 &&
+      this.pinnedColumn === null &&
+      clampNameColumn(Math.ceil(this.wantGutter), this.canvasWidth) !== this.nameColumn
+    ) {
+      this.schedule()
+    }
     // The bar for each run of grouped lanes, at the left of the strip this view
     // keeps for its handles — the one place a mark about a lane can go without
     // being ink on somebody's data.
@@ -2779,6 +2847,27 @@ export class BrowserView {
         font: scaleFont(GROUP_FONT),
       },
     )
+
+    // What each track is, after the names and before the handles (§8.24): on
+    // the canvas, so a figure has it as the screen does; the buttons over it
+    // are the screen's alone.
+    const strip = this.strip
+    if (strip !== null) {
+      const drawn = paintStrip(
+        ctx,
+        strip,
+        this.lanes.map((lane) => ({
+          entries: lane.profiles.length > 1 ? lane.profiles.map((profile) => profile.entry) : [lane.entry],
+          acrossFrom: lane.frame.acrossFrom,
+          thickness: lane.frame.thickness,
+        })),
+        this.gutter - GRIP_ROOM - strip.width,
+        palette.labelColor,
+      )
+      if (chrome) this.stripControls.sync(drawn.cells, drawn.heads)
+    } else if (chrome) {
+      this.stripControls.clear()
+    }
 
     // The reader's own marks, over the tracks and under everything that follows
     // the pointer. To the foot of the picture: on screen that is the bottom of
@@ -3612,7 +3701,7 @@ export class BrowserView {
   ): void {
     if (!this.text || translation.rung === 'none') return
     const inColumn = this.nameColumn > 0
-    const along = inColumn ? this.gutter - GUTTER_PAD - GRIP_ROOM : translation.band.alongFrom + 3
+    const along = inColumn ? this.namesEnd : translation.band.alongFrom + 3
     const rows = frameRows(translation.band, translation.row)
     ctx.save()
     ctx.font = scaleFont(FRAME_FONT)
@@ -3708,7 +3797,8 @@ export class BrowserView {
       this.nameColumn > 0
         ? {
             start: GRIP_MARGIN + this.labelBand,
-            end: this.gutter - GUTTER_PAD - GRIP_ROOM,
+            end: this.namesEnd,
+            // The strip's room is the gutter's (`stripMargins`), not the names'.
             pad: GUTTER_PAD + GRIP_ROOM,
             // A second line, and only here: a column is the one place a name has
             // somewhere to continue onto. Over the data the second line would be
@@ -4353,6 +4443,18 @@ export class BrowserView {
   }
 
   /**
+   * The key a saved figure gains under its picture while the strip is drawn
+   * (§8.24): on paper there is no tooltip to say what a colour means.
+   */
+  private figureKey(width: number): StripKey | null {
+    if (this.strip === null) return null
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (ctx === null) return null
+    const key = layoutKey(ctx, this.strip, width)
+    return key.height > 0 ? key : null
+  }
+
+  /**
    * Room under the figure for the caption, at the size it is written in — and
    * none where the Export card's *caption* is off, which is the whole of what
    * turning it off does here: the line is written into room that is not there.
@@ -4368,16 +4470,19 @@ export class BrowserView {
     caption: string,
     ink: string,
   ): Promise<Blob> {
-    const page = new VectorPage(width, height + this.captionHeight)
+    const key = this.figureKey(width)
+    const keyHeight = key?.height ?? 0
+    const page = new VectorPage(width, height + keyHeight + this.captionHeight)
     const ctx = page.ctx
-    this.paintPage(ctx, width, height, height + this.captionHeight)
+    this.paintPage(ctx, width, height, height + keyHeight + this.captionHeight)
+    if (key !== null) paintKey(ctx, key, height, ink)
     if (this.captionHeight > 0) {
       ctx.font = scaleFont(CAPTION_FONT_PDF)
       ctx.textAlign = 'left'
       ctx.textBaseline = 'alphabetic'
       ctx.fillStyle = ink
       ctx.globalAlpha = 1
-      ctx.fillText(caption, 2, height + this.captionHeight - 5)
+      ctx.fillText(caption, 2, height + keyHeight + this.captionHeight - 5)
     }
     return page.toBlob({ title: this.props.assembly.name })
   }
@@ -4404,18 +4509,24 @@ export class BrowserView {
     ink: string,
   ): Promise<Blob> {
     const scale = scaleForDpi(this.exportDpi)
-    const fits = largestDpiThatFits(width, height + this.captionHeight)
+    const key = this.figureKey(width)
+    const keyHeight = key?.height ?? 0
+    const fits = largestDpiThatFits(width, height + keyHeight + this.captionHeight)
     if (fits !== null && fits < this.exportDpi) {
       this.exportStatus.textContent = `${fits} dpi is the largest that fits this figure.`
       return new Blob([])
     }
     const out = document.createElement('canvas')
     out.width = Math.max(1, Math.round(width * scale))
-    out.height = Math.max(1, Math.round((height + this.captionHeight) * scale))
+    out.height = Math.max(1, Math.round((height + keyHeight + this.captionHeight) * scale))
     const ctx = out.getContext('2d')
     if (ctx === null) throw new Error('Could not open a canvas to draw the figure on.')
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
     this.paint(ctx, width, height, false)
+    if (key !== null) {
+      ctx.setTransform(scale, 0, 0, scale, 0, 0)
+      paintKey(ctx, key, height, ink)
+    }
 
     if (this.captionHeight > 0) {
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
@@ -4423,7 +4534,7 @@ export class BrowserView {
       ctx.textAlign = 'left'
       ctx.textBaseline = 'alphabetic'
       ctx.fillStyle = ink
-      ctx.fillText(caption, 2, height + this.captionHeight - 5)
+      ctx.fillText(caption, 2, height + keyHeight + this.captionHeight - 5)
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalCompositeOperation = 'destination-over'
@@ -7288,14 +7399,16 @@ const GROUP_LABEL_BAND = 12
  * Exported for the test that holds a group's name clear of the track names —
  * the one thing the band is for.
  */
-export function stripMargins(options: { grouped: boolean; nameColumn: number }): {
+export function stripMargins(options: { grouped: boolean; nameColumn: number; strip?: number }): {
   band: number
   names: number
   gutter: number
 } {
   const band = options.grouped ? scaleLength(GROUP_LABEL_BAND) : 0
   const names = GRIP_MARGIN + band
-  return { band, names, gutter: names + Math.max(0, options.nameColumn) }
+  // The attribute strip (§8.24) is in the column, after the names: it widens
+  // the strip before the axis rather than taking room from the names.
+  return { band, names, gutter: names + Math.max(0, options.nameColumn) + Math.max(0, options.strip ?? 0) }
 }
 
 /**

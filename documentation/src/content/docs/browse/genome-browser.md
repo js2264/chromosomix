@@ -108,6 +108,14 @@ style, scale, flip, limits, group, location — for every ticked track they appl
 where they differ. With two ticked, **combine…** makes a track of their **ratio** or **difference**,
 worked out on their own intervals.
 
+### What each track is
+
+A track can say what it is — `biosample: K562`, `target: CTCF` — and with the names in a column the
+browser draws the attributes you choose as a strip of coloured cells beside them, which a click on a
+cell ticks by value. The **Attributes** card (**Aesthetics** panel), the pills under each row of the
+Tracks card and the table behind **edit the table…** are the rest of it: [Track
+attributes](/browse/track-attributes/).
+
 ## Groups
 
 A group is a set of tracks read on one scale, such as replicates. Tick their rows and choose a group

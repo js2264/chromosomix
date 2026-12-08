@@ -6985,6 +6985,169 @@ tests, which puts EFB1's arc beside the yeast map. `scripts/make_ideogram_juncti
 all of them and records the commands, versions and commits; nothing in them is generated.
 
 
+### 8.24 Track attributes: what a track is, written beside it
+
+A track is named by its file, and a file is named by whoever wrote it: twelve ENCODE bigWigs open as
+`ENCFF979PWH` to `ENCFF529HLC`, and nothing on the picture says which is CTCF in K562 and which is
+H3K27me3 in HepG2. IGV answers this with a *sample information* file — a table whose first column
+names a track and whose other columns are drawn as a strip of coloured cells beside the names — and
+this section is the same idea, with the table also filled in for the reader wherever the app already
+holds it, edited where it is read, and acted on.
+
+**An attribute is a name and a value, both text, on a track or a map.** `biosample: K562`, `target:
+CTCF`, `stage: 30m`. Nothing more: no types, no units, no hierarchy, because what a reader does with
+an attribute — sees it, sorts by it, colours or groups by it, ticks by it — needs only that two
+values are the same or are not. They are called **attributes** and not *metadata*, which is already
+§8.12's word for a file's own columns, and one thing has one word (§26.4). Names are compared
+without regard to case — `Biosample` and `biosample` are one attribute, spelled as it was first met
+— and values with it: `K562` and `k562` are two values, and the legend lists both, which is how the
+typo is found. An empty value is no value. A name is at most 64 characters, a value 200, and a track
+holds at most 64 attributes; what is longer is cut, what is more is not kept.
+
+**Where they come from, least work first.**
+
+- **From where the track came from, with nothing to do.** A store row (§24.1) already says what its
+  file is, in its columns, and a row opened as a track or a map brings them: each non-empty field
+  under its column's label, and every pair in the row's `attributes`, a key a row may carry for what
+  is worth knowing about the file and not worth a facet. A hub's track (§24.10) brings its own
+  `metadata` pairs and its `subGroups`, each subgroup under the title and with the label its
+  composite declares (`subGroup1 cellType Cell_Type K562=K562` makes `Cell Type: K562`).
+- **From a sample sheet.** A table of text — tab-, comma- or semicolon-separated (a spreadsheet in
+  French or German saves CSV split at semicolons), or IGV's sample information file with its
+  `#sampleTable`, `#sampleMapping` and `#colors` sections — chosen with *load a sample sheet…* or
+  dropped on the table. Its header row names the attributes; its first column names a track or a
+  map, matched to the file's path or name — whole, without its last suffix, without all of them —
+  then to the name shown, without regard to case; the closest form wins, so a row `K562_CTCF` does
+  not take `K562_CTCF.rep2.bw` from the row that names it, and between two rows as close the higher
+  one does. A `#sampleMapping` line joins a track to a sample of the table, in either order of its
+  two columns, where no row names the track itself; a `#colors` line, `attribute value colour` with
+  the colour as `r,g,b` or `#rrggbb`, becomes the legend's colour, `*` as the value meaning every
+  value and as the attribute every attribute, as IGV reads them. A value from a sheet replaces the
+  track's value of that name and leaves its others. A sheet adds no track and removes none, and it
+  says what it did: *11 rows matched 12 tracks · `ENCFF999XYZ` matches nothing here*. One that is
+  not text — a workbook, UTF-16 — or whose first column matches nothing at all, is refused by name,
+  with what to save instead (§10).
+- **Typed, in the table.**
+- **Split from the names**, as a preview the reader accepts (below).
+
+**One table for every track, not a form per track.** *edit the table…*, on the Attributes card,
+opens a dialog with a row per track, in the Tracks card's order, then a row per map (§16.10), and a
+column per attribute. Describing tracks is comparing them — a column filled down, a block pasted
+from a spreadsheet, a gap or a `k562` seen among twelve — and a form per track is twelve dialogs
+that show none of it. Each column's head names it and how many tracks and maps hold it, and opens
+the column's menu (below), which also renames or removes the column. The grid is a spreadsheet to
+the keyboard: the **arrows** move between cells; typing replaces what is in a cell, and Enter or F2
+edits it in place, where Left and Right move the caret instead; a cell being edited widens with a
+value typed past its column's width, as the column will once it is written; **Enter** writes the
+cell and moves down, Tab writes it and moves right; **Escape** in a cell being edited puts back what
+was there, over a column's menu closes the menu, and otherwise closes the table. A block **pasted**
+from a spreadsheet — lines of tab-separated cells — fills from the cell it is pasted in, down and
+across, over the rows and columns that are there; a paste holding no text, a picture, changes
+nothing. The columns hold their places while the table is open — a value taken from the first row,
+or a column renamed, moves none of them under the cursor. A cell offers its column's values as it is
+typed in, so `K562` is not typed three ways. The table writes as it goes; there is nothing to save.
+
+**The strip.** In the 1D browser the drawn attributes stand in the name column, after the names and
+before the handles: a column of cells per attribute, one per lane, in the value's colour, under the
+attribute's name written up the column above the first lane. A lane holding several tracks (an
+overlaid group, §8.1) divides its cell between them. The strip is on screen and in every figure, PNG
+and PDF alike, where a figure also gains a key, a line per drawn attribute naming its values beside
+their colours. It is drawn only with the name column on: without one there is no room that is not on
+the data. Its room is the column's, the names keeping theirs: where the column is held to its third
+of the view, a name too long for what is left is cut in the middle, on one line as on two, rather
+than written on under the strip. Beside a map there is no strip, since its corners are the names'
+(§8.8); the Attributes card, the pills and the table are there all the same. A cell's tooltip says
+the attribute, the value and how many tracks hold it; a click ticks those tracks on the Tracks card
+(§8.1), so the batch box sets them together, and ⇧ adds the value to what is ticked. A press on an
+attribute's name opens its menu.
+
+**Which are drawn, and in what colours.** Until the reader chooses, the attributes drawn are those
+with at least two values and not nearly one per track — at least nine values in ten different, over
+five tracks or more, is an identifier, §8.12's rule — at most three, in the table's order. The eye
+on the Attributes card draws one or takes it away, and from then on the reader's choice stands. What
+is on screen is not contradicted beside it: where the tracks are coloured by an attribute — every
+track of a value in one colour, no two values sharing one, and a value held by more than one track,
+whoever coloured them — its values take the tracks' colours. Otherwise a value's colour is its own
+once picked on the card or once the tracks have been coloured by it; before that, colours go to the
+values in the legend's order — text in order, numbers by value, so `5m` comes before `10m` — from
+one of two palettes, each value the colour at its place, so that a colour picked for one value moves
+no other's; a value whose place falls on a colour picked for another takes the first colour no value
+holds. The attribute the tracks are coloured by takes the tracks' own, §8.1's Okabe–Ito; every other
+takes a softer one, so that one blue does not mean GM12878 in one column and CTCF in the next. A
+colour picked on the card for a value of the attribute the tracks are coloured by recolours that
+value's tracks as well, so the two go on agreeing.
+
+**The Attributes card**, in the Aesthetics column above Groups, in the browser and beside a map: per
+drawn attribute its name, a switch saying whether the tracks are coloured by it that colours them by
+it, the eye, and a chevron for its menu, over its values, each with its colour — a picker — and how
+many tracks and maps hold it; a press on a value ticks its tracks, as a cell does. Under them, the
+attributes held and not drawn, each a press from being drawn, and *edit the table…*. With no
+attribute anywhere it says where they come from and offers the table. The Tracks card's rows carry a
+pill per drawn attribute, which ticks as a cell does.
+
+**What is done with an attribute, from one menu** — on its name in the strip, on its chevron on the
+card, on its column in the table:
+
+- **Sort the tracks by it**: the tracks holding it take the legend's order of their values, in the
+  places they held, ties keeping the order they had; a track without it keeps its place.
+- **Colour the tracks by it**: each track holding it takes its value's colour.
+- **Group the tracks by it**: an autoscale group (§8.1) per value, named by the value, sharing one
+  axis, and the tracks sorted so each group is one run of lanes, gathered where the first of them
+  stood; a track holding no value that sat among them follows them rather than splitting a group.
+- **Tick the tracks of one value**, which a cell or a pill also does.
+- **Show the tracks of** each value, a switch per value over whether its tracks are drawn.
+
+  Both list the values only for an attribute of twelve values or fewer: past that a menu is a
+  scroll, and a cell or a pill ticks the one wanted.
+- **Name the tracks from attributes…**: a template, `{target} · {biosample}`, previewed on the
+  tracks before it is applied, to the ticked tracks if any are ticked and to every track otherwise.
+  A missing attribute is an empty piece, taken away with the separator beside it, and brackets
+  holding only empty pieces go with them: `{target} ({biosample})` is `CTCF` on a track holding no
+  biosample, not `CTCF)`. A track it would leave nameless keeps its name. `{name}` is the name it
+  has, `{file}` its file's, without its suffix — a map's as a track's.
+- **Draw it beside the names**, or not.
+- With maps holding it: **sort the maps by it**, which reorders the deck (§16.9), and **name the
+  maps from attributes…**, through the same template, which names them as §16.10 does.
+
+**Each is a write to what a track already holds** — its place in the list, its colour, its group,
+whether it is drawn, its name — and nothing stays bound: a track coloured by biosample is recoloured
+by hand like any other, and a track added later is not coloured until asked. So there is no state to
+go stale, and a workspace opened by a build that knows nothing of attributes draws the same picture
+without the strip. The card keeps a line after each, *coloured 12 tracks by biosample · undo*, and
+*undo* puts back exactly what that one change replaced, and only that — an attribute drawn or hidden
+since stays as the reader left it: a track's settings have no history of their own (§5.5 keeps the
+view's), and a colouring is twelve choices thrown away at once.
+
+**Split the names.** Most names that carry anything carry it between separators —
+`G2_4DNFILLAMSTE_compartments`, `K562_CTCF_rep1` — and guessing what each piece means is what this
+does not do. *split the names…* opens a preview: the separators to split at, `_`, `-`, `.` and space
+(any run of white space), each a switch, and the names or the file names; each piece a column, named
+by the reader, with the values it would hold. A column whose value differs on every track is an
+identifier, and one with the same value everywhere says nothing; both start unticked, and naming a
+column ticks it. A name that falls into a different number of pieces than most is listed and given
+no values rather than a guess. Nothing is written until *add*; it splits the ticked tracks where any
+are ticked, so a session holding two naming schemes is split one scheme at a time.
+
+**Maps hold attributes too.** A contact map is described the way a track is: a store row opened as a
+map brings its fields, a sheet's row naming the map's file or its name (§16.10) describes it, and
+the table lists the maps under the tracks. They are kept beside the maps' names, in the session's
+record, by file and never by rung (`map:attributes`, §16.10's rule). The Contact maps card writes
+them under each map's name, as the Tracks card does, and the two map verbs above put them to use. A
+map has no colour, no group and no tick, so those verbs are a track's alone, and a map's pill is a
+word rather than a press.
+
+**Kept where a track's colour is kept.** A track's attributes are part of its row (`attributes` on a
+`StoredEntry`, §8.6): remembered by the session, saved in a workspace, carried across a change of
+resolution and onto a duplicate. Which are drawn, in what order, and the values' colours are the
+session's (`browser:attributes`, saved as a workspace tab's `attributes`); the maps' are its
+`mapAttributes`. None of it is in the `#` link, which says what is looked at (§5.5), not what it is;
+tracks opened from a store or a hub bring theirs back wherever the link opens them. A share link
+(§16.10) carries the tab, and with it the tracks' attributes and the maps' — only the maps' a
+recipient can open, on §16.10's *can open* test, since a local map's are keyed on a filename off the
+sender's disk. The table writes **TSV** in IGV's layout — a `#sampleTable` keyed by file name, the
+drawn attributes' colours under `#colors` — so a sheet goes out and comes back in, and IGV reads it.
+Nothing is sent anywhere, and no file opened is changed (§13).
+
 ---
 
 ## 9. cool and mcool
@@ -8766,6 +8929,12 @@ Three things about where the name lives:
 - **An empty name is not a name.** It is dropped rather than stored, so a map with no name is a map
   the record says nothing about — and a config that says nothing leaves the importing tab's names
   alone.
+
+**A map is described as well as named** (§8.24). Its attributes — `assay: micro-C`,
+`enzyme: MNase` — sit in a record of the same shape beside the names (`map:attributes`, keyed by
+the file and never by the rung, saved as a workspace tab's `mapAttributes`), are written under each
+map's name on the Contact maps card, and can name the maps, through a template the Attributes card
+offers, by the same rename as above; *sort the maps by it* reorders the deck's cells (§16.9).
 
 ### 16.11 Cells that are not maps
 
@@ -14217,6 +14386,11 @@ Four rules carry most of the design:
   `ui/stores/registry.ts` — and all three are forgiving: a layout this build does not know, or
   cards with no `group`, draws as the list. `make_store.py check` reports each of those, and a
   `group` no row has a value for, as a store that will not draw as its author asked.
+- **What a row says about its file comes with it** (§8.24). A row opened as a map or a track
+  brings each of its non-empty `fields` as an attribute under its column's label, in the columns'
+  order, and every pair of its optional `attributes` — an object of names and text values, for what
+  is worth knowing about the file and not worth a facet — that the fields have not already said. So
+  twelve ENCODE files picked from a shelf arrive saying which is CTCF in K562, with nothing typed.
 - **A page draws a window of a thousand rows**, and counts, facets and ticks over every row the
   store has. Six hundred rows is nothing to a list; the ENCODE shelves are 55,000 (§24.3), which
   is a quarter of a million elements and a tab that stops for seconds on every keystroke. A cap
@@ -15085,6 +15259,16 @@ read, so closing the tracks and reopening the genome does not bring them back.
 Rows are grouped by **assembly**, which is what a hub is, and carry the hub's own `parent` — the
 composite or super-track its author spent their time on — as the `group` column, which is the facet a
 reader of somebody else's hub will actually narrow by.
+
+**A track's own description comes with it** (§8.24). Its `metadata` line — `key=value` pairs,
+quoted where a value has spaces, as UCSC writes them — and its `subGroups` line become the row's
+`attributes`, a subgroup under the title its composite (or a parent above it) declares in a
+`subGroupN` line and with that line's label for its value: `subGroup1 cellType Cell_Type K562=K562`
+and `subGroups cellType=K562` make `Cell Type: K562`, underscores read as spaces as UCSC draws them.
+The metadata goes first, then the subgroups in their declared order; a pair whose name was already
+said is not said twice. Only a track's own `metadata` is read — a composite's is not handed down —
+and a subgroup nobody above it declares is still a fact about the file, written as its group and its
+tag, underscores read as spaces likewise.
 
 **What is refused gets no row, and is counted in so many words.** A row that draws the wrong picture
 when it is pressed is worse than an absent one. `cram` is refused on its own grounds and `halSnake`

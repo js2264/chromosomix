@@ -49,6 +49,7 @@
  * them to complain about one.
  */
 
+import { cleanAttributes, withAttribute, attributeOf, type Attributes } from '../annotations/attributes'
 import { formatUri, parseUri } from '../uri'
 import { devFeature } from './devFeatures'
 import { routeOf } from '../browse/route'
@@ -99,6 +100,12 @@ export interface StoreEntry {
   note?: string
   /** Values for the store's columns, by column key. Missing keys render empty. */
   fields?: Record<string, string>
+  /**
+   * What is worth knowing about the file and not worth a facet (§8.24):
+   * `{ "replicate": "2", "lab": "Snyder" }`. Not shown in the table; a row
+   * opened as a track or a map brings them as its attributes, with its fields.
+   */
+  attributes?: Attributes
   /** Companion tracks to offer after the entry opens (resolved like `uri`). */
   tracks?: Array<{ label: string; url: string }>
 }
@@ -195,6 +202,25 @@ function readColumns(value: unknown): StoreColumn[] {
     if (key === undefined || seen.has(key)) continue
     seen.add(key)
     out.push({ key, label: text(row, 'label') ?? key })
+  }
+  return out
+}
+
+/**
+ * What a row says its file is (§8.24): each non-empty field under its column's
+ * label, in the store's order of columns, then each of the row's own
+ * `attributes` not already said. A track or a map opened from the row holds
+ * them as its attributes, so a catalogue's columns describe the picture without
+ * anyone typing them again.
+ */
+export function storeAttributes(entry: StoreEntry, columns: readonly StoreColumn[]): Attributes | undefined {
+  let out: Attributes | undefined
+  for (const column of columns) {
+    const value = entry.fields?.[column.key]
+    if (value !== undefined && value !== '') out = withAttribute(out, column.label.trim() || column.key, value)
+  }
+  for (const [name, value] of Object.entries(entry.attributes ?? {})) {
+    if (attributeOf(out, name) === undefined) out = withAttribute(out, name, value)
   }
   return out
 }
@@ -323,6 +349,7 @@ export function parseStore(text_: string): StoreFile | ConfigRefusal {
     const size = entry['size']
     const note = text(entry, 'note')
     const fields = readFields(entry['fields'])
+    const attributes = cleanAttributes(entry['attributes'])
     const tracks = readTracks(entry['tracks'])
     // A row of the multi-genome format is not offered while that format is a
     // dev feature that is off (§29): a catalogue row the reader presses and
@@ -336,6 +363,7 @@ export function parseStore(text_: string): StoreFile | ConfigRefusal {
       ...(typeof size === 'number' && Number.isFinite(size) && size >= 0 ? { size } : {}),
       ...(note === undefined ? {} : { note }),
       ...(fields === undefined ? {} : { fields }),
+      ...(attributes === undefined ? {} : { attributes }),
       ...(tracks === undefined ? {} : { tracks }),
     })
   }

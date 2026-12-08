@@ -38,6 +38,7 @@
  * path does not, because the crumb trail is built by splitting on it.
  */
 
+import type { Attributes } from '../annotations/attributes'
 import type { SourceSpec } from '../worker/protocol'
 
 /** One row: a sub-folder, or a file that can be opened. */
@@ -101,6 +102,12 @@ export interface PickedFile {
    * already is the name.
    */
   name?: string
+  /**
+   * What the place it was picked from says the file is (§8.24): a store row's
+   * fields under its columns' names, and its own `attributes`. The track or the
+   * map it becomes holds them as its attributes.
+   */
+  attributes?: Attributes
 }
 
 /**

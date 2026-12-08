@@ -120,6 +120,10 @@ Click a map's name, on the **Contact maps** card or its cell's heading, to type 
 named, down to a task's tab, lane and [console](/browse/console/) line. It survives a change of
 resolution, and travels in a saved workspace and in a link.
 
+Maps can also say what they are — `assay: micro-C`, `enzyme: MNase` — under their names on the
+**Contact maps** card; an attribute's menu then sorts the deck's cells by it, or names the maps from a
+template such as `{assay} {enzyme}` ([Track attributes](/browse/track-attributes/#maps)).
+
 ## Cells that are not maps
 
 - A **tracks cell** is a genome browser of only the tracks you put on it: drop a track file or a

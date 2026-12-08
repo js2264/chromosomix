@@ -23,7 +23,7 @@ code disagree, the code is right and this file is a bug.
 - [Files and addressing](#files-and-addressing) — cool, metacool, scool, pairs, entries, rungs, URIs, stores
 - [Genomes and sequences](#genomes-and-sequences) — genome, contig, assembly, naming, bin space, circles, origins and arms
 - [Maps on screen](#maps-on-screen) — lead, companion, deck, cell, star, the lock, eye and grip, the second file
-- [Annotations](#annotations) — track, lane, placement, structure, model, method, card, kind, style, ideogram, junction, group, the batch, mark, bookmark
+- [Annotations](#annotations) — track, lane, placement, structure, model, method, card, kind, style, ideogram, junction, group, the batch, mark, attribute, bookmark
 - [The picture](#the-picture) — score, O/E, transform, clip, drawn to a total, the turn, refine
 - [Analysis](#analysis) — task, availability, the surfaces, framing, synthetic track, called set, port, figure spec and style, the stage dialog
 - [Editing the reference](#editing-the-reference) — original, edit, piece, lens, breakpoint, corner, suggestion, the stage, the dot plot
@@ -682,6 +682,17 @@ A **manual annotation**: a line, an arrowhead or a rectangle the reader draws th
 coordinates or picked on the map (`src/annotations/manual.ts`). This is the card that makes a figure,
 and nothing in it comes from a file but its own marks read back: they leave as BED and BEDPE and come
 in again the same way (§8.1). A mark never sits on the pixel it is about.
+
+### attribute
+
+A name and a value, both text, saying what a track or a map **is** — `biosample: K562`,
+`target: CTCF` — as IGV's sample information says it (`src/annotations/attributes.ts`, §8.24). On a
+track it is part of the row (`attributes` on a stored entry); on a map it sits beside the map's name
+in the session (`map:attributes`). Drawn as the **strip** of coloured cells after the names in the
+1D browser, listed on the Attributes card and as **pills** on the cards' rows, and acted on — sort,
+colour, group, tick, name — by writes to what the tracks already hold, so nothing stays bound to it.
+Not a [metadata annotation](#metadata-annotation), which is a column of the open file drawn as a
+track: an attribute is about the file, a metadata column is in it.
 
 ### metadata annotation
 

@@ -1,0 +1,451 @@
+/**
+ * Drive track attributes (§8.24) in headless Chromium and write what each
+ * state looks like.
+ *
+ * Nine tracks of Gibcus et al. 2018's DT40 mitosis time course from the lab's
+ * bucket, named as the store names them (`G2_4DNFILLAMSTE_compartments`), in a
+ * workspace handed to the page by a route: the Attributes card with nothing
+ * yet, the table empty, the names split into a stage, an accession and a kind,
+ * the table walked with the arrows — a cell edited in place, put back by
+ * Escape, replaced by typing, written by Enter — a column's menu in it put away
+ * by Escape and a column renamed in place, and the table closed by Escape; the
+ * strip and the card in the browser, a column's menu, the tracks grouped by
+ * kind and the change undone, a cell's value ticked on the Tracks card, a
+ * value's colour picked on the card, the
+ * tracks named from `{stage} · {kind}`, the figure saved with its key, a sample
+ * sheet dropped on the table (one row matching nothing, a colour from its
+ * `#colors`), and the dark theme. Then the yeast deck's two maps described in
+ * the table, their pills on the Contact maps card, and the deck sorted by an
+ * attribute. Prints what it found at each step, so a step that did nothing is a
+ * line in the log as well as a picture.
+ *
+ *   npm run dev -- --host 127.0.0.1 --port 5173 &
+ *   node scripts/ui-attributes.mjs [out-dir]   # at01 … at22
+ */
+
+import { createRequire } from 'node:module'
+import { execSync } from 'node:child_process'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const require = createRequire(import.meta.url)
+function playwright() {
+  try {
+    return require('playwright')
+  } catch {
+    const root = execSync('npm root -g').toString().trim()
+    return require(join(root, 'playwright'))
+  }
+}
+const { chromium } = playwright()
+
+const OUT = process.argv[2] ?? 'gallery'
+const BASE = process.env.GALLERY_BASE ?? 'http://127.0.0.1:5173'
+const STORE = 'https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/store/gibcus2018'
+mkdirSync(OUT, { recursive: true })
+const browsers = process.env.PLAYWRIGHT_BROWSERS_PATH
+const executablePath = browsers !== undefined && existsSync(join(browsers, 'chromium')) ? join(browsers, 'chromium') : undefined
+
+const PALETTE = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#e69f00', '#56b4e9']
+const NAMES = [
+  'G2_4DNFILLAMSTE_compartments',
+  '5m_4DNFI9HASBHH_compartments',
+  '10m_4DNFIG48YRMT_compartments',
+  '15m_4DNFIY1KBU1S_compartments',
+  '30m_4DNFIOCFXWMD_compartments',
+  '60m_4DNFIX92O41_compartments',
+  'G2_4DNFI1PRBI5L_diamond',
+  '5m_4DNFIIAPL9WO_insulation',
+  '60m_4DNFI12IF3LX_diamond',
+]
+const WORKSPACE = {
+  kind: 'chromosomix.workspace',
+  version: 1,
+  createdAt: '2026-12-08T00:00:00.000Z',
+  active: 0,
+  tabs: [
+    {
+      version: 1,
+      createdAt: '2026-12-08T00:00:00.000Z',
+      name: 'DT40 mitosis',
+      state: { uri: `${STORE}/${NAMES[0]}.bw`, view: 'browser', locus: 'chr1:20,000,001-60,000,000' },
+      tracks: NAMES.map((name, at) => ({
+        id: name,
+        card: 'linear',
+        kind: 'track',
+        label: name,
+        source: { kind: 'remote', name: `${name}.bw`, url: `${STORE}/${name}.bw` },
+        visible: true,
+        placement: { bottom: true, right: false },
+        style: {
+          colour: PALETTE[at % PALETTE.length],
+          size: 44,
+          mode: 'area',
+          limits: { auto: true, min: 0, max: 1 },
+          group: '',
+          shape: 'element',
+          radius: 7,
+          opacity: 1,
+          flip: false,
+        },
+      })),
+      manual: [],
+      sequences: ['chr1'],
+      groups: {},
+      scaling: {},
+      compareNormalise: false,
+      tables: {},
+      plot: { text: true, fills: true, baseline: true, outline: true, gutter: true, crosshair: true, ticks: true },
+    },
+  ],
+}
+
+const browser = await chromium.launch({
+  ...(executablePath === undefined ? {} : { executablePath }),
+  args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+})
+const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 })
+// The stand-in save dialog: answers with the suggested name and keeps what is written.
+await context.addInitScript(() => {
+  window.__files = []
+  window.showSaveFilePicker = async (options) => ({
+    name: options.suggestedName,
+    createWritable: async () => ({
+      write: async (blob) => {
+        const bytes = new Uint8Array(await blob.arrayBuffer())
+        let s = ''
+        for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+        window.__files.push({ name: options.suggestedName, b64: btoa(s) })
+      },
+      close: async () => {},
+    }),
+  })
+})
+await context.route(`${BASE}/gallery-attributes/mitosis.chromosomix.json`, (route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(WORKSPACE) }),
+)
+const errors = []
+const listen = (page) => {
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  return page
+}
+let page = listen(await context.newPage())
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const shot = async (name, options = {}) => {
+  await page.screenshot({ path: `${OUT}/${name}.png`, ...options })
+  console.log('shot', name)
+}
+const fold = async (title) => {
+  for (const b of await page.$$(`button[title^="${title}"]`)) {
+    if (await b.isVisible()) {
+      await b.click()
+      await sleep(600)
+      return
+    }
+  }
+}
+const card = () => page.locator('.attributes-card').first()
+const cardText = async () => (await card().innerText()).replace(/\s+/g, ' ').trim()
+const active = () =>
+  page.evaluate(() => {
+    const cell = document.querySelector('.attribute-cell.is-active')
+    if (cell === null) return null
+    const editing = document.activeElement?.classList.contains('attribute-cell-input') === true
+    return {
+      row: cell.parentElement?.querySelector('th')?.textContent ?? '',
+      column: document.querySelectorAll('.attribute-table thead th')[Number(cell.dataset.col) + 1]?.textContent ?? '',
+      value: editing ? document.activeElement.value : cell.textContent,
+      editing,
+    }
+  })
+const menu = () =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.context-menu [role^=menuitem], .context-menu-head')]
+      .map((e) => e.textContent)
+      .join(' | '),
+  )
+const names = () =>
+  page.evaluate(() => [...document.querySelectorAll('.annotation-card .ann-row input.ann-name')].map((e) => e.value))
+
+try {
+  // The time course as it opens: tracks named by their files, nothing said about them.
+  await page.goto(`${BASE}/?config=${BASE}/gallery-attributes/mitosis.chromosomix.json`)
+  await page.waitForFunction(() => document.querySelectorAll('.annotation-card .ann-row.ann-ready').length >= 9, null, { timeout: 240000 })
+  await sleep(4000)
+  await fold('Fold the General panel')
+  console.log('card with none:', await cardText())
+  await shot('at01-nothing-yet')
+
+  // The table, empty, and the names split into it.
+  await card().locator('.attributes-edit').click()
+  await sleep(600)
+  await shot('at02-table-empty')
+  await page.locator('button', { hasText: 'split the names' }).click()
+  await sleep(600)
+  console.log('split preview:', (await page.locator('.attribute-split-table thead').innerText()).replace(/\s+/g, ' '))
+  console.log(
+    'ticked at first:',
+    await page.locator('.attribute-split-head input[type=checkbox]').evaluateAll((boxes) => boxes.map((b) => b.checked)),
+  )
+  await shot('at03-split-preview')
+  const heads = page.locator('.attribute-split-head input.input')
+  for (const [at, name] of ['stage', 'accession', 'kind'].entries()) await heads.nth(at).fill(name)
+  // Naming the accession ticks it; the box's tick eases in.
+  await sleep(400)
+  await shot('at04-split-named')
+  await page.locator('.attribute-dialog .modal-actions button').last().click()
+  await sleep(800)
+
+  // The arrows, and Escape: a cell edited in place and put back, one replaced by typing.
+  console.log('active as the table comes back:', JSON.stringify(await active()))
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  console.log('down, down, right, right:', JSON.stringify(await active()))
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('End')
+  await page.keyboard.type(' (A)')
+  console.log('Enter, End, typed:', JSON.stringify(await active()))
+  // Typed past the column's width, the field widens rather than scroll the
+  // start of the value out of sight.
+  console.log(
+    'the field shows all it holds:',
+    await page.evaluate(() => {
+      const field = document.querySelector('.attribute-cell-input')
+      return field === null ? 'no field' : `${field.scrollLeft === 0 && field.scrollWidth <= field.clientWidth} (${field.clientWidth} px for ${field.scrollWidth}, scrolled ${field.scrollLeft})`
+    }),
+  )
+  await shot('at05-editing-in-place')
+  await page.keyboard.press('Escape')
+  await sleep(200)
+  console.log('Escape puts it back, the table still open:', JSON.stringify(await active()), await page.locator('.attribute-table-modal').count())
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.type('compartment calls')
+  console.log('up, typed over:', JSON.stringify(await active()))
+  await page.keyboard.press('Enter')
+  await sleep(200)
+  console.log('Enter writes and moves down:', JSON.stringify(await active()))
+  await shot('at06-typed-over')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.type('compartments')
+  await page.keyboard.press('Tab')
+  console.log('Tab writes and moves right:', JSON.stringify(await active()))
+
+  // A column's menu from its head in the table: Escape closes the menu, and the table stays.
+  const columnNames = async () => (await page.locator('.attribute-column-name').allInnerTexts()).join(', ')
+  const rename = async (from, to) => {
+    await page.locator('.attribute-column-head', { hasText: from }).click()
+    await sleep(300)
+    await page.locator('.context-menu [role^=menuitem]', { hasText: 'Rename…' }).click()
+    await sleep(300)
+    await page.locator('.attribute-dialog input.input').fill(to)
+    await page.keyboard.press('Enter')
+    await sleep(500)
+  }
+  await page.locator('.attribute-column-head', { hasText: 'accession' }).click()
+  await sleep(300)
+  console.log('menu on accession, in the table:', await menu())
+  await shot('at06b-menu-in-table')
+  await page.keyboard.press('Escape')
+  await sleep(300)
+  console.log(
+    'Escape closes the menu, the table still open:',
+    (await page.locator('.context-menu').count()) === 0,
+    (await page.locator('.attribute-table-modal').count()) === 1,
+  )
+  // Renamed from its menu, the column stays where it stood.
+  console.log('columns:', await columnNames())
+  await rename('accession', '4DN accession')
+  console.log('renamed, columns:', await columnNames())
+  await shot('at06c-renamed-in-place')
+  await rename('4DN accession', 'accession')
+  console.log('named back, columns:', await columnNames())
+
+  await page.keyboard.press('Escape')
+  await sleep(600)
+  console.log('Escape out of a cell closes the table:', (await page.locator('.attribute-table-modal').count()) === 0)
+  console.log('card:', await cardText())
+  await page.mouse.move(5, 990)
+  await sleep(800)
+  await shot('at07-strip')
+
+  // A column's menu, from its name over the strip.
+  await page.locator('.attribute-strip-head').nth(1).click()
+  await sleep(400)
+  console.log('menu on kind:', await menu())
+  await shot('at08-column-menu')
+  await page.locator('.context-menu [role^=menuitem]', { hasText: 'Group the tracks by it' }).click()
+  await sleep(1500)
+  console.log('change line:', await card().locator('.attributes-change').innerText())
+  await shot('at09-grouped-by-kind')
+  await card().locator('.attributes-undo').click()
+  await sleep(1500)
+  console.log('after undo:', JSON.stringify(await names()))
+  await shot('at10-undone')
+
+  // A cell's value ticked on the Tracks card.
+  await fold('Show the Annotations panel')
+  const cell = page.locator('.attribute-strip-cell').first()
+  console.log('cell title:', await cell.getAttribute('title'))
+  await cell.click()
+  await sleep(800)
+  console.log('ticked:', await page.evaluate(() => document.querySelectorAll('.annotation-card .ann-row input[type=checkbox]:checked').length))
+  await shot('at11-a-value-ticked')
+  // Unticked again, so that the template below names every track.
+  await page.locator('.ann-batch-actions button', { hasText: /^clear$/ }).click()
+  await sleep(400)
+  console.log('ticked after clear:', await page.evaluate(() => document.querySelectorAll('.annotation-card .ann-row input[type=checkbox]:checked').length))
+
+  // A value's colour picked on the card, as the picker's dialog leaves it: the
+  // colour set, `change`, and the focus still on the picker. The line says so at once.
+  await page.evaluate(() => {
+    const input = document.querySelector('.attributes-card .attribute-value-colour')
+    input.focus()
+    input.value = '#d62728'
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await sleep(800)
+  console.log(
+    'colour picked:',
+    await card().locator('.attributes-change').innerText(),
+    '· the focus on a picker again:',
+    await page.evaluate(() => document.activeElement?.classList.contains('attribute-value-colour') === true),
+  )
+  await page.mouse.move(5, 990)
+  await sleep(400)
+  await shot('at11b-colour-picked')
+  await card().locator('.attributes-undo').click()
+  await sleep(800)
+  console.log('picked colour undone:', await page.evaluate(() => document.querySelector('.attributes-card .attribute-value-colour')?.value))
+
+  // Named from a template.
+  await page.locator('.attribute-strip-head').first().click()
+  await sleep(300)
+  await page.locator('.context-menu [role^=menuitem]', { hasText: 'Name the tracks from attributes' }).click()
+  await sleep(500)
+  await page.locator('.attribute-template').fill('{stage} · {kind}')
+  await sleep(300)
+  await shot('at12-template')
+  await page.locator('.attribute-template').press('Enter')
+  await sleep(1500)
+  console.log('menu open after Enter (should be none):', await page.locator('.context-menu').count())
+  console.log('named:', JSON.stringify(await names()))
+  await fold('Fold the Annotations panel')
+  await page.mouse.move(5, 990)
+  await sleep(800)
+  await shot('at13-named')
+
+  // The figure, with its key.
+  const exportCard = page.locator('.controls-card').filter({ has: page.locator('.controls-title', { hasText: /^Export$/ }) }).first()
+  await exportCard.locator('select.select-format').selectOption('png')
+  const before = await page.evaluate(() => window.__files.length)
+  await exportCard.locator('.export-acts button').first().click()
+  await page.waitForFunction((n) => window.__files.length > n, before, { timeout: 120000 })
+  const figure = await page.evaluate(() => window.__files.at(-1))
+  writeFileSync(`${OUT}/at14-figure.png`, Buffer.from(figure.b64, 'base64'))
+  console.log('saved at14-figure', figure.name)
+
+  // A sample sheet dropped on the table: one row matching nothing, a colour of its own.
+  await card().locator('.attributes-edit').click()
+  await sleep(600)
+  const sheet = [
+    '#sampleTable',
+    'ID\tphase',
+    `${NAMES[0]}.bw\tG2`,
+    `${NAMES[1]}\tprometaphase`,
+    `${NAMES[2]}\tprometaphase`,
+    `${NAMES[3]}\tprometaphase`,
+    `${NAMES[4]}\tprometaphase`,
+    `${NAMES[5]}\tprometaphase`,
+    '4DNFIXXXXXXX\tG1',
+    '#colors',
+    'phase\tG2\t0,114,178',
+    'phase\tprometaphase\t213,94,0',
+  ].join('\n')
+  await page.evaluate((text) => {
+    const body = document.querySelector('.attribute-table-body')
+    const data = new DataTransfer()
+    data.items.add(new File([text], 'samples.txt', { type: 'text/plain' }))
+    for (const kind of ['dragenter', 'dragover', 'drop']) body.dispatchEvent(new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer: data }))
+  }, sheet)
+  await sleep(1000)
+  console.log('sheet:', await page.locator('.attribute-status').innerText())
+  await shot('at15-sheet-dropped')
+  await page.keyboard.press('Escape')
+  await sleep(600)
+  // Until the reader chooses what is drawn, the default draws phase as well
+  // (stage, kind, phase: the accession is an identifier); after, its chip does.
+  const chip = card().locator('.attribute-chip', { hasText: 'phase' })
+  if ((await chip.count()) > 0) {
+    await chip.click()
+    await sleep(800)
+  }
+  console.log('card with phase drawn:', await cardText())
+  await page.mouse.move(5, 990)
+  await sleep(600)
+  await shot('at16-phase-drawn')
+
+  // The dark theme.
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+  await page.mouse.move(5, 990)
+  await sleep(1500)
+  await shot('at17-dark')
+  await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+  await sleep(800)
+
+  // Maps: the yeast deck's two, described in the table, sorted by an attribute.
+  // In a window of its own: the tabs this one remembers would win over the
+  // link's `?config=`, as a reload's should.
+  await context.close()
+  page = listen(await (await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 })).newPage())
+  await page.goto(`${BASE}/?config=${BASE}/demo/yeast/Yeast_deck.chromosomix.json`)
+  await page.waitForSelector('.heatmap-canvas', { timeout: 120000 })
+  await sleep(8000)
+  await fold('Fold the General panel')
+  await fold('Show the Annotations panel')
+  await card().locator('.attributes-edit').click()
+  await sleep(600)
+  for (const [name, values] of [
+    ['assay', ['genes', 'ATAC-seq', 'micro-C', 'Hi-C']],
+    ['enzyme', [null, null, 'MNase', 'DpnII']],
+  ]) {
+    await page.locator('button', { hasText: '+ attribute' }).click()
+    await page.keyboard.type(name)
+    await page.keyboard.press('Enter')
+    await sleep(300)
+    for (const value of values) {
+      if (value === null) await page.keyboard.press('ArrowDown')
+      else {
+        await page.keyboard.type(value)
+        await page.keyboard.press('Enter')
+      }
+      await sleep(120)
+    }
+  }
+  console.log('table:', (await page.locator('.attribute-table').innerText()).replace(/\s+/g, ' '))
+  await shot('at18-maps-in-the-table')
+  await page.keyboard.press('Escape')
+  await sleep(800)
+  console.log('map pills:', await page.locator('.compare-body .attribute-pill').allInnerTexts())
+  await shot('at19-map-pills')
+  const enzyme = card().locator('.attribute-group').filter({ hasText: 'enzyme' }).locator('.ann-more')
+  await enzyme.click()
+  await sleep(300)
+  console.log('menu on enzyme:', await menu())
+  await shot('at20-maps-menu')
+  await page.locator('.context-menu [role^=menuitem]', { hasText: 'Sort the maps by it' }).click()
+  await sleep(2500)
+  console.log('change line:', await card().locator('.attributes-change').innerText())
+  await shot('at21-maps-sorted')
+  await card().locator('.attributes-undo').click()
+  await sleep(2500)
+  await shot('at22-maps-sort-undone')
+
+  console.log(errors.length === 0 ? 'no page errors' : `page errors:\n${errors.join('\n')}`)
+} finally {
+  await browser.close()
+}

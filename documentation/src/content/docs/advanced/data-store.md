@@ -71,7 +71,8 @@ Two rows, read under `base`: a contact map with an ATAC-seq bigWig offered besid
 | `kind` | `map`, `genome` or `workspace` (below); by default, read from the file name. |
 | `size` | the file's size in bytes, shown on the row before it is opened. |
 | `note` | free text, shown on the row and matched by the search box: an accession, a paper, a replicate. |
-| `fields` | one value per column key, as text: `{ "assay": "Micro-C" }`, a number as `"2"`. A missing value is an empty cell. |
+| `fields` | one value per column key, as text: `{ "assay": "Micro-C" }`, a number as `"2"`. A missing value is an empty cell. Once the row is open, each value is one of the file's [attributes](/browse/track-attributes/), under its column's label. |
+| `attributes` | more of what the file is, not worth a facet, as names and text values: `{ "replicate": "2", "enzyme": "MNase" }`. Opened, they join the fields as the file's [attributes](/browse/track-attributes/). |
 | `tracks` | tracks published with this file, each `{ "label": …, "url": … }`, resolved like `uri`. Once the row is open, the Tracks card offers them in one press: *load the 2 tracks published with this map*. |
 
 ### Kinds of entry

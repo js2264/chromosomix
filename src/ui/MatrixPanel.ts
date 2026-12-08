@@ -186,6 +186,8 @@ import type { PlaceAxis } from '../panels/lock'
 import { FIGURE_BACKGROUND, readCanvasPalette, readPageText } from './canvasPalette'
 import { ClipRange } from './ClipRange'
 import { GroupsCard } from './GroupsCard'
+import { AttributesCard } from './AttributesCard'
+import { attributeSettingsFor } from '../annotations/attributeSettings'
 import { LEAD_MAP, type MapId } from '../annotations/placement'
 import { COUNT_SCORE as DEFAULT_COUNT_COLUMN, nameScore, type ScoreChoice } from './scores'
 import {
@@ -1085,6 +1087,8 @@ export class MatrixPanel {
   readonly cards: readonly HTMLElement[]
 
   private readonly groupsCard: GroupsCard | null
+  /** What each track and map is (§8.24), above Groups as in the 1D browser. */
+  private readonly attributesCard: AttributesCard | null
   /**
    * The store the lanes are drawn from.
    *
@@ -2611,10 +2615,20 @@ export class MatrixPanel {
             groups: annotations.groups,
             onChange: () => this.schedule(),
           })
+    // No strip beside a map — its corners are the names' (§8.8) — but the card,
+    // the pills and the table are here all the same (§8.24).
+    this.attributesCard =
+      annotations === undefined
+        ? null
+        : new AttributesCard({
+            store: annotations.store,
+            settings: attributeSettingsFor(annotations.store.memoryKey),
+          })
     this.cards = [
       this.exportEl,
       this.controlsEl,
       this.plotEl,
+      ...(this.attributesCard === null ? [] : [this.attributesCard.el]),
       ...(this.groupsCard === null ? [] : [this.groupsCard.el]),
     ]
     this.syncCardsShown()
@@ -3253,6 +3267,7 @@ export class MatrixPanel {
     this.laneEditor?.close()
     for (const controls of this.laneControls.values()) controls.destroy()
     this.groupsCard?.destroy()
+    this.attributesCard?.destroy()
     if (this.frame !== 0) cancelAnimationFrame(this.frame)
     this.readout.destroy()
   }

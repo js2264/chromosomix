@@ -383,6 +383,13 @@ describe('a long name in a narrow column', () => {
   it('falls back to one cut line on a lane too short for two', () => {
     const boxes = wrapped(22)
     expect(boxes.names).toHaveLength(1)
+    // Cut to the column, not written whole past its end — where the attribute
+    // strip stands (§8.24), then the handle and the data.
+    const [x, , width] = boxes.names[0].box
+    expect(x + width).toBeLessThanOrEqual(column.end)
+    expect(boxes.names[0].along).toBeLessThan(long.length * CHAR)
+    // …and the box still carries the whole name, for the caret.
+    expect(boxes.names[0].text).toBe(long)
   })
 
   // The map's lane stacks pass no column at all, and nothing about them moves.

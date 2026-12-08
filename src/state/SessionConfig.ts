@@ -27,6 +27,16 @@
  * `detached` machinery answers it.
  */
 
+import {
+  ATTRIBUTES_SCOPE,
+  cleanMapAttributes,
+  MAP_ATTRIBUTES_SCOPE,
+  readAttributeLook,
+  readMapAttributes,
+  resolveMapAttributes,
+  type AttributeLook,
+  type MapAttributes,
+} from '../annotations/attributeSettings'
 import { CIRCULAR_EVIDENCE_SCOPE, CIRCULAR_SCOPE } from './circular'
 import { ORIGIN_SCOPE } from './origins'
 import { EDIT_SCOPE, LEARNED_SCOPE, genomeEditKey, readEdit, readLearned, type Learned } from './referenceEdit'
@@ -339,6 +349,18 @@ export interface SessionConfig {
    */
   mapNames?: Record<string, string>
   /**
+   * What the reader chose about the tracks' attributes (§8.24): which are drawn
+   * beside the names and in what order, the colours pinned on values, and the
+   * attribute the tracks were last coloured by. The attributes themselves are
+   * on each track's row.
+   */
+  attributes?: AttributeLook
+  /**
+   * What each map is (§8.24), keyed by its file as {@link mapNames} is and for
+   * the same reason: a map has no row of its own to hold it.
+   */
+  mapAttributes?: MapAttributes
+  /**
    * Where each track was drawn, when the answer is not "on the lead" (§16.8).
    *
    * Keyed by the *file* each companion was showing rather than by its panel id,
@@ -471,6 +493,16 @@ function namesOf(names: MapNames): { mapNames?: MapNames } {
   return Object.keys(names).length === 0 ? {} : { mapNames: names }
 }
 
+/** `{ attributes: … }` once the reader chose anything about attributes, and nothing before. */
+function lookOf(look: AttributeLook): { attributes?: AttributeLook } {
+  return Object.keys(look).length === 0 ? {} : { attributes: look }
+}
+
+/** `{ mapAttributes: … }` for a session whose maps say what they are, on {@link namesOf}'s rule. */
+function mapAttributesOf(record: MapAttributes): { mapAttributes?: MapAttributes } {
+  return Object.keys(record).length === 0 ? {} : { mapAttributes: record }
+}
+
 /** `{ compare: … }` when a local second file was open, and nothing when not. */
 function compareOf(uri: string | null | undefined): { compare?: string } {
   return typeof uri === 'string' && uri !== '' ? { compare: uri } : {}
@@ -534,6 +566,8 @@ const SCOPES = {
   locals: 'deck:locals',
   compareLocal: 'compare:local',
   mapNames: MAP_NAMES_SCOPE,
+  attributes: ATTRIBUTES_SCOPE,
+  mapAttributes: MAP_ATTRIBUTES_SCOPE,
   lanes: 'deck:lanes',
   looks: 'deck:looks',
   lead: 'deck:lead',
@@ -639,6 +673,8 @@ export function buildConfig(options: {
     ),
     ...compareOf(recall<string>(key, SCOPES.compareLocal)),
     ...namesOf(readMapNames(key)),
+    ...lookOf(readAttributeLook(recall<unknown>(key, SCOPES.attributes))),
+    ...mapAttributesOf(readMapAttributes(key)),
     ...lanesOf(recall<StoredLane[]>(key, SCOPES.lanes)),
     plot: options.plot,
     ...(options.panels === undefined ? {} : { panels: options.panels }),
@@ -833,6 +869,9 @@ export function applyConfig(config: SessionConfig, memoryKey: string): void {
   // could be named must leave the names this tab already has alone rather than
   // clearing every map back to its file.
   if (config.mapNames !== undefined) remember(key, SCOPES.mapNames, config.mapNames)
+  // On the same rule: a config from before attributes leaves this tab's alone.
+  if (config.attributes !== undefined) remember(key, SCOPES.attributes, config.attributes)
+  if (config.mapAttributes !== undefined) remember(key, SCOPES.mapAttributes, config.mapAttributes)
   if (config.lanes !== undefined) remember(key, SCOPES.lanes, config.lanes)
   // Written only when the config names one, on the rule the three lines above
   // follow: importing a session from before tabs could be named must leave a tab
@@ -1054,6 +1093,8 @@ export function readTab(parsed: unknown): SessionConfig | ConfigRefusal {
     // `looksOf`'s rule: what a name is — and how long, and what an empty one
     // means — belongs beside the store that keeps them.
     ...namesOf(cleanMapNames(row['mapNames'])),
+    ...lookOf(readAttributeLook(row['attributes'])),
+    ...mapAttributesOf(cleanMapAttributes(row['mapAttributes'])),
     ...lanesOf(Array.isArray(row['lanes']) ? (row['lanes'] as StoredLane[]) : undefined),
     plot: (typeof row['plot'] === 'object' && row['plot'] !== null
       ? row['plot']
@@ -1307,6 +1348,9 @@ export function resolveConfig(config: SessionConfig, base: string): SessionConfi
     ...(config.mapNames === undefined
       ? {}
       : namesOf(resolveMapNames(config.mapNames, at))),
+    ...(config.mapAttributes === undefined
+      ? {}
+      : mapAttributesOf(resolveMapAttributes(config.mapAttributes, at))),
   }
   // Deleted rather than set to `undefined`, so the field is *absent* exactly as
   // `parseConfig` leaves it for a config that never had one — a key present and

@@ -169,6 +169,12 @@ export interface CompareCardProps {
    * is this session's own map, and every other id is a deck map's.
    */
   onReorderMap?(map: string, onto: string, after: boolean): void
+  /**
+   * What a map is, as pills under its name (§8.24): the session's own map and
+   * the compared one by which, a deck's by its address. Absent, or `null`, is
+   * none.
+   */
+  mapPills?(map: 1 | 2 | string): HTMLElement | null
 }
 
 /** The id the card's reorder speaks of this session's own map by. */
@@ -509,7 +515,14 @@ export class CompareCard {
           { class: 'btn-close', size: 14 },
         ),
       ),
+      ...this.pills(map.uri),
     )
+  }
+
+  /** A map's pills, as a list to spread into its row. */
+  private pills(map: 1 | 2 | string): HTMLElement[] {
+    const pills = this.props.mapPills?.(map) ?? null
+    return pills === null ? [] : [pills]
   }
 
   /**
@@ -573,6 +586,7 @@ export class CompareCard {
           { class: 'btn-close', size: 14 },
         ),
       ),
+      ...this.pills(which),
       ...(paired && which === 2 && this.state.kind === 'open'
         ? [
             el('p', {

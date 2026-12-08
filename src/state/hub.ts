@@ -58,6 +58,14 @@
  * children whatever their own word says. Every track keeps a row of its own,
  * because off by default is not absent.
  *
+ * ## What each track is
+ *
+ * A hub says what its files are in two places, and a track's row brings both
+ * as its attributes (§8.24): the stanza's own `metadata` pairs, and the
+ * `subGroups` its composite sorts it by — each under the title and with the
+ * label the composite declares, which is what UCSC shows a reader. Twelve
+ * bigWigs called `ENCFF…` then arrive knowing which is CTCF in K562.
+ *
  * ## What is refused, and where it is said
  *
  * A track whose `type` this viewer cannot draw gets **no row**, and is counted
@@ -68,6 +76,7 @@
  * server-side alignment format with no file behind it at all.
  */
 
+import { cleanAttributes, cleanAttributeValue, type Attributes } from '../annotations/attributes'
 import { canonicalUrl } from '../sources/rewrite'
 import { STORE_KIND, STORE_VERSION, type StoreColumn, type StoreEntry, type StoreFile } from './store'
 
@@ -265,6 +274,36 @@ export interface HubTrack {
    * {@link hubStore} cascades it through the containers.
    */
   shown: boolean
+  /**
+   * `metadata name=value …`: what the hub says this file is, a pair at a time
+   * in the order written, with the double quotes around a name or a value
+   * taken off. Absent when the stanza has none.
+   */
+  metadata?: ReadonlyArray<readonly [string, string]>
+  /**
+   * `subGroups group=tag …`: the tag a subtrack has in each group its
+   * composite sorts by, as written. Absent when the stanza has none; what the
+   * tags are called is the composite's to say ({@link HubTrack.declaredSubGroups}).
+   */
+  subGroups?: ReadonlyArray<readonly [string, string]>
+  /**
+   * The `subGroupN` lines a composite declares, by the group name a
+   * subtrack's `subGroups` uses. Absent on a stanza that declares none.
+   */
+  declaredSubGroups?: ReadonlyMap<string, HubSubGroup>
+}
+
+/**
+ * One `subGroupN` line: a group a composite sorts its subtracks by, in the
+ * words UCSC shows for it. `subGroup2 cellType Cell_Type K562=K562 HepG2=HepG2`
+ * is the group `cellType`, titled *Cell Type*, whose tags `K562` and `HepG2`
+ * are labelled as themselves.
+ */
+export interface HubSubGroup {
+  /** The group's title, an underscore read as a space: `Cell Type`. */
+  title: string
+  /** Each tag the line declares, to its label, an underscore read as a space. */
+  labels: ReadonlyMap<string, string>
 }
 
 export function parseTrackDb(text: string): HubTrack[] {
@@ -281,6 +320,12 @@ export function parseTrackDb(text: string): HubTrack[] {
       /^on$/i.test(stanza.get('superTrack') ?? '') ||
       stanza.has('container') ||
       (stanza.get('view') ?? '') !== ''
+    // What the hub says the file is (§8.24). A subtrack's groups are named by
+    // its composite, which may be in another stanza or another file, so they
+    // are put together where every stanza of the trackDb is held: `hubStore`.
+    const metadata = metadataOf(stanza.get('metadata') ?? '')
+    const subGroups = pairsOf((stanza.get('subGroups') ?? '').split(/\s+/))
+    const declaredSubGroups = subGroupDeclarations(stanza)
     out.push({
       track,
       shortLabel: stanza.get('shortLabel') ?? '',
@@ -294,6 +339,9 @@ export function parseTrackDb(text: string): HubTrack[] {
       parent: parent === track ? '' : parent,
       container,
       shown: shownHere(stanza.get('visibility') ?? '', hangs[1] ?? ''),
+      ...(metadata.length === 0 ? {} : { metadata }),
+      ...(subGroups.length === 0 ? {} : { subGroups }),
+      ...(declaredSubGroups.size === 0 ? {} : { declaredSubGroups }),
     })
   }
   return out
@@ -310,6 +358,73 @@ export function parseTrackDb(text: string): HubTrack[] {
 function shownHere(visibility: string, hangsAs: string): boolean {
   if (/^off$/i.test(hangsAs)) return false
   return !/^(hide|none)$/i.test(visibility.trim())
+}
+
+/**
+ * `metadata name=value …`, a pair at a time, read as UCSC reads it
+ * (`trackDbCustom.c`): words split at whitespace outside double quotes, each
+ * cut at its first `=`, and a word starting with `#` ending the line, the rest
+ * being a comment. A word with no `=` is a name with no value, which says
+ * nothing. The double quotes around a name or a value are taken off and
+ * nothing else is changed: an underscore in a value is the author's.
+ */
+function metadataOf(line: string): Array<[string, string]> {
+  const out: Array<[string, string]> = []
+  for (const word of line.match(/(?:[^\s"]|"[^"]*"?)+/g) ?? []) {
+    if (word.startsWith('#')) break
+    const at = word.indexOf('=')
+    if (at < 0) continue
+    out.push([unquoted(word.slice(0, at)), unquoted(word.slice(at + 1))])
+  }
+  return out
+}
+
+/** `"10 hour"` → `10 hour`: the double quotes around a word, and only those. */
+function unquoted(word: string): string {
+  return word.length >= 2 && word.startsWith('"') && word.endsWith('"') ? word.slice(1, -1) : word
+}
+
+/**
+ * `name=tag` words, each cut at its first `=`, as UCSC's `parseAssignment`
+ * cuts them; a word without one is not a pair and is passed over.
+ */
+function pairsOf(words: readonly string[]): Array<[string, string]> {
+  const out: Array<[string, string]> = []
+  for (const word of words) {
+    const at = word.indexOf('=')
+    if (at >= 0) out.push([word.slice(0, at), word.slice(at + 1)])
+  }
+  return out
+}
+
+/**
+ * A stanza's `subGroupN` lines, by the group each declares.
+ *
+ * The line is split at whitespace, which is why an underscore stands for a
+ * space in its title and its labels. Any N is read: the documentation stops at
+ * nine and UCSC's reader does not (`trackDbCustom.c` keeps every `subGroup…`
+ * line under its first word), and what a subtrack's `subGroups` names is that
+ * word, not the number. A line with no title declares nothing, as in UCSC, and
+ * a tag with no label is left to be called by its own name.
+ */
+function subGroupDeclarations(stanza: Stanza): Map<string, HubSubGroup> {
+  const out = new Map<string, HubSubGroup>()
+  for (const [key, value] of stanza) {
+    if (!/^subGroup\d+$/.test(key)) continue
+    const [group, title, ...members] = value.split(/\s+/)
+    if (title === undefined || out.has(group)) continue
+    const labels = new Map<string, string>()
+    for (const [tag, label] of pairsOf(members)) {
+      if (label !== '' && !labels.has(tag)) labels.set(tag, spaced(label))
+    }
+    out.set(group, { title: spaced(title), labels })
+  }
+  return out
+}
+
+/** A subgroup's title or label as UCSC shows it: its line is split at whitespace, so `_` is a space. */
+function spaced(word: string): string {
+  return word.replaceAll('_', ' ')
 }
 
 /** How far up a `parent` chain to walk before calling it a cycle. */
@@ -346,6 +461,54 @@ function shownTracks(tracks: readonly HubTrack[]): Set<string> {
     if (on) out.add(track.track)
   }
   return out
+}
+
+/**
+ * What a hub says a track is, as its attributes (§8.24).
+ *
+ * Its own `metadata` first, since that is what the author wrote about this one
+ * file, then each subgroup it is in, under the title and with the label its
+ * composite declares: `subGroup1 cellType Cell_Type K562=K562` over
+ * `subGroups cellType=K562` is `Cell Type: K562`, which is what UCSC shows a
+ * reader. A group or a tag nobody declares is still a fact about the file, so
+ * it is written as itself, an underscore read as a space as a declared one's
+ * would be. A name met twice keeps the first — `ra`'s rule for a key, and
+ * `cleanAttributes`' for a second spelling of a name.
+ */
+function attributesOf(track: HubTrack, byName: ReadonlyMap<string, HubTrack>): Attributes | undefined {
+  const pairs: Array<readonly [string, string]> = [...(track.metadata ?? [])]
+  for (const [group, tag] of track.subGroups ?? []) {
+    const declared = declarationOf(group, track, byName)
+    pairs.push([declared?.title ?? spaced(group), declared?.labels.get(tag) ?? spaced(tag)])
+  }
+  // An object cannot hold a name twice, so the first of an exact repeat is kept
+  // here, and the rest of the rule — another spelling of a name, the lengths,
+  // the count — is `cleanAttributes`'. An empty value is no value, and does not
+  // keep its name from a later pair that has one.
+  const raw: Record<string, string> = {}
+  for (const [name, value] of pairs) {
+    if (!Object.hasOwn(raw, name) && cleanAttributeValue(value) !== '') raw[name] = value
+  }
+  return cleanAttributes(raw)
+}
+
+/**
+ * The `subGroupN` line declaring `group` over this track: the nearest of its
+ * ancestors to declare it, which is where UCSC looks (`hui.c`), so a subtrack
+ * whose parent is a view finds what the composite over the view declared.
+ */
+function declarationOf(
+  group: string,
+  track: HubTrack,
+  byName: ReadonlyMap<string, HubTrack>,
+): HubSubGroup | undefined {
+  let held = byName.get(track.parent)
+  for (let hop = 0; held !== undefined && hop < PARENT_DEPTH; hop++) {
+    const declared = held.declaredSubGroups?.get(group)
+    if (declared !== undefined) return declared
+    held = byName.get(held.parent)
+  }
+  return undefined
 }
 
 /** `include other.txt` lines, which a trackDb may use to split itself up. */
@@ -484,6 +647,9 @@ export function hubStore(options: HubStoreOptions): StoreFile {
   for (const held of genomes) {
     const { genome, tracks, trackDbUrl } = held
     const shown = shownTracks(tracks)
+    // Every stanza of this genome by name, containers included, so that a
+    // subtrack finds the composite that names its groups.
+    const byName = new Map(tracks.map((track) => [track.track, track]))
     const drawable: Array<{ track: HubTrack; url: string; format: string }> = []
     for (const track of tracks) {
       if (track.bigDataUrl === '') continue // a composite, a view, a heading
@@ -533,6 +699,7 @@ export function hubStore(options: HubStoreOptions): StoreFile {
     }
 
     for (const { track, url, format } of drawable) {
+      const attributes = attributesOf(track, byName)
       // A `.hic` is a contact map and goes through the map door; everything else
       // annotates a genome. `kindOf` would work this out from the name, and is
       // not asked: a hub states the type outright, which is better evidence than
@@ -551,6 +718,7 @@ export function hubStore(options: HubStoreOptions): StoreFile {
           format,
           ...(track.parent === '' ? {} : { group: track.parent }),
         },
+        ...(attributes === undefined ? {} : { attributes }),
       })
     }
   }
