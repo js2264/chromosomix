@@ -61,9 +61,21 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   *below the map* and nothing down its sides, where a track used to land somewhere other than the
   rectangle said, and a track's right-click menu offers the same two. A track moved from one to the
   other there stays where it was let go: above the map, or below it, once the map is square.
+- **In a window too short for a map and its tracks, the tracks are drawn shorter (§7.2).** A map
+  gives up height to its tracks down to its smallest size; past that the page scrolled, with the
+  last tracks and the `+` under them below the bottom of the window. Now the tracks above and under
+  the map are drawn at the share of their heights that fits, every one the same share, and at their
+  own heights again as soon as there is room — the heights you gave them are kept, and saved with the
+  view. Only a deck of several rows is taller than the window.
 
 ### Fixed
 
+- **A map and its tracks fit the window under the offer to restore your tabs, and in a deck (§7.2).**
+  While the blue note offering your last tabs back was up, a map opened under it ran its tracks and
+  the `+` under them off the bottom of the window by the note's height, as a deck of one row did by
+  its bar and its cells' headings, and a map whose heading went onto two lines by that line. The
+  height the page spends round a map is now measured, so the map is made smaller to fit — and bigger
+  again when the note is dismissed.
 - **A map dragged smaller by an end stops at its smallest (§7.2).** An end dragged in past the
   middle of the map made it spring to the biggest it could be, the opposite of what the hand was
   asking; it now stops at the smallest size a map is drawn at, from an edge or from the corner.

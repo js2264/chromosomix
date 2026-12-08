@@ -13,8 +13,9 @@
  * window narrow enough that the stack beside the map is what holds it: the
  * bottom edge dragged down, and the tracks beside the map making way — the two
  * that stand on both edges thinner under it too, a track having one height.
- * The deck demo, two maps side by side with tracks under the first only: with
- * the side panels open the columns hold the maps, and a drag of the second
+ * The deck demo, two maps side by side with tracks under the first only, in a
+ * window 1,100 pixels tall — tall enough that its columns, not its height, are
+ * what hold the maps with the side panels open: there, a drag of the second
  * map's corner takes nothing from the tracks; with them folded, the same drag
  * makes both maps bigger and the first map's tracks make way; and the second
  * map's corner brought back in, let go, gives them back.
@@ -183,8 +184,11 @@ try {
   await state('narrow window, bottom edge down 150')
   await shot('sq07-narrow-window-beside-make-way')
 
-  // ---- A deck: tracks under the first map, the hand on the second.
-  page = await fresh()
+  // ---- A deck: tracks under the first map, the hand on the second. In a
+  // window a little taller than the rest: at 1,000 pixels the deck's bar and
+  // its cells' headings (§7.2) leave the maps a few pixels short of their
+  // columns, and the drag would take those few from the tracks.
+  page = await fresh(1600, 1100)
   await page.goto(`${g.base}/?config=${g.base}/demo/yeast/Yeast_deck.chromosomix.json`)
   await page.waitForFunction(() => document.querySelectorAll('.deck-grid .plot-corner:not(.hidden)').length >= 2, null, { timeout: 240000 })
   await page.waitForFunction(() => document.querySelectorAll('.deck-grid .lane-canvas:not(.hidden)').length >= 1, null, { timeout: 120000 })
@@ -201,7 +205,7 @@ try {
     await page.mouse.move(5, 995)
     await sleep(300)
   }
-  /** The deck's column scrolled to the foot of the first map's tracks, which a deck lets run past the fold. */
+  /** The foot of the first map's tracks in view, should the deck run past the fold. */
   const foot = async () => {
     await page.evaluate(() =>
       document.querySelector('.deck-grid .lane-canvas.lane-bottom:not(.hidden)')?.scrollIntoView({ block: 'end' }),

@@ -37,7 +37,17 @@ describe('a frame’s share of the window', () => {
   it('is given back by every budget that counts the window’s furniture', () => {
     const budgets = declarations.filter((part) => part.includes('100vh') && part.includes('var(--tabstrip-h)'))
     expect(budgets.length).toBeGreaterThanOrEqual(5)
-    for (const budget of budgets) expect(budget, budget).toContain('+ var(--embed-room)')
+    for (const budget of budgets) {
+      // The map's budget takes off what the page measured round the maps, the
+      // frame's bar among it (§7.2, `ui/mapFurniture.ts`), and falls back on
+      // the constant only until it has: the constant there is the furniture
+      // itself, so the frame's room is taken *out* of it.
+      if (budget.startsWith('--map-room:')) {
+        expect(budget).toContain('var( --map-furniture, calc(14rem + var(--tabstrip-h) - var(--embed-room)')
+      } else {
+        expect(budget, budget).toContain('+ var(--embed-room)')
+      }
+    }
   })
 
   it('is nothing in a window', () => {

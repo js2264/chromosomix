@@ -30,12 +30,14 @@ import {
   giveBackShares,
   givenSize,
   givenSizes,
+  largestFactor,
   scaledSize,
   squeezeFactors,
   squeezedSizes,
   type GiveBackAxis,
   type SqueezeAxis,
 } from './laneSqueeze'
+import { mapFurniture } from './mapFurniture'
 import { MIN_MAP_SIZE, fitMapSize, getMapSize, setMapSize, subscribeMapSize } from './mapSize'
 import type { MatrixPanel } from './MatrixPanel'
 import {
@@ -196,6 +198,12 @@ export class MapBox {
   private gripMode: 'square' | 'band' | null = null
   /** The room the box has, measured once per resize. See {@link measureRoom}. */
   private room: { width: number; height: number } | null = null
+  /**
+   * What the page spends of the window's height on anything other than the
+   * maps and their tracks, as last measured; `null` until it has been
+   * ({@link measureFurniture}).
+   */
+  private furniture: number | null = null
   /** The drag under way on one of the handles, if any; see {@link begin}. */
   private gesture: Gesture | null = null
   private readonly unsubscribeTurnBox: () => void
@@ -258,10 +266,96 @@ export class MapBox {
    * against the grid the box is in ({@link measureRoom}), so a second pass over
    * the same window computes the same numbers and the loop stops on the first
    * repeat.
+   *
+   * The height starts from what the page spends above and below the maps,
+   * measured again first ({@link measureFurniture}). That measurement does not
+   * depend on the box either: it is where the grid begins and what stands under
+   * the frame, and neither moves when the map changes size.
    */
   refit(): void {
+    this.measureFurniture()
+    this.fitTracks()
     this.measureRoom()
     this.writeTurnBox()
+  }
+
+  /**
+   * Tell the stylesheet how much of the window's height the page spends on
+   * anything other than the maps and their tracks (`--map-furniture`, which
+   * `--map-room` is worked out from): the banner over the content, a deck's bar
+   * and its cells' headings, a heading on two lines, the `+` edge under the
+   * frame (`ui/mapFurniture.ts`, §7.2). Left as it was where there is nothing to
+   * measure, so a panel in a tab in the background keeps the room it had.
+   */
+  private measureFurniture(): void {
+    const furniture = mapFurniture(this.grid)
+    if (furniture === null) return
+    this.furniture = furniture
+    this.grid.style.setProperty('--map-furniture', `${furniture}px`)
+  }
+
+  /**
+   * Draw the tracks above and under the map shorter, all in proportion, while
+   * the window is too short for them and the map at its smallest (§7.2).
+   *
+   * The map is what gives way first: it takes whatever height the page and the
+   * tracks leave it, down to its floor. Past the floor the page used to scroll,
+   * with the last tracks and the `+` edge under them below the bottom of the
+   * window. Now the tracks are drawn at the share of their heights that fits,
+   * the same share for every one of them, as when a map is dragged into its
+   * tracks (`ui/laneSqueeze.ts`). Unlike that drag, nothing is written: the
+   * heights the reader gave the tracks are kept, and the tracks are drawn at
+   * them again as soon as the window has the room, when a banner is dismissed,
+   * the window made taller or a deck put away.
+   *
+   * One share for every map of a deck, worked out from the deepest stack on each
+   * edge of any of them, which is what the deck reserves for all of them
+   * (§16.8). The first frame after a change draws the stacks at the new share,
+   * and the refit that follows it finds the same share again and stops.
+   */
+  private fitTracks(): void {
+    const factor = this.furniture === null ? 1 : this.trackFit(window.innerHeight - this.furniture)
+    if (this.lanes.setFit(factor)) this.host.schedule()
+  }
+
+  /**
+   * The largest share of their heights the tracks above and under the maps of
+   * this view can be drawn at, with `open` pixels of the window's height for
+   * them and a map: `1` while they fit as they are.
+   *
+   * What the map needs is what it is drawn at, up to its floor: a map narrower
+   * than the floor, four across a deck, or one the reader made smaller, takes
+   * no more height than its side, and the tracks are not shrunk for height it
+   * would not use. A map that would be bigger than its floor shrinks to it
+   * before any track does, which is what the stylesheet's budget already does.
+   */
+  private trackFit(open: number): number {
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const drawn = this.turned === null ? this.mapSize() : this.turnBox().height
+    const need = Math.min(MAP_BUDGET_REM.floor * rem, drawn)
+    const maps = this.sharers()
+    return largestFactor((factor) => {
+      const sizeOf = (entry: AnnotationEntry): number => scaledSize(entry.style.size, factor)
+      let stacks = 0
+      for (const edge of ['top', 'bottom'] as const) {
+        stacks += Math.max(0, ...maps.map((map) => map.host.stackRoom(edge, sizeOf)))
+      }
+      return open - stacks >= need
+    })
+  }
+
+  /**
+   * Every map whose stacks share the window's height with this one's: the maps
+   * of its deck, turned or not, since the deck reserves the deepest stack of
+   * any of them on each edge for all of them (§16.8); or this one alone.
+   */
+  private sharers(): MapBox[] {
+    const deck = this.grid.closest('.deck-grid')
+    if (deck === null) return [this]
+    const others = [...boxes].filter(
+      (box) => box !== this && box.grid.isConnected && box.grid.closest('.deck-grid') === deck,
+    )
+    return [this, ...others]
   }
 
   /**

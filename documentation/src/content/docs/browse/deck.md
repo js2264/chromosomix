@@ -101,7 +101,10 @@ map's still follows, with paper above its band where its block holds no more.
 ## Arranging the cells
 
 Every cell and every map is drawn at one size, so the pictures line up. A stack of tracks too wide
-for its cell scrolls sideways.
+for its cell scrolls sideways. A deck of one row fits the window, its tracks and the `+` under them
+included, as a single map does ([The size of the map](/browse/navigating/#the-size-of-the-map));
+with more rows than that, every row is drawn at the first row's size and the page scrolls to the
+next.
 
 - Drag a cell by the grip before its name onto another cell to swap the two.
 - The **Contact maps** card (**Annotations** panel) lists the maps in grid order. A row's **eye**

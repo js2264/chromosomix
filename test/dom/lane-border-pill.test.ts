@@ -338,6 +338,28 @@ describe('the pill, as the hand moves over a stack beside a map', () => {
     point(canvas, 'pointerup', 260, border + 9)
   })
 
+  // A window too short for the map and its tracks draws the stacks above and
+  // under it at a share of their heights (§7.2), and fits them again as a track
+  // grows. The hand's travel is still the track's own height, which a track on
+  // two edges has one of: read through the share, it made the track wider
+  // beside the map, where nothing is drawn at a share, by more than the hand
+  // moved.
+  it('grows a track drawn at a share by the hand’s travel, the height it has whole', () => {
+    const { canvas, lanes, store } = driven('bottom')
+    lanes.setFit(0.5)
+    const border = borderOf(lanes, 'bottom', 'a')
+    hover(canvas, 200, border - 1)
+    expect(lanes.laneAt('bottom', 200, border - 1)).toMatchObject({ onBorder: true })
+    point(canvas, 'pointerdown', 200, border - 1)
+    point(canvas, 'pointermove', 200, border + 9)
+    expect(store.byId('a')?.style.size).toBe(30 + 10)
+    // The stack fitted again to the taller track, at a smaller share.
+    lanes.setFit(0.25)
+    point(canvas, 'pointermove', 200, border + 19)
+    expect(store.byId('a')?.style.size).toBe(30 + 20)
+    point(canvas, 'pointerup', 200, border + 19)
+  })
+
   it('takes the readout down while the border is held, where it would name the press', () => {
     const { canvas, lanes, readout } = driven('bottom')
     const border = borderOf(lanes, 'bottom', 'a')

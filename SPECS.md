@@ -1538,7 +1538,10 @@ there is no session storage at all, which is what closing the browser leaves. A 
 build that wrote it, so what each tab was looking at is read by §5.5's reader like a link's. The window then says
 *You had 3 tabs open 2 days ago: …* with *restore*, and its × forgets the record rather than hiding
 the note: reopening a week's files unasked would reverse the reader's own closing of them, and on a
-shared machine would put somebody's unpublished data in front of whoever sat down next.
+shared machine would put somebody's unpublished data in front of whoever sat down next. While it
+stands over the content, a map opened under it is fitted to the height it leaves, and given that
+height back when it goes (§7.2): it used to push the tracks and the `+` edge under them off the
+bottom of the window.
 
 **The reader's word is *tab*.** Every string on screen says tab — *New tab*, *Rename this tab*,
 *Close this tab*, *Share this tab* — and so does every label a screen reader speaks, the rename box's
@@ -2961,6 +2964,47 @@ gives every track its height back with the size the map opens at, so that size i
 opened with. What is owed is the session's tracks', not one map's — what one map of a deck took,
 another made smaller gives back — and is kept for as long as the page is open: it is not in a saved
 view, whose tracks are kept at the heights they are drawn at.
+
+**What the page spends round the maps is measured, not assumed.** A square map's height is the
+window's less the page's furniture and the two stacks, and the furniture was a constant: right for a
+single map with its heading on one line and nothing over the content. The offer to restore a closed
+browser's tabs (§5.6), a deck's bar and its cells' headings (§16.5), a heading pushed onto a second line
+by the columns beside it, and the tail a stack beside the map runs on past it all took height the
+constant did not count, and each ran the last tracks and the `+` edge under them (§16.9) off the
+bottom of the window. The page now measures it (`ui/mapFurniture.ts`): how far down the window the
+maps begin, with the content scrolled to its top, and what stands under the frame that holds them —
+the `+` edge, the content's padding, the status bar. The stylesheet takes that off `100vh` as it took
+the constant (`--map-furniture`, which `--map-room` is worked out from), so a window resized is still
+followed at once, and the constant stands only until a map has measured. It is measured again on every
+refit of the box and whenever the content area's height moves (`App`), so a banner that comes or goes
+resizes the map with it. In a deck it is the first row's top and the deepest heading of any map's
+cell, less what a taller neighbour stretched a cell by — the maps of a row are pushed to the foot of
+their cells (§16.5), and counting that as furniture would shrink a map beside a model the reader made
+taller until it reached its floor — so every map of a deck has one budget, and every row the first
+row's: a deck of several rows is taller than the window, and scrolling to the next row is expected.
+
+**Past the map's floor, the tracks give way on screen.** The map takes what the page and its tracks
+leave it, down to its floor (20rem). A window too short for the map at its floor and the tracks above
+and under it at their heights used to scroll, the `+` edge below the fold; those tracks are now drawn
+at the share of their heights that fits, every one the same share and held to what a lane may be, as
+a map dragged into them shrinks them (`MapBox.fitTracks`, `AnnotationLanes.setFit`). Unlike that
+drag, nothing is written: the heights the reader gave are kept, shown in their boxes and saved with
+the view, and the tracks are drawn at them again as soon as the window has the room — a banner
+dismissed, the window made taller, a deck put away. What the map needs is what it is drawn at, up to
+its floor: one narrower than that, four across a deck, or one the reader made smaller, does not have
+its tracks shrunk for height it would not use. One share for every map of a deck, from the deepest
+stack on each edge of any of them, which is what the deck reserves for all of them (§16.8). The
+stacks beside a map are not touched, since they come out of its width.
+
+A lane's border dragged while its stack is drawn at a share changes the track's height by the hand's
+travel, as it does anywhere: the height is the track's own, the one it is drawn at whole wherever
+there is room, and a track on two edges has one. Divided by the share, a drag under the map made the
+same track wider beside it, where nothing is drawn at a share, by the travel over the share — at a
+share of a half, twice what the hand moved. The window has no more room to give the stack, which is
+fitted again as the track grows: the track takes what it gains from the others of its stack, at the
+share they are all drawn at, and its border trails the hand — one with nothing after it but lanes at
+their floor, the stack's foot at the last, stays where it is while the lane grows up into the ones
+before it.
 
 The size is a preference about the window, like the band's (§17.2): kept in this browser's storage
 (`ui/mapSize.ts`) rather than in a link, shared by every map on screen, and fitted to each panel on the
@@ -8288,11 +8332,15 @@ off out of reach, and the scroll starts with the map in the middle of the cell �
 a cell with a stack down its left edge showed that stack and no map at all.
 
 **And a short window does not shrink the map away.** A deck map's side is the window's height less
-the stacks over and under it, as the single view's is — and has the single view's 20rem floor, past
-which the page scrolls rather than the map giving way. Without it a deck of two in a 620-pixel-tall
-window — a notebook's frame (§21.5), a laptop with its tools open — drew a map with three tracks
-under it as a 42-pixel thumbnail. The map's measured size is still bounded by its cell, so the floor
-never pushes one out of its column.
+the page's furniture and the stacks over and under it, as the single view's is — the deck's bar, the
+cells' headings and the `+` edge under the grid measured into the furniture, so a deck of one row
+fits the window as one map does (§7.2) — and has the single view's 20rem floor, past which the tracks
+over and under the maps are drawn at a share of their heights rather than the map giving way. Without
+the floor a deck of two in a 620-pixel-tall window — a notebook's frame (§21.5), a laptop with its
+tools open — drew a map with three tracks under it as a 42-pixel thumbnail. The map's measured size
+is still bounded by its cell, so the floor never pushes one out of its column. A deck of several rows
+is the one page taller than the window: every row is given the first row's budget, and the page
+scrolls to the next.
 
 **Rearranging is a drag, not a pair of arrows.** Every cell but an empty one has a grip before its
 name, **the first map's included** — an empty cell is where the others are dragged *to*; taking hold

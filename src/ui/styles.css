@@ -3909,10 +3909,20 @@ body.is-carrying-tab * {
      height it reserves while the map is a band. Declared here rather than on the
      wrap because two rules need the same number and a second copy of a `clamp`
      this long is a second copy to keep in step. The two ends of the clamp are
-     `MAP_BUDGET_REM` in `ui/MapBox.ts`, which works the budget forward. */
+     `MAP_BUDGET_REM` in `ui/MapBox.ts`, which works the budget forward.
+
+     What the page spends above and below the maps is measured
+     (`--map-furniture`, `ui/mapFurniture.ts`): a banner over the content, a
+     deck's bar and its cells' headings, a heading on two lines, the `+` edge.
+     The constant after it stands only until the panel has measured: it is right
+     for a single map with nothing over it, and every other page ran the `+`
+     edge below the fold by whatever it spent that the constant did not count. */
   --map-room: calc(
-    100vh - 14rem - var(--tabstrip-h) + var(--embed-room) - var(--lane-bottom, 0px) -
-      var(--lane-top, 0px) - var(--deck-edge, 0px)
+    100vh -
+      var(
+        --map-furniture,
+        calc(14rem + var(--tabstrip-h) - var(--embed-room) + var(--deck-edge, 0px))
+      ) - var(--lane-bottom, 0px) - var(--lane-top, 0px)
   );
   --map-budget: clamp(20rem, var(--map-room), 60rem);
   /* The map's column gives way to the lane stacks beside it, down to a floor.
@@ -11736,12 +11746,15 @@ body.is-carrying-card * {
    took the lane stacks out of the height and handed the map what was left: a
    map with three tracks under it in a deck of two drew a 42-pixel thumbnail.
    The page scrolls instead, as the single view's does; `--map-size` is already
-   clamped to the cell, so the floor never pushes a map out of its column. */
+   clamped to the cell, so the floor never pushes a map out of its column.
+
+   **And the share is the single view's own**, `--map-room`. This rule used to
+   recompute it with a constant of its own, which counted neither the deck's bar,
+   the cells' headings nor the `+` edge, so a deck of one row ran its tracks
+   below the fold. That number now includes what the page measured above and
+   below the maps (`ui/mapFurniture.ts`). */
 .deck .heatmap-wrap {
-  width: min(
-    var(--map-size, 20rem),
-    max(20rem, calc(100vh - 16rem - var(--tabstrip-h) + var(--embed-room) - var(--lane-bottom, 0px) - var(--lane-top, 0px)))
-  );
+  width: min(var(--map-size, 20rem), max(20rem, var(--map-room)));
 }
 
 /* **A heading wraps rather than runs into the next cell** (§16.9). Its

@@ -23,6 +23,7 @@ const css = readFileSync(fileURLToPath(new URL('../../src/ui/styles.css', import
   /\/\*[\s\S]*?\*\//g,
   '',
 )
+const app = readFileSync(fileURLToPath(new URL('../../src/app/App.ts', import.meta.url)), 'utf8')
 
 /** The body of the first rule whose selector is exactly `selector`. */
 function rule(selector: string): string {
@@ -47,6 +48,22 @@ describe('a square map’s height budget', () => {
     expect(room).toContain('var(--lane-top, 0px)')
     expect(room).toContain('var(--lane-bottom, 0px)')
     expect(room).toContain('var(--deck-edge, 0px)')
+  })
+
+  it('is measured again whenever the content area’s height moves, which no view’s own observer sees', () => {
+    // A banner coming over the content, or going: the map is sized against the
+    // window's height, and nothing about its own boxes changes until it is told.
+    expect(app).toMatch(
+      /new ResizeObserver\([\s\S]{0,300}this\.current\?\.relayout\(\)[\s\S]{0,40}\.observe\(this\.content\)/,
+    )
+  })
+
+  it('takes the furniture the page measured, and the constant only until it has', () => {
+    // A banner over the content, a deck's bar and its cells' headings, a heading
+    // on two lines: none of them is in a constant, and each ran the `+` edge
+    // under the map below the fold (§7.2, `ui/mapFurniture.ts`).
+    const room = /--map-room: (calc\(.*?\));/.exec(rule('.panel-grid'))?.[1] ?? ''
+    expect(room).toMatch(/^calc\( 100vh - var\( --map-furniture, calc\(14rem \+ var\(--tabstrip-h\)/)
   })
 
   it('clamps that room between the floor and the ceiling the map works it forward with', () => {

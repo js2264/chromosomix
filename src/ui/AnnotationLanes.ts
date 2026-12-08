@@ -152,6 +152,7 @@ import { devFeature } from '../state/devFeatures'
 import { drawTree } from '../render/dendrogram'
 import { el, fmt } from './dom'
 import type { LaneMark } from './LaneControls'
+import { scaledSize } from './laneSqueeze'
 import { LANE_MIN_SIZE } from './trackControls'
 import { getPlotOptions } from './plotOptions'
 import { noteDrawnLimits } from './drawnLimits'
@@ -573,6 +574,14 @@ export class AnnotationLanes {
    * measured by writing it.
    */
   private corners: Record<LaneEdge, number> = { top: 0, right: 0, bottom: 0, left: 0 }
+  /**
+   * The share of their tracks' heights that the stacks above and under the map
+   * are drawn at: `1` as the tracks are, less while the window is too short for
+   * the map at its smallest and its tracks at their heights (§7.2,
+   * `MapBox.fitTracks`). The tracks' own heights are not touched, so they are
+   * drawn at those heights again as soon as there is room.
+   */
+  private fit = 1
 
   private axes: OverlayAxes = { rows: null, cols: null }
   /**
@@ -872,7 +881,34 @@ export class AnnotationLanes {
    * shares one pair of limits, the two are directly comparable by construction.
    */
   private slotsFor(edge: LaneEdge): Slot[] {
-    return this.plan(this.drawnOn(edge))
+    return this.plan(this.drawnOn(edge), this.sizeOn(edge))
+  }
+
+  /**
+   * Draw the stacks above and under the map at `factor` of their tracks'
+   * heights, `1` putting them back as they are ({@link fit}). Whether that
+   * changed anything, so the panel asks for a frame only when it did.
+   */
+  setFit(factor: number): boolean {
+    const next = Math.max(0, Math.min(1, factor))
+    if (next === this.fit) return false
+    this.fit = next
+    return true
+  }
+
+  /** The share of their tracks' heights the stacks on `edge` are drawn at: {@link fit} above and under the map, all of it beside it. */
+  fitOn(edge: LaneEdge): number {
+    return laneIsHorizontal(edge) ? this.fit : 1
+  }
+
+  /**
+   * How high each track on `edge` is drawn: its own height, or the share of it
+   * the window has room for above and under the map ({@link fit}), held to
+   * what a lane may be as a map's squeeze holds it.
+   */
+  private sizeOn(edge: LaneEdge): (entry: AnnotationEntry) => number {
+    const fit = this.fitOn(edge)
+    return fit >= 1 ? (entry) => entry.style.size : (entry) => scaledSize(entry.style.size, fit)
   }
 
   /**
@@ -1042,13 +1078,14 @@ export class AnnotationLanes {
   /**
    * Total thickness one edge needs, or `0` when it has no lanes.
    *
-   * At the sizes the rows have, or at the sizes `sizeOf` gives them: a map
-   * grown past its room asks how thick its stacks would be with every track
-   * scaled down, before it scales any (`ui/MapBox.ts`, §7.2) — and asks this,
-   * so that the answer is the stack's own arithmetic, the names hanging past
-   * the last lane included, rather than a second copy of it.
+   * At the sizes the rows are drawn at ({@link sizeOn}), or at the sizes
+   * `sizeOf` gives them: a map grown past its room asks how thick its stacks
+   * would be with every track scaled down, before it scales any
+   * (`ui/MapBox.ts`, §7.2) — and asks this, so that the answer is the stack's
+   * own arithmetic, the names hanging past the last lane included, rather than
+   * a second copy of it.
    */
-  thicknessOf(edge: LaneEdge, sizeOf?: (entry: AnnotationEntry) => number): number {
+  thicknessOf(edge: LaneEdge, sizeOf: (entry: AnnotationEntry) => number = this.sizeOn(edge)): number {
     // Planned over the rows still **reading** as well as the ones drawn, so
     // the stack — and the map it shares the grid with — is laid out once for
     // the tracks a session opened with, rather than shrunk again each time one

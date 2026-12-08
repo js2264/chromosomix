@@ -31,6 +31,14 @@ Point near any edge of the map for a bar that does the same. The map stays squar
 double-click the corner or a bar for the size it opens at, with every track it made shorter (below)
 back at its height. Make a track above or below the map taller and the square shrinks to fit.
 
+The map, its tracks and the `+` under them fit the window together, whatever else is on the page:
+the note offering your last tabs back, a [deck](/browse/deck/)'s bar and its maps' headings, a
+heading on two lines. The map takes the height they leave it and gets it back when they go, down to
+a smallest size it keeps. In a window too short even for that, the tracks above and under the map
+are drawn shorter instead, every one by the same share of its height, and at their own heights again
+as soon as there is room: the heights you gave them are kept, and saved with the view. Drag one of
+them taller meanwhile and it takes the room from the others.
+
 Drag the map bigger than the room its tracks leave it and the tracks make way: the ones above and
 under the map get shorter so that it can be taller, the ones beside it narrower so that it can be
 wider, every track by the same fraction of its height, until each is as thin as a track is drawn.

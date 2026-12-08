@@ -1130,6 +1130,14 @@ export class LaneGestures {
       // Every track in the lane, because an overlay group shares one strip:
       // resizing the host alone would leave its members claiming a height the
       // stack no longer gives them.
+      //
+      // By the hand's travel even while a short window draws the stacks above
+      // and under the map at a share of their heights (§7.2), not by the travel
+      // over that share: the height is the track's own, the one it is drawn at
+      // whole wherever there is room, and a track on two edges has one. Divided
+      // by the share, a drag under the map made the same track wider beside it,
+      // where nothing is drawn at a share, by the travel over the share: at a
+      // share of a half, by twice what the hand moved.
       const next = laneSize(drag.size + (now - drag.from))
       for (const member of lanes.membersOf(edge, drag.id)) {
         store.restyle(member.id, { size: next })
