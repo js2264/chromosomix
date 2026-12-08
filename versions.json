@@ -278,10 +278,10 @@
     },
     {
       "number": 202,
-      "commit": "ec51665",
+      "commit": "94879b6",
       "title": "fix(ui): leave the diagonal of a long sequence, and come back to it from anywhere (§2, §8.9, §17.2)",
       "branch": "js/jolly-dirac-79w5ej",
-      "date": "2026-12-08T16:10:31Z"
+      "date": "2026-12-08T17:22:36Z"
     }
   ]
 }
