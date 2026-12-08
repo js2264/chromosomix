@@ -278,10 +278,10 @@
     },
     {
       "number": 200,
-      "commit": "6924a35",
-      "title": "feat(ui): resize handles on maps and tracks, a map grown into its tracks, task pills by dimension, diagonal lock off at open (§7.2, §8.8, §8.9, §17.2, §18.1)",
+      "commit": "6d7bf88",
+      "title": "feat(ui): resize handles on maps and tracks, every track resized by its lower edge, a map grown into its tracks and back, task pills by dimension, diagonal lock off at open (§7.2, §8.8, §8.9, §17.2, §",
       "branch": "js/nice-bardeen-rpbe52",
-      "date": "2026-12-08T13:18:51Z"
+      "date": "2026-12-08T14:15:57Z"
     }
   ]
 }
