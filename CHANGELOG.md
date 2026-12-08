@@ -25,6 +25,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   function, and none of the three was in `THIRD-PARTY-NOTICES.txt`, *About → Licences* or the README,
   though each licence asks for its copyright notice in every copy. All three are now, with their
   licences under `licenses/`.
+- **Signal by group's Kruskal–Wallis P is SciPy's own (§18.8, §22.4).** The chi-square tail is now
+  cephes' `igamc`, which `scipy.stats.chi2.sf` runs, in place of a transcription of *Numerical
+  Recipes*' incomplete gamma, whose code is not free to copy. Over 2,091 points from 1 to 100 degrees
+  of freedom it agrees with SciPy 1.16.3 to 9 × 10⁻¹⁶, where it agreed to 3 × 10⁻¹⁴; a P can move in
+  its last digits. cephes' `lgam1p` is now ported whole, with the `zeta` its series is written in,
+  because `igamc` asks for it at one degree of freedom.
 
 ## [0.22.0] - 2026-12-06
 

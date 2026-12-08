@@ -16,7 +16,7 @@ stands in for it.
 | `cooler.txt` | cooler, `LICENSE` | `parse_humanized`, `_tokenize`, `parse_region_string` and `parse_region`, ported in `src/metacooler/range.ts` |
 | `scipy.txt` | SciPy 1.16.3, `LICENSE.txt` | `fminbound`, ported in `src/analysis/idr.ts` |
 | `xsf.txt` | SciPy's `xsf`, `LICENSE` | the cephes functions below, as `xsf` carries them |
-| `cephes.txt` | SciPy's `xsf`, the Cephes entry of `LICENSES_bundled.txt` | `pdtrc`, `igam`, `igamc`, `lgam`, `log1p`, `expm1` and `erfc`, ported in `src/analysis/poisson.ts`, and `igam_asymp_coeff_d` in `src/analysis/hiccupsTables.ts` |
+| `cephes.txt` | SciPy's `xsf`, the Cephes entry of `LICENSES_bundled.txt` | `pdtrc`, `igam`, `igamc`, `lgam`, `lgam1p`, `zeta`, `log1p`, `expm1` and `erfc`, ported in `src/analysis/poisson.ts`, and `igam_asymp_coeff_d` in `src/analysis/hiccupsTables.ts` |
 | `numpy.txt` | NumPy 2.5.4, `LICENSE.txt` | `pairwise_sum`, ported in `src/analysis/stats.ts` |
 | `numpy-random.md` | NumPy 2.5.4, `numpy/random/LICENSE.md` | `random_binomial` and `random_hypergeometric`, ported in `src/metacooler/sampling.ts` |
 | `scikit-learn.txt` | scikit-learn 1.9.1, `COPYING` | BIRCH, ported from `_birch.py` in `src/analysis/birch.ts` |

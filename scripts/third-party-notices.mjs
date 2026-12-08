@@ -206,8 +206,9 @@ export const VENDORED = [
     licence: 'BSD-3-Clause',
     url: 'https://scipy.org/',
     what:
-      "the cephes functions its xsf carries behind the Poisson tail — pdtrc, igam, igamc, lgam, log1p, expm1 and " +
-      'erfc — with the igam_asymp_coeff_d table, and the bounded Brent minimisation of fminbound, ported',
+      "the cephes functions its xsf carries behind the Poisson and chi-square tails — pdtrc, igam, igamc, lgam, " +
+      'lgam1p, zeta, log1p, expm1 and erfc — with the igam_asymp_coeff_d table, and the bounded Brent ' +
+      'minimisation of fminbound, ported',
     text: ['licenses/scipy.txt', 'licenses/xsf.txt', 'licenses/cephes.txt'],
   },
   {

@@ -116,7 +116,7 @@ export const LICENSED: readonly Licensed[] = [
     name: 'SciPy',
     with: 'with cephes',
     url: 'https://scipy.org/',
-    what: 'the Poisson tail and a minimiser',
+    what: 'the Poisson and χ² tails, and a minimiser',
     licence: 'BSD-3-Clause',
     covers: ['SciPy'],
   },
