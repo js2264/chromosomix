@@ -129,6 +129,17 @@ export const VENDORED = [
     text: 'licenses/idr.txt',
   },
   {
+    name: 'Juicer Tools',
+    files: ['src/analysis/arrowhead.ts'],
+    version: /juicer_tools_(\d[\w.-]*?)\.jar/,
+    licence: 'MIT',
+    url: 'https://github.com/aidenlab/Juicebox',
+    what:
+      "the Arrowhead contact-domain caller of juicebox.tools.utils.juicer.arrowhead — Arrowhead's window and " +
+      'BlockBuster with the functions it calls — ported from the Java of juicer_tools_1.22.01.jar, function for function',
+    text: 'licenses/juicebox.txt',
+  },
+  {
     name: 'Lucide',
     files: ['src/ui/icons.generated.ts'],
     version: /lucide-static (\d[\w.-]*)/,
@@ -157,6 +168,27 @@ export const VENDORED = [
       'its pairwise summation (pairwise_sum), and the binomial and hypergeometric samplers of numpy.random ' +
       '(random_binomial, random_hypergeometric), ported line for line',
     text: ['licenses/numpy.txt', 'licenses/numpy-random.md'],
+  },
+  {
+    name: 'pairtools',
+    files: ['src/pairs/stats.ts'],
+    version: /of pairtools\s+(?:\*\s+)?(\d[\w.-]*\d)/,
+    licence: 'MIT',
+    url: 'https://github.com/open2c/pairtools',
+    what:
+      "the counts of pairtools stats — PairCounter.add_pairs_from_dataframe and calculate_summaries, with " +
+      'their separation bins, convergence rule and library-size estimate — ported from its Python',
+    text: 'licenses/pairtools.txt',
+  },
+  {
+    name: 'pastis',
+    files: ['src/structure/negbinom.ts'],
+    licence: 'BSD-3-Clause',
+    url: 'https://github.com/hiclib/pastis',
+    what:
+      'its negative-binomial structure inference, pastis-NB — the moments by separation, the exponential ' +
+      'dispersion, the wish distances, the MDS start and the likelihood — ported from its Python',
+    text: 'licenses/pastis.txt',
   },
   {
     name: 'scikit-learn',

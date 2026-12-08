@@ -19,6 +19,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   Windows machines — was said not to exist, as was `resolutions()` of its view, because
   HiCExperiment reads every `~` in a path as the home directory. The path is now given in its long
   form; one that still has a `~` in it is refused with a message that says why.
+- **The notices credit Juicer Tools, pairtools and pastis (§22.4).** Arrowhead is ported from Juicer
+  Tools' Java (MIT, the Juicebox repository), the statistics of a `.pairs` import from `pairtools
+  stats` (MIT), and *Model from the map*'s pastis-NB from pastis (BSD-3-Clause), each function for
+  function, and none of the three was in `THIRD-PARTY-NOTICES.txt`, *About → Licences* or the README,
+  though each licence asks for its copyright notice in every copy. All three are now, with their
+  licences under `licenses/`.
 
 ## [0.22.0] - 2026-12-06
 

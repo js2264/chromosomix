@@ -21,6 +21,9 @@ stands in for it.
 | `numpy-random.md` | NumPy 2.5.4, `numpy/random/LICENSE.md` | `random_binomial` and `random_hypergeometric`, ported in `src/metacooler/sampling.ts` |
 | `scikit-learn.txt` | scikit-learn 1.9.1, `COPYING` | BIRCH, ported from `_birch.py` in `src/analysis/birch.ts` |
 | `boost-hic.txt` | Boost-HiC, `LICENSE` | its enhancement, ported in `src/metacooler/boost.ts` |
+| `juicebox.txt` | Juicebox, `LICENSE` (MIT), the repository `juicer_tools` 1.22.01 is built from | Arrowhead, `juicebox.tools.utils.juicer.arrowhead`, ported in `src/analysis/arrowhead.ts` |
+| `pairtools.txt` | pairtools 1.1.2, `LICENSE` | `pairtools stats`' `PairCounter.add_pairs_from_dataframe` and `calculate_summaries`, ported in `src/pairs/stats.ts` |
+| `pastis.txt` | pastis, `COPYING` (New BSD; its sdist ships none, and its `setup.py` names it) | pastis-NB, `pastis.optimization.negative_binomial_structure` and what it calls, ported in `src/structure/negbinom.ts` |
 | `fdlibm.txt` | fdlibm, the notice at the head of `s_erf.c` | `erf`, transcribed in `src/analysis/idr.ts` |
 | `yapc.txt` | yapc 0.1, `LICENSE` (GPL-3.0) | its peak calling, ported in `src/analysis/yapc.ts` |
 | `idr.txt` | IDR 2.0.3, `LICENSE` (GPL-2.0, which its `setup.py` licenses "or later") | `fit_model_and_calc_local_idr` and `calc_global_IDR`, ported in `src/analysis/idr.ts` |

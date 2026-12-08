@@ -84,6 +84,27 @@ export const LICENSED: readonly Licensed[] = [
     covers: ['chromosight'],
   },
   {
+    name: 'Juicer Tools',
+    url: 'https://github.com/aidenlab/Juicebox',
+    what: 'contact-domain calling (Arrowhead)',
+    licence: 'MIT',
+    covers: ['Juicer Tools'],
+  },
+  {
+    name: 'pairtools',
+    url: 'https://github.com/open2c/pairtools',
+    what: 'the statistics of a contact list',
+    licence: 'MIT',
+    covers: ['pairtools'],
+  },
+  {
+    name: 'pastis',
+    url: 'https://github.com/hiclib/pastis',
+    what: 'the 3D model fitted to the counts',
+    licence: 'BSD-3-Clause',
+    covers: ['pastis'],
+  },
+  {
     name: 'yapc',
     with: 'with IDR',
     url: 'https://github.com/jurgjn/yapc',
