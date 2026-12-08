@@ -93,6 +93,11 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   of tracks down a map's left or right edge runs on a few pixels past the map's foot, where its
   handles hang, and that map stood four pixels higher than the map beside it. Every map of the deck
   now leaves room for that too.
+- **A deck turned 45° draws every map's band across its whole frame (§17.3).** Right after the
+  turn, the maps beside the first one were drawn a fraction narrower than their frames — under half
+  a pixel short at either end, enough to show a hairline of paper at the ends of the band and to
+  start their captions that much further in — until the deck was opened again. They now fill their
+  frames as the first map does.
 - **A saved PDF draws the triangle that marks each file's key on a map comparing two (§7.2).** PDF's
   Helvetica has no triangle, so the key read `? Balanced (log10)` where the screen and the PNG read
   `◣ Balanced (log10)`, and so did `◥`, and `▲` and `▼` under a turn. They are drawn as shapes now,

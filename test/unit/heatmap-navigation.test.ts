@@ -10,6 +10,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { cellsWithin } from '@/panels/lock'
 import { HeatmapView, type DrawnBox, type SelectionBox } from '@/render/heatmap'
 import type { DenseMatrix } from '@/types'
 
@@ -1004,6 +1005,49 @@ describe('a band, not a square', () => {
     expect(heatmap.cellAt(plot.x + plot.width / 2, plot.y + 1)).toBeNull()
     expect(heatmap.cellAt(plot.x + plot.width / 2, plot.y + plot.height - 1)).toBeNull()
     expect(heatmap.cellAt(plot.x + plot.width / 2, plot.y + plot.height / 2)?.row).toBe(10)
+  })
+
+  /**
+   * A deck turned live: the first map reports its window, and the lock hands it
+   * to every companion in the companion's own cells, rounded outward to whole
+   * ones (`panels/lock.ts`). The yeast deck's band is 367 rows by 799 columns in
+   * a plot 450 by 104 px, so fitted on the width its top edge stands 182.34 rows
+   * up — handed back as 182, a row span of 185 for 184.66, and fitted to that
+   * the band was drawn 449.17 px wide in a 450 px frame, on every companion and
+   * never on the first map. Opened turned, the companions fitted themselves and
+   * were right, which is why a reload put it away.
+   */
+  it('is shown a window on its columns alone, whatever its rows were rounded to', () => {
+    const heatmap = new HeatmapView(fakeCanvas(400), { devicePixelRatio: 1 })
+    heatmap.setAnchor('end')
+    heatmap.setSpanGestures(true)
+    heatmap.setFitAxis('cols')
+    heatmap.resize(450, 104)
+    heatmap.setMatrix(band(367, 799), [])
+    const fitted = heatmap.zoomLevel
+    const before = heatmap.cellWindow()
+    expect(fitted).toBeCloseTo(450 / 799, 12)
+    expect(before.rows[0]).toBeCloseTo(367 - 104 / fitted, 9)
+
+    // As the lock hands it over: [182, 367] and [0, 799].
+    const rows = cellsWithin(before.rows[0], before.rows[1], 367)
+    expect(rows).toEqual([182, 367])
+    heatmap.showCellWindow(rows, cellsWithin(before.cols[0], before.cols[1], 799))
+
+    expect(heatmap.zoomLevel).toBeCloseTo(fitted, 12)
+    expect(heatmap.dataRect.x).toBeCloseTo(heatmap.plotRect.x, 9)
+    expect(heatmap.dataRect.width).toBeCloseTo(heatmap.plotRect.width, 9)
+    // Still on its floor, the rows following the zoom rather than the window.
+    expect(heatmap.cellWindow().rows[0]).toBeCloseTo(before.rows[0], 9)
+    expect(heatmap.cellWindow().rows[1]).toBe(367)
+  })
+
+  it('still fits a square map to the larger of the two spans', () => {
+    const heatmap = view(400, 100)
+    heatmap.showCellWindow([10, 60], [10, 30])
+    // 50 rows against 20 columns: the rows set the zoom, and the columns widen.
+    expect(heatmap.zoomLevel).toBeCloseTo(400 / 50, 12)
+    expect(heatmap.cellWindow().cols[1] - heatmap.cellWindow().cols[0]).toBeCloseTo(50, 9)
   })
 
   it('zooms to a horizontal span, which a square marquee could not', () => {

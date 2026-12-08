@@ -9229,6 +9229,15 @@ window, and is cut to its own box as a lone band is: the first map's reach is a 
 map's zoom, and a band cut to it changed height under every notch of a wheel over the other map.
 Back on the chain, it is cut to the first map's reach again.
 
+**And a turned companion is shown the deck's window on its columns alone**, the axis a band is
+fitted on: up the side is distance from the diagonal, which the band stands on whatever a window
+says and which follows the zoom (§17.2). The lock hands a window over rounded outward to whole cells
+(§16.3), and the yeast deck's band, fitted to its width, stands its top edge 182.34 rows up — handed
+back as 182, a row taller, to which the zoom was fitted, so every companion of a deck turned live was
+drawn 0.2 % narrower than its frame, under half a pixel short at either end, and the first map never
+was. Opened turned, the companions fitted themselves and were right, which is why a reload put it
+away (`HeatmapView.showCellWindow`).
+
 ### 17.4 Tracks above and below a turned map, and marks on one
 
 **A turned map has two stacks, one above the band and one below it, and every track falls into one

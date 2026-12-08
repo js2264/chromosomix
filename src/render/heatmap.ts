@@ -2985,7 +2985,9 @@ export class HeatmapView {
    * window's. One scalar for both axes is not a limitation to work around here:
    * it is what keeps cells square, exactly as `imshow(aspect="equal")` does, and
    * a lock that broke it would make the two maps disagree about which way is
-   * along the genome.
+   * along the genome. On a **band** the columns alone, as its fit is
+   * ({@link FitAxis}): the rows say how far from the diagonal the box reaches at
+   * that zoom, which the band follows rather than fits.
    *
    * `clampView` afterwards, so a panel whose block is shorter than the window
    * stops at its own last row rather than sliding into empty space. The window
@@ -3054,7 +3056,15 @@ export class HeatmapView {
     const plot = this.plotRect
     const rowSpan = Math.max(1e-6, rows[1] - rows[0])
     const colSpan = Math.max(1e-6, cols[1] - cols[0])
-    const wanted = Math.min(plot.width / colSpan, plot.height / rowSpan)
+    // A band's zoom is the columns' alone ({@link FitAxis}): its rows are
+    // distance from the diagonal, pinned to the anchor by `clampView` whatever
+    // the window says, so a row span could only ever pull the zoom down. And a
+    // deck's lock hands one over rounded outward to whole cells (`panels/lock.ts`):
+    // a band whose top edge stood 0.34 of a row into the band came back a row
+    // taller, its zoom fitted to that row, and every companion of a deck turned
+    // live was drawn 0.2 % narrower than the frame it stands in (§17.3).
+    const across = plot.width / colSpan
+    const wanted = this.fitAxis === 'cols' ? across : Math.min(across, plot.height / rowSpan)
     this.zoom = clamp(
       Number.isFinite(wanted) && wanted > 0 ? wanted : this.zoom,
       this.minZoom(),
