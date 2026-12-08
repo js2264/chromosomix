@@ -30,6 +30,7 @@ import {
 import {
   colourTracks,
   colouredBy,
+  cycleSort,
   describeAll,
   groupTracks,
   holdersOf,
@@ -46,6 +47,7 @@ import {
   showValue,
   sortMaps,
   sortTracks,
+  sortedBy,
   tickValue,
   trackColoursOf,
   tracksWord,
@@ -401,6 +403,146 @@ describe('sorting the tracks by an attribute', () => {
     add(store, 'at 10m', { stage: '10m' })
     expect(sortTracks(store, settings, 'stage')).toBeNull()
     expect(labels(store)).toEqual(['genes', 'at 10m'])
+    expect(sortedBy(store)).toBeNull()
+  })
+
+  it('sorts them the other way, down, ties still keeping the order they had', () => {
+    const { store, settings } = setUp()
+    add(store, 'genes', undefined, { kind: 'gtf', file: 'genes.gtf.gz' })
+    add(store, 'at 10m', { stage: '10m' })
+    add(store, 'at 5m', { stage: '5m' })
+    add(store, 'at 0m, again', { stage: '0m' })
+    add(store, 'at 0m', { stage: '0m' })
+    const change = sortTracks(store, settings, 'stage', 'down')
+    expect(labels(store)).toEqual(['genes', 'at 10m', 'at 5m', 'at 0m, again', 'at 0m'])
+    expect(change?.line).toBe('sorted 4 tracks by stage, descending')
+    encode(store)
+    sortTracks(store, settings, 'biosample', 'down')
+    expect(labels(store).slice(5)).toEqual(['ENCFF979PWH', 'ENCFF001KBR', 'ENCFF529HLC', 'ENCFF002HGH'])
+  })
+
+  it('says what the tracks stand sorted by and which way, until a track is moved', () => {
+    const { store, settings } = setUp()
+    const [first] = encode(store)
+    expect(sortedBy(store)).toBeNull()
+    sortTracks(store, settings, 'biosample')
+    expect(sortedBy(store)).toEqual({ name: 'biosample', direction: 'up' })
+    sortTracks(store, settings, 'target', 'down')
+    expect(sortedBy(store)).toEqual({ name: 'target', direction: 'down' })
+    // A track dragged to another place: the order is the reader's now.
+    store.move(first.id, 0)
+    expect(labels(store)[0]).toBe('ENCFF979PWH')
+    expect(sortedBy(store)).toBeNull()
+  })
+
+  it('puts back on undo what the tracks stood sorted by before', () => {
+    const { store, settings } = setUp()
+    encode(store)
+    sortTracks(store, settings, 'biosample')
+    const before = labels(store)
+    sortTracks(store, settings, 'target')?.undo()
+    expect(labels(store)).toEqual(before)
+    expect(sortedBy(store)).toEqual({ name: 'biosample', direction: 'up' })
+  })
+})
+
+describe('a press on an attribute’s name: up, down, back', () => {
+  /** Four tracks out of order, between two rows that hold no stage. */
+  function course(store: AnnotationStore): string[] {
+    add(store, 'genes', undefined, { kind: 'gtf', file: 'genes.gtf.gz' })
+    add(store, 'at 10m', { stage: '10m' })
+    add(store, 'at 0m', { stage: '0m' })
+    add(store, 'at 30m', { stage: '30m' })
+    add(store, 'peaks', undefined, { kind: 'segments', file: 'peaks.bed' })
+    add(store, 'at 5m', { stage: '5m' })
+    return labels(store)
+  }
+
+  it('sorts the tracks by it, then the other way, then puts them back as they were', () => {
+    const { store, settings } = setUp()
+    const unsorted = course(store)
+    expect(cycleSort(store, settings, 'stage')?.line).toBe('sorted 4 tracks by stage')
+    expect(labels(store)).toEqual(['genes', 'at 0m', 'at 5m', 'at 10m', 'peaks', 'at 30m'])
+    expect(cycleSort(store, settings, 'stage')?.line).toBe('sorted 4 tracks by stage, descending')
+    expect(labels(store)).toEqual(['genes', 'at 30m', 'at 10m', 'at 5m', 'peaks', 'at 0m'])
+    expect(sortedBy(store)).toEqual({ name: 'stage', direction: 'down' })
+    expect(cycleSort(store, settings, 'stage')?.line).toBe('put 4 tracks back in their order')
+    expect(labels(store)).toEqual(unsorted)
+    expect(sortedBy(store)).toBeNull()
+    // And round again.
+    cycleSort(store, settings, 'stage')
+    expect(sortedBy(store)).toEqual({ name: 'stage', direction: 'up' })
+  })
+
+  it('takes the name in any case, as every attribute is', () => {
+    const { store, settings } = setUp()
+    course(store)
+    cycleSort(store, settings, 'stage')
+    cycleSort(store, settings, 'Stage')
+    expect(sortedBy(store)?.direction).toBe('down')
+  })
+
+  it('starts from its first sort on another name, and puts back the order from before either', () => {
+    const { store, settings } = setUp()
+    encode(store)
+    const before = labels(store)
+    cycleSort(store, settings, 'biosample')
+    cycleSort(store, settings, 'target')
+    expect(sortedBy(store)).toEqual({ name: 'target', direction: 'up' })
+    cycleSort(store, settings, 'target')
+    cycleSort(store, settings, 'target')
+    expect(labels(store)).toEqual(before)
+  })
+
+  it('starts again from its first sort once a track has been moved, and puts back the order the reader left', () => {
+    const { store, settings } = setUp()
+    const [first] = encode(store)
+    cycleSort(store, settings, 'biosample')
+    store.move(first.id, 0)
+    const moved = labels(store)
+    expect(cycleSort(store, settings, 'biosample')?.line).toBe('sorted 4 tracks by biosample')
+    cycleSort(store, settings, 'biosample')
+    cycleSort(store, settings, 'biosample')
+    expect(labels(store)).toEqual(moved)
+  })
+
+  it('undoes each step to the order and the sort before it', () => {
+    const { store, settings } = setUp()
+    const unsorted = course(store)
+    cycleSort(store, settings, 'stage')
+    const up = labels(store)
+    const down = cycleSort(store, settings, 'stage')
+    down?.undo()
+    expect(labels(store)).toEqual(up)
+    expect(sortedBy(store)).toEqual({ name: 'stage', direction: 'up' })
+    cycleSort(store, settings, 'stage')
+    const downward = labels(store)
+    const back = cycleSort(store, settings, 'stage')
+    expect(labels(store)).toEqual(unsorted)
+    back?.undo()
+    expect(labels(store)).toEqual(downward)
+    expect(sortedBy(store)).toEqual({ name: 'stage', direction: 'down' })
+    // The next press after the undo is the one that was undone.
+    cycleSort(store, settings, 'stage')
+    expect(labels(store)).toEqual(unsorted)
+  })
+
+  it('ends the run without a change to undo when putting back moves nothing', () => {
+    const { store, settings } = setUp()
+    add(store, 'one', { biosample: 'K562' })
+    add(store, 'two', { biosample: 'K562' })
+    cycleSort(store, settings, 'biosample')
+    cycleSort(store, settings, 'biosample')
+    expect(cycleSort(store, settings, 'biosample')).toBeNull()
+    expect(sortedBy(store)).toBeNull()
+    expect(labels(store)).toEqual(['one', 'two'])
+  })
+
+  it('does nothing with fewer than two tracks to sort', () => {
+    const { store, settings } = setUp()
+    add(store, 'at 10m', { stage: '10m' })
+    expect(cycleSort(store, settings, 'stage')).toBeNull()
+    expect(sortedBy(store)).toBeNull()
   })
 })
 

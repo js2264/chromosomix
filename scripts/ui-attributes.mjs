@@ -9,18 +9,22 @@
  * the table walked with the arrows — a cell edited in place, put back by
  * Escape, replaced by typing, written by Enter — a column's menu in it put away
  * by Escape and a column renamed in place, and the table closed by Escape; the
- * strip and the card in the browser, a column's menu, the tracks grouped by
- * kind and the change undone, a cell's value ticked on the Tracks card, a
- * value's colour picked on the card, the
- * tracks named from `{stage} · {kind}`, the figure saved with its key, a sample
- * sheet dropped on the table (one row matching nothing, a colour from its
- * `#colors`), and the dark theme. Then the yeast deck's two maps described in
- * the table, their pills on the Contact maps card, and the deck sorted by an
- * attribute. Prints what it found at each step, so a step that did nothing is a
- * line in the log as well as a picture.
+ * strip and the card in the browser, a column's menu at a right-click on its
+ * name, the tracks grouped by kind and the change undone, a click on a
+ * column's name sorting the tracks by it, a second the other way and a third
+ * putting them back, a cell's value ticked on the Tracks card, a value's
+ * colour picked on the card, the tracks named from `{stage} · {kind}`, the
+ * figure saved with its key, a sample sheet dropped on the table (one row
+ * matching nothing, a colour from its `#colors`), and the dark theme. Then the
+ * yeast deck's two maps described in the table, their pills on the Contact
+ * maps card, and the deck sorted by an attribute. Last, the yeast Micro-C map
+ * with described tracks on its four edges and their names in its corners:
+ * each stack's strip there, its names sorted round by clicks, a column's menu,
+ * the figure with its key, and the dark theme. Prints what it found at each
+ * step, so a step that did nothing is a line in the log as well as a picture.
  *
  *   npm run dev -- --host 127.0.0.1 --port 5173 &
- *   node scripts/ui-attributes.mjs [out-dir]   # at01 … at22
+ *   node scripts/ui-attributes.mjs [out-dir]   # at01 … at28
  */
 
 import { createRequire } from 'node:module'
@@ -100,27 +104,84 @@ const WORKSPACE = {
   ],
 }
 
+// The yeast Micro-C map with a described track or two on each edge, and the
+// names in its corners: what each strip beside it is drawn from.
+const YEAST = `${BASE}/demo/yeast`
+const lane = (id, kind, label, file, placement, colour, size, attributes) => ({
+  id,
+  card: 'linear',
+  kind,
+  label,
+  source: { kind: 'remote', name: file, url: `${YEAST}/${file}` },
+  visible: true,
+  placement,
+  style: { colour, size, mode: 'area', limits: { auto: true, min: 0, max: 1 }, group: '', shape: 'element', radius: 7, opacity: 1, flip: false },
+  attributes,
+})
+const MAP_WORKSPACE = {
+  kind: 'chromosomix.workspace',
+  version: 1,
+  createdAt: '2026-12-08T00:00:00.000Z',
+  active: 0,
+  tabs: [
+    {
+      version: 1,
+      createdAt: '2026-12-08T00:00:00.000Z',
+      name: 'Yeast Micro-C',
+      state: {
+        uri: `${YEAST}/Yeast_microC_G2M_1kb.cool`,
+        view: 'region',
+        region: 'IV:1000000-1400000',
+        level: 'bin',
+        balance: true,
+        transform: 'log10',
+        colormap: 'default',
+      },
+      tracks: [
+        lane('genes', 'gtf', 'genes', 'Yeast_annotations.gtf', { bottom: true }, '#5b6169', 48, { assay: 'annotation', kind: 'genes' }),
+        lane('atac', 'track', 'ATAC', 'Yeast_ATAC.bw', { bottom: true }, '#0072b2', 40, { assay: 'ATAC-seq', kind: 'signal' }),
+        lane('atac-peaks', 'segments', 'ATAC peaks', 'Yeast_ATAC.narrowPeak', { bottom: true }, '#0072b2', 16, { assay: 'ATAC-seq', kind: 'peaks' }),
+        lane('pol2', 'track', 'Pol II', 'Yeast_ChIP_Pol2-vs-input.bw', { right: true }, '#d55e00', 40, { assay: 'ChIP-seq', kind: 'signal' }),
+        lane('pol2-peaks', 'segments', 'Pol II peaks', 'Yeast_ChIP_Pol2-vs-input.narrowPeak', { right: true }, '#d55e00', 16, { assay: 'ChIP-seq', kind: 'peaks' }),
+        lane('mnase', 'track', 'MNase', 'Yeast_MNase.bw', { top: true }, '#009e73', 40, { assay: 'MNase-seq', kind: 'signal' }),
+        lane('rna-fwd', 'track', 'RNA +', 'Yeast_RNA_fwd.bw', { left: true }, '#cc79a7', 36, { assay: 'RNA-seq', kind: 'signal', strand: '+' }),
+        lane('rna-rev', 'track', 'RNA −', 'Yeast_RNA_rev.bw', { left: true }, '#e69f00', 36, { assay: 'RNA-seq', kind: 'signal', strand: '-' }),
+      ],
+      manual: [],
+      groups: {},
+      scaling: {},
+      tables: {},
+      attributes: { drawn: ['assay', 'kind'] },
+      plot: { text: true, fills: true, baseline: true, outline: true, gutter: true, crosshair: true, ticks: true },
+    },
+  ],
+}
+
 const browser = await chromium.launch({
   ...(executablePath === undefined ? {} : { executablePath }),
   args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 })
-const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 })
-// The stand-in save dialog: answers with the suggested name and keeps what is written.
-await context.addInitScript(() => {
-  window.__files = []
-  window.showSaveFilePicker = async (options) => ({
-    name: options.suggestedName,
-    createWritable: async () => ({
-      write: async (blob) => {
-        const bytes = new Uint8Array(await blob.arrayBuffer())
-        let s = ''
-        for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-        window.__files.push({ name: options.suggestedName, b64: btoa(s) })
-      },
-      close: async () => {},
-    }),
+/** A window of its own, with the stand-in save dialog: it answers with the suggested name and keeps what is written. */
+const newContext = async () => {
+  const made = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 })
+  await made.addInitScript(() => {
+    window.__files = []
+    window.showSaveFilePicker = async (options) => ({
+      name: options.suggestedName,
+      createWritable: async () => ({
+        write: async (blob) => {
+          const bytes = new Uint8Array(await blob.arrayBuffer())
+          let s = ''
+          for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+          window.__files.push({ name: options.suggestedName, b64: btoa(s) })
+        },
+        close: async () => {},
+      }),
+    })
   })
-})
+  return made
+}
+let context = await newContext()
 await context.route(`${BASE}/gallery-attributes/mitosis.chromosomix.json`, (route) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(WORKSPACE) }),
 )
@@ -273,8 +334,8 @@ try {
   await sleep(800)
   await shot('at07-strip')
 
-  // A column's menu, from its name over the strip.
-  await page.locator('.attribute-strip-head').nth(1).click()
+  // A column's menu, at a right-click on its name over the strip.
+  await page.locator('.attribute-strip-head').nth(1).click({ button: 'right' })
   await sleep(400)
   console.log('menu on kind:', await menu())
   await shot('at08-column-menu')
@@ -286,6 +347,21 @@ try {
   await sleep(1500)
   console.log('after undo:', JSON.stringify(await names()))
   await shot('at10-undone')
+
+  // A click on a column's name sorts the tracks by it, a second the other
+  // way, a third puts them back as they were; an arrow after the name says
+  // which way they stand.
+  const heading = () => page.locator('.attribute-strip-head').first()
+  for (const [at, step] of ['at10b-sorted-by-stage', 'at10c-sorted-descending', 'at10d-put-back'].entries()) {
+    const label = await heading().getAttribute('aria-label')
+    await heading().click()
+    await sleep(1200)
+    await page.mouse.move(5, 990)
+    await sleep(400)
+    const line = (await card().locator('.attributes-change').count()) > 0 ? await card().locator('.attributes-change').innerText() : '(no line)'
+    console.log(`click ${at + 1} on "${label}":`, JSON.stringify(await names()), '·', line)
+    await shot(step)
+  }
 
   // A cell's value ticked on the Tracks card.
   await fold('Show the Annotations panel')
@@ -323,7 +399,7 @@ try {
   console.log('picked colour undone:', await page.evaluate(() => document.querySelector('.attributes-card .attribute-value-colour')?.value))
 
   // Named from a template.
-  await page.locator('.attribute-strip-head').first().click()
+  await page.locator('.attribute-strip-head').first().click({ button: 'right' })
   await sleep(300)
   await page.locator('.context-menu [role^=menuitem]', { hasText: 'Name the tracks from attributes' }).click()
   await sleep(500)
@@ -401,7 +477,8 @@ try {
   // In a window of its own: the tabs this one remembers would win over the
   // link's `?config=`, as a reload's should.
   await context.close()
-  page = listen(await (await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 })).newPage())
+  context = await newContext()
+  page = listen(await context.newPage())
   await page.goto(`${BASE}/?config=${BASE}/demo/yeast/Yeast_deck.chromosomix.json`)
   await page.waitForSelector('.heatmap-canvas', { timeout: 120000 })
   await sleep(8000)
@@ -444,6 +521,64 @@ try {
   await card().locator('.attributes-undo').click()
   await sleep(2500)
   await shot('at22-maps-sort-undone')
+
+  // Beside a map: the yeast Micro-C map with described tracks on its four
+  // edges and their names in its corners, each stack's strip between its
+  // names and its data, the columns' names past its outer lane.
+  await context.close()
+  context = await newContext()
+  await context.route(`${BASE}/gallery-attributes/maps.chromosomix.json`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAP_WORKSPACE) }),
+  )
+  page = listen(await context.newPage())
+  await page.goto(`${BASE}/?config=${BASE}/gallery-attributes/maps.chromosomix.json`)
+  await page.waitForSelector('.heatmap-canvas', { timeout: 120000 })
+  await page.waitForFunction(() => document.querySelectorAll('.annotation-card .ann-row.ann-ready').length >= 8, null, { timeout: 240000 })
+  await sleep(6000)
+  const grid = async (name) => {
+    const box = await page.locator('.panel-grid').first().boundingBox()
+    await page.mouse.move(5, 990)
+    await sleep(400)
+    await page.screenshot({ path: `${OUT}/${name}.png`, clip: { x: box.x - 8, y: box.y - 8, width: box.width + 16, height: box.height + 16 } })
+    console.log('shot', name)
+  }
+  const stripHeads = () => page.evaluate(() => [...document.querySelectorAll('.attribute-strip-head')].map((b) => b.getAttribute('aria-label')))
+  console.log('names over the strips:', JSON.stringify(await stripHeads()))
+  console.log('cells:', await page.locator('.attribute-strip-cell').count())
+  await shot('at23-map-strips')
+  // The bottom stack's `kind`, clicked round — the stacks are in edge order,
+  // top, right, bottom, left, each naming its columns: the peaks come in
+  // before the signals below the map and right of it, then after them, then
+  // back where they were.
+  const bottomKind = () => page.locator('.attribute-strip-head[aria-label^="kind"]').nth(2)
+  for (const step of ['at24-map-sorted', 'at25-map-sorted-descending', 'at26-map-put-back']) {
+    await bottomKind().click()
+    await sleep(1500)
+    console.log(`${step}:`, JSON.stringify(await names()), '·', JSON.stringify((await stripHeads()).filter((label) => label?.startsWith('kind'))))
+    await grid(step)
+  }
+  await page.locator('.attribute-strip-head[aria-label^="assay"]').nth(1).click({ button: 'right' })
+  await sleep(500)
+  console.log('menu on assay, beside the map:', await menu())
+  await shot('at27-map-column-menu')
+  await page.keyboard.press('Escape')
+  await sleep(300)
+  // The figure, sorted, with its key under it and no arrow.
+  await bottomKind().click()
+  await sleep(1500)
+  const mapExport = page.locator('.controls-card').filter({ has: page.locator('.controls-title', { hasText: /^Export$/ }) }).first()
+  await mapExport.locator('select.select-format').selectOption('png')
+  const saved = await page.evaluate(() => window.__files.length)
+  await mapExport.locator('.export-acts button').first().click()
+  await page.waitForFunction((n) => window.__files.length > n, saved, { timeout: 120000 })
+  const mapFigure = await page.evaluate(() => window.__files.at(-1))
+  writeFileSync(`${OUT}/at28-map-figure.png`, Buffer.from(mapFigure.b64, 'base64'))
+  console.log('saved at28-map-figure', mapFigure.name)
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+  await page.mouse.move(5, 990)
+  await sleep(1500)
+  await shot('at28b-map-dark')
+  await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
 
   console.log(errors.length === 0 ? 'no page errors' : `page errors:\n${errors.join('\n')}`)
 } finally {

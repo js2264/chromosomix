@@ -20,6 +20,7 @@ import { deepestStacks } from '../panels/deck'
 import type { CellFigure } from '../panels/deckFigure'
 import type { HeatmapView } from '../render/heatmap'
 import type { AnnotationLanes, LaneEdge, LaneGeometry } from './AnnotationLanes'
+import { layoutKey, paintKey, type StripKey } from './AttributeStrip'
 import { FIGURE_BACKGROUND, readCanvasPalette } from './canvasPalette'
 import { KEYS, withKey } from './commands'
 import { el, fmt } from './dom'
@@ -334,7 +335,14 @@ export class MapFigure {
     const left = origin.x + this.heatmap.dataRect.x
     const caption = this.host.caption(now)
     const lines = getExportPrefs().caption ? captionLines(measure, caption, Math.max(120, width - left)) : []
-    return { origin, width, body, height: body + captionHeightOf(lines), left, caption, lines }
+    // What the strips' colours mean, under the picture and over its caption,
+    // as the browser's figure has it (§8.24): paper has no tooltip. Its runs
+    // start four pixels in, and are set under the data as the caption is.
+    const plan = this.lanes.keyPlan()
+    const laid = plan === null ? null : layoutKey(measure, plan, width - left + 4)
+    const key = laid !== null && laid.height > 0 ? laid : null
+    const keyHeight = key?.height ?? 0
+    return { origin, width, body, key, height: body + keyHeight + captionHeightOf(lines), left, caption, lines }
   }
 
   /**
@@ -359,13 +367,19 @@ export class MapFigure {
 
     this.host.renderKeys(ctx, scale, frame.origin)
 
+    const keyHeight = frame.key?.height ?? 0
+    if (frame.key !== null) {
+      ctx.setTransform(scale, 0, 0, scale, (frame.left - 4) * scale, 0)
+      paintKey(ctx, frame.key, frame.body, readCanvasPalette(this.canvas).labelColor)
+    }
+
     // The caption is *below* the figure, which is where a caption goes.
     if (frame.lines.length > 0) {
       const palette = readCanvasPalette(this.canvas)
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
       ctx.textBaseline = 'alphabetic'
       ctx.textAlign = 'left'
-      let y = frame.body + scaleLength(CAPTION_TOP)
+      let y = frame.body + keyHeight + scaleLength(CAPTION_TOP)
       for (const line of frame.lines) {
         const height = scaleLength(line.strong ? CAPTION_TITLE_LINE : CAPTION_DETAIL_LINE)
         ctx.font = scaleFont(line.strong ? CAPTION_TITLE_FONT : CAPTION_DETAIL_FONT)
@@ -698,9 +712,11 @@ interface FigureFrame {
   /** Where the plot's own top-left goes: past the lane stacks above and to its left. */
   origin: { x: number; y: number }
   width: number
-  /** The plot and its lanes, without the caption. */
+  /** The plot and its lanes, without the key or the caption. */
   body: number
-  /** The whole figure, caption included. */
+  /** The key to the attribute strips' colours, under the plot and its lanes (§8.24), or `null`. */
+  key: StripKey | null
+  /** The whole figure, key and caption included. */
   height: number
   /** Where the caption's lines start: under the data, not under the page's edge. */
   left: number

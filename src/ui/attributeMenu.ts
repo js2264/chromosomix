@@ -1,6 +1,7 @@
 /**
- * What is done with an attribute, from one menu (§8.24) — on its name in the
- * strip, on its chevron on the Attributes card, on its column in the table.
+ * What is done with an attribute, from one menu (§8.24) — at a right-click on
+ * its name in the strip, on its chevron on the Attributes card, on its column
+ * in the table.
  *
  * One list in one place, so the three doors open onto the same room: a verb
  * added here is offered everywhere an attribute is.
@@ -10,13 +11,14 @@ import { attributeKey, attributeOf, cleanAttributeName, valuesOf } from '../anno
 import type { AttributeSettings } from '../annotations/attributeSettings'
 import {
   colourTracks,
+  cycleSort,
   groupTracks,
   holdersOf,
   removeEverywhere,
   renameEverywhere,
   showValue,
   sortMaps,
-  sortTracks,
+  sortedBy,
   tickValue,
   tracksWord,
   valueShown,
@@ -65,17 +67,30 @@ export function attributeMenuItems(options: {
   const maps = (settings.maps?.list() ?? []).filter(
     (map) => attributeOf(settings.mapAttributesOf(map.uri), name) !== undefined,
   )
-  const note = (change: ReturnType<typeof sortTracks>): void => {
+  const note = (change: ReturnType<typeof cycleSort>): void => {
     if (change !== null) settings.noteChange(change)
   }
+  // The sort is a press on the name in the strip, round and round: sorted,
+  // the other way, back. The menu offers whichever of the three comes next.
+  const sorted = sortedBy(store)
+  const way = sorted !== null && attributeKey(sorted.name) === attributeKey(name) ? sorted.direction : null
   const items: MenuItem[] = [{ label: name }]
   if (tracks.length > 0) {
     items.push(
       {
-        label: 'Sort the tracks by it',
-        title: 'In the legend’s order, in the places they hold; the tracks without it stay where they are',
-        disabled: tracks.length < 2,
-        run: () => note(sortTracks(store, settings, name)),
+        label:
+          way === null
+            ? 'Sort the tracks by it'
+            : way === 'up'
+              ? 'Sort the tracks by it, descending'
+              : 'Put the tracks back in their order',
+        title:
+          way === 'down'
+            ? 'The order they had before they were sorted'
+            : `In ${way === 'up' ? 'the reverse of ' : ''}the legend’s order, in the places they hold; ` +
+              'the tracks without it stay where they are',
+        disabled: way !== 'down' && tracks.length < 2,
+        run: () => note(cycleSort(store, settings, name)),
       },
       {
         label: 'Colour the tracks by it',
@@ -95,7 +110,8 @@ export function attributeMenuItems(options: {
       {
         label: 'Draw it beside the names',
         checked: drawn,
-        title: 'A column of cells in the 1D browser, between the names and the data, and in its figures',
+        title:
+          'A column of cells between the names and the data, in the 1D browser and beside a map, and in their figures',
         run: () => settings.toggleDrawn(name, holders),
       },
     )

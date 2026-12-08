@@ -187,7 +187,9 @@ import { FIGURE_BACKGROUND, readCanvasPalette, readPageText } from './canvasPale
 import { ClipRange } from './ClipRange'
 import { GroupsCard } from './GroupsCard'
 import { AttributesCard } from './AttributesCard'
-import { attributeSettingsFor } from '../annotations/attributeSettings'
+import { openAttributeMenu } from './attributeMenu'
+import { StripControls } from './AttributeStrip'
+import { attributeSettingsFor, type AttributeSettings } from '../annotations/attributeSettings'
 import { LEAD_MAP, type MapId } from '../annotations/placement'
 import { COUNT_SCORE as DEFAULT_COUNT_COLUMN, nameScore, type ScoreChoice } from './scores'
 import {
@@ -1512,6 +1514,16 @@ export class MatrixPanel {
    */
   private readonly laneLayers = new Map<LaneEdge, HTMLElement>()
   private readonly laneControls = new Map<LaneEdge, LaneControls>()
+  /**
+   * The buttons over each stack's attribute strip (§8.24) — its cells'
+   * tooltips and clicks, its names' sorts and menus — on a layer of their own
+   * laid over the grid as {@link laneLayers} are. None on a panel handed no
+   * annotations, which has no attributes to draw.
+   */
+  private readonly stripControls = new Map<LaneEdge, StripControls>()
+  private readonly stripLayers: HTMLElement[] = []
+  /** The file's attributes as the reader chose to see them, shared with the 1D browser; `null` without annotations. */
+  private readonly attributes: AttributeSettings | null
   private laneEditor: LaneEditor | null = null
   /** A Tab out of a lane's box, waiting for the paint of what it committed (§26.8). */
   private laneTabbing: { from: EditorAt; step: 1 | -1 } | null = null
@@ -1698,6 +1710,8 @@ export class MatrixPanel {
     // built against rather than a `null` to be checked at every use.
     this.laneStore = options.annotations?.store ?? new AnnotationStore('', { persist: false })
     this.mapId = options.annotations?.map ?? LEAD_MAP
+    this.attributes =
+      options.annotations === undefined ? null : attributeSettingsFor(options.annotations.store.memoryKey)
     this.lanes = new AnnotationLanes({
       store: this.laneStore,
       ...(options.annotations?.map === undefined ? {} : { map: options.annotations.map }),
@@ -1711,6 +1725,9 @@ export class MatrixPanel {
       // clockwise, rather than over its data — with the name column on, which
       // is off to begin with (§8.8).
       corners: true,
+      // …and what each track is between its names and its data, as the
+      // browser's column has it (§8.24).
+      ...(this.attributes === null ? {} : { attributes: this.attributes }),
       onChange: () => this.schedule(),
     })
 
@@ -2571,6 +2588,19 @@ export class MatrixPanel {
         // why the caret survives one.
         new LaneControls(layer, this.laneStore, () => this.laneEditor?.close()),
       )
+      const attributes = this.attributes
+      if (attributes !== null) {
+        const strip = el('div', { class: 'lane-overlays attribute-strip-layer' })
+        this.stripLayers.push(strip)
+        this.stripControls.set(
+          edge,
+          new StripControls(strip, {
+            store: this.laneStore,
+            settings: attributes,
+            openMenu: (name, x, y) => openAttributeMenu({ store: this.laneStore, settings: attributes, name, x, y }),
+          }),
+        )
+      }
     }
 
     // The map and its lanes are one grid, so a lane canvas is the same width as
@@ -2583,6 +2613,7 @@ export class MatrixPanel {
       ...LANE_EDGES.map((edge) => this.lanes.canvasFor(edge)),
       ...LANE_EDGES.map((edge) => this.lanes.labelCanvases[edge]),
       ...this.laneLayers.values(),
+      ...this.stripLayers,
       this.readout.tooltip,
     )
     this.laneEditor = new LaneEditor({
@@ -2663,14 +2694,14 @@ export class MatrixPanel {
             groups: annotations.groups,
             onChange: () => this.schedule(),
           })
-    // No strip beside a map — its corners are the names' (§8.8) — but the card,
-    // the pills and the table are here all the same (§8.24).
+    // The strip is in the corners with the names (§8.24); the card, the pills
+    // and the table are here as they are in the browser.
     this.attributesCard =
-      annotations === undefined
+      annotations === undefined || this.attributes === null
         ? null
         : new AttributesCard({
             store: annotations.store,
-            settings: attributeSettingsFor(annotations.store.memoryKey),
+            settings: this.attributes,
           })
     this.cards = [
       this.exportEl,
@@ -8620,11 +8651,19 @@ export class MatrixPanel {
   private syncLaneControls(): void {
     for (const [edge, controls] of this.laneControls) {
       const canvas = this.lanes.canvasFor(edge)
+      const strip = this.stripControls.get(edge)
+      const drawn = this.lanes.stripDrawnOn(edge)
       if (canvas.classList.contains('hidden')) {
         controls.clear()
+        strip?.clear()
         continue
       }
-      controls.sync(this.lanes.marksOn(edge), { left: canvas.offsetLeft, top: canvas.offsetTop })
+      const offset = { left: canvas.offsetLeft, top: canvas.offsetTop }
+      controls.sync(this.lanes.marksOn(edge), offset)
+      // In the stack's own pixels too, though most of it is drawn over the
+      // corner beside it: the corner continues the stack's canvas (§8.8).
+      if (drawn === null) strip?.clear()
+      else strip?.sync(drawn.cells, drawn.heads, offset)
     }
   }
 

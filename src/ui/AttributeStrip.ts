@@ -6,18 +6,27 @@
  * the canvas, so it is in the PNG and the PDF as it is on screen, and with a
  * key under a saved figure, since a figure on paper has no tooltip. Over the
  * cells on screen lies a layer of buttons — the tooltip, the click that ticks a
- * value's tracks and the press on a column's name that opens its menu — kept in
- * step with the canvas each frame, as the lanes' own controls are
- * (`LaneControls.ts`).
+ * value's tracks, the press on a column's name that sorts the tracks by it and
+ * the right-click that opens its menu — kept in step with the canvas each
+ * frame, as the lanes' own controls are (`LaneControls.ts`).
  *
- * The 1D browser is the one surface that draws it: beside a map the corners
- * are the names' (§8.8), and the Attributes card, the pills and the table say
- * the same there.
+ * Drawn wherever the names stand in a column: the 1D browser's, and beside a
+ * map the corner each stack's names stand in (§8.8, `AnnotationLanes.ts`) —
+ * between the names and the data on both, the column's names written past the
+ * stack's end that has room for them.
  */
 
-import { attributeOf, valuesOf, type Attributes } from '../annotations/attributes'
+import { attributeKey, attributeOf, valuesOf, type Attributes } from '../annotations/attributes'
 import type { AttributeSettings } from '../annotations/attributeSettings'
-import { idsOfValue, tickValue, trackColoursOf, tracksWord } from '../annotations/attributeVerbs'
+import {
+  cycleSort,
+  idsOfValue,
+  sortedBy,
+  tickValue,
+  trackColoursOf,
+  tracksWord,
+  type SortDirection,
+} from '../annotations/attributeVerbs'
 import type { AnnotationStore } from '../annotations/store'
 import type { AnnotationEntry } from '../annotations/types'
 import { el } from './dom'
@@ -31,6 +40,16 @@ export const STRIP_GAP = 3
 export const STRIP_RIGHT = 7
 /** A column's name, written up it above the first lane. */
 const HEAD_FONT = '600 10px system-ui, sans-serif'
+/** Between the lanes and the start of a column's name. */
+const HEAD_GAP = 6
+/** The arrow after the name the tracks stand sorted by, on screen: its width, and the air before it. */
+const ARROW = 7
+const ARROW_GAP = 4
+/**
+ * The longest a column's name runs out from a stack beside a map before it is
+ * cut: the room it takes is the panel's, past the stack, on every map of a deck.
+ */
+export const HEAD_MAX = 72
 /** The key under a saved figure. */
 const KEY_FONT = '10px system-ui, sans-serif'
 const KEY_NAME_FONT = '600 10px system-ui, sans-serif'
@@ -98,11 +117,37 @@ export function planStrip(
   return { columns, width: columns.length * STRIP_CELL + (columns.length - 1) * STRIP_GAP + STRIP_RIGHT }
 }
 
-/** A lane as the strip sees it: the tracks drawn in it, and where it is across the stack. */
+/**
+ * A lane as the strip sees it: the tracks drawn in it, and the band it takes
+ * across the stack, in canvas pixels — from its top in a stack of lanes laid
+ * down the page, from its left in one laid across it.
+ */
 export interface StripLane {
   entries: readonly AnnotationEntry[]
   acrossFrom: number
   thickness: number
+}
+
+/**
+ * Where the strip stands beside a stack (§8.24).
+ *
+ * In the 1D browser the lanes run along x, stacked down the page, and the
+ * columns of cells stand between the names and the data with their names
+ * written up above the first lane. Beside a map a stack's lanes run along
+ * either axis, so a column of cells is a *row* of them down the map's side,
+ * and the names are written past whichever end of the stack has the room:
+ * the first lane in the browser, where the ruler is; the stack's outer end
+ * beside a map, where nothing else is.
+ */
+export interface StripPlacement {
+  /** Lanes that run along x, stacked down the page; else along y, stacked across it. */
+  horizontal: boolean
+  /** Where the first column of cells starts, along the lanes. */
+  from: number
+  /** Which end of the stack the columns' names are written past: before its first lane, or after its last. */
+  head: 'before' | 'after'
+  /** How long a name may run, out from the stack. */
+  room: number
 }
 
 /** A cell drawn, for the layer of buttons over it. */
@@ -112,68 +157,150 @@ export interface StripCell {
   box: [number, number, number, number]
 }
 
-/** A column's name drawn, for the button that opens its menu. */
+/** A column's name drawn, for the button that sorts by it. */
 export interface StripHead {
   name: string
   box: [number, number, number, number]
 }
 
+/** The tracks' sort by the strip's names, to mark on screen; never in a figure. */
+export interface StripSorted {
+  name: string
+  direction: SortDirection
+}
+
+/** How much room the longest of the columns' names takes out from a stack, the gap before it included. */
+export function headRoom(ctx: CanvasRenderingContext2D, plan: StripPlan, cap = HEAD_MAX): number {
+  ctx.save()
+  ctx.font = scaleFont(HEAD_FONT)
+  const longest = Math.max(0, ...plan.columns.map((column) => ctx.measureText(column.name).width))
+  ctx.restore()
+  // The arrow's room too, so marking the sort does not cut the name it marks,
+  // nor sorting move the map beside it.
+  return Math.ceil(HEAD_GAP + Math.min(scaleLength(cap), longest) + ARROW_GAP + ARROW + 2)
+}
+
+/** A context to measure with off screen; asked again while none is to be had. */
+let measuring: CanvasRenderingContext2D | null = null
+
 /**
- * Draw the strip beside these lanes, its first column at `x0`, and say where
- * each cell and each name went.
+ * {@link headRoom} where there is no context in hand: what a stack beside a
+ * map asks of every measure of itself. A document with no 2D context — a
+ * test's — is answered at six pixels a character, the font's own average.
+ */
+export function headRoomOf(plan: StripPlan, cap = HEAD_MAX): number {
+  measuring ??= document.createElement('canvas').getContext('2d')
+  if (measuring !== null) return headRoom(measuring, plan, cap)
+  const longest = Math.max(0, ...plan.columns.map((column) => column.name.length * scaleLength(6)))
+  return Math.ceil(HEAD_GAP + Math.min(scaleLength(cap), longest) + ARROW_GAP + ARROW + 2)
+}
+
+/** How far a column's name may run in a band {@link headRoom} measured: the band, less the gap before it and a hair. */
+export function headTextRoom(band: number): number {
+  return Math.max(0, band - HEAD_GAP - 2)
+}
+
+/**
+ * Draw the strip beside these lanes and say where each cell and each name
+ * went.
  *
  * A lane holding several tracks — an overlaid group (§8.1) — divides its cell
- * between them, top to bottom in the lane's order, so the cell says what each
- * of them is rather than what the first is.
+ * between them, in the lane's order down or across it, so the cell says what
+ * each of them is rather than what the first is.
  */
 export function paintStrip(
   ctx: CanvasRenderingContext2D,
   plan: StripPlan,
   lanes: readonly StripLane[],
-  x0: number,
+  placement: StripPlacement,
   ink: string,
+  sorted: StripSorted | null = null,
 ): { cells: StripCell[]; heads: StripHead[] } {
   const cells: StripCell[] = []
   const heads: StripHead[] = []
   if (lanes.length === 0) return { cells, heads }
+  const { horizontal, from } = placement
   ctx.save()
-  let top = Number.POSITIVE_INFINITY
+  let low = Number.POSITIVE_INFINITY
+  let high = Number.NEGATIVE_INFINITY
   for (const lane of lanes) {
-    top = Math.min(top, lane.acrossFrom)
+    low = Math.min(low, lane.acrossFrom)
+    high = Math.max(high, lane.acrossFrom + lane.thickness)
     const share = (lane.thickness - 2) / Math.max(1, lane.entries.length)
     plan.columns.forEach((column, at) => {
-      const x = x0 + at * (STRIP_CELL + STRIP_GAP)
+      const along = from + at * (STRIP_CELL + STRIP_GAP)
       lane.entries.forEach((entry, part) => {
         const value = attributeOf(entry.attributes, column.name)
         if (value === undefined) return
-        const y = lane.acrossFrom + 1 + part * share
+        const across = lane.acrossFrom + 1 + part * share
+        const span = Math.max(1, share - (lane.entries.length > 1 ? 1 : 0))
         ctx.fillStyle = column.colours.get(value) ?? '#c8c8c8'
         ctx.globalAlpha = 1
-        ctx.fillRect(x, y, STRIP_CELL, Math.max(1, share - (lane.entries.length > 1 ? 1 : 0)))
-        cells.push({ name: column.name, value, box: [x, y, STRIP_CELL, share] })
+        const box: [number, number, number, number] = horizontal
+          ? [along, across, STRIP_CELL, span]
+          : [across, along, span, STRIP_CELL]
+        ctx.fillRect(...box)
+        // The button over it takes the whole share, the gap between two tracks' cells included.
+        const hit: [number, number, number, number] = horizontal
+          ? [along, across, STRIP_CELL, share]
+          : [across, along, share, STRIP_CELL]
+        cells.push({ name: column.name, value, box: hit })
       })
     })
   }
-  if (Number.isFinite(top)) {
+  if (Number.isFinite(low)) {
     ctx.font = scaleFont(HEAD_FONT)
-    ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = ink
     ctx.globalAlpha = 0.8
-    // Up from above the first lane, as far as the top edge less a hair: the
-    // ruler's height is all the room a name has, and a word cut is worse.
-    const room = Math.max(0, top - 8)
+    const before = placement.head === 'before'
+    // Where the names start, out from the stack, and which way they run.
+    const start = before ? low - HEAD_GAP : high + HEAD_GAP
+    const out = before ? -1 : 1
     plan.columns.forEach((column, at) => {
-      const x = x0 + at * (STRIP_CELL + STRIP_GAP) + STRIP_CELL / 2
-      const text = fitText(ctx, column.name, room)
-      if (text === '') return
+      const middle = from + at * (STRIP_CELL + STRIP_GAP) + STRIP_CELL / 2
+      const arrow = sorted !== null && attributeKey(sorted.name) === attributeKey(column.name)
+      const text = fitText(ctx, column.name, Math.max(0, placement.room - (arrow ? ARROW + ARROW_GAP : 0)))
+      if (text === '' && !arrow) return
+      const length = text === '' ? 0 : ctx.measureText(text).width
       ctx.save()
-      ctx.translate(x, top - 6)
-      ctx.rotate(-Math.PI / 2)
-      ctx.fillText(text, 0, 0)
+      if (horizontal) {
+        // Up the column above the first lane, as the browser's always were;
+        // down it under the last, beside a map — read from the stack outward.
+        ctx.translate(middle, start)
+        ctx.rotate(before ? -Math.PI / 2 : Math.PI / 2)
+        ctx.textAlign = 'left'
+        ctx.fillText(text, 0, 0)
+      } else {
+        ctx.textAlign = before ? 'right' : 'left'
+        ctx.fillText(text, start, middle)
+      }
       ctx.restore()
-      const length = ctx.measureText(text).width
-      heads.push({ name: column.name, box: [x - STRIP_CELL / 2, top - 6 - length, STRIP_CELL, length] })
+      // The arrow past the end of the name, upright whichever way the name
+      // runs: up for the legend's order, down for its reverse.
+      const tip = start + out * (length + (length > 0 ? ARROW_GAP : 0) + ARROW / 2)
+      if (arrow && sorted !== null) {
+        const [x, y] = horizontal ? [middle, tip] : [tip, middle]
+        ctx.save()
+        ctx.globalAlpha = 1
+        ctx.beginPath()
+        const half = ARROW / 2
+        const rise = sorted.direction === 'up' ? -1 : 1
+        ctx.moveTo(x - half, y - (rise * half) / 1.4)
+        ctx.lineTo(x + half, y - (rise * half) / 1.4)
+        ctx.lineTo(x, y + (rise * half) / 1.4)
+        ctx.closePath()
+        ctx.fill()
+        ctx.restore()
+      }
+      const reach = length + (arrow ? (length > 0 ? ARROW_GAP : 0) + ARROW : 0)
+      const near = before ? start - reach : start
+      heads.push({
+        name: column.name,
+        box: horizontal
+          ? [middle - STRIP_CELL / 2, near, STRIP_CELL, reach]
+          : [near, middle - STRIP_CELL / 2, reach, STRIP_CELL],
+      })
     })
   }
   ctx.restore()
@@ -272,8 +399,8 @@ export interface StripControlsHost {
 
 /**
  * The buttons over the strip: a cell's tooltip and its click, a column name's
- * menu. Rebuilt only when what is drawn changes, and moved every frame, on
- * `LaneControls`' rule.
+ * sort and its menu. Rebuilt only when what is drawn changes, and moved every
+ * frame, on `LaneControls`' rule.
  */
 export class StripControls {
   private signature = ''
@@ -283,7 +410,17 @@ export class StripControls {
     private readonly host: StripControlsHost,
   ) {}
 
-  sync(cells: readonly StripCell[], heads: readonly StripHead[]): void {
+  /**
+   * Lay the buttons over what the paint drew. `offset` converts the canvas's
+   * own pixels into the layer's — none in the browser, whose layer lies over
+   * its canvas; a stack's place in the grid beside a map, as `LaneControls`
+   * takes it.
+   */
+  sync(
+    cells: readonly StripCell[],
+    heads: readonly StripHead[],
+    offset: { left: number; top: number } = { left: 0, top: 0 },
+  ): void {
     // A cell's count is part of what it says: a track not drawn taking the
     // value changes its tooltip, and none of the cells drawn.
     const counts = new Map<string, number>()
@@ -296,14 +433,19 @@ export class StripControls {
       }
       return count
     }
+    // Which name the tracks stand sorted by, so its button says what a press
+    // on it does next.
+    const sorted = sortedBy(this.host.store)
+    const stateOf = (name: string): SortDirection | null =>
+      sorted !== null && attributeKey(sorted.name) === attributeKey(name) ? sorted.direction : null
     const signature = [
-      ...heads.map((head) => `h:${head.name}`),
+      ...heads.map((head) => `h:${head.name}:${stateOf(head.name) ?? ''}`),
       ...cells.map((cell) => `c:${cell.name}=${cell.value}#${countOf(cell)}`),
     ].join('|')
     if (signature !== this.signature) {
       this.signature = signature
       this.layer.replaceChildren(
-        ...heads.map((head) => this.headButton(head)),
+        ...heads.map((head) => this.headButton(head, stateOf(head.name))),
         ...cells.map((cell) => this.cellButton(cell, countOf(cell))),
       )
     }
@@ -312,8 +454,8 @@ export class StripControls {
     boxes.forEach(([x, y, width, height], at) => {
       const node = nodes[at]
       if (!(node instanceof HTMLElement)) return
-      node.style.left = `${x}px`
-      node.style.top = `${y}px`
+      node.style.left = `${offset.left + x}px`
+      node.style.top = `${offset.top + y}px`
       node.style.width = `${width}px`
       node.style.height = `${Math.max(2, height)}px`
     })
@@ -325,17 +467,34 @@ export class StripControls {
     this.layer.replaceChildren()
   }
 
-  private headButton(head: StripHead): HTMLElement {
+  private headButton(head: StripHead, sorted: SortDirection | null): HTMLElement {
+    const next =
+      sorted === null
+        ? 'sort the tracks by it'
+        : sorted === 'up'
+          ? 'the tracks are sorted by it; sort them the other way'
+          : 'the tracks are sorted by it, the other way; put them back in their order'
     const button = el('button', {
       class: 'attribute-strip-head',
       type: 'button',
-      title: `${head.name}: sort, colour, group or name the tracks by it`,
-      attrs: { 'aria-label': `${head.name}: what to do with it` },
+      title:
+        `${head.name}: click to sort the tracks by it, again for the reverse, a third time to put them back.\n` +
+        `Right-click to colour, group or name them by it.`,
+      attrs: { 'aria-label': `${head.name}: ${next}` },
     })
     button.addEventListener('click', (event) => {
       event.stopPropagation()
+      const change = cycleSort(this.host.store, this.host.settings, head.name)
+      if (change !== null) this.host.settings.noteChange(change)
+    })
+    button.addEventListener('contextmenu', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      // At the pointer for a click; beside the name for the menu key, whose
+      // event has no pointer to be at.
       const box = button.getBoundingClientRect()
-      this.host.openMenu(head.name, box.right, box.top)
+      const pointer = event.clientX !== 0 || event.clientY !== 0
+      this.host.openMenu(head.name, pointer ? event.clientX : box.right, pointer ? event.clientY : box.top)
     })
     return button
   }

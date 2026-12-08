@@ -26,11 +26,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SOFT_PALETTE } from '@/annotations/attributes'
-import { colourTracks } from '@/annotations/attributeVerbs'
+import { colourTracks, cycleSort, sortedBy } from '@/annotations/attributeVerbs'
 import type { AnnotationEntry } from '@/annotations/types'
 import {
   attributeHolders,
   columnOf,
+  HEAD_MAX,
+  headRoom,
   layoutKey,
   paintKey,
   paintStrip,
@@ -41,6 +43,7 @@ import {
   StripControls,
   type StripLane,
   type StripPlan,
+  type StripSorted,
 } from '@/ui/AttributeStrip'
 import { el } from '@/ui/dom'
 import { getTextScale, setTextScale } from '@/ui/textScale'
@@ -134,6 +137,11 @@ function recording(): { ctx: CanvasRenderingContext2D; calls: Call[] } {
     rotate: note('rotate'),
     fillRect: note('fillRect'),
     fillText: note('fillText'),
+    beginPath: note('beginPath'),
+    moveTo: note('moveTo'),
+    lineTo: note('lineTo'),
+    closePath: note('closePath'),
+    fill: note('fill'),
     measureText: (text: string) => ({ width: text.length * 5 }),
   }
   return { ctx: ctx as unknown as CanvasRenderingContext2D, calls }
@@ -146,6 +154,27 @@ function entry(made: Described, id: string): AnnotationEntry {
 /** A lane per track, `thickness` tall, the first at `top`. */
 function lanesOf(made: Described, ids: string[], top = 40, thickness = 20): StripLane[] {
   return ids.map((id, at) => ({ entries: [entry(made, id)], acrossFrom: top + at * thickness, thickness }))
+}
+
+/**
+ * The strip as the 1D browser paints it: the first column at x 100, each name
+ * up its column from above the first lane, as far as the top edge less a hair.
+ */
+function paintInBrowser(
+  ctx: CanvasRenderingContext2D,
+  plan: StripPlan,
+  lanes: readonly StripLane[],
+  sorted: StripSorted | null = null,
+): ReturnType<typeof paintStrip> {
+  const top = Math.min(...lanes.map((lane) => lane.acrossFrom))
+  return paintStrip(
+    ctx,
+    plan,
+    lanes,
+    { horizontal: true, from: 100, head: 'before', room: Math.max(0, top - 8) },
+    '#222222',
+    sorted,
+  )
 }
 
 function planOf(made: Described, shown: string[] = ['A', 'B', 'C']): StripPlan {
@@ -265,7 +294,7 @@ describe('painting the strip', () => {
     const made = described(TRACKS)
     const plan = planOf(made)
     const { ctx, calls } = recording()
-    const { cells } = paintStrip(ctx, plan, lanesOf(made, ['A', 'B', 'C']), 100, '#222222')
+    const { cells } = paintInBrowser(ctx, plan, lanesOf(made, ['A', 'B', 'C']))
     const second = 100 + STRIP_CELL + STRIP_GAP
     expect(rects(calls)).toEqual([
       [100, 41, STRIP_CELL, 18, colourOf(plan, 'biosample', 'K562')],
@@ -289,7 +318,7 @@ describe('painting the strip', () => {
     const plan = planOf(made)
     const { ctx, calls } = recording()
     const lane: StripLane = { entries: [entry(made, 'B'), entry(made, 'C')], acrossFrom: 40, thickness: 22 }
-    paintStrip(ctx, plan, [lane], 100, '#222222')
+    paintInBrowser(ctx, plan, [lane])
     const second = 100 + STRIP_CELL + STRIP_GAP
     // Two parts of ten pixels each, a pixel apart; the second track holds no
     // target, so its part of that cell is empty.
@@ -304,7 +333,7 @@ describe('painting the strip', () => {
     const made = described(TRACKS)
     const plan = planOf(made)
     const { ctx, calls } = recording()
-    const { heads } = paintStrip(ctx, plan, lanesOf(made, ['A', 'B', 'C'], 100), 100, '#222222')
+    const { heads } = paintInBrowser(ctx, plan, lanesOf(made, ['A', 'B', 'C'], 100))
     expect(words(calls)).toEqual(['biosample', 'target'])
     for (const [at, name] of ['biosample', 'target'].entries()) {
       const text = calls.findIndex((call) => call.op === 'fillText' && call.args[0] === name)
@@ -328,18 +357,168 @@ describe('painting the strip', () => {
     const plan = planOf(made)
     // Forty pixels above the first lane: room for six characters at five each.
     const cut = recording()
-    paintStrip(cut.ctx, plan, lanesOf(made, ['A']), 100, '#222222')
+    paintInBrowser(cut.ctx, plan, lanesOf(made, ['A']))
     expect(words(cut.calls)).toEqual(['biosa…', 'target'])
     const none = recording()
-    const { heads } = paintStrip(none.ctx, plan, lanesOf(made, ['A'], 8), 100, '#222222')
+    const { heads } = paintInBrowser(none.ctx, plan, lanesOf(made, ['A'], 8))
     expect(words(none.calls)).toEqual([])
     expect(heads).toEqual([])
+  })
+
+  it('lays a column as a row of cells across a stack whose lanes run down the page, its names past the far end', () => {
+    const made = described(TRACKS)
+    const plan = planOf(made)
+    const { ctx, calls } = recording()
+    // Two lanes side by side from x 40, as a map's right-hand stack has them,
+    // the strip starting ten pixels down its corner.
+    const lanes = lanesOf(made, ['A', 'B'], 40)
+    const { cells, heads } = paintStrip(
+      ctx,
+      plan,
+      lanes,
+      { horizontal: false, from: 10, head: 'after', room: HEAD_MAX },
+      '#222222',
+    )
+    const second = 10 + STRIP_CELL + STRIP_GAP
+    expect(rects(calls)).toEqual([
+      [41, 10, 18, STRIP_CELL, colourOf(plan, 'biosample', 'K562')],
+      [41, second, 18, STRIP_CELL, colourOf(plan, 'target', 'CTCF')],
+      [61, 10, 18, STRIP_CELL, colourOf(plan, 'biosample', 'HepG2')],
+      [61, second, 18, STRIP_CELL, colourOf(plan, 'target', 'RAD21')],
+    ])
+    expect(cells.map((cell) => cell.box)).toEqual([
+      [41, 10, 18, STRIP_CELL],
+      [41, second, 18, STRIP_CELL],
+      [61, 10, 18, STRIP_CELL],
+      [61, second, 18, STRIP_CELL],
+    ])
+    // Read across the page, from six pixels past the last lane, unturned.
+    expect(calls.some((call) => call.op === 'rotate')).toBe(false)
+    expect(calls.filter((call) => call.op === 'fillText').map((call) => call.args)).toEqual([
+      ['biosample', 86, 10 + STRIP_CELL / 2],
+      ['target', 86, second + STRIP_CELL / 2],
+    ])
+    expect(heads).toEqual([
+      { name: 'biosample', box: [86, 10, 45, STRIP_CELL] },
+      { name: 'target', box: [86, second, 30, STRIP_CELL] },
+    ])
+  })
+
+  it('writes the names before the first lane, flush to it, on a stack across the page with its outer end first', () => {
+    const made = described(TRACKS)
+    const plan = planOf(made)
+    const { ctx, calls } = recording()
+    const { heads } = paintStrip(
+      ctx,
+      plan,
+      lanesOf(made, ['A', 'B'], 80),
+      { horizontal: false, from: 10, head: 'before', room: HEAD_MAX },
+      '#222222',
+    )
+    expect(calls.filter((call) => call.op === 'fillText').map((call) => call.args)).toEqual([
+      ['biosample', 74, 10 + STRIP_CELL / 2],
+      ['target', 74, 10 + STRIP_CELL + STRIP_GAP + STRIP_CELL / 2],
+    ])
+    expect(heads[0].box).toEqual([74 - 45, 10, 45, STRIP_CELL])
+  })
+
+  it('writes each name down its column past the last lane, under a stack laid down the page', () => {
+    const made = described(TRACKS)
+    const plan = planOf(made)
+    const { ctx, calls } = recording()
+    const { heads } = paintStrip(
+      ctx,
+      plan,
+      lanesOf(made, ['A', 'B'], 0),
+      { horizontal: true, from: 100, head: 'after', room: HEAD_MAX },
+      '#222222',
+    )
+    expect(calls.filter((call) => call.op === 'translate').map((call) => call.args)).toEqual([
+      [100 + STRIP_CELL / 2, 46],
+      [100 + STRIP_CELL + STRIP_GAP + STRIP_CELL / 2, 46],
+    ])
+    expect(calls.filter((call) => call.op === 'rotate').map((call) => call.args)).toEqual([
+      [Math.PI / 2],
+      [Math.PI / 2],
+    ])
+    expect(heads[1].box).toEqual([100 + STRIP_CELL + STRIP_GAP, 46, STRIP_CELL, 30])
+  })
+
+  it('cuts a name to the room it is given beside a map', () => {
+    const made = described(TRACKS)
+    const { ctx, calls } = recording()
+    paintStrip(
+      ctx,
+      planOf(made),
+      lanesOf(made, ['A'], 0),
+      { horizontal: false, from: 0, head: 'after', room: 32 },
+      '#222222',
+    )
+    expect(words(calls)).toEqual(['biosa…', 'target'])
+  })
+
+  it('marks the name the tracks stand sorted by with an arrow past its end, pointing the way they run', () => {
+    const made = described(TRACKS)
+    const plan = planOf(made)
+    const middle = 100 + STRIP_CELL + STRIP_GAP + STRIP_CELL / 2
+    const arrow = (sorted: StripSorted): Call[] => {
+      const { ctx, calls } = recording()
+      const { heads } = paintInBrowser(ctx, plan, lanesOf(made, ['A', 'B', 'C'], 100), sorted)
+      // Past the name, which ends 30 pixels up from six above the first lane;
+      // the box over the name takes the arrow in.
+      expect(heads[1]).toEqual({ name: 'target', box: [middle - STRIP_CELL / 2, 94 - 41, STRIP_CELL, 41] })
+      expect(heads[0].box[3]).toBe(45)
+      expect(calls.filter((call) => call.op === 'fill')).toHaveLength(1)
+      return calls.filter((call) => call.op === 'moveTo' || call.op === 'lineTo')
+    }
+    const tip = 94 - (30 + 4 + 3.5)
+    // Up: its point is the top of it.
+    expect(arrow({ name: 'target', direction: 'up' }).map((call) => call.args)).toEqual([
+      [middle - 3.5, tip + 2.5],
+      [middle + 3.5, tip + 2.5],
+      [middle, tip - 2.5],
+    ])
+    // Down, for the reverse; the name as it was written, in any case.
+    expect(arrow({ name: 'Target', direction: 'down' }).map((call) => call.args)).toEqual([
+      [middle - 3.5, tip - 2.5],
+      [middle + 3.5, tip - 2.5],
+      [middle, tip + 2.5],
+    ])
+  })
+
+  it('cuts the sorted name for its arrow, rather than the arrow', () => {
+    const made = described(TRACKS)
+    const { ctx, calls } = recording()
+    // Thirty-two pixels: the six characters of `target`, or `tar…` and the arrow.
+    paintInBrowser(ctx, planOf(made), lanesOf(made, ['A']), { name: 'target', direction: 'down' })
+    expect(words(calls)).toEqual(['biosa…', 'tar…'])
+    expect(calls.filter((call) => call.op === 'fill')).toHaveLength(1)
+  })
+
+  it('draws no arrow unless told the tracks stand sorted by a name drawn', () => {
+    const made = described(TRACKS)
+    const plan = planOf(made)
+    const unsorted = recording()
+    paintInBrowser(unsorted.ctx, plan, lanesOf(made, ['A', 'B'], 100))
+    const other = recording()
+    paintInBrowser(other.ctx, plan, lanesOf(made, ['A', 'B'], 100), { name: 'lab', direction: 'up' })
+    for (const { calls } of [unsorted, other]) expect(calls.some((call) => call.op === 'fill')).toBe(false)
+  })
+
+  it('takes beside a map the room of its longest name, the gap and the arrow, up to a cap', () => {
+    const made = described(TRACKS)
+    const { ctx } = recording()
+    expect(headRoom(ctx, planOf(made))).toBe(6 + 45 + 4 + 7 + 2)
+    const long = described([{ label: 'A', attributes: { 'a very long attribute name indeed': 'x' } }])
+    long.settings.setDrawn(['a very long attribute name indeed'])
+    expect(headRoom(ctx, planOf(long, ['A']))).toBe(6 + HEAD_MAX + 4 + 7 + 2)
+    expect(headRoom(ctx, planOf(long, ['A']), 20)).toBe(6 + 20 + 4 + 7 + 2)
   })
 
   it('draws nothing for no lanes', () => {
     const made = described(TRACKS)
     const { ctx, calls } = recording()
-    expect(paintStrip(ctx, planOf(made), [], 100, '#222222')).toEqual({ cells: [], heads: [] })
+    expect(paintInBrowser(ctx, planOf(made), [])).toEqual({ cells: [], heads: [] })
     expect(calls).toEqual([])
   })
 
@@ -348,7 +527,7 @@ describe('painting the strip', () => {
     const { ctx, calls } = recording()
     ctx.fillStyle = '#abcdef'
     ctx.font = '12px serif'
-    paintStrip(ctx, planOf(made), lanesOf(made, ['A', 'B'], 100), 100, '#222222')
+    paintInBrowser(ctx, planOf(made), lanesOf(made, ['A', 'B'], 100))
     expect([ctx.fillStyle, ctx.font, ctx.globalAlpha]).toEqual(['#abcdef', '12px serif', 1])
     expect(calls.filter((call) => call.op === 'save')).toHaveLength(calls.filter((call) => call.op === 'restore').length)
   })
@@ -360,7 +539,7 @@ describe('painting the strip', () => {
     const plan = planOf(made)
     const lanes = lanesOf(made, ['A', 'B', 'C'], 100)
     const page = await drawingOf(
-      { draw: (ctx) => void paintStrip(ctx, plan, lanes, 100, '#222222') },
+      { draw: (ctx) => void paintInBrowser(ctx, plan, lanes) },
       { width: 300, height: 200 },
     )
     expect(page).toContain('(biosample) Tj')
@@ -478,7 +657,7 @@ describe('the buttons over the strip', () => {
       openMenu: (name) => opened.push(name),
     })
     const lanes = lanesOf(made, shown, 100)
-    const { cells, heads } = paintStrip(recording().ctx, planOf(made, shown), lanes, 100, '#222222')
+    const { cells, heads } = paintInBrowser(recording().ctx, planOf(made, shown), lanes)
     controls.sync(cells, heads)
     return { made, layer, controls, opened, lanes }
   }
@@ -525,17 +704,61 @@ describe('the buttons over the strip', () => {
     document.body.removeEventListener('click', parent)
   })
 
-  it('opens an attribute’s menu at a press on its name', () => {
-    const { layer, opened } = lay()
-    all<HTMLButtonElement>(layer, '.attribute-strip-head')[1].click()
+  it('sorts the tracks by a name at a press, the other way at a second, and puts them back at a third', () => {
+    const { layer, made } = lay()
+    const order = (): string[] => made.store.entries.map((one) => one.label)
+    const head = (): HTMLButtonElement => all<HTMLButtonElement>(layer, '.attribute-strip-head')[0]
+    const parent = vi.fn()
+    document.body.addEventListener('click', parent)
+    head().click()
+    expect(order()).toEqual(['B', 'A', 'C'])
+    expect(made.settings.lastChange?.line).toBe('sorted 3 tracks by biosample')
+    head().click()
+    expect(order()).toEqual(['A', 'C', 'B'])
+    expect(made.settings.lastChange?.line).toBe('sorted 3 tracks by biosample, descending')
+    head().click()
+    expect(order()).toEqual(['A', 'B', 'C'])
+    expect(made.settings.lastChange?.line).toBe('put 3 tracks back in their order')
+    expect(parent).not.toHaveBeenCalled()
+    document.body.removeEventListener('click', parent)
+  })
+
+  it('says on a name what a press on it does next', () => {
+    const { layer, controls, made, lanes } = lay()
+    const label = (): string | null =>
+      all<HTMLButtonElement>(layer, '.attribute-strip-head')[1].getAttribute('aria-label')
+    const again = (): void => {
+      const drawn = paintInBrowser(recording().ctx, planOf(made), lanes, sortedBy(made.store))
+      controls.sync(drawn.cells, drawn.heads)
+    }
+    expect(label()).toBe('target: sort the tracks by it')
+    cycleSort(made.store, made.settings, 'target')
+    again()
+    expect(label()).toBe('target: the tracks are sorted by it; sort them the other way')
+    cycleSort(made.store, made.settings, 'target')
+    again()
+    expect(label()).toBe('target: the tracks are sorted by it, the other way; put them back in their order')
+    const title = all<HTMLButtonElement>(layer, '.attribute-strip-head')[1].title
+    expect(title).toContain('click to sort the tracks by it, again for the reverse, a third time to put them back')
+    expect(title).toContain('Right-click')
+  })
+
+  it('opens an attribute’s menu at a right-click on its name, where the pointer is', () => {
+    const { layer, opened, made } = lay()
+    const head = all<HTMLButtonElement>(layer, '.attribute-strip-head')[1]
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 30 })
+    head.dispatchEvent(menu)
     expect(opened).toEqual(['target'])
+    expect(menu.defaultPrevented).toBe(true)
+    // The menu, not a sort.
+    expect(made.store.entries.map((one) => one.label)).toEqual(['A', 'B', 'C'])
   })
 
   it('keeps its buttons while what is drawn stays the same, moving them with the lanes', () => {
     const { layer, controls, made } = lay()
     const before = cellButtons(layer)
     const moved = lanesOf(made, ['A', 'B', 'C'], 130)
-    const again = paintStrip(recording().ctx, planOf(made), moved, 100, '#222222')
+    const again = paintInBrowser(recording().ctx, planOf(made), moved)
     controls.sync(again.cells, again.heads)
     expect(cellButtons(layer)).toEqual(before)
     expect(cellButtons(layer).every((button, at) => before[at] === button)).toBe(true)
@@ -546,7 +769,7 @@ describe('the buttons over the strip', () => {
     const { layer, controls, made } = lay()
     const before = cellButtons(layer)
     made.store.describe(new Map([['B', { biosample: 'GM12878', target: 'RAD21' }]]))
-    const again = paintStrip(recording().ctx, planOf(made), lanesOf(made, ['A', 'B', 'C'], 100), 100, '#222222')
+    const again = paintInBrowser(recording().ctx, planOf(made), lanesOf(made, ['A', 'B', 'C'], 100))
     controls.sync(again.cells, again.heads)
     const after = cellButtons(layer)
     expect(after[2]).not.toBe(before[2])
@@ -558,7 +781,7 @@ describe('the buttons over the strip', () => {
     expect(cellButtons(layer)[0].title.split('\n')[0]).toBe('biosample: K562 · 2 tracks')
     // A track that is not drawn takes the value: the cells drawn are the same.
     made.store.describe(new Map([['D', { biosample: 'K562' }]]))
-    const again = paintStrip(recording().ctx, planOf(made), lanesOf(made, ['A', 'B', 'C'], 100), 100, '#222222')
+    const again = paintInBrowser(recording().ctx, planOf(made), lanesOf(made, ['A', 'B', 'C'], 100))
     controls.sync(again.cells, again.heads)
     expect(cellButtons(layer)[0].title.split('\n')[0]).toBe('biosample: K562 · 3 tracks')
   })

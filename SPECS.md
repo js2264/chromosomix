@@ -4795,22 +4795,24 @@ corner holds one stack's whichever edges have lanes, and no name is written over
 is the stack's own margin running on into that corner, and the block is set flush with the end
 beside the data: ending against the handle a bottom lane hangs before it, starting past the group
 bars beyond a top one, and on the two vertical stacks, whose text reads up the page, ending under
-the right stack's handles and starting over the left stack's bars. The name is on the first line and
-the range on the next, in reading order on all four sides; on a lane too thin to stack them the
-range goes beside the name and inside the column all the same. A short name stands in the margin the
-heatmap's own labels leave; a longer one runs out over the corner, which opens as wide as the widest
-block wants past that margin — measured off the names the paint wrote and applied a frame later, as
-the browser's column is, which cannot oscillate because a block reports its text's natural width —
-up to 150 pixels at the default text size, past which a name wraps onto a second line or is cut in
-the middle. The corner widens its side of the map in the panel's grid, in a deck's alignment of its
-maps and in every figure saved from the map, which writes the names where the screen does. They are
-pointed at as they were on the lane: a press on a name or an end of the range opens its caret there,
-a right click opens the lane's menu, the chip is the lane's colour. With *track text* off there are
-no names and no corners. A canvas under the map cannot grow backwards into the margin before it,
-which is why the names beside a map were only ever written over the lane; the corners are the room
-that was there all along, and a canvas of their own each reaches it. For a while they were the only
-place the names went, with no switch to put them back over the tracks; the switch is that way back,
-and the default.
+the right stack's handles and starting over the left stack's bars. A stack that draws an attribute
+strip (§8.24) has it there instead, between the block and the data, and the block ends against it:
+the corner is wider by the strip, and the stack keeps a band past its last lane for the attributes'
+names. The name is on the first line and the range on the next, in reading order on all four sides;
+on a lane too thin to stack them the range goes beside the name and inside the column all the same.
+A short name stands in the margin the heatmap's own labels leave; a longer one runs out over the
+corner, which opens as wide as the widest block wants past that margin — measured off the names the
+paint wrote and applied a frame later, as the browser's column is, which cannot oscillate because a
+block reports its text's natural width — up to 150 pixels at the default text size, past which a
+name wraps onto a second line or is cut in the middle. The corner widens its side of the map in the
+panel's grid, in a deck's alignment of its maps and in every figure saved from the map, which writes
+the names where the screen does. They are pointed at as they were on the lane: a press on a name or
+an end of the range opens its caret there, a right click opens the lane's menu, the chip is the
+lane's colour. With *track text* off there are no names and no corners. A canvas under the map
+cannot grow backwards into the margin before it, which is why the names beside a map were only ever
+written over the lane; the corners are the room that was there all along, and a canvas of their own
+each reaches it. For a while they were the only place the names went, with no switch to put them
+back over the tracks; the switch is that way back, and the default.
 
 **Written over the data, the block sits on a plate** — on every surface with the name column off,
 beside a map and in the browser, and always on the assembly editor's stage, whose stacks have no
@@ -7243,16 +7245,28 @@ typed in, so `K562` is not typed three ways. The table writes as it goes; there 
 **The strip.** In the 1D browser the drawn attributes stand in the name column, after the names and
 before the handles: a column of cells per attribute, one per lane, in the value's colour, under the
 attribute's name written up the column above the first lane. A lane holding several tracks (an
-overlaid group, §8.1) divides its cell between them. The strip is on screen and in every figure, PNG
-and PDF alike, where a figure also gains a key, a line per drawn attribute naming its values beside
-their colours. It is drawn only with the name column on: without one there is no room that is not on
-the data. Its room is the column's, the names keeping theirs: where the column is held to its third
-of the view, a name too long for what is left is cut in the middle, on one line as on two, rather
-than written on under the strip. Beside a map there is no strip, since its corners are the names'
-(§8.8); the Attributes card, the pills and the table are there all the same. A cell's tooltip says
-the attribute, the value and how many tracks hold it; a click ticks those tracks on the Tracks card
-(§8.1), so the batch box sets them together, and ⇧ adds the value to what is ticked. A press on an
-attribute's name opens its menu.
+overlaid group, §8.1) divides its cell between them. Beside a map they stand in its corners with the
+names (§8.8), between each stack's names and its data: a column of cells per attribute across a
+stack above or below the map, a row of them along a stack to its left or right, each attribute's
+name written past the stack's last lane, at its outer end, in a band the stack keeps for them. The
+strip is on screen and in every figure, PNG and PDF alike, where a figure also gains a key, a line
+per drawn attribute naming its values beside their colours — one key under a map's figure, however
+many of its stacks draw a strip. It is drawn only with the name column on, which beside a map puts
+the names in its corners: without one there is no room that is not on the data. In the browser its
+room is the column's, the names keeping theirs: where the column is held to its third of the view, a
+name too long for what is left is cut in the middle, on one line as on two, rather than written on
+under the strip. A cell's tooltip says the attribute, the value and how many tracks hold it; a click
+ticks those tracks on the Tracks card (§8.1), so the batch box sets them together, and ⇧ adds the
+value to what is ticked.
+
+**A press on an attribute's name sorts the tracks by it**, as the menu's *sort* below does; a second
+press sorts them the other way, the legend's order reversed; a third puts them back in the order
+they had before the first. An arrow after the name, on screen and not in a figure, says which way
+they stand. A press on another name sorts by that one, and its third press still puts back the order
+from before the first sort of all, so a reader can try several orders and return. What the presses
+remember holds only while the tracks stand as the last sort left them: one moved since — dragged, or
+by another verb — and the arrow goes and the next press sorts afresh. A right-click on the name, or
+the keyboard's menu key, opens its menu.
 
 **Which are drawn, and in what colours.** Until the reader chooses, the attributes drawn are those
 with at least two values and not nearly one per track — at least nine values in ten different, over
@@ -7278,11 +7292,13 @@ attributes held and not drawn, each a press from being drawn, and *edit the tabl
 attribute anywhere it says where they come from and offers the table. The Tracks card's rows carry a
 pill per drawn attribute, which ticks as a cell does.
 
-**What is done with an attribute, from one menu** — on its name in the strip, on its chevron on the
-card, on its column in the table:
+**What is done with an attribute, from one menu** — at a right-click on its name in the strip, on its
+chevron on the card, on its column in the table:
 
 - **Sort the tracks by it**: the tracks holding it take the legend's order of their values, in the
-  places they held, ties keeping the order they had; a track without it keeps its place.
+  places they held, ties keeping the order they had; a track without it keeps its place. Where they
+  stand sorted by it, the item is the next of the name's presses instead: *descending*, then *put
+  the tracks back in their order*.
 - **Colour the tracks by it**: each track holding it takes its value's colour.
 - **Group the tracks by it**: an autoscale group (§8.1) per value, named by the value, sharing one
   axis, and the tracks sorted so each group is one run of lanes, gathered where the first of them

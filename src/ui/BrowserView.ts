@@ -20,6 +20,7 @@
  */
 
 import { attributeSettingsFor, type AttributeSettings } from '../annotations/attributeSettings'
+import { sortedBy } from '../annotations/attributeVerbs'
 import { openAttributeMenu } from './attributeMenu'
 import { AttributesCard } from './AttributesCard'
 import {
@@ -2857,6 +2858,7 @@ export class BrowserView {
     // are the screen's alone.
     const strip = this.strip
     if (strip !== null) {
+      const top = Math.min(...this.lanes.map((lane) => lane.frame.acrossFrom))
       const drawn = paintStrip(
         ctx,
         strip,
@@ -2865,8 +2867,19 @@ export class BrowserView {
           acrossFrom: lane.frame.acrossFrom,
           thickness: lane.frame.thickness,
         })),
-        this.gutter - GRIP_ROOM - strip.width,
+        {
+          horizontal: true,
+          from: this.gutter - GRIP_ROOM - strip.width,
+          // Up from above the first lane, as far as the top edge less a hair:
+          // the ruler's height is all the room a name has, and a word cut is
+          // worse.
+          head: 'before',
+          room: Math.max(0, top - 8),
+        },
         palette.labelColor,
+        // Which name the tracks stand sorted by is the screen's to say; a
+        // figure is the order, not how it was reached.
+        chrome ? sortedBy(this.props.store) : null,
       )
       if (chrome) this.stripControls.sync(drawn.cells, drawn.heads)
     } else if (chrome) {

@@ -221,6 +221,20 @@ describe('sorting, colouring and grouping the tracks', () => {
     expect(order(made.store)).toEqual(['B', 'genes', 'A', 'C'])
   })
 
+  it('offers next what a press on the name in the strip does next: the other way, then back', () => {
+    const made = described(TRACKS)
+    run(items(made, 'stage'), 'Sort the tracks by it')
+    // Another attribute is not what they are sorted by: its first sort.
+    expect(labels(items(made, 'biosample'))).toContain('Sort the tracks by it')
+    run(items(made, 'stage'), 'Sort the tracks by it, descending')
+    expect(order(made.store)).toEqual(['A', 'genes', 'C', 'B'])
+    expect(lastLine(made.settings)).toBe('sorted 3 tracks by stage, descending')
+    run(items(made, 'stage'), 'Put the tracks back in their order')
+    expect(order(made.store)).toEqual(['A', 'genes', 'B', 'C'])
+    expect(lastLine(made.settings)).toBe('put 3 tracks back in their order')
+    expect(labels(items(made, 'stage'))).toContain('Sort the tracks by it')
+  })
+
   it('colours the tracks holding it, each in its value’s colour, with a line to undo', () => {
     const made = described(TRACKS)
     const before = made.store.entries.map((entry) => entry.style.colour)

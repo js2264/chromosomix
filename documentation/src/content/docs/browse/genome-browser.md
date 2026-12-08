@@ -113,9 +113,9 @@ worked out on their own intervals.
 
 A track can say what it is — `biosample: K562`, `target: CTCF` — and with the names in a column the
 browser draws the attributes you choose as a strip of coloured cells beside them, which a click on a
-cell ticks by value. The **Attributes** card (**Aesthetics** panel), the pills under each row of the
-Tracks card and the table behind **edit the table…** are the rest of it: [Track
-attributes](/browse/track-attributes/).
+cell ticks by value and a click on an attribute's name sorts the tracks by. The **Attributes** card
+(**Aesthetics** panel), the pills under each row of the Tracks card and the table behind **edit the
+table…** are the rest of it: [Track attributes](/browse/track-attributes/).
 
 ## Groups
 
@@ -183,8 +183,9 @@ right towards it. On a lane's right-click menu, **Grow away from the map** (or *
 map**) turns it over, and **Draw it** moves it to another edge. Pairs — a BEDPE, interact or
 longrange file — and called loops are drawn on the map as circles, or as arcs along an edge.
 
-**name column** (<kbd>u</kbd>) moves the tracks' names from over their lanes to beside them. In a
-[deck](/browse/deck/) each map has its own lanes.
+**name column** (<kbd>u</kbd>) moves the tracks' names from over their lanes to beside them, in the
+map's corners, where the strip of the [attributes](/browse/track-attributes/#beside-a-map) you draw
+stands with them. In a [deck](/browse/deck/) each map has its own lanes.
 
 A lane beside a map is resized as one in the 1D browser is, by its lower border — or its right
 border, on a lane down a side of the map — on all four edges: drag down or to the right to make it

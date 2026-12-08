@@ -14,6 +14,12 @@
  * card keeps after it and the *undo* that puts back exactly what it replaced:
  * a track's settings have no history of their own (§5.5 keeps the view's), and
  * a colouring is twelve choices thrown away at once.
+ *
+ * One thing is kept: which way the tracks were last sorted by a name in the
+ * strip, and the order they had before, for the press that turns the sort
+ * round and the one after that puts them back ({@link cycleSort}). It is held
+ * to the order it left, not trusted: a track moved since, by hand or by
+ * another verb, and there is no sort to turn round.
  */
 
 import { fileBaseLabel, fileLabel } from '../ui/labels'
@@ -106,23 +112,121 @@ function ranks(store: AnnotationStore, settings: AttributeSettings | null, name:
   return new Map(valuesOf(holders, name).map(({ value }, at) => [value, at]))
 }
 
+/** Which way the tracks are sorted by an attribute: the legend's order, or its reverse. */
+export type SortDirection = 'up' | 'down'
+
 /**
- * Sort the tracks by `name`, in the legend's order: the tracks holding it are
- * put in that order in the places they hold between them, and every other row
- * stays where it is — a gene track above twelve signals stays above them.
- * Ties keep the order they had.
+ * A run of sorts by the strip's names (§8.24): the attribute and the way it
+ * was last sorted, the order the tracks had before the run began, and the
+ * order the sort left them in — by which the run is known to still hold.
  */
-export function sortTracks(store: AnnotationStore, settings: AttributeSettings, name: string): AttributeChange | null {
+interface SortRun {
+  name: string
+  direction: SortDirection
+  before: string[]
+  after: string[]
+}
+
+/** Each store's run, while there is one. */
+const runs = new WeakMap<AnnotationStore, SortRun>()
+
+function orderOf(store: AnnotationStore): string[] {
+  return store.entries.map((entry) => entry.id)
+}
+
+function sameOrder(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, at) => id === b[at])
+}
+
+/** The store's run, where nothing has moved a track since its last sort. */
+function liveRun(store: AnnotationStore): SortRun | null {
+  const run = runs.get(store)
+  return run !== undefined && sameOrder(run.after, orderOf(store)) ? run : null
+}
+
+/**
+ * The attribute the tracks stand sorted by, and which way — while they stand
+ * as that sort left them; `null` once a track has moved since, or when they
+ * were never sorted. What the strip marks its name with on screen.
+ */
+export function sortedBy(store: AnnotationStore): { name: string; direction: SortDirection } | null {
+  const run = liveRun(store)
+  return run === null ? null : { name: run.name, direction: run.direction }
+}
+
+/** Put back a store's run as it was, or none. */
+function restoreRun(store: AnnotationStore, run: SortRun | undefined): void {
+  if (run === undefined) runs.delete(store)
+  else runs.set(store, run)
+}
+
+/**
+ * Sort the tracks by `name`, in the legend's order or, `down`, its reverse:
+ * the tracks holding it are put in that order in the places they hold between
+ * them, and every other row stays where it is — a gene track above twelve
+ * signals stays above them. Ties keep the order they had.
+ *
+ * Begins a run of sorts, or carries one on ({@link cycleSort}): the order the
+ * run puts back is the one the tracks had before the first sort of it, by
+ * whichever name.
+ */
+export function sortTracks(
+  store: AnnotationStore,
+  settings: AttributeSettings,
+  name: string,
+  direction: SortDirection = 'up',
+): AttributeChange | null {
   const rank = ranks(store, settings, name)
   const holding = holdersOf(store, name)
   if (holding.length < 2) return null
-  const before = store.entries.map((entry) => entry.id)
+  const before = orderOf(store)
+  const was = runs.get(store)
+  const begun = liveRun(store)?.before ?? before
+  const sign = direction === 'up' ? 1 : -1
   const sorted = [...holding].sort(
     (a, b) =>
-      (rank.get(attributeOf(a.attributes, name) ?? '') ?? 0) - (rank.get(attributeOf(b.attributes, name) ?? '') ?? 0),
+      sign *
+      ((rank.get(attributeOf(a.attributes, name) ?? '') ?? 0) - (rank.get(attributeOf(b.attributes, name) ?? '') ?? 0)),
   )
   store.reorder(sorted.map((entry) => entry.id))
-  return { line: `sorted ${tracksWord(holding.length)} by ${name}`, undo: () => store.reorder(before) }
+  runs.set(store, { name, direction, before: begun, after: orderOf(store) })
+  return {
+    line: `sorted ${tracksWord(holding.length)} by ${name}${direction === 'up' ? '' : ', descending'}`,
+    undo: () => {
+      store.reorder(before)
+      restoreRun(store, was)
+    },
+  }
+}
+
+/**
+ * What a press on an attribute's name in the strip does (§8.24): sort the
+ * tracks by it; pressed again, sort them the other way; a third time, put
+ * them back in the order they had before the first sort. A press on another
+ * name, or on one whose sort a moved track has undone, starts again from its
+ * first sort.
+ */
+export function cycleSort(store: AnnotationStore, settings: AttributeSettings, name: string): AttributeChange | null {
+  const run = liveRun(store)
+  const same = run !== null && attributeKey(run.name) === attributeKey(name)
+  if (!same || run === null) return sortTracks(store, settings, name, 'up')
+  if (run.direction === 'up') return sortTracks(store, settings, name, 'down')
+  // The third press: back as they were before the run.
+  const before = orderOf(store)
+  runs.delete(store)
+  store.reorder(run.before)
+  if (sameOrder(before, orderOf(store))) {
+    // Already in that order — every track held one value — so the run ends
+    // and nothing else changes: there is no line to keep, nor anything to undo.
+    return null
+  }
+  return {
+    line: `put ${tracksWord(holdersOf(store, name).length)} back in their order`,
+    undo: () => {
+      store.reorder(before)
+      runs.set(store, run)
+    },
+  }
 }
 
 /**

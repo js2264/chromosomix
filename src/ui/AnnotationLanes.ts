@@ -113,6 +113,9 @@ import {
 } from '../render/tracks'
 import { rectSpans, type ManualMark, type ManualPoint, type ManualSpan, type ManualStore } from '../annotations/manual'
 import type { AnnotationStore } from '../annotations/store'
+import { attributeKey } from '../annotations/attributes'
+import type { AttributeSettings } from '../annotations/attributeSettings'
+import { sortedBy } from '../annotations/attributeVerbs'
 import { LEAD_MAP, type MapId } from '../annotations/placement'
 import {
   colormapOf,
@@ -150,13 +153,25 @@ import {
 import { leafAt, treeCellsSummary, type TreeCells, type TreeTable } from '../annotations/dendrogram'
 import { devFeature } from '../state/devFeatures'
 import { drawTree } from '../render/dendrogram'
+import {
+  attributeHolders,
+  headRoomOf,
+  headTextRoom,
+  paintStrip,
+  planStrip,
+  STRIP_RIGHT,
+  type StripCell,
+  type StripColumn,
+  type StripHead,
+  type StripPlan,
+} from './AttributeStrip'
 import { el, fmt } from './dom'
 import type { LaneMark } from './LaneControls'
 import { scaledSize } from './laneSqueeze'
 import { LANE_MIN_SIZE } from './trackControls'
 import { getPlotOptions } from './plotOptions'
 import { noteDrawnLimits } from './drawnLimits'
-import { scaleFont, scaleLength } from './textScale'
+import { getTextScale, scaleFont, scaleLength } from './textScale'
 
 export type { LaneEdge }
 
@@ -419,6 +434,11 @@ interface EdgeState {
   labels: Array<(ctx: CanvasRenderingContext2D) => void>
   /** The widest block of names written in the column, as `drawLaneLabel` wants it. */
   wanted: number
+  /**
+   * Where the attribute strip's cells and column names went (§8.24), for the
+   * buttons laid over them — a screen paint's alone, as every hit box is.
+   */
+  strip: { cells: StripCell[]; heads: StripHead[] } | null
 }
 
 function emptyEdgeState(): EdgeState {
@@ -431,7 +451,17 @@ function emptyEdgeState(): EdgeState {
     marks: [],
     labels: [],
     wanted: 0,
+    strip: null,
   }
+}
+
+/**
+ * The attribute strip one stack draws beside its names (§8.24): what it draws,
+ * and the band past the stack's last lane its column names are written in.
+ */
+interface StripBeside {
+  plan: StripPlan
+  head: number
 }
 
 /**
@@ -669,6 +699,13 @@ export class AnnotationLanes {
        * stacks keep their names on their lanes.
        */
       corners?: boolean
+      /**
+       * Where the tracks' attributes are read and drawn from, for the strip
+       * each stack draws between its names and its data while the names stand
+       * in the corners (§8.24) — the file's settings, the 1D browser's own.
+       * Absent where no strip is drawn: the assembly editor's stage.
+       */
+      attributes?: AttributeSettings
       /** Ask for a repaint; the panel coalesces it into its own frame. */
       onChange(): void
     },
@@ -689,6 +726,13 @@ export class AnnotationLanes {
       options.client === undefined
         ? null
         : new SampleCache(options.client, () => options.onChange())
+    // A column drawn or put away, a colour pinned: another strip, and the
+    // stacks' room with it.
+    this.unsubscribeAttributes =
+      options.attributes?.subscribe(() => {
+        this.attributesSeen += 1
+        options.onChange()
+      }) ?? (() => {})
   }
 
   /** The canvas one stack is drawn on. */
@@ -847,9 +891,21 @@ export class AnnotationLanes {
   /** Lanes the last frame drew, for the page's report of a finished picture. */
   private drawn = 0
 
+  /** Stop hearing the attributes' settings ({@link stripOn}). */
+  private readonly unsubscribeAttributes: () => void
+  /** How many times the attributes' settings have changed: part of what a strip is kept against. */
+  private attributesSeen = 0
+  /**
+   * Each stack's strip as last planned, with what it was planned from: asked
+   * for by every measure of the stack, so planned once for as long as nothing
+   * it is drawn from has moved.
+   */
+  private readonly strips = new Map<LaneEdge, { key: unknown[]; strip: StripBeside | null }>()
+
   destroy(): void {
     this.cache?.destroy()
     this.layouts.clear()
+    this.unsubscribeAttributes()
   }
 
   /** How many lanes the last frame drew, on every edge (`perf/rendered.ts`). */
@@ -1114,10 +1170,76 @@ export class AnnotationLanes {
     // picture when it did. A row still reading is a band nothing is drawn in
     // yet, at the far end of the stack from the map: the rows are drawn from
     // the map outward and every coordinate here is measured from the map.
-    const slots = this.plan(this.stackedOn(edge), sizeOf)
+    const shown = this.stackedOn(edge)
+    const slots = this.plan(shown, sizeOf)
     if (slots.length === 0) return 0
     const last = slots[slots.length - 1]
-    return last.acrossFrom + last.thickness + this.overhangOf(last, edge) + this.anchorBand()
+    // The strip's column names are written past the last lane, in its corner
+    // (§8.24), and the loops' anchors along it over the data: one band holds
+    // both, since the two are never at the same place along the stack.
+    const band = Math.max(this.anchorBand(), this.stripOn(edge, shown)?.head ?? 0)
+    return last.acrossFrom + last.thickness + this.overhangOf(last, edge) + band
+  }
+
+  /**
+   * The attribute strip a stack draws between its names and its data (§8.24),
+   * or `null`: with the names in its corner and the track text on — the
+   * browser's own rule, which draws its strip only in a name column — and a
+   * drawn attribute that a track of the stack holds.
+   */
+  private stripOn(edge: LaneEdge, shown: readonly AnnotationEntry[] = this.stackedOn(edge)): StripBeside | null {
+    const settings = this.options.attributes
+    if (settings === undefined || !this.inCorners || !getPlotOptions().text || shown.length === 0) return null
+    // The store's list is a new array at every change to it, so it stands for
+    // all of them here; the rest is what the store cannot say — which tracks
+    // this stack shows, the reader's choices, the size of the writing. The
+    // tracks by id: what a stack is handed is each map's own view of them,
+    // made afresh at every ask (`AnnotationStore.entriesOn`).
+    const key = [this.options.store.entries, this.attributesSeen, getTextScale(), ...shown.map((entry) => entry.id)]
+    const held = this.strips.get(edge)
+    if (held !== undefined && held.key.length === key.length && held.key.every((part, at) => part === key[at])) {
+      return held.strip
+    }
+    const plan = planStrip(this.options.store, settings, shown)
+    const strip = plan === null ? null : { plan, head: headRoomOf(plan) }
+    this.strips.set(edge, { key, strip })
+    return strip
+  }
+
+  /**
+   * Where a stack's strip starts along its lanes: after its names and before
+   * the handle or group bar they are clear of — the names' gap on the one side,
+   * the browser's room after its last column on the other ({@link columnInner}).
+   */
+  private stripFrom(edge: LaneEdge, geometry: LaneGeometry, plan: StripPlan): number {
+    const inner = this.columnInner(edge, geometry)
+    // Before the data, the names end where it begins; after it, the names
+    // start where it ends.
+    return edge === 'bottom' || edge === 'left' ? inner + CORNER_GAP : inner - CORNER_GAP - (plan.width - STRIP_RIGHT)
+  }
+
+  /**
+   * Every column the stacks' strips draw, once each, in the order the
+   * attributes are drawn — what the key under a saved figure names
+   * (§8.24); `null` while no stack draws a strip.
+   */
+  keyPlan(): StripPlan | null {
+    const settings = this.options.attributes
+    if (settings === undefined) return null
+    const columns = new Map<string, StripColumn>()
+    for (const edge of EDGES) {
+      for (const column of this.stripOn(edge)?.plan.columns ?? []) columns.set(attributeKey(column.name), column)
+    }
+    if (columns.size === 0) return null
+    // In the order they are drawn, which each stack keeps and four interleave.
+    const drawn = settings.drawnFor(attributeHolders(this.options.store, settings)).map(attributeKey)
+    const rank = (column: StripColumn): number => drawn.indexOf(attributeKey(column.name))
+    return { columns: [...columns.values()].sort((a, b) => rank(a) - rank(b)), width: 0 }
+  }
+
+  /** What the last screen paint of a stack drew of its strip, for the buttons over it; `null` for none. */
+  stripDrawnOn(edge: LaneEdge): { cells: readonly StripCell[]; heads: readonly StripHead[] } | null {
+    return this.state[edge].strip
   }
 
   /**
@@ -2199,6 +2321,35 @@ export class AnnotationLanes {
         along: this.barAlong(last.frame),
         text: false,
       })
+
+      // What each track is, between its name and its data (§8.24): on the
+      // stack's canvas and again on its corner's, where the names are, as
+      // every block of names is; and in a figure, without the mark of the
+      // sort, which is the screen's to say.
+      const strip = this.stripOn(edge)
+      if (strip !== null) {
+        const outward = laneOutward(edge)
+        const placement = {
+          horizontal: laneIsHorizontal(edge),
+          from: this.stripFrom(edge, geometry, strip.plan),
+          // Past the stack's outer end, the one with nothing beyond it.
+          head: outward > 0 ? ('after' as const) : ('before' as const),
+          room: headTextRoom(strip.head),
+        }
+        const stripLanes = lanes.map((lane) => ({
+          entries: [lane.entry, ...lane.overlaid],
+          // The band's low edge: a lane's frame is measured from its edge
+          // nearest the map, which above and left of it is the high one.
+          acrossFrom: outward > 0 ? lane.frame.acrossFrom : lane.frame.acrossFrom - lane.frame.thickness,
+          thickness: lane.frame.thickness,
+        }))
+        const sorted = geometry.handles ? sortedBy(this.options.store) : null
+        const paint = (target: CanvasRenderingContext2D): ReturnType<typeof paintStrip> =>
+          paintStrip(target, strip.plan, stripLanes, placement, geometry.palette.guide, sorted)
+        const drawn = paint(ctx)
+        state.labels.push((target) => void paint(target))
+        if (geometry.handles) state.strip = drawn
+      }
     }
     return state
   }
@@ -2241,15 +2392,18 @@ export class AnnotationLanes {
    */
   private columnInner(edge: LaneEdge, geometry: LaneGeometry): number {
     const { data } = geometry
+    // …and of the attribute strip, where one is drawn: it stands between the
+    // names and all of that, as it does in the browser's column (§8.24).
+    const strip = this.stripOn(edge)?.plan.width ?? 0
     switch (edge) {
       case 'bottom':
-        return Math.max(0, data.x - GRIP_ROOM) - CORNER_GAP
+        return Math.max(0, data.x - GRIP_ROOM) - CORNER_GAP - strip
       case 'left':
-        return data.y - GROUP_GAP - GROUP_BAR - CORNER_GAP
+        return data.y - GROUP_GAP - GROUP_BAR - CORNER_GAP - strip
       case 'top':
-        return data.x + data.width + GROUP_GAP + GROUP_BAR + CORNER_GAP
+        return data.x + data.width + GROUP_GAP + GROUP_BAR + CORNER_GAP + strip
       case 'right':
-        return data.y + data.height + GRIP_ROOM + CORNER_GAP
+        return data.y + data.height + GRIP_ROOM + CORNER_GAP + strip
     }
   }
 
