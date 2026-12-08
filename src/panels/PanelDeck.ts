@@ -4398,18 +4398,55 @@ export class PanelDeck {
    * own caption under it; a model, the tracks, the browser as lead each theirs —
    * and the composition places them into the grid the reader drew. An empty
    * cell is `null`, and stays a cell.
+   *
+   * **Every map leaves room for the deepest stacks along its own row and down
+   * its own column** (§16.5): above and below it, the deepest any map of its
+   * row has there; to its left and right, the deepest any map of its column
+   * has. A row's cells are placed from one top and a column's from one left
+   * edge (`deckLayout`), so that is what puts a row's plots at one height and
+   * a column's at one place, and its captions level along a row. Measured in
+   * the figure's own terms — what each map's tracks take round it in a figure
+   * — over the maps the figure draws, and not the screen's reserved figure,
+   * which is in another measure and counts a hidden first map.
+   *
+   * Tighter than the screen, where every map leaves room for the deepest stack
+   * on each edge of the whole deck (§16.8): the figure used to as well, and a
+   * map with tracks above it and to its left gave the map beside it that much
+   * air to its left and the map under it that much above, in a figure meant
+   * for a page.
    */
   private deckFigures(now: Date): Array<CellFigure | null> {
     // The lead's wherever it was moved to and not at all while it is hidden
     // (§16.9): the figure is the arrangement.
     const leadAxis = this.leadAxis
-    return this.shownOrder().map((cell) => {
+    const shown = this.shownOrder()
+    const across = this.columnsNow()
+    const mapOf = (cell: Slot | typeof LEAD_CELL): MatrixPanel | null =>
+      cell === LEAD_CELL ? this.lead : (cell.panel?.map ?? null)
+    const rooms = shown.map((cell) => {
       try {
-        if (cell !== LEAD_CELL) return cell.panel?.map?.deckFigure(now) ?? cell.cell?.figure(now) ?? null
+        return mapOf(cell)?.figureRoom() ?? null
+      } catch {
+        // Its cell will be empty too (below), and holds nobody's room.
+        return null
+      }
+    })
+    // The deepest stacks of the maps `where` picks out, by their place in the grid.
+    const deepest = (where: (index: number) => boolean): Record<LaneEdge, number> =>
+      deepestStacks(rooms.filter((room, index): room is Record<LaneEdge, number> => room !== null && where(index)))
+    const roomAt = (index: number): Record<LaneEdge, number> => {
+      const row = deepest((other) => Math.floor(other / across) === Math.floor(index / across))
+      const column = deepest((other) => other % across === index % across)
+      return { top: row.top, bottom: row.bottom, left: column.left, right: column.right }
+    }
+    return shown.map((cell, index) => {
+      try {
+        const map = mapOf(cell)
+        if (map !== null) return map.deckFigure(now, roomAt(index))
+        if (cell !== LEAD_CELL) return cell.cell?.figure(now) ?? null
         // The browser as lead draws its own cell (§25.3) — it was a gap
         // in the figure where the tracks stood on screen.
-        if (this.lead === null) return leadAxis?.figure?.(now) ?? null
-        return this.lead.deckFigure(now)
+        return leadAxis?.figure?.(now) ?? null
       } catch {
         // A cell that cannot even say how big it is leaves its place empty,
         // and every other cell is right.

@@ -100,9 +100,11 @@ map's still follows, with paper above its band where its block holds no more.
 
 ## Arranging the cells
 
-Every cell and every map is drawn at one size, so the pictures line up. A stack of tracks too wide
-for its cell scrolls sideways. A deck of one row fits the window, its tracks and the `+` under them
-included, as a single map does ([The size of the map](/browse/navigating/#the-size-of-the-map));
+Every cell and every map is drawn at one size, so the pictures line up. Every map leaves room for
+the tracks any map of the deck has on each side, so a map with tracks above it or beside it stands
+at the height of the map next to it. A stack of tracks too wide for its cell scrolls sideways. A
+deck of one row fits the window, its tracks and the `+` under them included, as a single map does
+([The size of the map](/browse/navigating/#the-size-of-the-map));
 with more rows than that, every row is drawn at the first row's size and the page scrolls to the
 next.
 
@@ -155,6 +157,8 @@ address: they are kept with the tab, in a saved workspace and in a link from
 The memory one map may use is shared between a deck's maps, a quarter each in a deck of four, so a
 window a map cannot afford is drawn in coarser cells. A deck holds at most 64 cells, eight by eight.
 
-The download and copy buttons in the deck's bar save the whole deck as one figure, laid out as on
-screen: a PNG, or a PDF whose axes, tracks and labels stay editable. <kbd>⌘ C</kbd>
-(<kbd>Ctrl C</kbd>) copies it ([Figures and export](/browse/figures/)).
+The download and copy buttons in the deck's bar save the whole deck as one figure, its cells where
+they are on screen and the maps lined up whichever of them has tracks, but tighter: each map leaves
+room only for the tracks along its own row and down its own column. A PNG, or a PDF whose axes,
+tracks and labels stay editable; <kbd>⌘ C</kbd> (<kbd>Ctrl C</kbd>) copies it
+([Figures and export](/browse/figures/)).

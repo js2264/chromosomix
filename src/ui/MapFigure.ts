@@ -16,6 +16,7 @@
  * export is routed to, and the drawing.
  */
 
+import { deepestStacks } from '../panels/deck'
 import type { CellFigure } from '../panels/deckFigure'
 import type { HeatmapView } from '../render/heatmap'
 import type { AnnotationLanes, LaneEdge, LaneGeometry } from './AnnotationLanes'
@@ -314,10 +315,19 @@ export class MapFigure {
    * a caption flush with the page's edge hangs off the left of the picture it
    * belongs to. None at all where the Export card's *caption* is off: the figure
    * then ends at the foot of its lowest lane.
+   *
+   * `room` is what a deck holds on each edge for the deepest stack of any of its
+   * maps ({@link deckFigure}): the figure leaves that much round its plot where
+   * its own tracks take less, as the map does on screen (§16.8).
    */
-  private figureFrame(now: Date, measure: CanvasRenderingContext2D): FigureFrame {
+  private figureFrame(
+    now: Date,
+    measure: CanvasRenderingContext2D,
+    room?: Readonly<Record<LaneEdge, number>>,
+  ): FigureFrame {
     const plot = this.heatmap.cssSize
-    const stacks = this.laneStacks()
+    const own = this.laneStacks()
+    const stacks = room === undefined ? own : deepestStacks([own, room])
     const origin = { x: stacks.left, y: stacks.top }
     const width = stacks.left + plot.width + stacks.right
     const body = stacks.top + plot.height + stacks.bottom
@@ -380,14 +390,26 @@ export class MapFigure {
    * included.
    */
   exportCanvas(dpi: number, now = new Date()): HTMLCanvasElement {
-    const scale = scaleForDpi(dpi)
     const out = document.createElement('canvas')
     const ctx = out.getContext('2d')
     if (ctx === null) throw new Error('Could not acquire a 2d context for the export canvas.')
-
     // Measured before the canvas is sized: setting `width`/`height` resets the
     // context, so nothing is drawn until after.
-    const frame = this.figureFrame(now, ctx)
+    return this.paintCanvas(out, ctx, this.figureFrame(now, ctx), dpi)
+  }
+
+  /**
+   * A measured figure onto a canvas of its own at `dpi`: {@link exportCanvas}'s,
+   * and a deck's cell of it, whose box the deck measured once and laid out by
+   * ({@link deckFigure}).
+   */
+  private paintCanvas(
+    out: HTMLCanvasElement,
+    ctx: CanvasRenderingContext2D,
+    frame: FigureFrame,
+    dpi: number,
+  ): HTMLCanvasElement {
+    const scale = scaleForDpi(dpi)
     const { width, height } = frame
 
     // Pre-flight, because the failure mode is silent: past a browser's canvas
@@ -425,18 +447,49 @@ export class MapFigure {
    * The figure as one cell of the deck's (§16.5): the canvas above for its
    * PNG, at the deck's resolution, and the vector drawing below for its PDF —
    * the matrix the one image, everything round it paths and text — from one
-   * measurement of its box.
+   * measurement of its box, which both drawings are made from.
+   *
+   * **Round a plot that stands where the other maps of its row and column
+   * do.** `room` is what the deck asks this figure to leave round its plot on
+   * each edge — above and below, the deepest stack any map of its row has
+   * there; to either side, the deepest any map of its column has
+   * ({@link figureRoom}, `PanelDeck.deckFigures`) — and it leaves that much, or
+   * its own stack where that is deeper. Each cell is drawn from its own
+   * top-left, so without it a map with tracks above it and to its left was
+   * drawn lower and further right than the map beside it and the one under
+   * it: a deck lined up to the pixel on screen, saved or copied with its maps
+   * out of line.
    */
-  deckFigure(now: Date): CellFigure {
+  deckFigure(now: Date, room?: Readonly<Record<LaneEdge, number>>): CellFigure {
     const measure = document.createElement('canvas').getContext('2d')
     if (measure === null) throw new Error('Could not measure the caption.')
-    const frame = this.figureFrame(now, measure)
+    const frame = this.figureFrame(now, measure, room)
     return {
       width: frame.width,
       height: frame.height,
-      raster: (dpi) => this.exportCanvas(dpi, now),
+      raster: (dpi) => {
+        const out = document.createElement('canvas')
+        const ctx = out.getContext('2d')
+        if (ctx === null) throw new Error('Could not acquire a 2d context for the export canvas.')
+        return this.paintCanvas(out, ctx, frame, dpi)
+      },
       vector: (ctx) => this.drawVector(ctx, frame),
     }
+  }
+
+  /**
+   * What this map's own tracks take round its plot in a figure, on each edge
+   * ({@link laneStacks}): asked of every map a deck's figure draws, so that
+   * each can leave room for the deepest of its row and its column
+   * ({@link deckFigure}).
+   *
+   * The figure's own measure rather than the screen's (`MatrixPanel.laneExtent`),
+   * because the two differ — the screen's carries the four pixels of air
+   * between a stack and the map, which a figure draws its stacks without — and
+   * plots line up only when every map is padded in the measure it is drawn in.
+   */
+  figureRoom(): Record<LaneEdge, number> {
+    return this.laneStacks()
   }
 
   /**

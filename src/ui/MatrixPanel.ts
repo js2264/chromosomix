@@ -1604,6 +1604,12 @@ export class MatrixPanel {
    */
   private cornerBudget: Record<LaneEdge, number> = { top: 0, right: 0, bottom: 0, left: 0 }
   /**
+   * How far the stacks beside the map run on past its foot for their handles
+   * (`AnnotationLanes.tailBelow`): the map's row of the grid is that much taller
+   * than the map, which a deck lining its maps up has to count (§16.8).
+   */
+  private laneTail = 0
+  /**
    * Room to leave on each edge whether or not this panel has a stack there.
    *
    * Zero on its own, and set by a deck to the largest any of its panels needs
@@ -3643,9 +3649,17 @@ export class MatrixPanel {
     return this.figure.exportCanvas(dpi, now)
   }
 
-  /** The figure as one cell of the deck's (§16.5): {@link MapFigure.deckFigure}. */
-  deckFigure(now: Date): CellFigure {
-    return this.figure.deckFigure(now)
+  /**
+   * The figure as one cell of the deck's (§16.5), leaving `room` round its plot
+   * for the deepest stack of the deck's maps: {@link MapFigure.deckFigure}.
+   */
+  deckFigure(now: Date, room?: Readonly<Record<LaneEdge, number>>): CellFigure {
+    return this.figure.deckFigure(now, room)
+  }
+
+  /** What this map's tracks take round its plot in a figure: {@link MapFigure.figureRoom}. */
+  figureRoom(): Record<LaneEdge, number> {
+    return this.figure.figureRoom()
   }
 
   /**
@@ -7826,19 +7840,20 @@ export class MatrixPanel {
    * The same figure {@link reportGeometry} sends, asked one edge at a time —
    * what a deck needs from a *companion*, which reports nothing because it is
    * not laying anything out. Zero for an empty edge, gap included otherwise,
-   * because a stack of one still needs the space between it and the map.
+   * because a stack of one still needs the space between it and the map; and
+   * under the map, the tail the stacks beside it run on into ({@link reachOn}).
    */
   laneExtent(edge: LaneEdge): number {
-    return this.roomOn(edge)
+    return this.reachOn(edge)
   }
 
   private reportGeometry(): void {
     this.laneListener?.({
       lanes: {
-        top: this.roomOn('top'),
-        right: this.roomOn('right'),
-        bottom: this.roomOn('bottom'),
-        left: this.roomOn('left'),
+        top: this.reachOn('top'),
+        right: this.reachOn('right'),
+        bottom: this.reachOn('bottom'),
+        left: this.reachOn('left'),
       },
       plot: this.heatmap.cssSize.width,
       plotHeight: this.heatmap.cssSize.height,
@@ -8456,14 +8471,19 @@ export class MatrixPanel {
     }
     const corners = { top: 0, right: 0, bottom: 0, left: 0 }
     for (const edge of LANE_EDGES) corners[CORNER_SIDE[edge]] = this.lanes.cornerOf(edge)
+    const tail = this.lanes.tailBelow({ cssHeight: this.heatmap.cssSize.height, data: this.heatmap.dataRect })
     if (
       LANE_EDGES.every((edge) => next[edge] === this.laneBudget[edge]) &&
-      LANE_EDGES.every((side) => corners[side] === this.cornerBudget[side])
+      LANE_EDGES.every((side) => corners[side] === this.cornerBudget[side]) &&
+      // A hundredth of a pixel is no change: a zoom moves the foot of a map
+      // whose block falls short of its plot by fractions, every frame.
+      Math.abs(tail - this.laneTail) < 0.01
     ) {
       return
     }
     this.laneBudget = next
     this.cornerBudget = corners
+    this.laneTail = tail
     this.writeLaneMetrics()
     // …and to whoever is laying this panel out beside others. A deck exists so
     // that N pictures of one place can be compared, and a picture inset by a
@@ -8515,6 +8535,18 @@ export class MatrixPanel {
   }
 
   /**
+   * How far this panel's own picture reaches past the map on one edge: its
+   * stack ({@link roomOn}) and, under the map, the tail the stacks beside it
+   * run on into ({@link laneTail}), which lengthens the map's row of the grid
+   * rather than the stack's. What a deck lines its maps up by (§16.8): its
+   * cells stand on their feet, so a map with a stack at its side and one
+   * without stood the tail apart in height, whatever the deck reserved.
+   */
+  private reachOn(edge: LaneEdge): number {
+    return this.roomOn(edge) + (edge === 'bottom' ? this.laneTail : 0)
+  }
+
+  /**
    * {@link roomOn} for a stack of any thickness: the figure the stylesheet would
    * be told for it, which is what a map grown into its tracks asks of a stack
    * it has not shrunk yet (`ui/MapBox.ts`, §7.2).
@@ -8539,7 +8571,7 @@ export class MatrixPanel {
    */
   private writeLaneMetrics(): void {
     for (const edge of LANE_EDGES) {
-      const pad = Math.max(0, this.laneFloor[edge] - this.roomOn(edge))
+      const pad = Math.max(0, this.laneFloor[edge] - this.reachOn(edge))
       this.grid.style.setProperty(`--lane-pad-${edge}`, `${pad}px`)
     }
     this.grid.style.setProperty(

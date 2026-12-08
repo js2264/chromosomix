@@ -3003,7 +3003,9 @@ it is the first row's top and the deepest heading of any map's cell, less what a
 stretched a cell by — the maps of a row are pushed to the foot of their cells (§16.5), and counting
 that as furniture would shrink a map beside a model the reader made taller until it reached its floor
 — so every map of a deck has one budget, and every row the first row's: a deck of several rows is
-taller than the window, and scrolling to the next row is expected. **The map drawn round is fitted
+taller than the window, and scrolling to the next row is expected. The tail of a stack beside a map
+is left out there: the deck's floor counts it under every map (§16.8), so the budget it hands them
+holds it already. **The map drawn round is fitted
 the same way** (§7.6): measured from its own host, which starts where the square's grid did, with no
 stack beside it to run on under it, and read by the circle's budget and the two lines' from the same
 `--map-furniture`. **So is a table** (§5.1): its ceiling is the window less where it begins and what
@@ -3311,7 +3313,12 @@ browser is: every mark there is a rectangle, a polyline or a word. So the browse
 paths and text, and a figure dropped into a manuscript can be restyled, recoloured and scaled by
 whoever receives it. It is produced by handing the *same renderers* a context that emits PDF
 operators instead of pixels, so there is no second drawing of the view to keep in step; text is
-Helvetica, one of the fourteen fonts every reader has, so nothing is embedded. A vector page has no
+Helvetica, one of the fourteen fonts every reader has, so nothing is embedded. **A mark that says
+where is drawn, not written.** Helvetica's encoding has no triangle, and the key of a map comparing
+two files names the half each measures with one — `◥` and `◣`, `▲` and `▼` under a turn — so a saved
+PDF read `? Balanced (log10)`. Those marks, and the `◤` a reader's pair of points is named with, are
+drawn as the shapes they are, in the box the glyph stood in on screen and in the text's colour, and
+the words round them are written as text. A vector page has no
 resolution, so the DPI control is *absent* while one is chosen rather than greyed out — which is also
 what puts the format's full name and the button on one line. The clipboard button in the same row
 takes a PNG whatever the format beside it says, so while the select is away **its tooltip names the
@@ -8433,8 +8440,9 @@ The deck's figure is **one arrangement written two ways**: a PNG at a resolution
 dpi, or the Export card's — and a PDF that is a vector page, each cell drawn on it as its own PDF
 draws it: a map's cells the one image of that map, its axes, lanes, key and caption round them
 paths and text; the tracks, the browser as lead and a model paths and text throughout. One
-composition lays both out (`panels/deckFigure.ts`) — every cell the size of the largest, the same
-air between — so the two files cannot disagree about where a cell stands; the PNG rasterises each
+composition lays both out (`panels/deckFigure.ts`) — each column as wide as its widest cell and each
+row as tall as its tallest, the same air between — so the two files cannot disagree about where a
+cell stands; the PNG rasterises each
 cell and places it, the page places each cell's own drawing. **Each cell is cut at its own edge in
 both**: the PNG's cell is a canvas of the cell's size, and the page draws each cell under the clip of
 its rectangle. Without it a model zoomed past its cell was cut at the frame in the PNG and ran out of
@@ -8443,6 +8451,30 @@ page under them, which is white in either theme (§7.2): each cell carries its o
 frame, as on screen, and an empty cell stays empty. The PDF used to be the PNG on a page, so six panels' axes and track names left as
 pixels in the one file meant to be a drawing. A PDF's file name carries no resolution; a PNG's
 does.
+
+**Its maps are lined up, and no looser than that takes.** A row's cells are placed from one top
+and a column's from one left edge, so the plots stand at one height along a row and at one place
+down a column only if the maps of a row hold the same room above and below their plots, and the
+maps of a column the same room to either side. So each map's figure leaves room, above and below,
+for the deepest stack any map **of its row** has there, and to its left and right for the deepest
+any map **of its column** has — padding out the difference between that and its own — the caption
+starting under that room, so the captions of a row are level too (`PanelDeck.deckFigures`). The
+room is measured in the figure, over the maps it draws (`MapFigure.figureRoom`), and not taken from
+the screen's reservation, which counts the four pixels of air between a stack and its map that a
+figure does not draw, and a hidden first map that is not in the figure. Without it a deck lined up
+to the pixel on screen was saved and copied with its maps out of line: a map with tracks above it
+and to its left stood lower than the map beside it and further right than the one under it, by
+exactly those tracks, in the PNG, the PDF and the clipboard alike.
+
+**Tighter than the screen**, and on purpose. On screen every map leaves room for the deepest stack
+on each edge of the whole deck (§16.8), in columns of one width; a figure is for a page, and the
+same rule, with every cell the size of the largest, gave the map beside one with tracks above it and
+to its left those tracks' width as air on its left, and the map under it their height as air above
+it. The map beside it shares its row and stands at its height; the map under it shares its column
+and stands under its plot; and neither leaves room for tracks it is not lined up with. An empty cell
+keeps its row's height and its column's width, and a row or column of nothing but empty cells the
+largest cell's, so the arrangement is still the one on screen. A map's own figure — its Export
+card's, with nothing beside it — leaves no room but its own tracks'.
 
 The Aesthetics column's **Export** card saves and copies that same figure whenever any cell beside
 the first map has a picture of its own — a map, a structure, a stack of tracks — and the first map's
@@ -8654,7 +8686,17 @@ strip above it stands lower than a map without one, and two pictures of one plac
 corrected for before they can be read against each other — which is the whole thing a deck is for.
 The figure is asked of every panel at the moment it is used rather than accumulated as the panels
 report: they announce their stacks in whatever order they finish reading, and a running maximum is a
-maximum over whoever has spoken so far.
+maximum over whoever has spoken so far. The deck's saved and copied figure keeps the rule along
+each row and down each column, in its own measure, rather than across the whole deck (§16.5).
+
+**The room under a map counts the tail of the stacks beside it.** A stack down a map's left or right
+edge runs on past the map's foot by the few pixels its handles hang in (§8.8,
+`AnnotationLanes.tailBelow`), which lengthens the map's row of the grid by as much: in neither the
+stack under the map nor the map itself. The cells stand on their feet (§16.5), so a map with genes
+down its left edge stood four pixels higher than the map beside it however much room the deck
+reserved — 408 against 412 in the yeast deck. Each map now reports that tail as part of its room
+under the map (`MatrixPanel.reachOn`), the others pad it out, and every map of a row starts at one
+height. None under a turn, whose stacks are above and below the band.
 
 ### 16.9 Drawing the deck
 
@@ -9246,6 +9288,15 @@ following** — moving on its own, or refused by the gate (§16.4) — is at its
 window, and is cut to its own box as a lone band is: the first map's reach is a function of the first
 map's zoom, and a band cut to it changed height under every notch of a wheel over the other map.
 Back on the chain, it is cut to the first map's reach again.
+
+**And a turned companion is shown the deck's window on its columns alone**, the axis a band is
+fitted on: up the side is distance from the diagonal, which the band stands on whatever a window
+says and which follows the zoom (§17.2). The lock hands a window over rounded outward to whole cells
+(§16.3), and the yeast deck's band, fitted to its width, stands its top edge 182.34 rows up — handed
+back as 182, a row taller, to which the zoom was fitted, so every companion of a deck turned live was
+drawn 0.2 % narrower than its frame, under half a pixel short at either end, and the first map never
+was. Opened turned, the companions fitted themselves and were right, which is why a reload put it
+away (`HeatmapView.showCellWindow`).
 
 ### 17.4 Tracks above and below a turned map, and marks on one
 
@@ -16472,8 +16523,9 @@ ends boxes to type into, so neither picture had it: a model coloured by ATAC, by
 a compartment call left as colours nobody could name, on a deck whose map beside it carried its own
 key into the same figure. `structure/figureKey.ts` decides the content from what the cell's key is
 painted from and draws it, once for the PNG, the PDF, the copy and a deck's cell of either. The page
-spells the glyphs a mark is named with in the characters its font has (`│` as `|`, `▭` as `[]`, `◤`
-as `^`), where they printed as `?`. *Copy this* carries no key (§7.2).
+spells the glyphs a mark is named with in the characters its font has (`│` as `|`, `▭` as `[]`),
+where they printed as `?`, and draws the `◤` a pair of points is named with as the triangle it is
+(§7.2). *Copy this* carries no key (§7.2).
 
 **A model leaves as a bed3d** — `chrom start end x y z`, the haplotype column for a phased one, a
 `#` line naming the row, its framing and when it was made, six decimals — from the **bed3d**

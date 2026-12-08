@@ -83,6 +83,28 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A deck saved or copied as one figure has its maps lined up, and no air where no track is (§16.5,
+  §16.8).** Where one map had tracks above it or to its left and the others did not, the PNG, the
+  PDF and the copy drew that map lower than the map beside it and further right than the one under
+  it, by exactly its tracks. The plots now stand at one height along a row and at one place down a
+  column, and the captions of a row are level: each map leaves room above and below it for the
+  tracks of its row, and to either side for the tracks of its column. Each row is as tall as its
+  tallest cell and each column as wide as its widest, where every cell was the size of the largest,
+  so the figure is tighter than the screen: the map beside one with tracks above it and to its left
+  no longer has those tracks' width as air on its left, nor the map under it their height above it.
+- **The maps of a deck stand at one height on screen when one has tracks beside it (§16.8).** A stack
+  of tracks down a map's left or right edge runs on a few pixels past the map's foot, where its
+  handles hang, and that map stood four pixels higher than the map beside it. Every map of the deck
+  now leaves room for that too.
+- **A deck turned 45° draws every map's band across its whole frame (§17.3).** Right after the
+  turn, the maps beside the first one were drawn a fraction narrower than their frames — under half
+  a pixel short at either end, enough to show a hairline of paper at the ends of the band and to
+  start their captions that much further in — until the deck was opened again. They now fill their
+  frames as the first map does.
+- **A saved PDF draws the triangle that marks each file's key on a map comparing two (§7.2).** PDF's
+  Helvetica has no triangle, so the key read `? Balanced (log10)` where the screen and the PNG read
+  `◣ Balanced (log10)`, and so did `◥`, and `▲` and `▼` under a turn. They are drawn as shapes now,
+  and so is the `◤` a pair of points is named with on a 3D model's key, which read `^`.
 - **A map and its tracks fit the window under the offer to restore your tabs, and in a deck (§7.2).**
   While the blue note offering your last tabs back was up, a map opened under it ran its tracks and
   the `+` under them off the bottom of the window by the note's height, as a deck of one row did by

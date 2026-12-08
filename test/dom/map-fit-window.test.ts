@@ -325,6 +325,20 @@ describe('what the page spends round a map', () => {
     const shown = cell(265, 30)
     expect(mapFurniture(shown)).toBe(265 + 30 + 31 + 16 + 33 + 1)
   })
+
+  it('in a deck, leaves the tail of a stack beside a map to the deck’s floor, which counts it', () => {
+    // The tail lengthens the map's row of the grid, and a deck pads every other
+    // map by it so that they stand at one height (§16.8): the budget it hands
+    // the maps holds it already, and counting it here too took it off them twice.
+    const { cell } = deck()
+    const lead = cell(265, 30)
+    const other = cell(265, 30)
+    const side = document.createElement('canvas')
+    side.className = 'lane-canvas lane-left'
+    lead.append(side)
+    expect(mapFurniture(lead)).toBe(265 + 30 + 31 + 16 + 33 + 1)
+    expect(mapFurniture(other)).toBe(mapFurniture(lead))
+  })
 })
 
 /** The session's tracks, each a bigWig on one edge of the lead map at one height. */

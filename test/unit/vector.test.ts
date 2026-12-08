@@ -379,6 +379,78 @@ describe('VectorPage', () => {
     expect(content.indexOf('1 Tr')).toBeLessThan(content.indexOf('0 Tr'))
   })
 
+  // A split map's key is marked with the triangle it measures, and WinAnsi has
+  // no byte for one: the saved PDF read `? Balanced (log10)`. Spelled, a
+  // triangle says nothing a reader can hold against the picture, so it is drawn.
+  it('draws a key’s triangle as the shape it is, before the words it was written with', async () => {
+    const page = new VectorPage(200, 40)
+    page.ctx.font = '10px system-ui'
+    page.ctx.fillStyle = '#123456'
+    page.ctx.textBaseline = 'top'
+    page.ctx.fillText('◣ Balanced (log10)', 5, 10)
+    const content = await contentOf(await bytesOf(await page.toBlob()))
+    expect(content).not.toContain('?')
+    // The words after it, as a run of their own, starting past the triangle.
+    const run = /^1 0 0 1 ([\d.]+) ([\d.]+) Tm\n\( Balanced \\\(log10\\\)\) Tj$/m.exec(content)
+    expect(run).not.toBeNull()
+    const paints = paintsOf(content)
+    expect(paints).toHaveLength(1)
+    const [triangle] = paints
+    expect(triangle.op).toBe('f')
+    const corners = triangle.path
+      .filter((segment) => / [ml]$/.test(segment))
+      .map((segment) => segment.split(' ').slice(0, 2).map(Number) as [number, number])
+    expect(corners).toHaveLength(3)
+    // In the text's colour, on the run's baseline, and wholly before the words.
+    expect(content).toMatch(/0\.071 0\.204 0\.337 rg\n[\d.]+ [\d.]+ m/)
+    const baseline = Number(run?.[2])
+    const xs = corners.map(([x]) => x)
+    const ys = corners.map(([, y]) => y)
+    expect(Math.min(...ys)).toBeCloseTo(baseline, 3)
+    expect(Math.max(...xs)).toBeLessThanOrEqual(Number(run?.[1]))
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(5)
+    // ◣: the right angle at the foot of its left side — two corners on the
+    // left, two on the baseline.
+    expect(xs.filter((x) => x === Math.min(...xs))).toHaveLength(2)
+    expect(ys.filter((y) => y === Math.min(...ys))).toHaveLength(2)
+  })
+
+  it('draws every mark a key or a reader’s mark is named with, and writes none as a question mark', async () => {
+    for (const mark of ['◥', '◣', '◢', '◤', '▲', '▼']) {
+      const page = new VectorPage(100, 20)
+      page.ctx.font = '10px system-ui'
+      page.ctx.fillText(`${mark} x`, 5, 15)
+      const content = await contentOf(await bytesOf(await page.toBlob()))
+      expect(content, mark).not.toContain('?')
+      expect(content, mark).toContain('( x) Tj')
+      expect(paintsOf(content).map((paint) => paint.op), mark).toEqual(['f'])
+    }
+    // And ▲ points up, ▼ down: their apex is the one corner off the baseline,
+    // or the one on it.
+    const apex = async (mark: string): Promise<'up' | 'down'> => {
+      const page = new VectorPage(100, 20)
+      page.ctx.font = '10px system-ui'
+      page.ctx.fillText(mark, 5, 15)
+      const [paint] = paintsOf(await contentOf(await bytesOf(await page.toBlob())))
+      const ys = paint.path.filter((s) => / [ml]$/.test(s)).map((s) => Number(s.split(' ')[1]))
+      const low = Math.min(...ys)
+      return ys.filter((y) => y === low).length === 1 ? 'down' : 'up'
+    }
+    expect(await apex('▲')).toBe('up')
+    expect(await apex('▼')).toBe('down')
+  })
+
+  it('strokes a mark in a halo, as the run round it is stroked', async () => {
+    const page = new VectorPage(100, 20)
+    page.ctx.font = '10px system-ui'
+    page.ctx.strokeStyle = '#ffffff'
+    page.ctx.lineWidth = 3
+    page.ctx.strokeText('▼ x', 5, 15)
+    const content = await contentOf(await bytesOf(await page.toBlob()))
+    expect(paintsOf(content).map((paint) => paint.op)).toEqual(['S'])
+    expect(content).toMatch(/BT\n1 Tr\n[^\n]*\n[^\n]*Tm\n\( x\) Tj/)
+  })
+
   it('promotes a quadratic to the cubic PDF has, keeping the endpoints', async () => {
     const page = new VectorPage(100, 100)
     page.ctx.beginPath()
