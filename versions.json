@@ -1,6 +1,13 @@
 {
-  "latest": "1231f49",
+  "latest": "a68eea9",
   "versions": [
+    {
+      "commit": "a68eea9",
+      "version": "0.22.0",
+      "date": "2026-12-08T02:06:54+01:00",
+      "subject": "fix(widgets): read a map under a Windows short name in R's import() (§21.5) (#199)",
+      "tag": ""
+    },
     {
       "commit": "1231f49",
       "version": "0.22.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-11-18T13:08:18+01:00",
       "subject": "Keep a map square as its tracks grow, let a deck's maps go wider together, and grow every track towards a turned map (#175)",
-      "tag": ""
-    },
-    {
-      "commit": "83f4b7f",
-      "version": "0.21.0",
-      "date": "2026-11-13T17:01:36+01:00",
-      "subject": "Hold maps on the diagonal from the start, name each drag, and fix five things Refine on zoom got wrong (#174)",
       "tag": ""
     },
     {
