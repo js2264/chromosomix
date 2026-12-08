@@ -1,6 +1,13 @@
 {
-  "latest": "a68eea9",
+  "latest": "91ea0ad",
   "versions": [
+    {
+      "commit": "91ea0ad",
+      "version": "0.22.0",
+      "date": "2026-12-08T17:52:15+01:00",
+      "subject": "feat(ui): resize handles on maps, turned maps and tracks, tracks above a turned map, everything fitted to the window, diagonal lock off by default (#200)",
+      "tag": ""
+    },
     {
       "commit": "a68eea9",
       "version": "0.22.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-11-18T15:49:52+01:00",
       "subject": "Keep a turned deck in step: frame each map's region as the square, through the turn (#178)",
-      "tag": ""
-    },
-    {
-      "commit": "99ed19c",
-      "version": "0.21.0",
-      "date": "2026-11-18T13:08:18+01:00",
-      "subject": "Keep a map square as its tracks grow, let a deck's maps go wider together, and grow every track towards a turned map (#175)",
       "tag": ""
     },
     {
@@ -289,13 +289,6 @@
       "title": "fix(licences): credit three ports, take the chi-square tail from cephes, and name a task's tool on its row (§18.1, §18.8, §22.4)",
       "branch": "js/lucid-franklin-xgbonq",
       "date": "2026-12-08T13:52:07Z"
-    },
-    {
-      "number": 200,
-      "commit": "ab00952",
-      "title": "feat(ui): resize handles on maps and tracks, every track resized by its lower edge, a map grown into its tracks and back, tracks above a turned map, maps and tracks fitted to the window, task pills by",
-      "branch": "js/nice-bardeen-rpbe52",
-      "date": "2026-12-08T16:29:01Z"
     }
   ]
 }
