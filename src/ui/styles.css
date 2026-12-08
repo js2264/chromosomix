@@ -3586,7 +3586,14 @@ body.is-carrying-tab * {
    the bottom of the window with two hundred pixels of nothing under the last
    row, which reads as rows that failed to load. The floor stays, so a
    one-sequence file is not a sliver, and the virtualiser measures
-   `clientHeight` at paint, so it works at either size. */
+   `clientHeight` at paint, so it works at either size.
+
+   The ceiling is the window less what the page spends above and under the
+   table, measured (`--table-furniture`, `ui/furniture.ts`): the banner
+   offering the last workspace back, a view's heading on two lines and the box
+   under it. The constant after it stands until the table has measured, and it
+   ran the last rows and the table's foot under the window by the height of
+   whatever it did not count. */
 .table {
   display: flex;
   flex-direction: column;
@@ -3594,7 +3601,7 @@ body.is-carrying-tab * {
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--bg-raised);
-  max-height: calc(100vh - 15rem - var(--tabstrip-h) + var(--embed-room));
+  max-height: calc(100vh - var(--table-furniture, calc(15rem + var(--tabstrip-h) - var(--embed-room))));
   min-height: 22rem;
 }
 
@@ -3889,6 +3896,18 @@ body.is-carrying-tab * {
    `position: relative` because this is the tooltip's positioning parent: the
    card has to be able to float over a lane as well as over the map, and this is
    the one box that contains both. */
+/* The height the window leaves a square map, before `--map-budget` clamps it:
+   registered as a length so that `getComputedStyle` gives it back as pixels
+   rather than as the `calc()` it is written as. A map asked to be bigger than
+   its room takes the difference from its tracks (§7.2), and how much a track
+   given up buys the map is this number, which the clamped budget cannot say
+   while it sits on its floor (`ui/MapBox.ts`'s `openHeight`). */
+@property --map-room {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 .panel-grid {
   position: relative;
   display: grid;
@@ -3896,15 +3915,23 @@ body.is-carrying-tab * {
      read by `.heatmap-wrap` for its side and by `.panel-grid.is-turned` for the
      height it reserves while the map is a band. Declared here rather than on the
      wrap because two rules need the same number and a second copy of a `clamp`
-     this long is a second copy to keep in step. */
-  --map-budget: clamp(
-    20rem,
-    calc(
-      100vh - 14rem - var(--tabstrip-h) + var(--embed-room) - var(--lane-bottom, 0px) -
-        var(--lane-top, 0px) - var(--deck-edge, 0px)
-    ),
-    60rem
+     this long is a second copy to keep in step. The two ends of the clamp are
+     `MAP_BUDGET_REM` in `ui/MapBox.ts`, which works the budget forward.
+
+     What the page spends above and below the maps is measured
+     (`--map-furniture`, `ui/furniture.ts`): a banner over the content, a
+     deck's bar and its cells' headings, a heading on two lines, the `+` edge.
+     The constant after it stands only until the panel has measured: it is right
+     for a single map with nothing over it, and every other page ran the `+`
+     edge below the fold by whatever it spent that the constant did not count. */
+  --map-room: calc(
+    100vh -
+      var(
+        --map-furniture,
+        calc(14rem + var(--tabstrip-h) - var(--embed-room) + var(--deck-edge, 0px))
+      ) - var(--lane-bottom, 0px) - var(--lane-top, 0px)
   );
+  --map-budget: clamp(20rem, var(--map-room), 60rem);
   /* The map's column gives way to the lane stacks beside it, down to a floor.
 
      Not plain `auto`: an `auto` track will not go under its own min-content,
@@ -4119,6 +4146,18 @@ body.is-carrying-tab * {
 
 .lane-drop-right {
   right: 0;
+}
+
+/* A turned map has no stack beside its band (§17.4): up its side is a distance,
+   not a place, and a track put on the square's left is drawn above the band, on
+   its right below it. So the two strips down its sides are not offered at all,
+   and the two along it name the two stacks it has. Taken down outright rather
+   than left inert: a strip that lights up and lands somewhere other than where
+   it says is a drag that seems to have failed. `LaneGestures.offers` is the same
+   rule for the arithmetic that finds a strip under a carried lane. */
+.panel-grid.is-turned .lane-drop-left,
+.panel-grid.is-turned .lane-drop-right {
+  display: none;
 }
 
 /* The middle of the map: *on this map* (§8.1) — the one target an overlay has,
@@ -4389,7 +4428,8 @@ body.is-carrying-tab * {
   cursor: text;
 }
 
-/* Over a lane's far border, where a drag resizes it. The same double arrow the
+/* Over a lane's resize border — its lower edge, or its right one on a lane
+   down a side of the map — where a drag resizes it. The same double arrow the
    map's own box handles show, and deliberately the same: it is the same
    gesture — take an edge, move it, the thing gets taller — and a reader who has
    met one has met both. Across the lane rather than along it, so a stack under
@@ -4553,6 +4593,72 @@ body.is-carrying-tab * {
   outline: none;
 }
 
+/* The picture's lower-right corner, a square map's or a band's, marked as a
+   text box marks its own: two short strokes cut across it (`MapBox.corner`).
+
+   The box is centred on the frame's corner by its negative margins and the
+   strokes lie in its outer half, in the six pixels of gutter the plot keeps on
+   its right and under it — outside the picture, where they cannot be read as
+   data. Drawn at full strength where the edges are faint, because this is the
+   mark that says the map can be resized at all; the edges are where it then
+   turns out the hand can also go. The strokes are a mask over the colour, so
+   the two themes need nothing of their own, and on a pseudo-element, so the
+   whole box answers the pointer and not only the pixels painted. */
+.plot-corner {
+  position: absolute;
+  z-index: 6;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.plot-corner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--border-strong);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M11 4L4 11M11 8L8 11' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M11 4L4 11M11 8L8 11' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  transition: background 120ms ease;
+}
+
+.plot-corner:hover::before,
+.plot-corner.is-dragging::before {
+  background: var(--accent);
+}
+
+/* And the edges it moves, lit with it: the bottom edge and both ends, not the
+   top, which the map hangs from — and on a band standing on its diagonal, the
+   two ends alone, the diagonal having no bar. What a hand has hold of is then
+   on screen before it moves. Rules of their own rather than more selectors on
+   the edges' hover rules, so a browser that cannot read `:has()` loses only
+   these. */
+.heatmap-wrap:has(> .plot-corner:hover) > .plot-grip-bottom,
+.heatmap-wrap:has(> .plot-corner.is-dragging) > .plot-grip-bottom {
+  opacity: 1;
+  background: linear-gradient(
+    to bottom,
+    transparent 3px,
+    var(--accent) 3px,
+    var(--accent) 6px,
+    transparent 6px
+  );
+}
+
+.heatmap-wrap:has(> .plot-corner:hover) > .plot-grip-x,
+.heatmap-wrap:has(> .plot-corner.is-dragging) > .plot-grip-x {
+  opacity: 1;
+  background: linear-gradient(
+    to right,
+    transparent 3px,
+    var(--accent) 3px,
+    var(--accent) 6px,
+    transparent 6px
+  );
+}
+
 .map-key-slot {
   position: absolute;
   display: flex;
@@ -4677,9 +4783,21 @@ body.is-carrying-tab * {
 }
 
 /* The whole width of the column, so the key can stand beside the circle rather
-   than shrink it: the circle is centred in it, as large as the shorter side. */
+   than shrink it: the circle is centred in it, as large as the shorter side.
+
+   As tall as the window leaves it once the page has had its share, which is
+   measured as the square's is (`--map-furniture`, written on the panel's body by
+   `MapBox.refit`, `ui/furniture.ts`): a banner over the content, a deck's bar
+   and its cells' headings, the `+` edge under a frame. The constant after it
+   stands only until the panel has measured; it is the one the circle always
+   had, and every banner ran the foot of the circle under the window by its
+   height. */
 .circle-wrap {
-  --circle-budget: clamp(20rem, calc(100vh - 14rem - var(--tabstrip-h) + var(--embed-room)), 60rem);
+  --circle-budget: clamp(
+    20rem,
+    calc(100vh - var(--map-furniture, calc(14rem + var(--tabstrip-h) - var(--embed-room)))),
+    60rem
+  );
   position: relative;
   width: 100%;
   height: min(var(--circle-budget), 100cqi);
@@ -9181,9 +9299,35 @@ body.is-carrying-card * {
   margin-bottom: 0.5rem;
 }
 
-/* Taken away by that box: a class of its own rather than `.hidden`, which the
-   list's ten-hertz paint already toggles on the same nodes for another reason. */
-.analysis-tasks .is-filtered-out {
+/* The pills under it, one per card (§18.1): close under the box, since the two
+   narrow one list, so the box's margin moves under them; wrapping rather than
+   scrolling, in a column narrowed until four will not fit on a line. */
+.analysis-filter:has(+ .analysis-pills:not(.hidden)) {
+  margin-bottom: 0;
+}
+
+.analysis-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: -0.2rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Capsules rather than the chip's rounded box: a row of them reads as a set of
+   filters over the list, and not as one more row of buttons that act. */
+.analysis-pill {
+  border-radius: 999px;
+  padding-inline: 0.6rem;
+}
+
+/* Taken away by that box and its pills: a class of its own rather than
+   `.hidden`, which the list's ten-hertz paint already toggles on the same nodes
+   for another reason. Named by the nodes it takes away rather than by the list
+   they were built in: a column whose cards the reader has rearranged holds
+   them in its zone (`ui/cardLayout.ts`), out from under `.analysis-tasks`, and
+   a filter scoped to it hid nothing there. */
+:is(.analysis-card, .analysis-row, .analysis-row-needs).is-filtered-out {
   display: none;
 }
 
@@ -9894,7 +10038,8 @@ body.is-carrying-card * {
     width: 100%;
   }
 
-  .plot-grip {
+  .plot-grip,
+  .plot-corner {
     display: none;
   }
 
@@ -9957,7 +10102,7 @@ body.is-carrying-card * {
   }
 
   .table {
-    max-height: calc(100vh - 12rem - var(--tabstrip-h) + var(--embed-room));
+    max-height: calc(100vh - var(--table-furniture, calc(12rem + var(--tabstrip-h) - var(--embed-room))));
   }
 }
 
@@ -11622,12 +11767,15 @@ body.is-carrying-card * {
    took the lane stacks out of the height and handed the map what was left: a
    map with three tracks under it in a deck of two drew a 42-pixel thumbnail.
    The page scrolls instead, as the single view's does; `--map-size` is already
-   clamped to the cell, so the floor never pushes a map out of its column. */
+   clamped to the cell, so the floor never pushes a map out of its column.
+
+   **And the share is the single view's own**, `--map-room`. This rule used to
+   recompute it with a constant of its own, which counted neither the deck's bar,
+   the cells' headings nor the `+` edge, so a deck of one row ran its tracks
+   below the fold. That number now includes what the page measured above and
+   below the maps (`ui/furniture.ts`). */
 .deck .heatmap-wrap {
-  width: min(
-    var(--map-size, 20rem),
-    max(20rem, calc(100vh - 16rem - var(--tabstrip-h) + var(--embed-room) - var(--lane-bottom, 0px) - var(--lane-top, 0px)))
-  );
+  width: min(var(--map-size, 20rem), max(20rem, var(--map-room)));
 }
 
 /* **A heading wraps rather than runs into the next cell** (§16.9). Its

@@ -210,6 +210,7 @@ function geometry(): LaneGeometry {
     border: null,
     handles: true,
     grip: null,
+    pill: null,
     scaling: null,
     palette: { guide: '#333', halo: '#fff', crosshair: '#f00' },
   }

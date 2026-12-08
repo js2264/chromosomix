@@ -29,7 +29,21 @@ import type { LaneEdge } from '../annotations/types'
 export interface LaneCarry {
   ids: readonly string[]
   from: MapId
+  /** The stack the hand took it out of. */
   edge: LaneEdge
+  /**
+   * Every edge of the square map that stack stands for, where that is not just
+   * its own: above a turned map's band, the top and the left; below it, the
+   * bottom and the right (§17.4, `render/lane.ts`'s `stackEdges`). A lane
+   * carried off that stack is carried off both — left on the other, it would
+   * still be drawn where the hand took it from.
+   */
+  edges?: readonly LaneEdge[]
+}
+
+/** The edges of the map it came from that a carried lane is taken off ({@link LaneCarry.edges}). */
+export function carriedEdges(carry: LaneCarry): readonly LaneEdge[] {
+  return carry.edges ?? [carry.edge]
 }
 
 /** One place a carried lane can land. */

@@ -231,6 +231,21 @@ describe('another map’s edges', () => {
     expect(resolveStyle(entry.style, arrived).flip).toBe(false)
   })
 
+  it('take a lane off every edge of the turned map’s stack it came from, and leave it in the other (§17.4)', () => {
+    // Above a turned band the square's top and left are one stack: a lane
+    // carried out of it and left on either would still be drawn where the hand
+    // took it from. Its lane below the band is another, and stays.
+    const { store, id } = trackStore()
+    store.place(id, { ...placementOn('top'), left: true, bottom: true })
+    mapOf(store, LEAD_MAP)
+    const other = mapOf(store, 'p1')
+    boxAt(zone(other, 'top'), 100, 0, 300, 30)
+    const carry: LaneCarry = { ids: [id], from: LEAD_MAP, edge: 'top', edges: ['top', 'left'] }
+    landingAt(250, 15, carry)?.take(carry)
+    expect(laneOf(store.placements, id, 'p1')?.placement).toEqual(placementOn('top'))
+    expect(laneOf(store.placements, id, LEAD_MAP)?.placement).toEqual(placementOn('bottom'))
+  })
+
   it('do not answer a lane of their own map, whose own drag knows the edge it came from', () => {
     const { store, id } = trackStore()
     const other = mapOf(store, 'p1')
@@ -356,6 +371,18 @@ describe('the deck', () => {
     const entry = store.byId(id)
     if (entry === undefined || arrived === undefined) throw new Error('the track, on both')
     expect(resolveStyle(entry.style, arrived).flip).toBe(false)
+  })
+
+  it('opens a cell for a lane from above a turned map, taking it off both edges that stack draws (§17.4)', () => {
+    // Drawn on the left of the square, so above the band once the map is
+    // turned, and below it from the bottom: only the lane above leaves.
+    const { deck, store, id } = deckWithTracks()
+    store.place(id, { ...placementOn('bottom'), left: true })
+    deck.landLaneGrowing('beside', { ids: [id], from: LEAD_MAP, edge: 'top', edges: ['top', 'left'] })
+    const [cell] = tracksCells(deck)
+    if (cell === undefined) throw new Error('no tracks cell')
+    expect(laneOf(store.placements, id, cell.id)?.placement).toEqual(placementOn('bottom'))
+    expect(laneOf(store.placements, id, LEAD_MAP)?.placement).toEqual(placementOn('bottom'))
   })
 
   it('carries a lane off a tracks cell by its grip, to wherever it is let go', () => {
