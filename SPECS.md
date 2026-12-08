@@ -4715,7 +4715,11 @@ and in a different grammar from the matrix readout a pixel above.
 axis is drawn in the plot's own margin, six pixels, which cannot hold nine-pixel type — so beside a
 map the bar is unnamed and the lane's tooltip names the group instead. An unexplained coloured rule
 in the first member's colour reads as a mark rather than as a group, and the Groups card should not
-be the only place to find out why three lanes are joined by a line.
+be the only place to find out why three lanes are joined by a line. In the 1D browser the name is
+written in a band of its own, between the bar and the handles' room, which the strip before the axis
+keeps whenever a track shown there is in a group (and names are on), so the axis does not move when a
+track is resized; never past the handles, where the column of track names begins and a group's name
+crossed the swatch and first letters of whichever name sat level with the middle of its run.
 
 **The sequence lane's axis starts at `[0, 1]` and moves like any other track's.** It was pinned, and
 the pin was only half kept: the lane recorded its limit boxes as click targets, the editor stored

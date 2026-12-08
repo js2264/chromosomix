@@ -112,6 +112,8 @@ worked out on their own intervals.
 
 A group is a set of tracks read on one scale, such as replicates. Tick their rows and choose a group
 in the box above the list, or set **group** in a track's settings, where **new group…** makes one.
+A bar in the group's colour joins its lanes at the left edge of the browser, with the group's name
+written beside it, before the track names.
 The **Groups** card (**Aesthetics** panel) switches each group between one lane and a lane each, and
 between one pair of limits, which makes the members comparable, and one each; two buttons give every
 member the tallest's or the shortest's height. A group's eye hides its members, and the **×** beside

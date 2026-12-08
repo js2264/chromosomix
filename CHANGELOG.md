@@ -14,6 +14,10 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A group's name in the 1D browser no longer crosses the track names (§8.8).** With the names in
+  a column, the name of a group of tracks was written over the swatch and first letters of the
+  track name level with the middle of its run. It is now written in a band of its own beside the
+  group's bar, which the browser keeps only while a track it shows is in a group.
 - **The R package's `import()` of a view reads a map under a Windows short name (§21.5).** A path
   such as `C:\Users\RUNNER~1\AppData\Local\Temp\...` — where R puts its temporary files on many
   Windows machines — was said not to exist, as was `resolutions()` of its view, because

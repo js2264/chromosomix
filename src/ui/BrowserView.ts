@@ -979,6 +979,15 @@ export class BrowserView {
    */
   private nameColumn = 0
   /**
+   * How much of {@link gutter} the groups' names have; 0 when no track shown
+   * here is in a group, or names are off (§8.8).
+   *
+   * Their own band, between the bars they name and the handles' room. Written
+   * past the handles instead, a group's name ran across the first letters of
+   * the track names in the column — two words in one place, read as neither.
+   */
+  private labelBand = 0
+  /**
    * The width a reader dragged the column to; `null` leaves it to the names.
    *
    * The difference between the two is the difference between a measurement and
@@ -2412,17 +2421,7 @@ export class BrowserView {
     // A structure is a row of the list and never a lane: its picture is the
     // deck's structure cell (§25), and a chain of 5 kb beads drawn as boxes
     // along an axis is one solid bar saying nothing.
-    const held = this.props.map === undefined ? this.props.store.entries : this.props.store.entriesOn(this.props.map)
-    // …and a called set is one row whichever surface its display puts it on
-    // beside a map (§18.7): here there is no map, so a set drawn on one is a
-    // track like a loaded BEDPE is, and the display is the map's business.
-    // A tree stands over a map's cells (§8.12), and one dimension has none: it
-    // is not a lane here.
-    const entries = held.filter(
-      (entry) =>
-        entry.visible && entry.status === 'ready' && entry.kind !== 'structure' && entry.kind !== 'dendrogram',
-    )
-    return planStack(entries, {
+    return planStack(this.stackEntries(), {
       groupOf: (entry) => entry.style.group,
       modeOf: (group) => this.props.groups.modeOf(group),
       // A sequence with its frames on is that much taller, so the height the
@@ -2432,6 +2431,20 @@ export class BrowserView {
       from: this.rulerHeight + LANE_GAP,
       minimum: LANE_MIN_SIZE,
     })
+  }
+
+  /** The rows this view lays out as lanes, before they are planned into a stack. */
+  private stackEntries(): AnnotationEntry[] {
+    const held = this.props.map === undefined ? this.props.store.entries : this.props.store.entriesOn(this.props.map)
+    // …and a called set is one row whichever surface its display puts it on
+    // beside a map (§18.7): here there is no map, so a set drawn on one is a
+    // track like a loaded BEDPE is, and the display is the map's business.
+    // A tree stands over a map's cells (§8.12), and one dimension has none: it
+    // is not a lane here.
+    return held.filter(
+      (entry) =>
+        entry.visible && entry.status === 'ready' && entry.kind !== 'structure' && entry.kind !== 'dendrogram',
+    )
   }
 
   /** The band a sequence lane's reading frames add under it, or nought (§8.8). */
@@ -2623,7 +2636,16 @@ export class BrowserView {
     // keeps it a strip. Thirteen pixels, once, for the whole picture — against
     // the alternative, which was every track name shifted along to make room and
     // handles that could only appear on hover.
-    this.gutter = GRIP_MARGIN + this.nameColumn
+    //
+    // The groups' names have a band of their own before it (§8.8), whenever a
+    // track shown here is in a group — whether or not its run is tall enough to
+    // hold the word, so that the axis does not move when a track is resized.
+    const margin = stripMargins({
+      grouped: options.text && this.stackEntries().some((entry) => entry.style.group !== ''),
+      nameColumn: this.nameColumn,
+    })
+    this.labelBand = margin.band
+    this.gutter = margin.gutter
     this.scale.setPixels(Math.max(1, width - this.gutter))
     this.clamp()
 
@@ -2752,7 +2774,7 @@ export class BrowserView {
       {
         horizontal: true,
         along: 0,
-        labelAlong: GRIP_MARGIN + 2,
+        labelAlong: GROUP_LABEL_AT,
         text: this.text,
         font: scaleFont(GROUP_FONT),
       },
@@ -3685,7 +3707,7 @@ export class BrowserView {
     const column =
       this.nameColumn > 0
         ? {
-            start: GRIP_MARGIN,
+            start: GRIP_MARGIN + this.labelBand,
             end: this.gutter - GUTTER_PAD - GRIP_ROOM,
             pad: GUTTER_PAD + GRIP_ROOM,
             // A second line, and only here: a column is the one place a name has
@@ -7246,6 +7268,35 @@ function scalableLane(lane: Lane | null): AnnotationEntry[] | null {
  * margin, where there is no coordinate at all and nothing is meant to happen.
  */
 export const GRIP_MARGIN = GROUP_BAR + 2 + GRIP_ROOM
+
+/** Where a group's name is written: just past its bar, before the handles' room (§8.8). */
+export const GROUP_LABEL_AT = GROUP_BAR + 2
+
+/**
+ * The room a group's name is given across, at a text scale of 1: its nine
+ * pixels and a little air, so that a descender does not touch the next thing.
+ */
+const GROUP_LABEL_BAND = 12
+
+/**
+ * How the strip before the axis is divided, left to right (§8.8): the groups'
+ * bars, the band their names are written in, the handles' room, then the
+ * names' column.
+ *
+ * `band` is how wide the groups' names are given, 0 when nothing shown is in a
+ * group; `names` is where the column begins; `gutter` is where the axis does.
+ * Exported for the test that holds a group's name clear of the track names —
+ * the one thing the band is for.
+ */
+export function stripMargins(options: { grouped: boolean; nameColumn: number }): {
+  band: number
+  names: number
+  gutter: number
+} {
+  const band = options.grouped ? scaleLength(GROUP_LABEL_BAND) : 0
+  const names = GRIP_MARGIN + band
+  return { band, names, gutter: names + Math.max(0, options.nameColumn) }
+}
 
 /**
  * How strongly a handle nobody is pointing at is drawn.
