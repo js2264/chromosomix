@@ -268,13 +268,5 @@
       "tag": ""
     }
   ],
-  "pulls": [
-    {
-      "number": 199,
-      "commit": "49f4031",
-      "title": "fix(widgets): read a map under a Windows short name in R's import() (§21.5)",
-      "branch": "js/determined-hopper-lrmyjo",
-      "date": "2026-12-07T15:03:21Z"
-    }
-  ]
+  "pulls": []
 }
