@@ -8,8 +8,8 @@
  *   the same 200 bp (it said `1.2 kb`); then on in, coming to rest at 100 bp,
  *   balanced, where the 10 bp rung's refusal used to take the map's place.
  * - **K562** (4DN's `.mcool` at 10 kb): the whole genome zoomed into chr7, the
- *   lock let go, the map dragged off its diagonal — the compartments drawn on a
- *   range measured on what is in view — and dragged back onto the line.
+ *   map dragged off its diagonal — the compartments drawn on a range measured
+ *   on what is in view — dragged back, and put onto the line by the lock.
  * - **chr7 turned**, zoomed and panned with *Refine on zoom* on, every read
  *   printed: each one around the view it is for.
  * - **The status bar** through a zoom: *read* and *memory* moving as the
@@ -113,12 +113,11 @@ try {
   // chr7, a little over 40% of the way down the genome.
   console.log('reached 25 kb:', await zoomTo({ x: box.x + box.w * 0.43, y: box.y + box.h * 0.43 }, '25 kb'))
   await sleep(3000)
-  await log('K562 chr7, held')
+  await log('K562 chr7, on the diagonal')
   await shot('zf04-k562-chr7-on-the-diagonal')
+  // Free, as every map opens (§8.9): a drag goes where the hand does.
   const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 }
   await page.mouse.move(centre.x, centre.y)
-  await page.keyboard.press('Space')
-  await sleep(500)
   for (let k = 0; k < 3; k++) {
     await drag(centre, { x: -260, y: 0 })
     await sleep(1500)
@@ -130,6 +129,7 @@ try {
     await drag(centre, { x: 260, y: 0 })
     await sleep(1500)
   }
+  // The lock: onto the line exactly, whatever the drags left over.
   await page.keyboard.press('Space')
   await sleep(3500)
   await log('K562, back on the line')

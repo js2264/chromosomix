@@ -12,6 +12,13 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ## [Unreleased]
 
+### Changed
+
+- **The diagonal lock is off whenever the app opens (§8.9).** A map goes where the hand does until
+  the reader takes the lock — Space, the toggle beside the turn, or the palette's *Diagonal lock* —
+  and a press still lasts as long as the page, on every map and from one sequence to the next. Held
+  from the start, a plain drag could not leave the line until the lock was let go.
+
 ### Fixed
 
 - **The R package's `import()` of a view reads a map under a Windows short name (§21.5).** A path

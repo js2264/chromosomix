@@ -47,16 +47,16 @@ This browser keeps the size for every tab and after a reload, and every map of a
 - A click on a window of one sequence opens all of it. On the whole genome, a click opens the
   chromosome under the pointer or, off the diagonal, the block between two.
 
-![A Micro-C map of yeast chromosome IV from 1.0 to 1.4 Mb with the pointer over it, and under the key in its top-right corner the lines "⇧ + drag to zoom", "⌥ + drag to refocus along the diagonal" and "click to see the whole of IV".](../../../assets/screens/browse/navigating-zoom-hint.webp "live: #uri=https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/yeast/Yeast_microC_G2M_1kb.cool&view=region&region=IV:1000000-1400000&balance=true&transform=log10")
+![A Micro-C map of yeast chromosome IV from 1.0 to 1.4 Mb with the pointer over it, and under the key in its top-right corner the lines "⇧ + drag to zoom", "⌥ + drag to refocus on a region", "⇧ + ⌥ + drag to refocus along the diagonal" and "click to see the whole of IV".](../../../assets/screens/browse/navigating-zoom-hint.webp "live: #uri=https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/yeast/Yeast_microC_G2M_1kb.cool&view=region&region=IV:1000000-1400000&balance=true&transform=log10")
 
 ## Stay on the diagonal
 
-Every map opens held on its diagonal: every drag, scroll, arrow key and <kbd>⌥ Option</kbd>-drag
-box runs along it. <kbd>Space</kbd>, or the diagonal button in the **picture** row, lets go, so a
-drag goes where your hand does; press again to slide the view back onto the diagonal and hold it
-there. The lock holds from one sequence to the next and on every map of a [deck](/browse/deck/); let
-go, it stays let go until you reload the page, and the app opens held again. It is greyed on a block
-the diagonal does not cross, and on a [turned map](/browse/turn/).
+A map opens free: a drag goes where your hand does. <kbd>Space</kbd>, or the diagonal button in the
+**picture** row, slides the view onto the diagonal and holds it there: every drag, scroll, arrow key
+and <kbd>⌥ Option</kbd>-drag box then runs along it, until you press again to let go. The lock holds
+from one sequence to the next and on every map of a [deck](/browse/deck/), until you let go or reload
+the page; the app always opens with it off. It is greyed on a block the diagonal does not cross, and
+on a [turned map](/browse/turn/).
 
 Off the diagonal, contacts are orders of magnitude fainter than on it, so a map you drag away from
 the line has its automatic colour range measured on what is in view once you stop; back on the

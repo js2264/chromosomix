@@ -5048,13 +5048,14 @@ turned, where the picture already is one — lit and greyed together on a block 
 cross, a lock waiting for the next one that it does. It is **every map's**: a deck's maps move as one
 (§16.2), and one held on its diagonal beside one that was not would be dragged off it by its own
 neighbour. It outlives a navigation, so a reader stepping along a genome on its diagonal stays on it
-at the next sequence, and it is not in the hash. **It is on whenever the app opens**: a contact map is
-read along its diagonal, and a drag that drifts off the line is the commonest way a reader loses
-their place in one. It was off until pressed and the press was kept by the browser, so a reader who
-let go once to look at a contact off the line found every map unlocked in every later visit; a
-release now lasts as long as the page — every map, every navigation — and the next visit starts
-held. The key it used to be kept under is cleared on the first read, so an unlock stored before
-this does not outlive it.
+at the next sequence, and it is not in the hash. **It is off whenever the app opens**, and a map goes
+where the hand does until the reader takes it. It was off until pressed and the press kept by the
+browser; then on whenever the app opened, a release lasting as long as the page. Held from the
+start, every map opened with its gestures bound to the line — a drag that would not leave it, an
+Option-drag's box drawn on it — so a reader who had pressed nothing met a map that would not go
+where the hand did. A press lasts as long as the page — every map, every navigation — and the next
+visit starts free. The key it was once kept under is cleared on the first read, so a lock stored
+then does not outlive it.
 
 **Space presses it**, from anywhere the keyboard is not already a control's: the one key a hand finds
 without looking. It stands down wherever Space already has a job: a focused button it presses, a
