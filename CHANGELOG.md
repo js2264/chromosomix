@@ -83,6 +83,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A deck saved or copied as one figure has its maps lined up, as on screen (§16.5, §16.8).** Where
+  one map had tracks above it or to its left and the others did not, the PNG, the PDF and the copy
+  drew that map lower than the map beside it and further right than the one under it, by exactly
+  its tracks. Every map in the figure now leaves the room the deepest stack of tracks takes on each
+  edge, as it does on screen, so the plots stand at one height along a row and at one place down a
+  column, and the captions of a row are level.
 - **A map and its tracks fit the window under the offer to restore your tabs, and in a deck (§7.2).**
   While the blue note offering your last tabs back was up, a map opened under it ran its tracks and
   the `+` under them off the bottom of the window by the note's height, as a deck of one row did by

@@ -8403,6 +8403,19 @@ frame, as on screen, and an empty cell stays empty. The PDF used to be the PNG o
 pixels in the one file meant to be a drawing. A PDF's file name carries no resolution; a PNG's
 does.
 
+**Its maps are lined up as the screen lines them up.** Each cell is placed from its own top-left, so
+the plots stand at one height along a row and at one place down a column only if every map's
+picture holds the same room round its plot. So every map's figure leaves room for the deepest stack
+on each edge, whichever map has it (§16.8), and pads out the difference between that and its own —
+the caption starting under that room, so the captions of a row are level too. The room is measured
+in the figure, over the maps it draws (`MapFigure.figureRoom`), and not taken from the screen's
+reservation, which counts the four pixels of air between a stack and its map that a figure does not
+draw, and a hidden first map that is not in the figure. Without it a deck lined up to the pixel on
+screen was saved and copied with its maps out of line: a map with tracks above it and to its left
+stood lower than the map beside it and further right than the one under it, by exactly those tracks,
+in the PNG, the PDF and the clipboard alike. A map's own figure — its Export card's, with nothing
+beside it — leaves no room but its own tracks'.
+
 The Aesthetics column's **Export** card saves and copies that same figure whenever any cell beside
 the first map has a picture of its own — a map, a structure, a stack of tracks — and the first map's
 own figure only while every other cell is empty. The figure is the cells as
@@ -8613,7 +8626,8 @@ strip above it stands lower than a map without one, and two pictures of one plac
 corrected for before they can be read against each other — which is the whole thing a deck is for.
 The figure is asked of every panel at the moment it is used rather than accumulated as the panels
 report: they announce their stacks in whatever order they finish reading, and a running maximum is a
-maximum over whoever has spoken so far.
+maximum over whoever has spoken so far. The deck's saved and copied figure keeps the same rule, in
+its own measure (§16.5).
 
 ### 16.9 Drawing the deck
 

@@ -3366,9 +3366,17 @@ export class MatrixPanel {
     return this.figure.exportCanvas(dpi, now)
   }
 
-  /** The figure as one cell of the deck's (§16.5): {@link MapFigure.deckFigure}. */
-  deckFigure(now: Date): CellFigure {
-    return this.figure.deckFigure(now)
+  /**
+   * The figure as one cell of the deck's (§16.5), leaving `room` round its plot
+   * for the deepest stack of the deck's maps: {@link MapFigure.deckFigure}.
+   */
+  deckFigure(now: Date, room?: Readonly<Record<LaneEdge, number>>): CellFigure {
+    return this.figure.deckFigure(now, room)
+  }
+
+  /** What this map's tracks take round its plot in a figure: {@link MapFigure.figureRoom}. */
+  figureRoom(): Record<LaneEdge, number> {
+    return this.figure.figureRoom()
   }
 
   /**

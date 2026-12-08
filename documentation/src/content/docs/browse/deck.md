@@ -156,5 +156,6 @@ The memory one map may use is shared between a deck's maps, a quarter each in a 
 window a map cannot afford is drawn in coarser cells. A deck holds at most 64 cells, eight by eight.
 
 The download and copy buttons in the deck's bar save the whole deck as one figure, laid out as on
-screen: a PNG, or a PDF whose axes, tracks and labels stay editable. <kbd>⌘ C</kbd>
-(<kbd>Ctrl C</kbd>) copies it ([Figures and export](/browse/figures/)).
+screen, the maps lined up whichever of them has tracks: a PNG, or a PDF whose axes, tracks and
+labels stay editable. <kbd>⌘ C</kbd> (<kbd>Ctrl C</kbd>) copies it
+([Figures and export](/browse/figures/)).

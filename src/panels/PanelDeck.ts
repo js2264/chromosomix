@@ -4398,18 +4398,40 @@ export class PanelDeck {
    * own caption under it; a model, the tracks, the browser as lead each theirs —
    * and the composition places them into the grid the reader drew. An empty
    * cell is `null`, and stays a cell.
+   *
+   * **Every map leaves room for the deepest stack on each edge**, whichever map
+   * has it, as on screen (§16.8): each cell is placed from its own top-left, so
+   * the plots line up only if every map's picture holds the same room round its
+   * plot. Measured in the figure's own terms — what each map's tracks take
+   * round it in a figure — over the maps the figure draws, and not the screen's
+   * reserved figure, which is in another measure and counts a hidden first map.
    */
   private deckFigures(now: Date): Array<CellFigure | null> {
     // The lead's wherever it was moved to and not at all while it is hidden
     // (§16.9): the figure is the arrangement.
     const leadAxis = this.leadAxis
-    return this.shownOrder().map((cell) => {
+    const shown = this.shownOrder()
+    const mapOf = (cell: Slot | typeof LEAD_CELL): MatrixPanel | null =>
+      cell === LEAD_CELL ? this.lead : (cell.panel?.map ?? null)
+    const room = deepestStacks(
+      shown.flatMap((cell) => {
+        try {
+          const map = mapOf(cell)
+          return map === null ? [] : [map.figureRoom()]
+        } catch {
+          // Its cell will be empty too (below), and holds nobody's room.
+          return []
+        }
+      }),
+    )
+    return shown.map((cell) => {
       try {
-        if (cell !== LEAD_CELL) return cell.panel?.map?.deckFigure(now) ?? cell.cell?.figure(now) ?? null
+        const map = mapOf(cell)
+        if (map !== null) return map.deckFigure(now, room)
+        if (cell !== LEAD_CELL) return cell.cell?.figure(now) ?? null
         // The browser as lead draws its own cell (§25.3) — it was a gap
         // in the figure where the tracks stood on screen.
-        if (this.lead === null) return leadAxis?.figure?.(now) ?? null
-        return this.lead.deckFigure(now)
+        return leadAxis?.figure?.(now) ?? null
       } catch {
         // A cell that cannot even say how big it is leaves its place empty,
         // and every other cell is right.

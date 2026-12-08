@@ -11,6 +11,13 @@
  * as large as the page is the old figure, and any image on a deck of a model
  * and no map is a raster that should not be there.
  *
+ * And that its maps are lined up as they are on screen (§16.8): each leaves
+ * room round its plot for the deepest stack of tracks any map of the figure
+ * has on each edge, so a map with tracks above it and to its left stands at
+ * the height of the map beside it and over the one under it. Each cell is
+ * placed from its own top-left, and the first map's image used to stand lower
+ * and further right than its neighbour's by exactly its tracks.
+ *
  * The streams are read the way `vector.test.ts` reads them — inflated, and
  * asserted on coarsely: which images, where, and that paths and text are
  * there at all.
@@ -19,15 +26,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { parseG3d } from '@/annotations/g3d'
-import type { AnnotationEntry, AnnotationStyle } from '@/annotations/types'
-import { defaultStyle } from '@/annotations/types'
+import { GroupSettings } from '@/annotations/groups'
+import { AnnotationStore } from '@/annotations/store'
+import type { AnnotationEntry, AnnotationStyle, LaneEdge } from '@/annotations/types'
+import { defaultStyle, placementOn } from '@/annotations/types'
 import { DECK_FIGURE_GAP, deckLayout, rasterDeck, vectorDeck, type CellFigure } from '@/panels/deckFigure'
 import { PanelDeck } from '@/panels/PanelDeck'
-import type { MatrixPanel } from '@/ui/MatrixPanel'
+import type { DeckExport, MatrixPanel } from '@/ui/MatrixPanel'
 import { MatrixPanel as RealMatrixPanel } from '@/ui/MatrixPanel'
 import { ManualStore } from '@/annotations/manual'
 import { getPlotOptions, setPlotOptions } from '@/ui/plotOptions'
 import type { VectorPage } from '@/ui/vector'
+import type { ViewState } from '@/types'
 import type { MatrixResult } from '@/worker/protocol'
 import { setUpDom, type DomTeardown } from '../support/dom'
 
@@ -461,6 +471,229 @@ describe('saving the deck', () => {
       expect(content).not.toContain('(sequence) Tj')
     } finally {
       setPlotOptions({ legend: before })
+      deck.destroy()
+    }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// The maps lined up (§16.8)
+// ---------------------------------------------------------------------------
+
+/**
+ * A track on each edge named, 40 pixels deep, ready and never read: the room
+ * it takes and nothing drawn in it, which is all a figure's layout asks of it.
+ */
+function tracksOn(edges: readonly LaneEdge[]): AnnotationStore {
+  const store = new AnnotationStore(`deck-figure-lanes-${Math.random()}.cool`, { persist: false })
+  for (const edge of edges) {
+    const id = `track-${edge}`
+    store.begin({
+      card: 'linear',
+      kind: 'track',
+      id,
+      label: `${edge} track`,
+      source: { kind: 'remote', url: `${edge}.bw`, name: `${edge}.bw` },
+      placement: placementOn(edge),
+      style: { ...defaultStyle('track', '#0072b2'), size: 40 },
+      visible: true,
+    })
+    store.update(id, { status: 'ready' })
+  }
+  return store
+}
+
+/** {@link map}'s block, with a track on each of `edges` drawn round it. */
+function mapWithTracks(edges: readonly LaneEdge[]): RealMatrixPanel {
+  const panel = new RealMatrixPanel({
+    binsize: 1000,
+    detachedControls: true,
+    hideTitle: true,
+    annotations: {
+      store: tracksOn(edges),
+      manual: new ManualStore(`deck-figure-lane-marks-${Math.random()}`),
+      // A read that never comes back: the lanes are drawn empty, at their size.
+      client: {
+        request: () => new Promise(() => {}),
+        cancellable: () => ({ promise: new Promise(() => {}), cancel: () => {} }),
+        drop: () => {},
+      } as never,
+      groups: new GroupSettings(`deck-figure-groups-${Math.random()}`),
+      contigLength: () => undefined,
+    },
+  })
+  built.push(panel)
+  document.body.append(panel.el, panel.controlsEl)
+  panel.setData(block(), 'chr1')
+  return panel
+}
+
+/** {@link block}'s sequence, as a companion's file holds it: 40 bins of 1 kb. */
+const BINS = 40
+
+function companionBlock(rows: [number, number]): MatrixResult {
+  const n = rows[1] - rows[0]
+  const values = new Float32Array(n * n)
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) values[r * n + c] = 40 / (1 + Math.abs(r - c))
+  const groups = [{ label: 'chr1', start: 0, end: n, unitStart: 0, unitBin: 0, unitLength: BINS * 1000 }]
+  return {
+    nrows: n,
+    ncols: n,
+    values,
+    rowExtent: rows,
+    colExtent: rows,
+    rowGroups: groups,
+    colGroups: groups.map((group) => ({ ...group })),
+    level: 'bin',
+    binsPerCell: 1,
+  } as unknown as MatrixResult
+}
+
+/** A worker that opens any cooler as {@link companionBlock}'s file and reads it. */
+class MapWorker {
+  onmessage: ((event: { data: unknown }) => void) | null = null
+  onerror: unknown = null
+  postMessage(message: { kind: string; id: number; uri?: string; rows?: [number, number] }): void {
+    const payload =
+      message.kind === 'open'
+        ? {
+            uri: message.uri ?? '',
+            layout: { kind: 'cooler', group: '/' },
+            info: { format: 'HDF5::Cooler', 'bin-size': 1000, 'storage-mode': 'symmetric-upper' },
+            metadata: {},
+            binsize: 1000,
+            shape: [BINS, BINS],
+            nGenomes: 0,
+            nContigs: 1,
+            nBins: BINS,
+            unassigned: null,
+            displayExtent: [0, BINS],
+            entries: [],
+            entryGroup: 'resolutions',
+            cells: [],
+            activeCells: [],
+            cellNnz: null,
+            hasGenomes: false,
+            hasWeights: false,
+            scoreColumns: ['count'],
+            sourceBytes: 4096,
+            contacts: null,
+            sourceKind: 'remote',
+          }
+        : message.kind === 'range'
+          ? { kind: 'contig', label: 'chr1', extent: [0, BINS] }
+          : message.kind === 'matrix'
+            ? companionBlock(message.rows ?? [0, BINS])
+            : null
+    const reply =
+      payload === null
+        ? { type: 'error', id: message.id, error: { name: 'Error', code: null, message: 'nothing here', detail: {} } }
+        : { type: 'result', id: message.id, payload }
+    setTimeout(() => this.onmessage?.({ data: reply }), 0)
+  }
+  terminate(): void {}
+  addEventListener(): void {}
+  removeEventListener(): void {}
+}
+
+async function settled(): Promise<void> {
+  for (let i = 0; i < 30; i++) await new Promise((done) => setTimeout(done, 0))
+}
+
+/** Where an image's top edge is, down from the top of a page `height` tall. */
+const topOf = (image: { y: number; height: number }, height: number): number => height - image.y - image.height
+
+describe('the maps of the deck’s figure', () => {
+  it('leave the room they are asked for round the plot, and none unasked', async () => {
+    const panel = map()
+    const now = new Date(2026, 9, 1, 12, 0, 0)
+    const own = panel.deckFigure(now)
+    // Unasked, the map's own figure: the box its Export card saves.
+    const alone = panel.exportCanvas(96, now)
+    expect(alone.width).toBe(Math.round(own.width))
+    expect(alone.height).toBe(Math.round(own.height))
+    // Nothing more on the right, where the caption would have more room to run
+    // in and might be set on fewer lines.
+    const padded = panel.deckFigure(now, { top: 30, right: 0, bottom: 20, left: 50 })
+    expect(padded.width).toBe(own.width + 50)
+    expect(padded.height).toBe(own.height + 50)
+    const [before] = placements(await contentOf(await bytesOf(vectorDeck([own], 1, '#ffffff'))))
+    const [after] = placements(await contentOf(await bytesOf(vectorDeck([padded], 1, '#ffffff'))))
+    expect(after.x).toBeCloseTo(before.x + 50, 6)
+    expect(topOf(after, padded.height)).toBeCloseTo(topOf(before, own.height) + 30, 6)
+  })
+
+  it('draw their PNG in the box their PDF is measured in, the room and all', () => {
+    const panel = mapWithTracks(['top', 'left'])
+    const now = new Date(2026, 9, 1, 12, 0, 0)
+    const room = { top: 0, right: 30, bottom: 25, left: 0 }
+    const figure = panel.deckFigure(now, room)
+    expect(figure.width).toBe(panel.deckFigure(now).width + 30)
+    // At 192 dpi a CSS pixel is two: the canvas the deck's PNG draws in at
+    // this cell's place is the cell's box, not the map's own figure's.
+    const canvas = figure.raster(192)
+    expect(canvas?.width).toBe(Math.round(figure.width * 2))
+    expect(canvas?.height).toBe(Math.round(figure.height * 2))
+  })
+
+  it('take only the room a track of their own needs where they hold more', () => {
+    const panel = mapWithTracks(['top', 'left'])
+    // The track's own 40 pixels, which hold its name, above the map and left of it.
+    const own = panel.figureRoom()
+    expect(own.top).toBe(40)
+    expect(own.left).toBe(40)
+    const now = new Date(2026, 9, 1, 12, 0, 0)
+    // A deck's room smaller than its own stacks on every edge: its own stand.
+    expect(panel.deckFigure(now, { top: 1, right: 0, bottom: 0, left: 1 }).width).toBe(panel.deckFigure(now).width)
+    expect(panel.deckFigure(now, { top: 1, right: 0, bottom: 0, left: 1 }).height).toBe(panel.deckFigure(now).height)
+  })
+
+  it('line a map with tracks above it and to its left up with a map with none', async () => {
+    ;(globalThis as Record<string, unknown>).Worker = MapWorker
+    const lead = mapWithTracks(['top', 'left'])
+    const room = lead.figureRoom()
+    const deck = new PanelDeck({
+      onMapsChange: () => {},
+      memoryKey: () => 'deck-figure-aligned',
+      leadName: () => 'lead.cool',
+      leadLabel: () => 'lead.cool',
+    })
+    document.body.appendChild(deck.el)
+    const view = document.createElement('div')
+    view.appendChild(document.createElement('div')).className = 'view-head'
+    view.append(lead.el)
+    deck.frame(view)
+    const exports = vi.spyOn(lead, 'setDeckExport')
+    deck.setLead(lead)
+    deck.apply({ uri: 'lead.cool', view: 'region', region: 'chr1' } as unknown as ViewState)
+    deck.add({ kind: 'remote', uri: 'https://x.example.org/rep2.cool' })
+    await settled()
+    const companion = deck.analysable()[0]?.panel.map ?? null
+    if (companion === null) throw new Error('the companion drew nothing')
+    expect(companion.figureRoom()).toEqual({ top: 0, right: 0, bottom: 0, left: 0 })
+    const hook = exports.mock.calls.at(-1)?.[0] as DeckExport | null | undefined
+    if (hook == null) throw new Error('the deck took no export from its first map')
+
+    try {
+      // The PDF: the two maps' cells, one image each, the first map's first.
+      const saved = savePicker()
+      expect(await hook.save('pdf', 300)).toBe(true)
+      const bytes = new Uint8Array(await saved.blobs[0].arrayBuffer())
+      const size = pageSize(bytes)
+      const images = placements(await contentOf(bytes))
+      expect(images).toHaveLength(2)
+      const [first, second] = images
+      expect(second.width).toBeCloseTo(first.width, 6)
+      // Their tops at one height, the first map's tracks above it or not: the
+      // map beside it stood that much higher, at the top of its cell.
+      expect(topOf(second, size.height)).toBeCloseTo(topOf(first, size.height), 1)
+      expect(topOf(first, size.height)).toBeGreaterThan(room.top)
+      // And the second exactly one column across from the first — the cell
+      // and the air between — where it stood the first map's tracks further
+      // left.
+      const pitch = (size.width * (1 + DECK_FIGURE_GAP)) / (2 + DECK_FIGURE_GAP)
+      expect(second.x - first.x).toBeCloseTo(pitch, 1)
+    } finally {
       deck.destroy()
     }
   })

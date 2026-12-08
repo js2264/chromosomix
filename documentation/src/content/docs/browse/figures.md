@@ -43,7 +43,9 @@ figure, laid out as it is on screen**, for a PNG at 300 dpi, and a copy button f
 <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it too. Once a cell beside the first map has a picture of its own,
 the **Export** card and <kbd>S</kbd> save the whole deck in the card's format and resolution. In its
 PDF each cell keeps its own caption, key and frame, and is cut at its own edge, as in the PNG: a 3D
-model zoomed past its cell stops at the cell's frame.
+model zoomed past its cell stops at the cell's frame. The maps are lined up as they are on screen:
+each leaves room for the deepest stack of tracks any map has on each side, so a map with tracks
+above it or beside it stands at the height of the map next to it and over the one under it.
 
 ## Copy this: one object alone
 
