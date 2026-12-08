@@ -954,8 +954,13 @@ export class RegionView {
     ) => ({
       kind: 'matrix' as const,
       ...(rung === undefined ? {} : { rung }),
+      // **Both axes, always.** On one window against itself this sent the rows
+      // alone, which the reader reads on both axes: every block was the square
+      // of the rows, a view dragged off the diagonal was put back inside it at
+      // each landing, and a drag away from the line slid along it instead
+      // (`BlockLadder.squareSpan`).
       rows: rowExtent,
-      ...(cols === undefined ? {} : { cols: colExtent }),
+      cols: colExtent,
       ...(wrap === undefined ? {} : { wrap }),
       ...(binsPerCell === undefined ? {} : { binsPerCell }),
       balance: this.props.balance,
@@ -968,6 +973,9 @@ export class RegionView {
       rungs: rungsOf(this.props.rungs ?? []),
       // Beside a second file, the open rung only (§5.7).
       second: this.props.compare !== undefined,
+      // One window against itself: the square while the diagonal is in the
+      // view, so the block keeps one to turn on; each axis its own off it.
+      square: cols === undefined,
       // The pick, asked live (§3.4), so a zoom cannot quietly read past the
       // resolution the axis is labelled with.
       ...(this.props.picked === undefined ? {} : { picked: this.props.picked }),

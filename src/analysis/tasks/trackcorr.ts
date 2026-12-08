@@ -107,7 +107,7 @@ function estimate(_context: AnalysisContext, params: Params): CostEstimate {
 export const TRACK_CORRELATION_TASK: AnalysisTask = {
   id: 'trackcorr',
   title: 'Track correlation',
-  blurb: 'How much every pair of loaded tracks agrees.',
+  blurb: 'How much every pair of loaded tracks agrees (deepTools).',
   keywords: ['Pearson', 'Spearman', 'compare tracks'],
   group: '1d',
   venue: 'annotations',

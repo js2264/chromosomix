@@ -28,7 +28,7 @@ import {
   type LaneEdge,
 } from '../annotations/types'
 import { formatLocus } from '../genome/assembly'
-import { laneGrowsInward } from '../render/lane'
+import { laneGrowsInward, turnedStack } from '../render/lane'
 import { CEILING_LABEL, colourInput } from './LaneControls'
 import { copyTextToClipboard } from './export'
 import { FEATURE_DISPLAY_WORDS, patchFeatures } from './laneSettings'
@@ -130,6 +130,13 @@ export const EDGE_WORDS: Record<LaneEdge, string> = {
 }
 
 /**
+ * The edges a lane can be put on beside a turned map: the two stacks its band
+ * has, above it and below it (§17.4). The square's own two, which is where
+ * *above* and *below* the map are on it too.
+ */
+const TURNED_SIDES: readonly LaneEdge[] = ['top', 'bottom']
+
+/**
  * The right-click menu on a lane: its colour, its axis, and where it is drawn.
  *
  * The things the side panel offers for a track that a reader beside the map
@@ -188,8 +195,9 @@ export function openLaneMenu(
   sequence: { stretch: SequenceStretch | null; run(stretch: SequenceStretch): void } | null = null,
   /**
    * Whether the map the stack belongs to is turned 45°, where every lane grows
-   * towards the band whatever its flip (§17.4) — so turning one round from
-   * here would be a control with no visible effect.
+   * up the page whatever its flip, in a stack above the band or one below it
+   * (§17.4) — so turning one round from here would be a control with no visible
+   * effect, and an edge beside the map a place the picture does not have.
    */
   turned = false,
 ): void {
@@ -295,13 +303,21 @@ export function openLaneMenu(
   // writes and the same call the drag onto a rectangle makes, so a lane moved
   // three different ways is moved once — including the axis turning to keep
   // facing the map, which is `place`'s and not any caller's.
+  //
+  // Beside a turned map, above or below it: its sides have no stack, and a
+  // track sent to the left of one is drawn above the band anyway, under words
+  // that said otherwise.
   if (edge !== null) {
+    const on = LANE_EDGES.filter((each) => entry.placement[each])
     items.push(
       { label: 'Draw it' },
-      ...LANE_EDGES.map((side) => ({
+      ...(turned ? TURNED_SIDES : LANE_EDGES).map((side) => ({
         label: EDGE_WORDS[side],
-        disabled:
-          entry.placement[side] && LANE_EDGES.filter((each) => entry.placement[each]).length === 1,
+        // Already there and nowhere else — under a turn, every edge it is on
+        // falling into that stack.
+        disabled: turned
+          ? on.length > 0 && on.every((each) => turnedStack(each) === side)
+          : entry.placement[side] && on.length === 1,
         run: () => store.placeAt(entry.id, map, placementOn(side)),
       })),
     )
@@ -313,8 +329,8 @@ export function openLaneMenu(
     // and one below it with the same `flip` grow in opposite directions
     // relative to the picture, and "flip" is not a word about a picture.
     if (turned && entry.style.mode !== 'heatmap') {
-      // Every lane grows towards a turned map's band (§17.4); the flip is the
-      // square map's, and is kept for it.
+      // Every lane grows up the page beside a turned map's band (§17.4); the
+      // flip is the square map's, and is kept for it.
       // A row with nothing to run is a heading (`ui/Menu.ts`): this one is a
       // control, shown greyed, which a disabled row never runs.
       items.push({ label: 'Grow away from the map', hint: 'not while turned', disabled: true, run: () => {} })

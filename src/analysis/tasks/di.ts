@@ -274,7 +274,7 @@ function estimate(context: AnalysisContext, params: Params): CostEstimate {
 export const DI_TASK: AnalysisTask = {
   id: 'di',
   title: 'Directionality index',
-  blurb: 'Which way each bin looks, and the domains the sign flips call.',
+  blurb: 'Which way each bin looks, and the domains the sign flips call (domaincaller).',
   keywords: ['DI', 'TAD', 'domains', 'boundaries'],
   group: '2d',
   venue: 'analysis',

@@ -95,9 +95,12 @@ describe('the room past the last lane of a stack', () => {
 
   it('is mirrored onto the outer side of a stack above or left of the map', () => {
     // The total is what the top and left stacks are laid out backwards from, so
-    // the same room lands on the side away from the map.
-    expect(stack([['segments', 14]], 'left').thicknessOf('left')).toBe(19)
-    expect(stack([['segments', 14]], 'top').thicknessOf('top')).toBe(19)
+    // the same room lands on the side away from the map — a pixel more of it,
+    // because there the lane's border is the edge against the map and the name
+    // is set out from it by as much as its plate needs to clear the grip: the
+    // grip's 4 and half the plate's 16, where the plain inset is 11.
+    expect(stack([['segments', 14]], 'left').thicknessOf('left')).toBe(20)
+    expect(stack([['segments', 14]], 'top').thicknessOf('top')).toBe(20)
   })
 
   it('follows the text size', () => {
@@ -269,6 +272,7 @@ describe('a box on the tracks beside a map (§8.1)', () => {
       border: null,
       handles: true,
       grip: null,
+      pill: null,
       scaling: null,
       palette: { guide: '#333', halo: '#fff', crosshair: '#f00' },
     }

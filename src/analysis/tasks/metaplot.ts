@@ -238,7 +238,7 @@ function estimate(_context: AnalysisContext, params: Params): CostEstimate {
 export const METAPLOT_TASK: AnalysisTask = {
   id: 'metaplot',
   title: 'Metaplot over a feature set',
-  blurb: 'Average track signal at a set of places, with a band and a heatmap.',
+  blurb: 'Average track signal at a set of places, with a band and a heatmap (deepTools).',
   keywords: ['profile', 'aggregate', 'average', 'TSS', 'deeptools'],
   group: '1d',
   venue: 'annotations',

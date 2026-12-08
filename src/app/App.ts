@@ -840,6 +840,24 @@ export class App implements SessionHost {
         this.current?.relayout()
       }).observe(bar)
     }
+    // **The content area's height**, which every map is fitted to (§7.2). The
+    // banner offering the last workspace back, a note, or a breadcrumb on two
+    // lines takes height from the top of it, and none of them resizes a box the
+    // views watch: a map is sized against the window's height, and its grid
+    // keeps its size until something re-measures it. Without this, a banner
+    // dismissed left its height empty under the map, and one that arrived put
+    // the `+` edge below the fold. Only the height: a change of width comes from
+    // a column, which already calls `relayout`, or from the window, which every
+    // view's own observer sees.
+    if (typeof ResizeObserver !== 'undefined') {
+      let height = Number.NaN
+      new ResizeObserver(([entry]) => {
+        const next = entry?.contentRect.height ?? Number.NaN
+        if (next === height) return
+        height = next
+        this.current?.relayout()
+      }).observe(this.content)
+    }
     root.append(
       ...(bar === null
         ? [head, this.tabs.el, this.restoreSlot, this.noticeSlot, this.breadcrumbSlot]

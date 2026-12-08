@@ -116,19 +116,19 @@ describe('what it does', () => {
     return panel
   }
 
-  it('is held from the start; a press lets go, and a second puts a map with a diagonal back onto it', () => {
+  it('is free from the start; a press puts a map with a diagonal onto it, and a second lets go', () => {
     const centre = vi.spyOn(HeatmapView.prototype, 'centreOnDiagonal')
     const held = vi.spyOn(HeatmapView.prototype, 'setDiagonalLock')
     const panel = map([0, 40], [0, 40])
     expect(panel.canCentreOnDiagonal).toBe(true)
-    expect(diagonalLocked()).toBe(true)
-    expect(held).toHaveBeenLastCalledWith(true)
-    expect(toggleDiagonalLock()).toBe(false)
+    expect(diagonalLocked()).toBe(false)
     expect(held).toHaveBeenLastCalledWith(false)
     centre.mockClear()
     expect(toggleDiagonalLock()).toBe(true)
     expect(held).toHaveBeenLastCalledWith(true)
     expect(centre).toHaveBeenCalledTimes(1)
+    expect(toggleDiagonalLock()).toBe(false)
+    expect(held).toHaveBeenLastCalledWith(false)
   })
 
   it('holds a map built while it is locked — the next sequence, stepped to', () => {
@@ -148,16 +148,16 @@ describe('what it does', () => {
     expect(centre).not.toHaveBeenCalled()
   })
 
-  it('is held whenever the app opens, whatever an earlier visit left it at', () => {
-    // An unlock an earlier version kept in the browser.
-    window.localStorage.setItem('chromosomix:diagonal-lock', 'off')
+  it('is free whenever the app opens, whatever an earlier visit left it at', () => {
+    // A lock an earlier version kept in the browser.
+    window.localStorage.setItem('chromosomix:diagonal-lock', 'on')
     resetDiagonalLock()
-    expect(diagonalLocked()).toBe(true)
-    expect(window.localStorage.getItem('chromosomix:diagonal-lock')).toBeNull()
-    // A release lasts as long as the page, and a fresh one starts held.
-    setDiagonalLocked(false)
     expect(diagonalLocked()).toBe(false)
-    resetDiagonalLock()
+    expect(window.localStorage.getItem('chromosomix:diagonal-lock')).toBeNull()
+    // A press lasts as long as the page, and a fresh one starts free.
+    setDiagonalLocked(true)
     expect(diagonalLocked()).toBe(true)
+    resetDiagonalLock()
+    expect(diagonalLocked()).toBe(false)
   })
 })
