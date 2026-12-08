@@ -20,7 +20,11 @@
  * Above the cards, a box that narrows them to the tasks a reader names — by
  * title, by what the task is for, or by another name for it (*TAD*, *pileup*,
  * *A/B*: the descriptor's `keywords`) — because thirty tasks in four cards is a
- * list read top to bottom by someone who already knows the one they want.
+ * list read top to bottom by someone who already knows the one they want. Under
+ * it, a pill per card — `1D`, `2D`, `3D`, and `meta` where the Metagenome card
+ * is — for the reader who knows the kind of question before its name: one
+ * pressed narrows the list to its card, several to all of theirs, and the box
+ * then narrows what they leave.
  *
  * Rows are built once per task list and thereafter *updated* rather than
  * rebuilt. The runner reports progress at ten hertz, and replacing this
@@ -55,6 +59,33 @@ const TASK_GROUP_ICONS: Record<TaskGroup, IconName> = {
   '1d': 'chart-line',
   metagenome: 'library',
 };
+
+/**
+ * The pills under the box, in the order a reader counts dimensions rather than
+ * the cards' own (§18.8): the cards lead with the matrix, but `2D 3D 1D` across
+ * one line reads as a list shuffled. The Metagenome card, which is not a
+ * dimension, comes last either way.
+ */
+const PILL_ORDER: readonly TaskGroup[] = ['1d', '2d', '3d', 'metagenome']
+
+/**
+ * What a pill says, and what its card's tasks are called in a sentence — its
+ * tooltip, and the line that says the box has left nothing. `meta` on the pill
+ * because it sits on one line with three two-letter neighbours, and
+ * *metagenome* in the sentence, where there is room for the word.
+ */
+const PILL_NAMES: Record<TaskGroup, { label: string; noun: string }> = {
+  '1d': { label: '1D', noun: '1D' },
+  '2d': { label: '2D', noun: '2D' },
+  '3d': { label: '3D', noun: '3D' },
+  metagenome: { label: 'meta', noun: 'metagenome' },
+};
+
+/** `1D`, `1D or 3D`, `1D, 2D or 3D`: the pressed pills' cards, for a sentence. */
+function pickedNouns(groups: readonly TaskGroup[]): string {
+  const nouns = groups.map((group) => PILL_NAMES[group].noun)
+  return nouns.length < 2 ? nouns.join('') : `${nouns.slice(0, -1).join(', ')} or ${nouns[nouns.length - 1]}`
+}
 
 export interface AnalysisPanelOptions {
   runner: AnalysisRunner
@@ -248,6 +279,21 @@ export class AnalysisPanelCard {
     type: 'search',
     attrs: { 'aria-label': 'filter the tasks', spellcheck: 'false', autocomplete: 'off' },
   })
+  /**
+   * The pills under the box (§18.1), one per card: pressed, each keeps its
+   * card's tasks, and the box narrows what the pressed ones leave. Rebuilt with
+   * the cards, since a file can bring a card or take one away.
+   */
+  private readonly pillsEl = el('div', {
+    class: 'analysis-pills hidden',
+    attrs: { role: 'group', 'aria-label': 'show only the tasks of' },
+  })
+  /**
+   * The cards the pills keep; none pressed is every card, as an empty box is
+   * every task. Kept through a rebuild of the cards, as the box's words are,
+   * less any card the new list no longer has.
+   */
+  private readonly picked = new Set<TaskGroup>()
   /** Said where the box has narrowed the list to nothing. */
   private readonly noMatchEl = el('p', { class: 'analysis-empty analysis-no-match hidden', attrs: { role: 'status' } })
   private readonly rows: Row[] = []
@@ -272,7 +318,15 @@ export class AnalysisPanelCard {
     // they are cards — the same frame, mark and fold every other card in every
     // other column has, so *2D tasks* folds away exactly as *Tracks* does. The
     // panel's own name is not repeated on any of them.
-    this.el = el('div', { class: 'analysis-tasks' }, this.blockedEl, this.filterEl, this.noMatchEl, this.cardsEl)
+    this.el = el(
+      'div',
+      { class: 'analysis-tasks' },
+      this.blockedEl,
+      this.filterEl,
+      this.pillsEl,
+      this.noMatchEl,
+      this.cardsEl,
+    )
     this.filterEl.addEventListener('input', () => this.applyFilter())
     this.filterEl.addEventListener('keydown', (event) => {
       // Escape empties the box before it does anything else, as a search box
@@ -342,7 +396,11 @@ export class AnalysisPanelCard {
     this.rows.length = 0
     this.groupNotes.length = 0
     this.cards.length = 0
-    this.filterEl.placeholder = `filter ${fmt.int(tasks.length)} task${tasks.length === 1 ? '' : 's'}…`
+    const groups = this.groups(tasks)
+    // A pill kept pressed for a card the list no longer has would narrow it to
+    // nothing, with no pill left on screen to let go of.
+    for (const group of [...this.picked]) if (!groups.includes(group)) this.picked.delete(group)
+    this.paintPills(groups)
     this.filterEl.classList.toggle('hidden', tasks.length === 0)
     if (tasks.length === 0) {
       this.noMatchEl.classList.add('hidden')
@@ -362,7 +420,7 @@ export class AnalysisPanelCard {
       return
     }
     const cards: HTMLElement[] = []
-    for (const group of this.groups(tasks)) {
+    for (const group of groups) {
       const nodes: HTMLElement[] = []
       // Under the heading and above the first row, hidden until {@link paint}
       // finds that every waiting row below it is waiting on the same thing.
@@ -391,17 +449,52 @@ export class AnalysisPanelCard {
   }
 
   /**
-   * Narrow the list to the tasks the box names: every word typed must be found
-   * in the task's title, its blurb, its other names or its card's heading.
-   * The rows are hidden rather than rebuilt, so a running task's chip keeps
-   * counting under a filter that has taken it away, and comes back as it is.
+   * One pill per card on screen, in {@link PILL_ORDER}, or none at all where
+   * there is a single card: a pill that narrows the list to the whole of it is
+   * a control that does nothing when pressed.
+   */
+  private paintPills(groups: readonly TaskGroup[]): void {
+    const offered = PILL_ORDER.filter((group) => groups.includes(group))
+    this.pillsEl.replaceChildren(...(offered.length < 2 ? [] : offered.map((group) => this.pill(group))))
+    this.pillsEl.classList.toggle('hidden', offered.length < 2)
+  }
+
+  /**
+   * One pill: a toggle, lit while its card is kept. Several can be lit at once —
+   * *1D and 3D* is a question a reader asks — so it is a row of switches rather
+   * than a choice of one, and pressing a lit one lets its card go again.
+   */
+  private pill(group: TaskGroup): HTMLButtonElement {
+    const { label, noun } = PILL_NAMES[group]
+    const button = el('button', {
+      class: 'btn btn-toggle btn-chip analysis-pill',
+      text: label,
+      title: `Show only the ${noun} tasks; another pill adds its own`,
+      attrs: { type: 'button', 'aria-pressed': String(this.picked.has(group)), 'data-group': group },
+    })
+    button.addEventListener('click', () => {
+      if (this.picked.has(group)) this.picked.delete(group)
+      else this.picked.add(group)
+      button.setAttribute('aria-pressed', String(this.picked.has(group)))
+      this.applyFilter()
+    })
+    return button
+  }
+
+  /**
+   * Narrow the list to the cards the pills keep and, within them, to the tasks
+   * the box names: every word typed must be found in the task's title, its
+   * blurb, its other names or its card's heading. The rows are hidden rather
+   * than rebuilt, so a running task's chip keeps counting under a filter that
+   * has taken it away, and comes back as it is.
    */
   private applyFilter(): void {
     const words = this.filterEl.value.toLowerCase().split(/\s+/).filter((word) => word !== '')
+    const kept = (row: Row): boolean => this.picked.size === 0 || this.picked.has(row.group)
     let shown = 0
     for (const row of this.rows) {
       const text = searchableText(row.task)
-      const keep = words.every((word) => text.includes(word))
+      const keep = kept(row) && words.every((word) => text.includes(word))
       row.el.classList.toggle('is-filtered-out', !keep)
       row.needs.classList.toggle('is-filtered-out', !keep)
       if (keep) shown++
@@ -410,8 +503,17 @@ export class AnalysisPanelCard {
       const any = this.rows.some((row) => row.group === card.group && !row.el.classList.contains('is-filtered-out'))
       card.el.classList.toggle('is-filtered-out', !any)
     }
+    // The box counts what it can narrow, which is what the pills leave it.
+    const offered = this.rows.filter(kept).length
+    this.filterEl.placeholder = `filter ${fmt.int(offered)} task${offered === 1 ? '' : 's'}…`
     const none = words.length > 0 && shown === 0 && this.rows.length > 0
-    this.noMatchEl.textContent = none ? `No task matches “${this.filterEl.value.trim()}”.` : ''
+    const which = PILL_ORDER.filter((group) => this.picked.has(group))
+    const typed = `“${this.filterEl.value.trim()}”`
+    this.noMatchEl.textContent = !none
+      ? ''
+      : which.length === 0
+        ? `No task matches ${typed}.`
+        : `No ${pickedNouns(which)} task matches ${typed}.`
     this.noMatchEl.classList.toggle('hidden', !none)
   }
 

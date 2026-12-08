@@ -37,7 +37,24 @@ describe('a frame’s share of the window', () => {
   it('is given back by every budget that counts the window’s furniture', () => {
     const budgets = declarations.filter((part) => part.includes('100vh') && part.includes('var(--tabstrip-h)'))
     expect(budgets.length).toBeGreaterThanOrEqual(5)
-    for (const budget of budgets) expect(budget, budget).toContain('+ var(--embed-room)')
+    for (const budget of budgets) {
+      // A budget that takes off what the page measured round its picture, the
+      // frame's bar among it (§7.2, `ui/furniture.ts`), falls back on the
+      // constant only until it has: the constant there is the furniture itself,
+      // so the frame's room is taken *out* of it.
+      const measured = /var\( ?--(map|table)-furniture, calc\([\d.]+rem \+ var\(--tabstrip-h\) - var\(--embed-room\)/
+      if (/--(map|table)-furniture/.test(budget)) expect(budget, budget).toMatch(measured)
+      else expect(budget, budget).toContain('+ var(--embed-room)')
+    }
+  })
+
+  it('is measured round the map, the map drawn round and the tables, which the constants ran under a banner', () => {
+    // The square's, the circle's and the two lines' (§7.6), and every table's,
+    // in a wide window and a narrow one.
+    const measured = declarations.filter((part) => part.includes('100vh') && /--(map|table)-furniture/.test(part))
+    expect(measured.some((part) => part.startsWith('--map-room:'))).toBe(true)
+    expect(measured.some((part) => part.startsWith('--circle-budget:'))).toBe(true)
+    expect(measured.filter((part) => part.startsWith('max-height:') && part.includes('--table-furniture'))).toHaveLength(2)
   })
 
   it('is nothing in a window', () => {

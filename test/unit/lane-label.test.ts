@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest'
 
 import { NAME_CUT, drawLaneLabel, fitName, labelEndFor, labelReach, type LaneLabelStyle } from '@/render/laneLabel'
 import type { LaneFrame } from '@/render/lane'
+import type { LaneEdge } from '@/annotations/types'
 
 /** Every glyph this ruler knows is this wide. */
 const CHAR = 6
@@ -64,8 +65,8 @@ const STYLE: LaneLabelStyle = {
   grip: 4,
 }
 
-/** A lane on either edge, `thickness` across, with data from 40 to 400. */
-function frameOf(orientation: 'bottom' | 'right', thickness: number): LaneFrame {
+/** A lane on any edge, `thickness` across, with data from 40 to 400. */
+function frameOf(orientation: LaneEdge, thickness: number): LaneFrame {
   return {
     orientation,
     toPixel: (unit) => unit,
@@ -264,6 +265,42 @@ describe('which end of a lane the caption belongs at', () => {
     // …and it really is at the other end of the lane.
     expect(boxes.nameAcross).toBeGreaterThan(30)
   })
+
+  // Above the map and left of it the resize border is the lane's edge *against*
+  // the map — its lower one, or its right one (§8.8) — which is the end a
+  // feature lane writes its name at: set out from it by the grip and half a
+  // plate, as the far end is set back from a border there, or a name above the
+  // map loses its caret to the drag.
+  it('sets a block at the near end out from a border there, above the map and left of it', () => {
+    for (const edge of ['top', 'left'] as const) {
+      const boxes = label(frameOf(edge, 60))
+      expect(boxes.names, edge).toHaveLength(1)
+      expect(boxes.limits, edge).toHaveLength(2)
+      expect(boxes.nameAcross, edge).toBe(STYLE.grip + STYLE.hitHeight / 2)
+    }
+    // Below the map and right of it, where the border is the far end, the plain
+    // inset it has always had.
+    expect(label(frameOf('bottom', 60)).nameAcross).toBe(STYLE.nameTop)
+  })
+
+  it('sets a block at the far end back by the plain inset where the border is not there', () => {
+    const top = label(frameOf('top', 60), { labelAt: 'far' })
+    const bottom = label(frameOf('bottom', 60), { labelAt: 'far' })
+    expect(top.limits).toHaveLength(2)
+    // Nearer the far edge than under the map, where the grip is kept clear of.
+    expect(top.nameAcross).toBeGreaterThan(bottom.nameAcross)
+  })
+
+  // …and inside the lane's far edge, past which, in the gap, is the border of
+  // the lane outside it: a plate hanging over a thin lane's edge would take that
+  // border's slack for a caret. Too thin for both, the lane keeps the gestures.
+  it('gives up the caret on a lane above the map too thin to hold it clear of either border', () => {
+    expect(label(frameOf('top', 60)).names).toHaveLength(1)
+    expect(label(frameOf('top', 12)).names).toHaveLength(0)
+    expect(label(frameOf('top', 12)).limits).toHaveLength(0)
+    // Still drawn, set out from the border, only the boxes withheld.
+    expect(label(frameOf('top', 12)).nameAcross).toBe(STYLE.grip + STYLE.hitHeight / 2)
+  })
 })
 
 /**
@@ -439,9 +476,14 @@ describe('how far a label block reaches across its lane', () => {
   function reachOf(frame: LaneFrame, overrides: Partial<Parameters<typeof drawLaneLabel>[2]> = {}): number {
     let reach = 0
     let lineWidth = 1
-    const outer = (low: number, span: number): number => low + span - frame.acrossFrom
+    // Across runs outward from the map, which above it and to its left is the
+    // canvas direction reversed: there a rectangle's outer side is its low one.
+    const horizontal = frame.orientation === 'bottom' || frame.orientation === 'top'
+    const outward = frame.orientation === 'top' || frame.orientation === 'left' ? -1 : 1
+    const outer = (low: number, span: number): number =>
+      outward > 0 ? low + span - frame.acrossFrom : frame.acrossFrom - low
     const across = (rect: [number, number, number, number]): number =>
-      frame.orientation === 'bottom' ? outer(rect[1], rect[3]) : outer(rect[0], rect[2])
+      horizontal ? outer(rect[1], rect[3]) : outer(rect[0], rect[2])
     const noop = (): void => {}
     const ctx = {
       save: noop,
@@ -456,7 +498,7 @@ describe('how far a label block reaches across its lane', () => {
       strokeText: noop,
       // Text is placed by a translate to its anchor, then drawn at the origin.
       translate: (x: number, y: number) => {
-        const at = (frame.orientation === 'bottom' ? y : x) - frame.acrossFrom
+        const at = outward * ((horizontal ? y : x) - frame.acrossFrom)
         reach = Math.max(reach, at + STYLE.hitHeight / 2)
       },
       rotate: noop,
@@ -515,14 +557,14 @@ describe('how far a label block reaches across its lane', () => {
       { kind: 'progress', text: 'fetching…', done: 1, total: 4 },
       null,
     ]
-    for (const orientation of ['bottom', 'right'] as const) {
+    for (const orientation of ['bottom', 'right', 'top', 'left'] as const) {
       for (let thickness = 12; thickness <= 64; thickness += 1) {
         for (const labelAt of ['near', 'far'] as const) {
           for (const detail of details) {
             for (const detailBeside of [false, true]) {
               const frame = frameOf(orientation, thickness)
               const drawn = reachOf(frame, { labelAt, detail, detailBeside })
-              const bound = labelReach(thickness, STYLE)
+              const bound = labelReach(thickness, STYLE, orientation)
               expect(drawn, `${orientation} ${thickness} ${labelAt} ${detail?.kind ?? 'none'} ${detailBeside}`).toBeLessThanOrEqual(bound + 1e-9)
             }
           }

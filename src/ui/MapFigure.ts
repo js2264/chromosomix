@@ -595,6 +595,7 @@ export class MapFigure {
       ...live,
       handles: false,
       grip: null,
+      pill: null,
       scaling: null,
     }
   }

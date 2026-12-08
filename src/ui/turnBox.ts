@@ -128,9 +128,9 @@ export function getTurnBox(): TurnBox {
 /**
  * Resize it, and tell every mounted panel.
  *
- * One axis at a time, because the handles are one axis at a time: an omitted
- * field is one the drag said nothing about, and `null` is the reader asking for
- * the default back on that axis alone.
+ * Either axis alone or both, because the handles are: an edge moves one and the
+ * corner both at once (§17.2). An omitted field is one the drag said nothing
+ * about, and `null` is the reader asking for the default back on that axis.
  */
 export function setTurnBox(next: Partial<TurnBox>): void {
   const held = getTurnBox()

@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { chiSquareSurvival, kruskalWallis, mannWhitney, summarise } from '@/analysis/groupstats'
+import { lgam1p, zeta } from '@/analysis/poisson'
 
 describe('the chi-square tail', () => {
   it('matches SciPy at the familiar critical values and beyond', () => {
@@ -21,6 +22,36 @@ describe('the chi-square tail', () => {
   it('is 1 at zero, and nothing for a count of freedom that is not one', () => {
     expect(chiSquareSurvival(0, 3)).toBe(1)
     expect(chiSquareSurvival(2, 0)).toBeNaN()
+  })
+
+  // One degree of freedom is `igamc(½, x/2)`, and below x = 2.2 cephes takes
+  // the series that needs `lgam1p(½)` — what `kruskalWallis` asks of two groups
+  // that do not differ.
+  it('matches SciPy at one degree of freedom and a small statistic', () => {
+    expect(chiSquareSurvival(1.5, 1)).toBeCloseTo(0.22067136191984324, 14)
+    expect(chiSquareSurvival(2.0, 1)).toBeCloseTo(0.15729920705028105, 14)
+    expect(chiSquareSurvival(0.8, 1)).toBeCloseTo(0.37109336952269756, 14)
+    expect(chiSquareSurvival(1.0, 3)).toBeCloseTo(0.8012519569012009, 14)
+    expect(chiSquareSurvival(2.0, 2)).toBeCloseTo(0.36787944117144245, 14)
+  })
+})
+
+describe('the cephes functions behind it', () => {
+  it('lgam1p is SciPy’s log Γ(1 + x), near 0 and 1 too', () => {
+    expect(lgam1p(0.5)).toBeCloseTo(-0.12078223763524526, 14)
+    expect(lgam1p(-0.25)).toBeCloseTo(0.20328095143129538, 14)
+    expect(lgam1p(0.75)).toBeCloseTo(-0.08440112102048558, 14)
+    expect(lgam1p(1.25)).toBeCloseTo(0.1248717148923966, 14)
+    expect(lgam1p(1)).toBe(0)
+  })
+
+  it('zeta is SciPy’s at the whole numbers the series asks for', () => {
+    expect(zeta(2, 1)).toBe(1.6449340668482266)
+    expect(zeta(3, 1)).toBe(1.202056903159594)
+    expect(zeta(10, 1)).toBe(1.0009945751278182)
+    expect(zeta(41, 1)).toBe(1.0000000000004547)
+    expect(zeta(1, 1)).toBe(Number.POSITIVE_INFINITY)
+    expect(zeta(0.5, 1)).toBeNaN()
   })
 })
 
@@ -66,6 +97,13 @@ describe('Kruskal–Wallis', () => {
     const test = kruskalWallis([[1.1, 2.2, 2.2, 3.5], [2.2, 3.0, 5.5], [6.1, 6.1, 8.0, 9.2]])
     expect(test.h).toBeCloseTo(7.651162790697674, 10)
     expect(test.p).toBeCloseTo(0.02180575408093139, 10)
+  })
+
+  it('matches SciPy on two groups that do not differ', () => {
+    const test = kruskalWallis([[1, 2, 3, 4, 5, 6], [2.5, 3.5, 4.5, 5.5, 6.5]])
+    expect(test.h).toBeCloseTo(0.8333333333333286, 12)
+    expect(test.df).toBe(1)
+    expect(test.p).toBeCloseTo(0.3613104285261801, 12)
   })
 
   it('needs two groups with values', () => {

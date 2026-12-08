@@ -2096,10 +2096,13 @@ export class MatrixPanel {
       heatmap: this.heatmap,
       lanes: this.lanes,
       grid: () => this.grid,
+      picture: () => (this.el.classList.contains('is-circle') ? this.circleHost : this.grid),
       wrap: () => this.wrap,
       turned: () => this.turned,
       hostSize: () => this.readout.hostSize,
       schedule: () => this.schedule(),
+      stackRoom: (edge, sizeOf) => this.stackRoom(this.lanes.thicknessOf(edge, sizeOf), edge),
+      store: () => this.laneStore,
     })
     // Every map's, a companion's as well as the lead's: a deck's maps move as
     // one, and one held on its diagonal beside one that was not would be dragged
@@ -2542,6 +2545,7 @@ export class MatrixPanel {
       this.box.grips.bottom,
       this.box.grips.left,
       this.box.grips.right,
+      this.box.corner,
       ...LANE_EDGES.map((edge) => this.laneGestures.edgeZone(edge)),
       this.laneGestures.faceZone(),
     ))
@@ -4514,6 +4518,7 @@ export class MatrixPanel {
       border: this.laneGestures.laneBorder,
       handles: true,
       grip: this.laneGestures.laneHandle,
+      pill: this.laneGestures.lanePill,
       scaling: this.laneGestures.laneScaling,
       palette: {
         guide: palette.labelColor,
@@ -6325,6 +6330,11 @@ export class MatrixPanel {
     }
     // The lower reading's tabs are the square's, and step aside with its rows.
     if (was !== active) this.paintMapTabs()
+    // The window's height measured again from the picture now on screen: the
+    // circle's host starts where the grid did, but has no stack beside it to
+    // run on under it (`ui/furniture.ts`), and the body need not change size
+    // for its observer to say so.
+    if (was !== active) this.box.refit()
     this.paintCircle(presentation, data === null || drawable)
     if (round) view.schedule()
     if (laid) flat.schedule()
@@ -8501,7 +8511,15 @@ export class MatrixPanel {
    * between itself and the map.
    */
   private roomOn(edge: LaneEdge): number {
-    const thickness = this.laneBudget[edge]
+    return this.stackRoom(this.laneBudget[edge], edge)
+  }
+
+  /**
+   * {@link roomOn} for a stack of any thickness: the figure the stylesheet would
+   * be told for it, which is what a map grown into its tracks asks of a stack
+   * it has not shrunk yet (`ui/MapBox.ts`, §7.2).
+   */
+  private stackRoom(thickness: number, edge: LaneEdge): number {
     const stack = thickness <= 0 ? 0 : thickness + LANE_GAP
     // …or the corner on that side, where a stack's names run out wider than
     // the stack beside it (§8.8): the grid's track is the wider of the two.

@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from 'vitest'
 
+import { bandGrowth, cornerGrowth } from '@/ui/MapBox'
 import { MIN_MAP_SIZE, fitMapSize, getMapSize, setMapSize, subscribeMapSize } from '@/ui/mapSize'
 
 const ROOM = { width: 900, height: 600 }
@@ -86,5 +87,71 @@ describe('what the reader asked for', () => {
     off()
     setMapSize(200)
     expect(seen).toEqual([420, 300])
+  })
+})
+
+describe('a drag of the lower-right corner', () => {
+  // The map hangs from the top of its column and is centred across it, so a
+  // side longer by s puts the corner s / 2 further right and s further down.
+  const corner = (s: number): [number, number] => [s / 2, s]
+
+  it('follows a hand that moves the way the corner does, exactly', () => {
+    for (const s of [40, -60, 125]) {
+      const [dx, dy] = corner(s)
+      expect(cornerGrowth(dx, dy)).toBeCloseTo(s, 10)
+    }
+  })
+
+  it('takes the size whose corner lands nearest the pointer, for any other hand', () => {
+    // Checked against the definition rather than the formula: no size within a
+    // pixel either side puts the corner closer to where the hand went.
+    const miss = (s: number, dx: number, dy: number): number => {
+      const [cx, cy] = corner(s)
+      return (cx - dx) ** 2 + (cy - dy) ** 2
+    }
+    for (const [dx, dy] of [
+      [0, 100],
+      [100, 0],
+      [-30, 70],
+      [55, -20],
+    ] as const) {
+      const s = cornerGrowth(dx, dy)
+      for (const nudge of [-1, -0.1, 0.1, 1]) expect(miss(s, dx, dy)).toBeLessThan(miss(s + nudge, dx, dy))
+    }
+  })
+
+  it('grows for a hand going down or right, and does nothing across its line', () => {
+    expect(cornerGrowth(0, 100)).toBe(80)
+    expect(cornerGrowth(100, 0)).toBe(40)
+    // Up and to the right, along the corner's own perpendicular, asks for no
+    // size at all, and gets none.
+    expect(cornerGrowth(20, -10)).toBe(0)
+  })
+})
+
+describe('a drag of a band’s lower-right corner', () => {
+  // A band's box is centred across its column and hangs from the top of it, as
+  // a square map does, but it has two numbers rather than one: wider by w puts
+  // its right end w / 2 further right, and taller by h puts its foot h lower.
+  const corner = (box: { width: number; height: number }, from: { width: number; height: number }): [number, number] => [
+    (box.width - from.width) / 2,
+    box.height - from.height,
+  ]
+  const from = { width: 900, height: 225 }
+
+  it('keeps the corner under the hand, wherever the hand goes', () => {
+    for (const [dx, dy] of [
+      [0, 60],
+      [-120, 0],
+      [-75, -40],
+      [33, 17],
+    ] as const) {
+      expect(corner(bandGrowth(from, dx, dy), from)).toEqual([dx, dy])
+    }
+  })
+
+  it('is twice as much wider as the hand moved across, and as much taller as it moved down', () => {
+    expect(bandGrowth(from, -100, 50)).toEqual({ width: 700, height: 275 })
+    expect(bandGrowth(from, 0, 0)).toEqual(from)
   })
 })

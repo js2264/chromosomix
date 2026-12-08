@@ -13,10 +13,15 @@
  * pixel of the lane's edge *nearest the matrix* and `across` counts from there
  * towards the reader, which on a top or left stack is the direction the canvas
  * coordinate runs *backwards* in. That one convention is what lets every hit
- * test, every label and every clip in this application say "the far border" and
- * mean the same border on all four edges: the alternative — canvas offsets —
- * puts the resize border at `thickness` on two edges and at `0` on the other
- * two, and every caller has to know which.
+ * test, every label and every clip in this application say "the far edge" and
+ * mean the same edge on all four sides: the alternative — canvas offsets — puts
+ * it at `thickness` on two edges and at `0` on the other two, and every caller
+ * has to know which.
+ *
+ * The one border that is a fact about the *page* rather than about the map is
+ * the one a lane is resized by: its lower edge, or its right edge down a side
+ * of the map, wherever the lane stands, so that a track is made taller the one
+ * way on every edge. {@link borderAcross} says where that is in these terms.
  *
  * `toPixel` comes from the heatmap's own `Scale` (spec §8.4). Nothing here
  * computes a coordinate mapping; it is handed one, and that is what makes a
@@ -77,6 +82,33 @@ export function laneOutward(edge: LaneEdge): 1 | -1 {
 }
 
 /**
+ * Whether a lane's resize border is its far edge, away from the map (§8.8).
+ *
+ * The border is the lane's **lower** edge, or its **right** edge on a lane down
+ * a side of the map, on all four edges, and dragging it down or right makes the
+ * track taller: below the map and right of it that is the edge away from it,
+ * above the map and left of it the edge against it. It used to be the far edge
+ * everywhere, which above the map is a lane's top and left of it its left, so a
+ * reader who had learned the gesture under the map found the border at the
+ * other end of the lane above it and the drag the other way round. Above the
+ * map that top edge did not even move under the hand: the stack hangs from the
+ * top of the panel, so the lane grew *down* from it, into the map's room, while
+ * the hand went up.
+ */
+export function borderIsFar(edge: LaneEdge): boolean {
+  return laneOutward(edge) > 0
+}
+
+/**
+ * Where a lane's resize border is, as an across-offset in the lane:
+ * `thickness`, its far edge, below and right of the map, and `0`, its edge
+ * against the map, above and left of it ({@link borderIsFar}).
+ */
+export function borderAcross(edge: LaneEdge, thickness: number): number {
+  return borderIsFar(edge) ? thickness : 0
+}
+
+/**
  * Whether an unflipped lane on this edge grows *towards* the matrix.
  *
  * The rule underneath is one rule and it is the conventional orientation of a
@@ -131,16 +163,18 @@ export function laneStartsFlipped(edge: LaneEdge): boolean {
 
 /**
  * The flip a lane is **drawn** with: its own beside a square map, and under a
- * turn (§17.4) the one that has it grow **towards the band**, whatever it is
- * stored as.
+ * turn (§17.4) the one that has it grow **up the page**, whatever it is stored
+ * as — towards the band below it, and away from it above.
  *
- * A turned map has one stack, below the band, and every lane falls into it from
- * whichever edge it was put on. Drawn with its own flip there, a lane from beside
- * the map — turned on arrival to grow away from it on that side
- * ({@link laneStartsFlipped}), which is where a computed track opens — hung
- * downwards, away from the picture it annotates, under lanes from above and
- * below that rose to meet it. The turn is a presentation and not an edit, so the
- * stored flip is not touched and is what the square map draws again.
+ * A turned map has a stack above the band and one below it, and every lane falls
+ * into one of them from whichever edge it was put on ({@link stackEdges}). Drawn
+ * with its own flip there, a lane from beside the map — turned on arrival to grow
+ * away from it on that side ({@link laneStartsFlipped}), which is where a computed
+ * track opens — hung downwards from its ceiling, among lanes that rose from their
+ * floors: under the band, away from the picture it annotates. Up the page is what
+ * a track over a genomic axis does everywhere else, and what both horizontal
+ * edges draw unflipped. The turn is a presentation and not an edit, so the stored
+ * flip is not touched and is what the square map draws again.
  *
  * Except on a lane drawn as a **heatmap**, whose flip reverses its colours rather
  * than its direction (§18.12): there it is kept, so turning the map does not
@@ -148,7 +182,36 @@ export function laneStartsFlipped(edge: LaneEdge): boolean {
  */
 export function drawnFlip(style: { readonly flip: boolean; readonly mode?: string }, turned: boolean): boolean {
   if (!turned || style.mode === 'heatmap') return style.flip
-  return !laneGrowsInward('bottom')
+  return laneStartsFlipped('bottom')
+}
+
+/** The square map's edges drawn above a turned map's band, and below it ({@link stackEdges}). */
+const ABOVE_THE_BAND: readonly LaneEdge[] = ['top', 'left']
+const BELOW_THE_BAND: readonly LaneEdge[] = ['bottom', 'right']
+
+/**
+ * The edges of the square map whose tracks a stack draws: its own beside a square
+ * map, and under a turn (§17.4) the two that fall on its side of the band — the
+ * top and the left above it, the bottom and the right below it. Beside a turned
+ * band, none: up its side is a distance, not a place, and there is nothing for a
+ * lane standing there to be drawn against.
+ *
+ * Above and left go together because they are one stack mirrored in the diagonal
+ * ({@link laneStartsFlipped}), and so do below and right: a track the reader put
+ * on both axes of the square is drawn once on its side of the band, and the
+ * picture keeps the arrangement the reader made rather than gathering every track
+ * under the band, where none could be read above it.
+ */
+export function stackEdges(edge: LaneEdge, turned: boolean): readonly LaneEdge[] {
+  if (!turned) return [edge]
+  if (edge === 'top') return ABOVE_THE_BAND
+  if (edge === 'bottom') return BELOW_THE_BAND
+  return []
+}
+
+/** The stack of a turned map a track put on this edge of the square is drawn in: {@link stackEdges} the other way. */
+export function turnedStack(edge: LaneEdge): 'top' | 'bottom' {
+  return ABOVE_THE_BAND.includes(edge) ? 'top' : 'bottom'
 }
 
 /** Canvas coordinate of an across-offset, on the axis the lane is thick in. */
@@ -166,7 +229,7 @@ export function canvasToAcross(frame: LaneFrame, canvas: number): number {
  *
  * `from` and `span` are across-offsets in the parent's coordinates, so `from`
  * of 0 is the band against the map and `from + span === frame.thickness` is the
- * lane's far border. Everything *along* the genomic axis is the parent's,
+ * lane's far edge. Everything *along* the genomic axis is the parent's,
  * untouched — the same `toPixel`, the same `domain`, the same `alongFrom` and
  * `alongTo` — which is what keeps a coverage band, a consensus strip and a pile
  * of reads registered with each other and with whatever is above them (§8.13).
@@ -444,18 +507,20 @@ export function withinGrip(box: [number, number, number, number], x: number, y: 
 /** Slack around the drawn glyph. A six-pixel target is one nobody hits. */
 const GRIP_PAD = 4
 
-/** How thick the rule marking a lane's draggable far border is. */
+/** How thick the rule marking a lane's resize border is. */
 export const BORDER_RULE = 2
 
 /**
  * Where to centre that rule, given the border it marks.
  *
- * A pixel past the lane's far edge, out in the gap before the next lane, where
- * it is not ink on anybody's data — **except on the last lane of a stack**,
- * where there is no gap: its far edge is the canvas's own, and a rule centred a
- * pixel past that is a rule drawn entirely outside the canvas. That was
- * invisible while the drag it announces worked perfectly, which is the worst of
- * both, because the reader finds the gesture by accident or not at all.
+ * A pixel past the border — under it, or right of it on a lane down a side of
+ * the map ({@link borderIsFar}) — out in the gap before the next lane, where it
+ * is not ink on anybody's data, **except where the border is the canvas's own
+ * edge**: the last lane's under the map or right of it, the first lane's above
+ * it or left of it, where there is no gap and a rule centred a pixel past the
+ * border is a rule drawn entirely outside the canvas. That was invisible while
+ * the drag it announces worked perfectly, which is the worst of both, because
+ * the reader finds the gesture by accident or not at all.
  *
  * So it is held inside the canvas by its own half-width, which costs every other
  * lane nothing: they are nowhere near either end. Pure arithmetic, and out here
@@ -463,13 +528,74 @@ export const BORDER_RULE = 2
  * place and was clamped by a number written down in another would go back to
  * being invisible the day either changed.
  *
- * @param border Canvas coordinate of the lane's far edge.
- * @param outward `+1` or `-1`; see {@link laneOutward}.
+ * @param border Canvas coordinate of the lane's resize border.
  * @param total The stack's whole thickness — the canvas's extent across.
+ * @param width How thick the mark is: the rule's by default, the
+ *   {@link BORDER_PILL_ACROSS | pill}'s for the pill, which starts at the same
+ *   edge and is held inside the canvas by the same rule.
  */
-export function borderRuleAt(border: number, outward: 1 | -1, total: number): number {
-  const room = BORDER_RULE / 2
-  return Math.max(room, Math.min(total - room, border + outward * room))
+export function borderRuleAt(border: number, total: number, width: number = BORDER_RULE): number {
+  const room = width / 2
+  return Math.max(room, Math.min(total - room, border + room))
+}
+
+/** How long the pill on a lane's resize border is, along the lane. */
+export const BORDER_PILL_ALONG = 24
+/** …and how thick: a pixel more than the rule, so it reads on top of one. */
+export const BORDER_PILL_ACROSS = 3
+
+/**
+ * Where along its lane the pill on the resize border is centred: under the
+ * pointer, so the mark is where the hand already is.
+ *
+ * A mark at a fixed place on the border — its middle, as a sheet's grabber has
+ * — would sit wherever the reader is not looking, which on a lane as long as
+ * the map is most of the window away. Following the pointer, it is always the
+ * nearest place to take hold of. Clamped to the data so that it never hangs off
+ * either end of the lane, and centred on a lane too short to hold it at all.
+ *
+ * @param pointer Canvas coordinate of the pointer along the lane.
+ */
+export function borderPillAlong(frame: LaneFrame, pointer: number): number {
+  const half = BORDER_PILL_ALONG / 2
+  const low = Math.min(frame.alongFrom, frame.alongTo) + half
+  const high = Math.max(frame.alongFrom, frame.alongTo) - half
+  if (low > high) return (frame.alongFrom + frame.alongTo) / 2
+  return Math.max(low, Math.min(high, pointer))
+}
+
+/**
+ * Paint the pill on a lane's resize border: a short rounded bar, the grabber a
+ * sheet or a panel puts on the edge it can be dragged by (§8.8).
+ *
+ * The rule is drawn only once the pointer is *on* the border, which is a few
+ * pixels a reader has to find first — and a resizable track whose border looks
+ * like every other border was not found. The pill is drawn on the lane under
+ * the pointer as soon as the pointer is on the track, on the border it would
+ * take, which is the step that was missing between them.
+ *
+ * @param along Canvas coordinate of the pill's middle along the lane; see
+ *   {@link borderPillAlong}.
+ * @param at Canvas coordinate of its middle across; see {@link borderRuleAt}.
+ */
+export function drawBorderPill(
+  ctx: CanvasRenderingContext2D,
+  frame: LaneFrame,
+  along: number,
+  at: number,
+  colour: string,
+  alpha: number,
+): void {
+  const from = along - BORDER_PILL_ALONG / 2
+  const side = at - BORDER_PILL_ACROSS / 2
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = colour
+  ctx.beginPath()
+  if (laneIsHorizontal(frame.orientation)) barPath(ctx, from, side, BORDER_PILL_ALONG, BORDER_PILL_ACROSS)
+  else barPath(ctx, side, from, BORDER_PILL_ACROSS, BORDER_PILL_ALONG)
+  ctx.fill()
+  ctx.restore()
 }
 
 /**

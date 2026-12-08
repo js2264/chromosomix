@@ -182,7 +182,7 @@ function estimate(context: AnalysisContext, params: Params): CostEstimate {
 export const ARROWHEAD_TASK: AnalysisTask = {
   id: 'arrowhead',
   title: 'TAD annotation',
-  blurb: 'Contact domains by Juicer’s Arrowhead: nested where they nest, and none where there are none.',
+  blurb: 'Contact domains, nested where they nest, and none where there are none (Arrowhead, Juicer Tools).',
   keywords: ['TAD', 'Arrowhead', 'Juicer', 'contact domains', 'domains', 'corner score'],
   group: '2d',
   venue: 'analysis',

@@ -53,7 +53,8 @@ On a lane:
 - click the colour chip to recolour the track, and the name to rename it;
 - click either end of the value range to type a bound, which turns autoscale off; ⇅ turns it back
   on, and <kbd>Tab</kbd> moves to the next bound, then the next track;
-- drag the lane's lower border to resize it, and its handle, in the margin, to move it;
+- drag the lane's lower border to resize it: a short pill on the border, below the pointer, shows
+  where it is and turns blue once the pointer is on it. Drag its handle, in the margin, to move it;
 - drag across the lane, or scroll over it with <kbd>⌘</kbd> held (<kbd>Alt</kbd> on Windows and
   Linux), to move its ceiling;
 - right-click it for **Copy this** (the lane as a PNG), **Colour…**, **Range** (**Auto**, or fixed),
@@ -164,7 +165,8 @@ under 4 Mb ([Reference sequences](/files/sequences/)).
 Beside a contact map, tracks stack on its four edges. A track's **location**, in its settings, has a
 mark for each edge, lit where the track is drawn; a track can be on several. Drag a file over the
 map and a strip lights along each edge, with *on this map* in the middle: let go on a strip for that
-edge. A lane dragged by its handle moves to another edge.
+edge. A lane dragged by its handle moves to another edge. A [turned map](/browse/turn/#tracks-and-marks)
+has two places for tracks, above its band and below it.
 
 Lanes above and below the map grow up the page; on the left they grow away from the map, on the
 right towards it. On a lane's right-click menu, **Grow away from the map** (or **Grow towards the
@@ -174,7 +176,10 @@ longrange file — and called loops are drawn on the map as circles, or as arcs 
 **name column** (<kbd>u</kbd>) moves the tracks' names from over their lanes to beside them. In a
 [deck](/browse/deck/) each map has its own lanes.
 
-A lane beside a map shares its axis: drag along it to pan the map, scroll to zoom, and
+A lane beside a map is resized as one in the 1D browser is, by its lower border — or its right
+border, on a lane down a side of the map — on all four edges: drag down or to the right to make it
+taller. The border carries the same pill as the 1D browser's. Above the map and on its left, that is
+the border against the map. A lane shares the map's axis: drag along it to pan the map, scroll to zoom, and
 <kbd>Shift</kbd>-drag to zoom the map to that stretch on the diagonal and copy its coordinates. A
 form that asks for a place, such as the [4C profile](/analyses/fourc/)'s anchor, has a **pick on
 map** button: press it, and your next drag on a map names the place.

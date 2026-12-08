@@ -93,6 +93,14 @@ describe('the width of a map’s box', () => {
     // 42-pixel thumbnail. The share has the single view's 20rem floor, and the
     // measured `--map-size` still bounds it to the cell.
     const deck = widthRules().find((rule) => rule.selector === '.deck .heatmap-wrap')
-    expect(deck?.width).toMatch(/^min\( var\(--map-size, 20rem\), max\(20rem, calc\(100vh/)
+    expect(deck?.width).toMatch(/^min\(var\(--map-size, 20rem\), max\(20rem, /)
+  })
+
+  it('is the single view’s own share of the window, the deck’s furniture measured into it', () => {
+    // It was a constant of its own, which counted neither the deck's bar, its
+    // cells' headings nor the `+` edge under the grid: a deck of one row ran its
+    // tracks off the bottom of the window (§7.2, `ui/mapFurniture.ts`).
+    const deck = widthRules().find((rule) => rule.selector === '.deck .heatmap-wrap')
+    expect(deck?.width).toBe('min(var(--map-size, 20rem), max(20rem, var(--map-room)))')
   })
 })

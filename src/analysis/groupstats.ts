@@ -16,6 +16,7 @@
  */
 
 import { standardNormalCdf } from './chromosight'
+import { igamc } from './poisson'
 
 /** What a group's values look like, in the columns a table prints. */
 export interface GroupSummary {
@@ -167,61 +168,15 @@ export function kruskalWallis(groups: ReadonlyArray<ArrayLike<number>>): Kruskal
   return { h, df: k - 1, p: chiSquareSurvival(h, k - 1) }
 }
 
-/** `P(χ²ₖ > x)`: the regularised upper incomplete gamma `Q(k/2, x/2)`. */
+/**
+ * `P(χ²ₖ > x)`, as `scipy.stats.chi2.sf` computes it: cephes' `chdtrc`, which
+ * is the regularised upper incomplete gamma `igamc(k/2, x/2)` — the port of
+ * cephes the loop caller's Poisson tail reads too (`analysis/poisson.ts`), so
+ * this is SciPy's own arithmetic rather than a second algorithm that agrees
+ * with it.
+ */
 export function chiSquareSurvival(x: number, df: number): number {
   if (!(df > 0) || Number.isNaN(x)) return Number.NaN
   if (x <= 0) return 1
-  return upperGamma(df / 2, x / 2)
-}
-
-/**
- * `Q(s, x)`, by the series for its complement below `x = s + 1` and by the
- * continued fraction above it — the split at which each converges in a few
- * dozen terms (Numerical Recipes §6.2).
- */
-function upperGamma(s: number, x: number): number {
-  const scale = Math.exp(-x + s * Math.log(x) - lnGamma(s))
-  if (x < s + 1) {
-    let term = 1 / s
-    let sum = term
-    for (let n = 1; n < 1000; n++) {
-      term *= x / (s + n)
-      sum += term
-      if (Math.abs(term) < Math.abs(sum) * 1e-16) break
-    }
-    return Math.max(0, 1 - sum * scale)
-  }
-  const tiny = 1e-300
-  let b = x + 1 - s
-  let c = 1 / tiny
-  let d = 1 / b
-  let h = d
-  for (let i = 1; i < 1000; i++) {
-    const an = -i * (i - s)
-    b += 2
-    d = an * d + b
-    if (Math.abs(d) < tiny) d = tiny
-    c = b + an / c
-    if (Math.abs(c) < tiny) c = tiny
-    d = 1 / d
-    const delta = d * c
-    h *= delta
-    if (Math.abs(delta - 1) < 1e-16) break
-  }
-  return Math.min(1, scale * h)
-}
-
-/** `ln Γ(x)`, by Lanczos (g = 7, nine terms). */
-function lnGamma(x: number): number {
-  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lnGamma(1 - x)
-  const c = [
-    0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
-    -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
-    1.5056327351493116e-7,
-  ]
-  const shifted = x - 1
-  let a = c[0]
-  const t = shifted + 7.5
-  for (let i = 1; i < 9; i++) a += c[i] / (shifted + i)
-  return 0.5 * Math.log(2 * Math.PI) + (shifted + 0.5) * Math.log(t) - t + Math.log(a)
+  return igamc(df / 2, x / 2)
 }

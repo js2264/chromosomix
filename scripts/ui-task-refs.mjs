@@ -86,17 +86,26 @@ await scene('light', async ({ page, shot, row, tipText }) => {
   console.log(marks.join('\n'))
   await shot('tr01-column')
 
+  // Each row is brought into view before the pointer goes to it: the rows'
+  // lines wrap, so the column runs past the window, and the scroll Playwright
+  // makes before a hover puts away the tip the hover opens.
+  await row('Diamond insulation').scrollIntoViewIfNeeded()
+  await sleep(200)
   await row('Diamond insulation').locator('.task-ref').hover()
   await sleep(300)
   console.log('tr02 insulation tip:', JSON.stringify(await tipText()))
   await shot('tr02-insulation-tip')
 
+  await row('Scalogram').scrollIntoViewIfNeeded()
+  await sleep(200)
   await row('Scalogram').locator('.task-ref').hover()
   await sleep(300)
   console.log('tr03 scalogram tip:', JSON.stringify(await tipText()))
   await shot('tr03-scalogram-untested')
 
   // From the `?` down into the tip, where the DOI is: it stays.
+  await row('Directionality index').scrollIntoViewIfNeeded()
+  await sleep(200)
   const mark = await row('Directionality index').locator('.task-ref').boundingBox()
   await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2)
   await sleep(250)
