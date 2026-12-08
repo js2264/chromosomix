@@ -271,10 +271,10 @@
   "pulls": [
     {
       "number": 200,
-      "commit": "3bd3efe",
-      "title": "feat(ui): resize handles on maps and tracks, task pills by dimension, diagonal lock off at open (§7.2, §8.8, §8.9, §18.1)",
+      "commit": "d109c34",
+      "title": "feat(ui): resize handles on maps and tracks, a map grown into its tracks, task pills by dimension, diagonal lock off at open (§7.2, §8.8, §8.9, §17.2, §18.1)",
       "branch": "js/nice-bardeen-rpbe52",
-      "date": "2026-12-08T12:11:45Z"
+      "date": "2026-12-08T13:06:58Z"
     }
   ]
 }
