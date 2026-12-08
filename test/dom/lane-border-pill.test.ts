@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * The pill on a lane's far border (§8.8): the mark that says a track can be
- * made taller before the pointer has found the few pixels of border that do it.
+ * The pill on a lane's resize border (§8.8) — its lower edge, or its right one
+ * beside the map — the mark that says a track can be made taller before the
+ * pointer has found the few pixels of border that do it.
  *
  * Beside a map and in the 1D browser alike, it is drawn on the lane under the
  * pointer and nowhere else, under the pointer along that lane, faint while the
@@ -160,11 +161,15 @@ function geometry(over: Partial<LaneGeometry> = {}): LaneGeometry {
   }
 }
 
-/** Where a lane's far border is, in its stack's canvas. */
+/**
+ * Where a lane's resize border is, in its stack's canvas: its lower edge, or
+ * its right one down a side of the map — the larger of its two edges' canvas
+ * coordinates, on every edge.
+ */
 function borderOf(lanes: AnnotationLanes, edge: LaneEdge, id: string): number {
   const frame = lanes.frameFor(edge, id, geometry()) as LaneFrame
   const outward = edge === 'top' || edge === 'left' ? -1 : 1
-  return outward > 0 ? frame.acrossFrom + frame.thickness : frame.acrossFrom - frame.thickness
+  return Math.max(frame.acrossFrom, frame.acrossFrom + outward * frame.thickness)
 }
 
 describe('the pill on a lane beside a map', () => {
@@ -174,7 +179,7 @@ describe('the pill on a lane beside a map', () => {
     const pills = pillsOn(lanes.canvasFor('bottom'))
     expect(pills).toHaveLength(1)
     const [pill] = pills
-    // Along the lane, centred on the pointer, from the lane's own far edge out.
+    // Along the lane, centred on the pointer, on the lane's own lower edge.
     expect(pill.width).toBe(BORDER_PILL_ALONG)
     expect(pill.x + pill.width / 2).toBe(150)
     expect(pill.y).toBe(borderOf(lanes, 'bottom', 'a'))
@@ -212,6 +217,37 @@ describe('the pill on a lane beside a map', () => {
     expect(pill.height).toBe(BORDER_PILL_ALONG)
     expect(pill.y + pill.height / 2).toBe(222)
     expect(pill.x).toBe(borderOf(lanes, 'right', 'a'))
+  })
+
+  // Above the map the border is the lane's lower edge, the one against the map,
+  // as it is under the map: a track is made taller one way wherever it stands.
+  it('sits on the lower edge of a lane above the map', () => {
+    const { lanes } = stack('top')
+    lanes.draw(geometry({ grip: 'b', pill: { id: 'b', along: 150 } }))
+    const [pill] = pillsOn(lanes.canvasFor('top'))
+    const frame = lanes.frameFor('top', 'b', geometry()) as LaneFrame
+    // `b` is the outer lane: its lower edge is its near one, against `a`.
+    expect(borderOf(lanes, 'top', 'b')).toBe(frame.acrossFrom)
+    expect(pill.y).toBe(frame.acrossFrom)
+    expect(pill.x + pill.width / 2).toBe(150)
+  })
+
+  it('stays inside the canvas on the lane against the map above it, whose lower edge is the canvas’s', () => {
+    const { lanes } = stack('top')
+    lanes.draw(geometry({ grip: 'a', pill: { id: 'a', along: 150 } }))
+    const [pill] = pillsOn(lanes.canvasFor('top'))
+    expect(borderOf(lanes, 'top', 'a')).toBe(lanes.thicknessOf('top'))
+    expect(pill.y + pill.height).toBe(lanes.thicknessOf('top'))
+  })
+
+  it('stands on the right edge of a lane left of the map, the edge against it', () => {
+    const { lanes } = stack('left')
+    lanes.draw(geometry({ grip: 'b', pill: { id: 'b', along: 222 } }))
+    const [pill] = pillsOn(lanes.canvasFor('left'))
+    const frame = lanes.frameFor('left', 'b', geometry()) as LaneFrame
+    expect(pill.height).toBe(BORDER_PILL_ALONG)
+    expect(pill.x).toBe(frame.acrossFrom)
+    expect(pill.y + pill.height / 2).toBe(222)
   })
 })
 
@@ -331,6 +367,41 @@ describe('the pill, as the hand moves over a stack beside a map', () => {
     point(canvas, 'pointerup', 260, middle)
     hover(canvas, 262, middle)
     expect(gestures.lanePill).toEqual({ id: 'a', along: 262 })
+  })
+
+  // The border is the lower edge, or the right one, on every edge, and a drag
+  // down or right makes the track taller: above the map and left of it too,
+  // where it was the far edge, dragged up or left, and stayed where it was while
+  // the lane grew the other way and the map moved off under the hand.
+  for (const edge of ['top', 'left', 'bottom', 'right'] as const) {
+    it(`makes a lane ${edge === 'top' ? 'above' : edge === 'bottom' ? 'under' : `on the ${edge} of`} the map taller by a drag down or right of its border`, () => {
+      const { gestures, canvas, lanes, store } = driven(edge)
+      const border = borderOf(lanes, edge, 'b')
+      const at = (across: number): [number, number] => (edge === 'top' || edge === 'bottom' ? [200, across] : [across, 200])
+      hover(canvas, ...at(border - 1))
+      expect(gestures.laneBorder).toBe('b')
+      point(canvas, 'pointerdown', ...at(border - 1))
+      point(canvas, 'pointermove', ...at(border + 9))
+      expect(store.byId('b')?.style.size).toBe(40)
+      point(canvas, 'pointermove', ...at(border - 11))
+      expect(store.byId('b')?.style.size).toBe(20)
+      point(canvas, 'pointerup', ...at(border - 11))
+      // The lane against the map kept its height: it was not the one in the hand.
+      expect(store.byId('a')?.style.size).toBe(30)
+    })
+  }
+
+  it('takes a press in the gap under a lane above the map as that lane’s border, not the lane below it', () => {
+    const { lanes } = driven('top')
+    const border = borderOf(lanes, 'top', 'b')
+    // Two pixels under the border: in the gap, towards lane `a`.
+    const hit = lanes.laneAt('top', 200, border + 2)
+    expect(hit?.entry.id).toBe('b')
+    expect(hit?.onBorder).toBe(true)
+    // Well inside `a`, it is `a`'s body.
+    const frame = lanes.frameFor('top', 'a', geometry()) as LaneFrame
+    expect(lanes.laneAt('top', 200, frame.acrossFrom - frame.thickness / 2)).toMatchObject({ onBorder: false })
+    expect(lanes.laneAt('top', 200, frame.acrossFrom - frame.thickness / 2)?.entry.id).toBe('a')
   })
 
   it('is not offered while a lane is carried by its handle', () => {

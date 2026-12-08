@@ -13,10 +13,15 @@
  * pixel of the lane's edge *nearest the matrix* and `across` counts from there
  * towards the reader, which on a top or left stack is the direction the canvas
  * coordinate runs *backwards* in. That one convention is what lets every hit
- * test, every label and every clip in this application say "the far border" and
- * mean the same border on all four edges: the alternative — canvas offsets —
- * puts the resize border at `thickness` on two edges and at `0` on the other
- * two, and every caller has to know which.
+ * test, every label and every clip in this application say "the far edge" and
+ * mean the same edge on all four sides: the alternative — canvas offsets — puts
+ * it at `thickness` on two edges and at `0` on the other two, and every caller
+ * has to know which.
+ *
+ * The one border that is a fact about the *page* rather than about the map is
+ * the one a lane is resized by: its lower edge, or its right edge down a side
+ * of the map, wherever the lane stands, so that a track is made taller the one
+ * way on every edge. {@link borderAcross} says where that is in these terms.
  *
  * `toPixel` comes from the heatmap's own `Scale` (spec §8.4). Nothing here
  * computes a coordinate mapping; it is handed one, and that is what makes a
@@ -74,6 +79,33 @@ export function laneIsHorizontal(edge: LaneEdge): boolean {
  */
 export function laneOutward(edge: LaneEdge): 1 | -1 {
   return edge === 'top' || edge === 'left' ? -1 : 1
+}
+
+/**
+ * Whether a lane's resize border is its far edge, away from the map (§8.8).
+ *
+ * The border is the lane's **lower** edge, or its **right** edge on a lane down
+ * a side of the map, on all four edges, and dragging it down or right makes the
+ * track taller: below the map and right of it that is the edge away from it,
+ * above the map and left of it the edge against it. It used to be the far edge
+ * everywhere, which above the map is a lane's top and left of it its left, so a
+ * reader who had learned the gesture under the map found the border at the
+ * other end of the lane above it and the drag the other way round. Above the
+ * map that top edge did not even move under the hand: the stack hangs from the
+ * top of the panel, so the lane grew *down* from it, into the map's room, while
+ * the hand went up.
+ */
+export function borderIsFar(edge: LaneEdge): boolean {
+  return laneOutward(edge) > 0
+}
+
+/**
+ * Where a lane's resize border is, as an across-offset in the lane:
+ * `thickness`, its far edge, below and right of the map, and `0`, its edge
+ * against the map, above and left of it ({@link borderIsFar}).
+ */
+export function borderAcross(edge: LaneEdge, thickness: number): number {
+  return borderIsFar(edge) ? thickness : 0
 }
 
 /**
@@ -166,7 +198,7 @@ export function canvasToAcross(frame: LaneFrame, canvas: number): number {
  *
  * `from` and `span` are across-offsets in the parent's coordinates, so `from`
  * of 0 is the band against the map and `from + span === frame.thickness` is the
- * lane's far border. Everything *along* the genomic axis is the parent's,
+ * lane's far edge. Everything *along* the genomic axis is the parent's,
  * untouched — the same `toPixel`, the same `domain`, the same `alongFrom` and
  * `alongTo` — which is what keeps a coverage band, a consensus strip and a pile
  * of reads registered with each other and with whatever is above them (§8.13).
@@ -444,18 +476,20 @@ export function withinGrip(box: [number, number, number, number], x: number, y: 
 /** Slack around the drawn glyph. A six-pixel target is one nobody hits. */
 const GRIP_PAD = 4
 
-/** How thick the rule marking a lane's draggable far border is. */
+/** How thick the rule marking a lane's resize border is. */
 export const BORDER_RULE = 2
 
 /**
  * Where to centre that rule, given the border it marks.
  *
- * A pixel past the lane's far edge, out in the gap before the next lane, where
- * it is not ink on anybody's data — **except on the last lane of a stack**,
- * where there is no gap: its far edge is the canvas's own, and a rule centred a
- * pixel past that is a rule drawn entirely outside the canvas. That was
- * invisible while the drag it announces worked perfectly, which is the worst of
- * both, because the reader finds the gesture by accident or not at all.
+ * A pixel past the border — under it, or right of it on a lane down a side of
+ * the map ({@link borderIsFar}) — out in the gap before the next lane, where it
+ * is not ink on anybody's data, **except where the border is the canvas's own
+ * edge**: the last lane's under the map or right of it, the first lane's above
+ * it or left of it, where there is no gap and a rule centred a pixel past the
+ * border is a rule drawn entirely outside the canvas. That was invisible while
+ * the drag it announces worked perfectly, which is the worst of both, because
+ * the reader finds the gesture by accident or not at all.
  *
  * So it is held inside the canvas by its own half-width, which costs every other
  * lane nothing: they are nowhere near either end. Pure arithmetic, and out here
@@ -463,30 +497,24 @@ export const BORDER_RULE = 2
  * place and was clamped by a number written down in another would go back to
  * being invisible the day either changed.
  *
- * @param border Canvas coordinate of the lane's far edge.
- * @param outward `+1` or `-1`; see {@link laneOutward}.
+ * @param border Canvas coordinate of the lane's resize border.
  * @param total The stack's whole thickness — the canvas's extent across.
  * @param width How thick the mark is: the rule's by default, the
  *   {@link BORDER_PILL_ACROSS | pill}'s for the pill, which starts at the same
  *   edge and is held inside the canvas by the same rule.
  */
-export function borderRuleAt(
-  border: number,
-  outward: 1 | -1,
-  total: number,
-  width: number = BORDER_RULE,
-): number {
+export function borderRuleAt(border: number, total: number, width: number = BORDER_RULE): number {
   const room = width / 2
-  return Math.max(room, Math.min(total - room, border + outward * room))
+  return Math.max(room, Math.min(total - room, border + room))
 }
 
-/** How long the pill on a lane's far border is, along the lane. */
+/** How long the pill on a lane's resize border is, along the lane. */
 export const BORDER_PILL_ALONG = 24
 /** …and how thick: a pixel more than the rule, so it reads on top of one. */
 export const BORDER_PILL_ACROSS = 3
 
 /**
- * Where along its lane the pill on the far border is centred: under the
+ * Where along its lane the pill on the resize border is centred: under the
  * pointer, so the mark is where the hand already is.
  *
  * A mark at a fixed place on the border — its middle, as a sheet's grabber has
@@ -506,7 +534,7 @@ export function borderPillAlong(frame: LaneFrame, pointer: number): number {
 }
 
 /**
- * Paint the pill on a lane's far border: a short rounded bar, the grabber a
+ * Paint the pill on a lane's resize border: a short rounded bar, the grabber a
  * sheet or a panel puts on the edge it can be dragged by (§8.8).
  *
  * The rule is drawn only once the pointer is *on* the border, which is a few

@@ -157,7 +157,7 @@ Only while a 3D model is enlarged; elsewhere these letters keep the meanings abo
 | drag the map's lower-right corner, or the bar along an edge | Make the map bigger or smaller; it stays square, and past its room the tracks round it shrink, in proportion, to make it |
 | <kbd>Esc</kbd> while dragging that corner or a bar | Put the map, and every track it shrank, back as they were |
 | double-click that corner or a bar | The size the map opens at |
-| drag a lane's far edge, where the pill is | Resize that track |
+| drag a lane's lower edge, where the pill is (its right edge on a lane beside the map) | Resize that track: down or right makes it taller |
 | drag across a lane | Raise or lower that track's ceiling |
 | drag a lane's grip | Reorder it, or drop it round this map or another, on a + or an empty cell for a cell of its own, or on a tracks cell |
 | drag a track's row from the panel | Reorder it, or drop it round any map, on a + or an empty cell |

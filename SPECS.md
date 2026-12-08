@@ -4069,7 +4069,7 @@ the dim ink, over the ends of the tracks either side, the opening only as wide a
 sections need. A ring is held by its line in the column as by its name without one, its foot is
 nowhere in the opening, and a zoom keeps its opening as it keeps every angle.
 
-**A ring is resized by its foot** — its inner edge, the one a thicker ring moves, as a lane's far
+**A ring is resized by its foot** — its inner edge, the one a thicker ring moves, as a lane's lower
 border is the one a taller lane moves in the 1D browser (§8.8). Within three pixels of it, anywhere
 but the opening before twelve o'clock where the rings are held, the browser's own rule is drawn round it in
 the crosshair's blue, under the double arrow along the radius (`ringEdgeAt`, `radialCursor`); a drag
@@ -4824,23 +4824,35 @@ showed the last number it had applied. **The map drawn round** (§7.6) is a thir
 it: its rings are `planStack`'s slots against `resolveGroupExtents`'s ranges, and while it is drawn
 the bulk controls and the box act on the rings rather than on the square's put-away lanes.
 
+**A lane is resized by its lower edge** — or by its right edge, on a lane down a side of the map — on
+all four edges of a map as under every lane in the browser, and a drag down or to the right makes it
+taller (`render/lane.ts`, `borderAcross`). Under the map and right of it that is the edge away from
+the map; above it and left of it, the edge against it, so on every edge the gap under a lane, or to
+its right, is that lane's border. It was the far edge on all four, away from the map: above the map a
+lane's top and left of it its left, so a reader who had learned the gesture under the map found the
+border at the other end of the lane above it and the drag the other way round — and above the map
+that top edge did not even move under the hand, since the stack hangs from the top of the panel and
+the lane grew down from it, into the map's room. A label at the end its lane's border is on stands
+out from the border by as much as its click target needs to clear it (`render/laneLabel.ts`,
+`nearTop`), as one at the far end was always set back from a border there, so the names of a lane
+above the map keep their caret.
+
 **A lane shows the border it is resized by before the pointer is on it.** That border is the few
-pixels at the lane's far edge — under it in the browser, away from the map beside one — and the rule
-that marks it is drawn only once the pointer is there, so a reader had to find the gesture before
-being told of it. The lane under the pointer therefore carries a **pill** on that border, 24 pixels
-along and 3 across, centred under the pointer along the lane and sliding with it, held to the data's
-ends and inside the canvas on the last lane (`render/lane.ts`, `drawBorderPill`, `borderPillAlong`):
-faint, in the handles' grey, while the hand is anywhere on the track; the rule's blue at full
-strength, a pixel proud of the rule, once it is on the border; and along the border with the hand
-for as long as it drags it. Beside a map that last needs the hover read from the drag itself
-(`LaneGestures.lanePill`): the press is a pointer gesture, and no `mousemove` arrives until it is let
-go — which is also why the readout goes while the border is held, as the 1D browser's goes on any
-press: left up, it named the place pressed while the pill and the hairline went on with the hand.
-One lane's, never every lane's — a pill on each would be a ladder down the stack, over the data
-of the thinner lanes. Not in a figure, and not through any other gesture on the stack — a pan, a
-ceiling, a lane carried by its handle, a stretch being marked — which is the hand busy with
-something the pill does not offer. The same on all four edges of a map, in the 1D browser and in a
-deck's tracks cell.
+pixels at the lane's lower edge, or its right one, and the rule that marks it is drawn only once the
+pointer is there, so a reader had to find the gesture before being told of it. The lane under the
+pointer therefore carries a **pill** on that border, 24 pixels along and 3 across, centred under the
+pointer along the lane and sliding with it, held to the data's ends and inside the canvas on the
+last lane (`render/lane.ts`, `drawBorderPill`, `borderPillAlong`): faint, in the handles' grey,
+while the hand is anywhere on the track; the rule's blue at full strength, a pixel proud of the
+rule, once it is on the border; and along the border with the hand for as long as it drags it.
+Beside a map that last needs the hover read from the drag itself (`LaneGestures.lanePill`): the
+press is a pointer gesture, and no `mousemove` arrives until it is let go — which is also why the
+readout goes while the border is held, as the 1D browser's goes on any press: left up, it named the
+place pressed while the pill and the hairline went on with the hand. One lane's, never every lane's
+— a pill on each would be a ladder down the stack, over the data of the thinner lanes. Not in a
+figure, and not through any other gesture on the stack — a pan, a ceiling, a lane carried by its
+handle, a stretch being marked — which is the hand busy with something the pill does not offer. The
+same on all four edges of a map, in the 1D browser and in a deck's tracks cell.
 
 **A lane's limits are the colour clip's control** (§7.1, `ui/ClipRange.ts`'s idiom): two number
 boxes, the `⇅` mark every autoscale in the app wears — never greyed, here as beside the map (§7.1),
@@ -4989,7 +5001,9 @@ stacking direction), **across always runs outward, away from the map**, and that
 place that knows which of the two is x and which way each of them points. The consequence is that
 "the far border", "the end the handle hangs off" and "where the baseline is" are one answer each
 rather than four — which is what made adding the two mirrored stacks a coordinate conversion rather
-than a second renderer.
+than a second renderer. The one border that is about the page rather than the map is the one a lane
+is resized by, its lower edge or its right one wherever the lane stands (§8.8), and `borderAcross`
+says where that is in these terms.
 
 Which way a lane *grows* is the one thing that is not a coordinate, and the two axes answer it
 differently. A **horizontal** lane grows up the page wherever it is, above the map and below it

@@ -25,11 +25,10 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   and both ends move together, and are lit while the corner is pointed at; double-click them for
   the size the map opens at. In a deck every map has its own, and they all set the one size.
 - **A track shows the border that resizes it (§8.8).** Point at a track and a short pill appears,
-  under the pointer, on the edge a drag resizes it by — the edge away from the map, the lower edge
-  in the genome browser — and slides along with the pointer; on that edge it turns blue, and it goes
-  with the hand while the edge is dragged, the readout stepping aside until it is let go, as it
-  already did in the genome browser. On every side of a map, in the genome browser and in a deck's
-  tracks cells alike.
+  under the pointer, on the edge a drag resizes it by — its lower edge, or its right one beside the
+  map — and slides along with the pointer; on that edge it turns blue, and it goes with the hand
+  while the edge is dragged, the readout stepping aside until it is let go, as it already did in the
+  genome browser. On every side of a map, in the genome browser and in a deck's tracks cells alike.
 
 ### Changed
 
@@ -44,6 +43,13 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   can use. From an edge, the corner or the arrow keys, and in a deck from any of its maps. Dragging
   back gives the tracks back until you let go, and Escape before letting go puts the map and every
   track as they were — as it now puts back a turned map's box.
+- **Every track is resized by its lower edge, or its right one beside the map (§8.8).** Above a map
+  and on its left, a track was resized by its far edge — its top, its left — dragged up or to the
+  left, the other way round from a track under the map; and above the map that edge stayed where it
+  was while the track grew down from it. There it is now the edge against the map, and on every side
+  of a map a drag down or to the right makes a track taller, as under every track in the genome
+  browser. A name or a range written at that end of a track stands clear of the edge, so it can still
+  be clicked.
 
 ### Fixed
 

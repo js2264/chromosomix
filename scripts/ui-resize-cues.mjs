@@ -10,7 +10,7 @@
  * places along it, the faint pill on its lower border under the pointer each
  * time; the pointer on the border itself, the pill blue on the rule; the border
  * dragged down while the hand also moves along it, the pill going with the
- * hand. A track beside the map, the pill on its far border level with the
+ * hand. A track beside the map, the pill on its right border level with the
  * pointer. The tracks demo's 1D browser, the pill under the pointer on a lane
  * and blue on its border.
  *
@@ -18,14 +18,22 @@
  * dragged — both maps smaller, one size, the corner still under the hand; the
  * pill on a lane under the first map, and its border dragged with the hand
  * going along it as well as down; a lane carried onto the + beside the
- * deck, and the pill on it in the tracks cell it makes, and on its border. Last,
+ * deck, and the pill on it in the tracks cell it makes, and on its border. Then
  * the dark theme: the corner and a pill.
  *
+ * Last, tracks above the map and on its left, which are resized as every other
+ * track is (§8.8): ATAC moved above the map and Pol II to its left by their
+ * right-click menus; the pill on ATAC's lower border, the edge against the map,
+ * under the pointer and then blue on it; that border dragged down and along,
+ * the lane taller and the border with the hand; Pol II's pill on its right
+ * border, and that border dragged right.
+ *
  * The log prints, at each step, the maps' boxes or the stack's height, and
- * after each drag where the corner or the pill ended against the pointer.
+ * after each drag where the corner, the pill or the border ended against the
+ * pointer.
  *
  *   npm run dev -- --host 127.0.0.1 --port 5173 &
- *   node scripts/ui-resize-cues.mjs [out-dir]     # rc01 … rc19
+ *   node scripts/ui-resize-cues.mjs [out-dir]     # rc01 … rc24
  */
 
 import { join } from 'node:path'
@@ -316,6 +324,73 @@ try {
   await page.mouse.move(d.x + d.width * 0.4, dark.found[2] + 1)
   await sleep(700)
   await shot('rc19-dark-pill-on-the-border', { x: d.x - 30, y: d.y - 10, width: d.width + 60, height: d.height + 20 })
+
+  // ---- Tracks above the map and on its left, moved there by their menus.
+  page = await fresh()
+  await openMap('Yeast_microC.chromosomix.json')
+  await press('Fold the General panel')
+  await press('Fold the Aesthetics panel')
+  await sleep(1500)
+  /** Right-click the middle of a lane, and draw it on the side `where` names if it is `track`. */
+  const moveLane = async (point, track, where) => {
+    await page.mouse.move(point.x, point.y)
+    await sleep(300)
+    await page.mouse.click(point.x, point.y, { button: 'right' })
+    await page.waitForSelector('.context-menu', { timeout: 10000 })
+    await sleep(300)
+    const title = await page.evaluate(() => document.querySelector('.context-menu > *')?.textContent?.trim())
+    if (title !== track) throw new Error(`the lane there is ${title}, not ${track}`)
+    await page.locator('.context-menu > *', { hasText: where }).first().click()
+    await sleep(2500)
+  }
+  const below = await borders('.lane-canvas.lane-bottom:not(.hidden)', 'y', 0.5, 'is-resize-across')
+  const bottomStack = below.canvas
+  await moveLane({ x: bottomStack.x + bottomStack.width * 0.5, y: (below.found[1] + below.found[2]) / 2 + 4 }, 'ATAC', 'above the map')
+  const right = await borders('.lane-canvas.lane-right:not(.hidden)', 'x', 0.5, 'is-resize-along')
+  await moveLane({ x: (right.found[1] + right.found[2]) / 2 + 4, y: right.canvas.y + right.canvas.height * 0.5 }, 'Pol II / input', 'left of the map')
+  await page.mouse.move(5, 995)
+  await sleep(1500)
+
+  const above = await borders('.lane-canvas.lane-top:not(.hidden)', 'y', 0.5, 'is-resize-across')
+  const topStack = above.canvas
+  const heat = await box('.heatmap-canvas')
+  console.log(`the stack above the map ${Math.round(topStack.height)} px tall, its border at ${JSON.stringify(above.found.map((y) => Math.round(y - topStack.y)))} of it, the map ${Math.round(heat.y - (topStack.y + topStack.height))} px under it`)
+  const clipAbove = { x: topStack.x - 40, y: topStack.y - 12, width: topStack.width + 80, height: topStack.height + 120 }
+  await page.mouse.move(topStack.x + topStack.width * 0.3, topStack.y + topStack.height * 0.45)
+  await sleep(700)
+  await shot('rc20-above-the-map-pill', clipAbove)
+  const lower = { x: topStack.x + topStack.width * 0.62, y: above.found[0] + 2 }
+  await page.mouse.move(lower.x, lower.y)
+  await sleep(700)
+  await shot('rc21-above-the-map-pill-on-the-border', clipAbove)
+  // Down by 40 and along by 100: the lane taller, its lower border with the hand.
+  const pulled = { x: lower.x - 100, y: lower.y + 40 }
+  await drag(lower, pulled, 10)
+  await sleep(500)
+  const taller = await box('.lane-canvas.lane-top:not(.hidden)')
+  await shot('rc22-above-the-map-border-dragged', { ...clipAbove, height: taller.height + 120 })
+  await page.mouse.up()
+  await sleep(900)
+  const after = await borders('.lane-canvas.lane-top:not(.hidden)', 'y', 0.5, 'is-resize-across')
+  console.log(`the stack above the map ${Math.round(topStack.height)} → ${Math.round(after.canvas.height)} px tall; its border ${Math.round(after.found[0] + 2 - pulled.y)} px from where the hand let go`)
+
+  const left = await borders('.lane-canvas.lane-left:not(.hidden)', 'x', 0.5, 'is-resize-along')
+  const leftStack = left.canvas
+  console.log(`the stack left of the map ${Math.round(leftStack.width)} px wide, its border at ${JSON.stringify(left.found.map((x) => Math.round(x - leftStack.x)))} of it`)
+  const clipLeft = { x: leftStack.x - 20, y: leftStack.y - 20, width: leftStack.width + 140, height: Math.min(leftStack.height + 40, 520) }
+  const beside2 = { x: left.found[0] + 2, y: leftStack.y + leftStack.height * 0.4 }
+  await page.mouse.move(leftStack.x + leftStack.width * 0.4, beside2.y)
+  await sleep(700)
+  await shot('rc23-left-of-the-map-pill', clipLeft)
+  const outward2 = { x: beside2.x + 30, y: beside2.y + 60 }
+  await drag(beside2, outward2, 10)
+  await sleep(500)
+  const wider = await box('.lane-canvas.lane-left:not(.hidden)')
+  await shot('rc24-left-of-the-map-border-dragged', { ...clipLeft, x: wider.x - 20, width: wider.width + 140 })
+  await page.mouse.up()
+  await sleep(900)
+  const afterLeft = await borders('.lane-canvas.lane-left:not(.hidden)', 'x', 0.5, 'is-resize-along')
+  console.log(`the stack left of the map ${Math.round(leftStack.width)} → ${Math.round(afterLeft.canvas.width)} px wide; its border ${Math.round(afterLeft.found[0] + 2 - outward2.x)} px from where the hand let go`)
 } catch (err) {
   console.error('FAILED', err)
   process.exitCode = 1

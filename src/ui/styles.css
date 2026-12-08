@@ -4399,7 +4399,8 @@ body.is-carrying-tab * {
   cursor: text;
 }
 
-/* Over a lane's far border, where a drag resizes it. The same double arrow the
+/* Over a lane's resize border — its lower edge, or its right one on a lane
+   down a side of the map — where a drag resizes it. The same double arrow the
    map's own box handles show, and deliberately the same: it is the same
    gesture — take an edge, move it, the thing gets taller — and a reader who has
    met one has met both. Across the lane rather than along it, so a stack under

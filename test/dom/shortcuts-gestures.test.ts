@@ -60,9 +60,11 @@ describe('the map’s gestures', () => {
     expect(shift?.[1]).toMatch(/on the diagonal/)
   })
 
-  it('resizes a lane by its far edge, and moves its ceiling by a drag across it', () => {
+  it('resizes a lane by its lower edge, and moves its ceiling by a drag across it', () => {
     const gestures = mapGestures()
-    expect(gestures.has('drag a lane’s far edge')).toBe(true)
+    expect(gestures.has('drag a lane’s lower edge')).toBe(true)
+    expect(gestures.get('drag a lane’s lower edge')).toMatch(/right edge/)
+    expect(gestures.has('drag a lane’s far edge')).toBe(false)
     expect(gestures.has('drag a lane’s inner edge')).toBe(false)
     expect(gestures.get('drag across a lane')).toMatch(/ceiling/)
   })

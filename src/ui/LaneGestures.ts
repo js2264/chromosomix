@@ -4,12 +4,13 @@
  *
  * Several gestures share each stack and are told apart by where the press
  * lands: the handle moves a track — along its stack, onto another edge of this
- * map, or off it to another map of the deck — the far border resizes it, and
- * the body pans and zooms the map along the axis the two share or, dragged
- * across the lane, moves its ceiling. A held Shift names a stretch, a click
- * opens what is under it, and a right click opens the lane's menu. The
- * rectangles are where a row of the Tracks card, a file from the desktop or a
- * lane carried from another map lands: on one edge, or on the map's face.
+ * map, or off it to another map of the deck — its lower border (its right one,
+ * down a side of the map) resizes it, and the body pans and zooms the map along
+ * the axis the two share or, dragged across the lane, moves its ceiling. A held
+ * Shift names a stretch, a click opens what is under it, and a right click opens
+ * the lane's menu. The rectangles are where a row of the Tracks card, a file
+ * from the desktop or a lane carried from another map lands: on one edge, or on
+ * the map's face.
  *
  * Its own class rather than a run of methods on `ui/MatrixPanel.ts`, because
  * those gestures carry state of their own — the drag in progress, the border
@@ -115,7 +116,7 @@ export class LaneGestures {
    */
   laneHover: { edge: LaneEdge; along: number } | null = null
   /**
-   * The lane whose far border the pointer is on, so the rule can be drawn.
+   * The lane whose resize border the pointer is on, so the rule can be drawn.
    *
    * Drawn rather than shown as a cursor, which is the rule this canvas already
    * follows: the pointer is the arrowhead everywhere here, so an affordance that
@@ -150,7 +151,7 @@ export class LaneGestures {
   private laneBusy = false
 
   /**
-   * Where the pill on a lane's far border is drawn: on the lane under the
+   * Where the pill on a lane's resize border is drawn: on the lane under the
    * pointer ({@link laneHandle}), where the pointer is along it
    * ({@link laneHover}).
    *
@@ -970,7 +971,7 @@ export class LaneGestures {
         // hold of, and the open hand is what says so.
         const onHandle = !onRange && lanes.gripAt(edge, x, y, this.host.laneGeometry()) !== null
         canvas.classList.toggle('is-grab', onHandle)
-        // The far border, where a drag resizes the lane. The same double arrow
+        // The resize border, where a drag resizes the lane. The same double arrow
         // the map's own box handles carry, on the axis this border moves on:
         // there is a rule drawn under the pointer already, and a rule with no
         // cursor to go with it is a mark the reader has to guess is a control.
@@ -1113,13 +1114,16 @@ export class LaneGestures {
         this.host.schedule()
       }
 
-      // Thickness grows *away* from the map on every edge, so the delta is the
-      // pointer's displacement in the outward direction — which above the map
-      // and to its left is the canvas direction reversed.
+      // The border is the lane's lower edge, or its right one down a side of
+      // the map, on every edge (`render/lane.ts`, `borderIsFar`), so the delta
+      // is the pointer's displacement down the page or across it to the right:
+      // a track is made taller one way wherever it stands, and its border goes
+      // with the hand, the stacks above and left of the map growing down and
+      // right as every stack does.
       // Every track in the lane, because an overlay group shares one strip:
       // resizing the host alone would leave its members claiming a height the
       // stack no longer gives them.
-      const next = laneSize(drag.size + outward * (now - drag.from))
+      const next = laneSize(drag.size + (now - drag.from))
       for (const member of lanes.membersOf(edge, drag.id)) {
         store.restyle(member.id, { size: next })
       }
