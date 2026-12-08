@@ -76,6 +76,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   its bar and its cells' headings, and a map whose heading went onto two lines by that line. The
   height the page spends round a map is now measured, so the map is made smaller to fit — and bigger
   again when the note is dismissed.
+- **The circle, the whole metagenome and the tables fit the window too (§5.1, §7.2, §7.6).** Under
+  the blue note, the foot of a metagenome drawn round — or as two lines — and of the whole
+  metagenome's square ran under the bottom of the window by the note's height. So did the last rows
+  of the Genomes, Contigs, Chromosomes and Cells tables, and the Genomes table's even without the
+  note, by the box under its heading. Each is now made smaller to fit, and bigger again when the note
+  is dismissed; a table's rows scroll inside its border, which ends in the window.
 - **A map dragged smaller by an end stops at its smallest (§7.2).** An end dragged in past the
   middle of the map made it spring to the biggest it could be, the opposite of what the hand was
   asking; it now stops at the smallest size a map is drawn at, from an edge or from the corner.

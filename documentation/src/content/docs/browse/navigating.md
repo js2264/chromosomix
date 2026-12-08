@@ -34,7 +34,9 @@ back at its height. Make a track above or below the map taller and the square sh
 The map, its tracks and the `+` under them fit the window together, whatever else is on the page:
 the note offering your last tabs back, a [deck](/browse/deck/)'s bar and its maps' headings, a
 heading on two lines. The map takes the height they leave it and gets it back when they go, down to
-a smallest size it keeps. In a window too short even for that, the tracks above and under the map
+a smallest size it keeps. So does a metagenome's map drawn as a circle or as two lines, and the whole
+metagenome's square; a table of genomes, contigs, chromosomes or cells ends in the window too, its
+rows scrolling inside it. In a window too short even for that, the tracks above and under the map
 are drawn shorter instead, every one by the same share of its height, and at their own heights again
 as soon as there is room: the heights you gave them are kept, and saved with the view. Drag one of
 them taller meanwhile and it takes the room from the others.

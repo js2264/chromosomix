@@ -37,7 +37,7 @@ import {
   type GiveBackAxis,
   type SqueezeAxis,
 } from './laneSqueeze'
-import { mapFurniture } from './mapFurniture'
+import { mapFurniture } from './furniture'
 import { MIN_MAP_SIZE, fitMapSize, getMapSize, setMapSize, subscribeMapSize } from './mapSize'
 import type { MatrixPanel } from './MatrixPanel'
 import {
@@ -62,6 +62,12 @@ export interface BoxHost {
   readonly lanes: AnnotationLanes
   /** The grid holding the map and its lanes, where the box is written; built after this is. */
   grid(): HTMLElement
+  /**
+   * What the map is drawn in now: the grid, or the host beside it while the map
+   * is drawn round or as two lines (§7.6). Where the window's height is measured
+   * from ({@link MapBox.refit}).
+   */
+  picture(): HTMLElement
   /** The map's own box inside the grid, whose `max-height` is the height a square map claims. */
   wrap(): HTMLElement
   /** The turned band on screen, or `null` for a square map: which picture's box this is. */
@@ -282,16 +288,23 @@ export class MapBox {
   /**
    * Tell the stylesheet how much of the window's height the page spends on
    * anything other than the maps and their tracks (`--map-furniture`, which
-   * `--map-room` is worked out from): the banner over the content, a deck's bar
-   * and its cells' headings, a heading on two lines, the `+` edge under the
-   * frame (`ui/mapFurniture.ts`, §7.2). Left as it was where there is nothing to
-   * measure, so a panel in a tab in the background keeps the room it had.
+   * `--map-room` is worked out from, and the circle's budget): the banner over
+   * the content, a deck's bar and its cells' headings, a heading on two lines,
+   * the `+` edge under the frame (`ui/furniture.ts`, §7.2). Left as it was where
+   * there is nothing to measure, so a panel in a tab in the background keeps the
+   * room it had.
+   *
+   * Measured from whichever picture is on screen, and written on the panel's
+   * body, which holds both: the grid of the square and the band, and the host of
+   * the circle and the two lines (§7.6), which is sized against the same window
+   * and was run under its foot by a banner as the square was.
    */
   private measureFurniture(): void {
-    const furniture = mapFurniture(this.grid)
+    const furniture = mapFurniture(this.host.picture())
     if (furniture === null) return
     this.furniture = furniture
-    this.grid.style.setProperty('--map-furniture', `${furniture}px`)
+    const body = this.grid.parentElement ?? this.grid
+    body.style.setProperty('--map-furniture', `${furniture}px`)
   }
 
   /**

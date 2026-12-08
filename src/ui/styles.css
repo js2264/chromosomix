@@ -3586,7 +3586,14 @@ body.is-carrying-tab * {
    the bottom of the window with two hundred pixels of nothing under the last
    row, which reads as rows that failed to load. The floor stays, so a
    one-sequence file is not a sliver, and the virtualiser measures
-   `clientHeight` at paint, so it works at either size. */
+   `clientHeight` at paint, so it works at either size.
+
+   The ceiling is the window less what the page spends above and under the
+   table, measured (`--table-furniture`, `ui/furniture.ts`): the banner
+   offering the last workspace back, a view's heading on two lines and the box
+   under it. The constant after it stands until the table has measured, and it
+   ran the last rows and the table's foot under the window by the height of
+   whatever it did not count. */
 .table {
   display: flex;
   flex-direction: column;
@@ -3594,7 +3601,7 @@ body.is-carrying-tab * {
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--bg-raised);
-  max-height: calc(100vh - 15rem - var(--tabstrip-h) + var(--embed-room));
+  max-height: calc(100vh - var(--table-furniture, calc(15rem + var(--tabstrip-h) - var(--embed-room))));
   min-height: 22rem;
 }
 
@@ -3912,7 +3919,7 @@ body.is-carrying-tab * {
      `MAP_BUDGET_REM` in `ui/MapBox.ts`, which works the budget forward.
 
      What the page spends above and below the maps is measured
-     (`--map-furniture`, `ui/mapFurniture.ts`): a banner over the content, a
+     (`--map-furniture`, `ui/furniture.ts`): a banner over the content, a
      deck's bar and its cells' headings, a heading on two lines, the `+` edge.
      The constant after it stands only until the panel has measured: it is right
      for a single map with nothing over it, and every other page ran the `+`
@@ -4774,9 +4781,21 @@ body.is-carrying-tab * {
 }
 
 /* The whole width of the column, so the key can stand beside the circle rather
-   than shrink it: the circle is centred in it, as large as the shorter side. */
+   than shrink it: the circle is centred in it, as large as the shorter side.
+
+   As tall as the window leaves it once the page has had its share, which is
+   measured as the square's is (`--map-furniture`, written on the panel's body by
+   `MapBox.refit`, `ui/furniture.ts`): a banner over the content, a deck's bar
+   and its cells' headings, the `+` edge under a frame. The constant after it
+   stands only until the panel has measured; it is the one the circle always
+   had, and every banner ran the foot of the circle under the window by its
+   height. */
 .circle-wrap {
-  --circle-budget: clamp(20rem, calc(100vh - 14rem - var(--tabstrip-h) + var(--embed-room)), 60rem);
+  --circle-budget: clamp(
+    20rem,
+    calc(100vh - var(--map-furniture, calc(14rem + var(--tabstrip-h) - var(--embed-room)))),
+    60rem
+  );
   position: relative;
   width: 100%;
   height: min(var(--circle-budget), 100cqi);
@@ -10081,7 +10100,7 @@ body.is-carrying-card * {
   }
 
   .table {
-    max-height: calc(100vh - 12rem - var(--tabstrip-h) + var(--embed-room));
+    max-height: calc(100vh - var(--table-furniture, calc(12rem + var(--tabstrip-h) - var(--embed-room))));
   }
 }
 
@@ -11752,7 +11771,7 @@ body.is-carrying-card * {
    recompute it with a constant of its own, which counted neither the deck's bar,
    the cells' headings nor the `+` edge, so a deck of one row ran its tracks
    below the fold. That number now includes what the page measured above and
-   below the maps (`ui/mapFurniture.ts`). */
+   below the maps (`ui/furniture.ts`). */
 .deck .heatmap-wrap {
   width: min(var(--map-size, 20rem), max(20rem, var(--map-room)));
 }

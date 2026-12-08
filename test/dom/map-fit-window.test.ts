@@ -8,7 +8,7 @@
  * else. The banner offering the last workspace back, a deck's bar and its
  * cells' headings, a heading pushed onto two lines: each ran the tracks and the
  * `+` edge under them off the bottom of the window. So the page measures it
- * (`ui/mapFurniture.ts`): where the maps begin, and what stands under the frame
+ * (`ui/furniture.ts`): where the maps begin, and what stands under the frame
  * that holds them.
  *
  * And past the map's floor the tracks give way. The map takes what the page and
@@ -33,7 +33,7 @@ import { defaultStyle, placementOn, type LaneEdge } from '@/annotations/types'
 import { LocusAxis } from '@/render/locus'
 import { GRIP_ROOM } from '@/render/lane'
 import { AnnotationLanes } from '@/ui/AnnotationLanes'
-import { mapFurniture } from '@/ui/mapFurniture'
+import { mapFurniture } from '@/ui/furniture'
 import { MatrixPanel } from '@/ui/MatrixPanel'
 import { setMapSize } from '@/ui/mapSize'
 import { getPlotOptions, setPlotOptions } from '@/ui/plotOptions'
@@ -178,7 +178,7 @@ describe('what the page spends round a map', () => {
     expect(mapFurniture(grid)).toBe(without)
   })
 
-  it('is no answer where the map is not in a frame, or not laid out', () => {
+  it('is no answer where the map is not in the content area, or not laid out', () => {
     const loose = document.createElement('div')
     loose.className = 'panel-grid'
     document.body.append(loose)
@@ -187,6 +187,69 @@ describe('what the page spends round a map', () => {
     const { grid } = single(254)
     at(grid, 0, 0)
     expect(mapFurniture(grid)).toBeNull()
+  })
+
+  /**
+   * A map out of any frame, as the whole metagenome's overview is (§7.3): the
+   * content area, the tab's wrapper that draws no box, the view, and the picture
+   * at the foot of the view with `under` pixels of the view below it.
+   */
+  function overview(top: number, under = 0): { page: Page; view: HTMLElement; picture: (kind: string) => HTMLElement } {
+    const content = document.createElement('main')
+    content.className = 'content'
+    content.style.paddingBottom = '16px'
+    const tab = document.createElement('div')
+    tab.className = 'session-content'
+    tab.style.display = 'contents'
+    const view = document.createElement('section')
+    view.className = 'view'
+    tab.append(view)
+    content.append(tab)
+    document.body.append(content)
+    let height = 0
+    Object.defineProperty(content, 'clientHeight', { configurable: true, get: () => height })
+    const lay = (from: number): void => {
+      const bottom = window.innerHeight - 33
+      height = bottom - from
+      at(content, from, bottom)
+    }
+    lay(133)
+    at(view, top - 70, top + 586 + under)
+    const picture = (kind: string): HTMLElement => {
+      const node = document.createElement('div')
+      node.className = kind
+      view.append(node)
+      at(node, top, top + 586)
+      return node
+    }
+    return { page: { content, frame: view, body: view, lay }, view, picture }
+  }
+
+  it('out of a frame, is where the map begins and what the content lays out under it', () => {
+    // No `+` edge: the overview is of this file alone, and the deck does not
+    // frame it (§16.9). The square was given the constant all the same, and ran
+    // under a banner by its height.
+    const { picture } = overview(263)
+    expect(mapFurniture(picture('panel-grid'))).toBe(263 + 16 + 33 + 1)
+  })
+
+  it('out of a frame, counts what the view draws under the map', () => {
+    const { picture } = overview(263, 24)
+    expect(mapFurniture(picture('panel-grid'))).toBe(263 + 24 + 16 + 33 + 1)
+  })
+
+  it('measures the circle’s host as it does the square’s grid, with no stack beside it', () => {
+    // The map drawn round (§7.6) starts where the square did, and its tracks
+    // are rings inside it: a stack the hidden square still holds is not counted.
+    const { view, picture } = overview(263)
+    const grid = document.createElement('div')
+    grid.className = 'panel-grid'
+    const right = document.createElement('canvas')
+    right.className = 'lane-canvas lane-right'
+    grid.append(right)
+    view.append(grid)
+    at(grid, 0, 0)
+    expect(mapFurniture(picture('circle-host'))).toBe(263 + 16 + 33 + 1)
   })
 
   /** A deck's grid under its bar, and a cell in it whose map starts `heading` pixels under the cell's top. */
@@ -239,6 +302,20 @@ describe('what the page spends round a map', () => {
     const first = cell(265, 30)
     const second = cell(265 + 663 + 10, 30)
     expect(mapFurniture(second)).toBe(mapFurniture(first))
+  })
+
+  it('in a deck, reads a map drawn round from its host, beside a square one', () => {
+    const { cell } = deck()
+    const square = cell(265, 30)
+    const round = cell(265, 34)
+    // The second cell's map drawn round: its grid set aside, its circle shown.
+    const host = document.createElement('div')
+    host.className = 'circle-host'
+    round.after(host)
+    at(host, 265 + 34, 265 + 34 + 633)
+    at(round, 0, 0)
+    expect(mapFurniture(host)).toBe(265 + 34 + 31 + 16 + 33 + 1)
+    expect(mapFurniture(square)).toBe(mapFurniture(host))
   })
 
   it('in a deck, leaves out a parked lead, whose heading is not on screen', () => {
@@ -332,7 +409,10 @@ describe('a map in a window too short for it and its tracks', () => {
    * starting at 254 — a furniture of 334 once measured — and a height budget of
    * `budget` as the stylesheet would work it out.
    */
-  async function mount(store: AnnotationStore, budget: number): Promise<{ panel: MatrixPanel; grid: HTMLElement; view: Page }> {
+  async function mount(
+    store: AnnotationStore,
+    budget: number,
+  ): Promise<{ panel: MatrixPanel; grid: HTMLElement; body: HTMLElement; view: Page }> {
     const view = page()
     const panel = new MatrixPanel({
       binsize: 1000,
@@ -364,35 +444,59 @@ describe('a map in a window too short for it and its tracks', () => {
     await frame()
     panel.remeasure()
     await frame()
-    return { panel, grid, view }
+    return { panel, grid, body, view }
   }
 
-  const told = (grid: HTMLElement, name: string): number => Number.parseFloat(grid.style.getPropertyValue(name))
+  const told = (node: HTMLElement, name: string): number => Number.parseFloat(node.style.getPropertyValue(name))
 
-  it('tells the stylesheet what the page around it was measured at', async () => {
+  it('tells the stylesheet what the page around it was measured at, on the panel’s body', async () => {
+    // The body holds the square's grid and the circle's host (§7.6), and both
+    // are sized against the same window.
     const { store } = tracksOf([{ edge: 'bottom', size: 120 }])
-    const { grid } = await mount(store, 400)
-    expect(grid.style.getPropertyValue('--map-furniture')).toBe(`${254 + 30 + 16 + 33 + 1}px`)
+    const { grid, body } = await mount(store, 400)
+    expect(body.style.getPropertyValue('--map-furniture')).toBe(`${254 + 30 + 16 + 33 + 1}px`)
+    expect(body.contains(grid)).toBe(true)
+    expect(body.querySelector('.circle-host')).not.toBeNull()
   })
 
   it('measures it again when a banner comes over the content, and when it goes', async () => {
     const { store } = tracksOf([{ edge: 'bottom', size: 120 }])
-    const { panel, grid, view } = await mount(store, 400)
+    const { panel, grid, body, view } = await mount(store, 400)
     const without = 254 + 30 + 16 + 33 + 1
-    expect(told(grid, '--map-furniture')).toBe(without)
+    expect(told(body, '--map-furniture')).toBe(without)
     view.lay(133 + 47)
     at(grid, 254 + 47, 254 + 47 + 569)
     at(view.body, 149 + 47, 254 + 47 + 569)
     at(view.frame, 149 + 47, 254 + 47 + 569 + 30)
     // What the shell does when the content area's height moves (`App`).
     panel.remeasure()
-    expect(told(grid, '--map-furniture')).toBe(without + 47)
+    expect(told(body, '--map-furniture')).toBe(without + 47)
     view.lay(133)
     at(grid, 254, 254 + 569)
     at(view.body, 149, 254 + 569)
     at(view.frame, 149, 254 + 569 + 30)
     panel.remeasure()
-    expect(told(grid, '--map-furniture')).toBe(without)
+    expect(told(body, '--map-furniture')).toBe(without)
+  })
+
+  it('measures from the circle’s host while the map is drawn round', async () => {
+    // A stack beside the square runs on under it by a handle's room; the circle
+    // has none, so it is not given the square's smaller budget.
+    const { store } = tracksOf([{ edge: 'right', size: 50 }])
+    const { panel, grid, body, view } = await mount(store, 400)
+    const square = told(body, '--map-furniture')
+    expect(square).toBe(254 + 30 + 16 + 33 + 1 + GRIP_ROOM)
+    const host = body.querySelector<HTMLElement>('.circle-host')
+    if (host === null) throw new Error('no circle host')
+    // Drawn round under a banner: the grid set aside, the host where it was.
+    panel.el.classList.add('is-circle')
+    at(grid, 0, 0)
+    view.lay(133 + 47)
+    at(host, 254 + 47, 254 + 47 + 569)
+    at(view.body, 149 + 47, 254 + 47 + 569)
+    at(view.frame, 149 + 47, 254 + 47 + 569 + 30)
+    panel.remeasure()
+    expect(told(body, '--map-furniture')).toBe(254 + 47 + 30 + 16 + 33 + 1)
   })
 
   it('leaves the tracks as they are while they fit with the map at its floor', async () => {

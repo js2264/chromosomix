@@ -1071,6 +1071,11 @@ contig with coordinates, read 1-based and inclusive (§26.1). Last in the row, *
 ticked genomes drawn round, or every genome where none is ticked (§7.6, a dev feature): its tooltip
 says which of the two a press will draw, so it is never greyed.
 
+The table is as tall as its rows, and no taller than the window leaves it once the page has had its
+share — the header, the tabs, a banner over the content, the heading and the box under it — which is
+measured, as a map's is (§7.2); past that its rows scroll inside its border, and the border ends in the
+window. So do the Contigs, Chromosomes and Cells tables.
+
 The four columns the format guarantees are labelled in the application's own words — `name`,
 `length`, `contigs`, `bins` — with the file's identifier in the header's tooltip. Only those four:
 a discovered column is the creator's to name and is rendered under the name they gave it, including
@@ -2971,17 +2976,26 @@ single map with its heading on one line and nothing over the content. The offer 
 browser's tabs (§5.6), a deck's bar and its cells' headings (§16.5), a heading pushed onto a second line
 by the columns beside it, and the tail a stack beside the map runs on past it all took height the
 constant did not count, and each ran the last tracks and the `+` edge under them (§16.9) off the
-bottom of the window. The page now measures it (`ui/mapFurniture.ts`): how far down the window the
+bottom of the window. The page now measures it (`ui/furniture.ts`): how far down the window the
 maps begin, with the content scrolled to its top, and what stands under the frame that holds them —
-the `+` edge, the content's padding, the status bar. The stylesheet takes that off `100vh` as it took
-the constant (`--map-furniture`, which `--map-room` is worked out from), so a window resized is still
-followed at once, and the constant stands only until a map has measured. It is measured again on every
-refit of the box and whenever the content area's height moves (`App`), so a banner that comes or goes
-resizes the map with it. In a deck it is the first row's top and the deepest heading of any map's
-cell, less what a taller neighbour stretched a cell by — the maps of a row are pushed to the foot of
-their cells (§16.5), and counting that as furniture would shrink a map beside a model the reader made
-taller until it reached its floor — so every map of a deck has one budget, and every row the first
-row's: a deck of several rows is taller than the window, and scrolling to the next row is expected.
+the `+` edge, the content's padding, the status bar — or, for a map in no frame, as the whole
+metagenome's overview is (§7.3), whatever the view draws under the map itself. The stylesheet takes
+that off `100vh` as it took the constant (`--map-furniture`, written on the panel's body, which
+`--map-room` is worked out from), so a window resized is still followed at once, and the constant
+stands only until a map has measured. It is measured again on every refit of the box and whenever the
+content area's height moves (`App`), so a banner that comes or goes resizes the map with it. In a deck
+it is the first row's top and the deepest heading of any map's cell, less what a taller neighbour
+stretched a cell by — the maps of a row are pushed to the foot of their cells (§16.5), and counting
+that as furniture would shrink a map beside a model the reader made taller until it reached its floor
+— so every map of a deck has one budget, and every row the first row's: a deck of several rows is
+taller than the window, and scrolling to the next row is expected. **The map drawn round is fitted
+the same way** (§7.6): measured from its own host, which starts where the square's grid did, with no
+stack beside it to run on under it, and read by the circle's budget and the two lines' from the same
+`--map-furniture`. **So is a table** (§5.1): its ceiling is the window less where it begins and what
+stands under it (`--table-furniture`, `watchTableFurniture`), measured when it is laid out and again
+when the content area or its view changes size; the constant before it, `15rem` and the tab strip,
+ran the Genomes table's last rows and its foot under the window even with no banner up, by the box
+under its heading.
 
 **Past the map's floor, the tracks give way on screen.** The map takes what the page and its tracks
 leave it, down to its floor (20rem). A window too short for the map at its floor and the tracks above

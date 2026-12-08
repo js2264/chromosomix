@@ -2067,6 +2067,7 @@ export class MatrixPanel {
       heatmap: this.heatmap,
       lanes: this.lanes,
       grid: () => this.grid,
+      picture: () => (this.el.classList.contains('is-circle') ? this.circleHost : this.grid),
       wrap: () => this.wrap,
       turned: () => this.turned,
       hostSize: () => this.readout.hostSize,
@@ -6030,6 +6031,11 @@ export class MatrixPanel {
     }
     // The lower reading's tabs are the square's, and step aside with its rows.
     if (was !== active) this.paintMapTabs()
+    // The window's height measured again from the picture now on screen: the
+    // circle's host starts where the grid did, but has no stack beside it to
+    // run on under it (`ui/furniture.ts`), and the body need not change size
+    // for its observer to say so.
+    if (was !== active) this.box.refit()
     this.paintCircle(presentation, data === null || drawable)
     if (round) view.schedule()
     if (laid) flat.schedule()
