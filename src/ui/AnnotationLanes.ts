@@ -1001,10 +1001,30 @@ export class AnnotationLanes {
    * space *before* one of those lanes is the plot's left margin, and a canvas
    * cannot grow backwards without shifting everything drawn in it.
    */
-  private tailFor(edge: LaneEdge, geometry: LaneGeometry): number {
+  private tailFor(edge: LaneEdge, geometry: Pick<LaneGeometry, 'cssHeight' | 'data'>): number {
     if (laneIsHorizontal(edge)) return 0
     const below = geometry.cssHeight - (geometry.data.y + geometry.data.height)
     return Math.max(0, GRIP_ROOM - below)
+  }
+
+  /**
+   * How far the stacks beside the map run on past its foot, in CSS pixels: the
+   * tail their handles need ({@link tailFor}), which lengthens the map's own row
+   * of the grid by as much, since a canvas is a box like any other. Zero with no
+   * stack beside the map, as under a turn, which lays its stacks above and
+   * below the band (§17.4).
+   *
+   * A deck has to know it (§16.8). Its cells stand on their feet, so a map with
+   * a stack at its side and one without stood four pixels apart in height
+   * whatever room the deck reserved round them: the tail is in neither the
+   * stack under the map nor its plot.
+   */
+  tailBelow(geometry: Pick<LaneGeometry, 'cssHeight' | 'data'>): number {
+    let tail = 0
+    for (const edge of ['left', 'right'] as const) {
+      if (this.thicknessOf(edge) > 0) tail = Math.max(tail, this.tailFor(edge, geometry))
+    }
+    return tail
   }
 
   /**

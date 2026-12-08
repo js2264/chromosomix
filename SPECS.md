@@ -2989,7 +2989,9 @@ it is the first row's top and the deepest heading of any map's cell, less what a
 stretched a cell by — the maps of a row are pushed to the foot of their cells (§16.5), and counting
 that as furniture would shrink a map beside a model the reader made taller until it reached its floor
 — so every map of a deck has one budget, and every row the first row's: a deck of several rows is
-taller than the window, and scrolling to the next row is expected. **The map drawn round is fitted
+taller than the window, and scrolling to the next row is expected. The tail of a stack beside a map
+is left out there: the deck's floor counts it under every map (§16.8), so the budget it hands them
+holds it already. **The map drawn round is fitted
 the same way** (§7.6): measured from its own host, which starts where the square's grid did, with no
 stack beside it to run on under it, and read by the circle's budget and the two lines' from the same
 `--map-furniture`. **So is a table** (§5.1): its ceiling is the window less where it begins and what
@@ -8628,6 +8630,15 @@ The figure is asked of every panel at the moment it is used rather than accumula
 report: they announce their stacks in whatever order they finish reading, and a running maximum is a
 maximum over whoever has spoken so far. The deck's saved and copied figure keeps the same rule, in
 its own measure (§16.5).
+
+**The room under a map counts the tail of the stacks beside it.** A stack down a map's left or right
+edge runs on past the map's foot by the few pixels its handles hang in (§8.8,
+`AnnotationLanes.tailBelow`), which lengthens the map's row of the grid by as much: in neither the
+stack under the map nor the map itself. The cells stand on their feet (§16.5), so a map with genes
+down its left edge stood four pixels higher than the map beside it however much room the deck
+reserved — 408 against 412 in the yeast deck. Each map now reports that tail as part of its room
+under the map (`MatrixPanel.reachOn`), the others pad it out, and every map of a row starts at one
+height. None under a turn, whose stacks are above and below the band.
 
 ### 16.9 Drawing the deck
 

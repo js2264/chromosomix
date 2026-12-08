@@ -89,6 +89,10 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   its tracks. Every map in the figure now leaves the room the deepest stack of tracks takes on each
   edge, as it does on screen, so the plots stand at one height along a row and at one place down a
   column, and the captions of a row are level.
+- **The maps of a deck stand at one height on screen when one has tracks beside it (§16.8).** A stack
+  of tracks down a map's left or right edge runs on a few pixels past the map's foot, where its
+  handles hang, and that map stood four pixels higher than the map beside it. Every map of the deck
+  now leaves room for that too.
 - **A map and its tracks fit the window under the offer to restore your tabs, and in a deck (§7.2).**
   While the blue note offering your last tabs back was up, a map opened under it ran its tracks and
   the `+` under them off the bottom of the window by the note's height, as a deck of one row did by

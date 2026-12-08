@@ -57,7 +57,10 @@ function px(value: string): number {
  *
  * **And the tail of a stack beside the map** ({@link sideTail}), which is in the
  * map's own row of the grid but in neither the map's size nor the stacks'
- * budgets above and below it.
+ * budgets above and below it — outside a deck. A deck's floor counts it under
+ * every map, beside the stacks below them (`MatrixPanel.reachOn`, §16.8), so
+ * the budget it hands them already holds it, and counting it here too took it
+ * off the maps twice.
  */
 export function mapFurniture(picture: HTMLElement): number | null {
   const content = picture.closest<HTMLElement>('.content')
@@ -73,7 +76,7 @@ export function mapFurniture(picture: HTMLElement): number | null {
   // Rounded up, with one pixel to spare: the map's side is rounded to a whole
   // pixel on its way to the stylesheet, and half a pixel too many is enough to
   // give the content area a scroll bar.
-  return spent === null ? null : Math.ceil(spent + sideTail(maps)) + 1
+  return spent === null ? null : Math.ceil(spent + (deck === null ? sideTail(maps) : 0)) + 1
 }
 
 /**
