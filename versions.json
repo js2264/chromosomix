@@ -268,13 +268,5 @@
       "tag": ""
     }
   ],
-  "pulls": [
-    {
-      "number": 203,
-      "commit": "b7985bc",
-      "title": "Fix wrapped window reads across circle origins on other rungs",
-      "branch": "js/admiring-sagan-v4s9fu",
-      "date": "2026-12-08T17:41:33Z"
-    }
-  ]
+  "pulls": []
 }
