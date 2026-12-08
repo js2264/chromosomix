@@ -12,8 +12,9 @@ The **Export** card, first in the Aesthetics panel (<kbd>3</kbd>), has a resolut
 button, a copy button and a **caption** switch.
 
 - **PDF (vector)**, the default: the axes, labels, tracks, key and caption are paths and text, set in
-  Helvetica, that you can restyle in a vector editor; a map's cells are one lossless image. The 1D
-  browser's PDF is paths and text throughout.
+  Helvetica, that you can restyle in a vector editor; a map's cells are one lossless image. The
+  triangles that say which half of a map comparing two files a key is for are drawn as shapes, since
+  Helvetica has none. The 1D browser's PDF is paths and text throughout.
 - **PNG**: 96 (the screen), 150, 300 (the default, for print) or 600 dpi.
 
 The figure is framed as the screen is; the map's **legend** switch removes the key. The **caption**

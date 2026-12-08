@@ -3299,7 +3299,12 @@ browser is: every mark there is a rectangle, a polyline or a word. So the browse
 paths and text, and a figure dropped into a manuscript can be restyled, recoloured and scaled by
 whoever receives it. It is produced by handing the *same renderers* a context that emits PDF
 operators instead of pixels, so there is no second drawing of the view to keep in step; text is
-Helvetica, one of the fourteen fonts every reader has, so nothing is embedded. A vector page has no
+Helvetica, one of the fourteen fonts every reader has, so nothing is embedded. **A mark that says
+where is drawn, not written.** Helvetica's encoding has no triangle, and the key of a map comparing
+two files names the half each measures with one — `◥` and `◣`, `▲` and `▼` under a turn — so a saved
+PDF read `? Balanced (log10)`. Those marks, and the `◤` a reader's pair of points is named with, are
+drawn as the shapes they are, in the box the glyph stood in on screen and in the text's colour, and
+the words round them are written as text. A vector page has no
 resolution, so the DPI control is *absent* while one is chosen rather than greyed out — which is also
 what puts the format's full name and the button on one line. The clipboard button in the same row
 takes a PNG whatever the format beside it says, so while the select is away **its tooltip names the
@@ -16449,8 +16454,9 @@ ends boxes to type into, so neither picture had it: a model coloured by ATAC, by
 a compartment call left as colours nobody could name, on a deck whose map beside it carried its own
 key into the same figure. `structure/figureKey.ts` decides the content from what the cell's key is
 painted from and draws it, once for the PNG, the PDF, the copy and a deck's cell of either. The page
-spells the glyphs a mark is named with in the characters its font has (`│` as `|`, `▭` as `[]`, `◤`
-as `^`), where they printed as `?`. *Copy this* carries no key (§7.2).
+spells the glyphs a mark is named with in the characters its font has (`│` as `|`, `▭` as `[]`),
+where they printed as `?`, and draws the `◤` a pair of points is named with as the triangle it is
+(§7.2). *Copy this* carries no key (§7.2).
 
 **A model leaves as a bed3d** — `chrom start end x y z`, the haplotype column for a phased one, a
 `#` line naming the row, its framing and when it was made, six decimals — from the **bed3d**

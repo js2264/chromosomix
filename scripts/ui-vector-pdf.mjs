@@ -13,8 +13,14 @@
  * map; the model's holds none. The counts are printed, so a figure that went
  * back to being a screenshot in a page is a line in the log.
  *
+ * Last, a map comparing two files — the micro-C cooler beside itself, split —
+ * and its PDF, rendered at 200 dpi: each half's key opens with the triangle
+ * that says which half it is for, drawn as a shape (§7.2). Helvetica has no
+ * glyph for it, and it printed as `?`; its text is printed, which must read
+ * ` Balanced (log10)` with nothing in front.
+ *
  *   npm run dev -- --host 127.0.0.1 --port 5173 &
- *   node scripts/ui-vector-pdf.mjs [out-dir]     # v01 … v07, v-map.pdf, v-deck.pdf, v-model.pdf
+ *   node scripts/ui-vector-pdf.mjs [out-dir]     # v01 … v06, v-map.pdf, v-deck.pdf, v-model.pdf, v-split.pdf
  */
 
 import { createRequire } from 'node:module'
@@ -67,10 +73,15 @@ await context.addInitScript(() => {
     }
   }
 })
-const page = await context.newPage()
 const errors = []
-page.on('pageerror', (e) => errors.push(String(e)))
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+/** A window of the context, its errors listened to. */
+async function windowOf() {
+  const opened = await context.newPage()
+  opened.on('pageerror', (e) => errors.push(String(e)))
+  opened.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  return opened
+}
+let page = await windowOf()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const shot = async (name, options = {}) => { await page.screenshot({ path: `${OUT}/${name}.png`, ...options }); console.log('shot', name) }
 const fold = async (title) => {
@@ -81,7 +92,7 @@ const fold = async (title) => {
 const exportCard = () => page.locator('.controls-card').filter({ has: page.locator('.controls-title', { hasText: /^Export$/ }) }).first()
 
 /** Wait for the `count`th save, then write its bytes to `name` and describe the PDF. */
-async function keep(count, name) {
+async function keep(count, name, dpi) {
   await page.waitForFunction((n) => window.__saves.length >= n && window.__saves[n - 1].bytes > 0, count, { timeout: 120000 }).catch(() => {})
   const save = await page.evaluate((n) => window.__saves[n - 1] ?? null, count)
   if (save === null || typeof save.data !== 'string') {
@@ -92,18 +103,18 @@ async function keep(count, name) {
   const path = join(OUT, name)
   writeFileSync(path, Buffer.from(base64, 'base64'))
   console.log(`${name}: suggested ${save.suggested}, ${save.bytes.toLocaleString('en-US')} bytes`)
-  describePdf(path, name.replace(/\.pdf$/, ''))
+  describePdf(path, name.replace(/\.pdf$/, ''), dpi)
 }
 
 /** Render the first page and count the images, where poppler is installed. */
-function describePdf(path, stem) {
+function describePdf(path, stem, dpi = 110) {
   try {
     const images = execFileSync('pdfimages', ['-list', path]).toString().trim().split('\n').slice(2)
     console.log(`  images in ${stem}.pdf: ${images.length}`)
     for (const line of images) console.log(`    ${line.replace(/\s+/g, ' ').trim()}`)
     const text = execFileSync('pdftotext', ['-layout', path, '-']).toString().replace(/\s+/g, ' ').trim()
     console.log(`  its text: ${text.slice(0, 240)}${text.length > 240 ? '…' : ''}`)
-    execFileSync('pdftoppm', ['-png', '-r', '110', '-singlefile', path, join(OUT, `${stem}-page`)])
+    execFileSync('pdftoppm', ['-png', '-r', String(dpi), '-singlefile', path, join(OUT, `${stem}-page`)])
     console.log(`  wrote ${stem}-page.png`)
   } catch (error) {
     console.log(`  (poppler not available to read ${stem}.pdf: ${String(error).split('\n')[0]})`)
@@ -163,6 +174,20 @@ try {
   if (modelBox !== null) await shot('v05-model-export-row', { clip: { x: modelBox.x - 8, y: Math.max(0, modelBox.y + modelBox.height - 260), width: modelBox.width + 16, height: 268 } })
   await model.locator('.export-acts button').first().click()
   await keep(3, 'v-model.pdf')
+
+  // A map comparing two files, in a window of its own — one that remembers no
+  // tab — and its PDF: the triangle before each half's key a shape, not `?`.
+  page = await windowOf()
+  const cool = `${BASE}/demo/yeast/Yeast_microC_G2M_1kb.cool`
+  await page.goto(`${BASE}/#uri=${cool}&uri2=${cool}&view=region&region=IV:1000000-1400000`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+  await page.waitForSelector('.heatmap-canvas', { timeout: 120000 })
+  await sleep(8000)
+  await fold('Fold the General panel')
+  await shot('v06-split')
+  await exportCard().locator('.select-format').selectOption('pdf')
+  await sleep(300)
+  await exportCard().locator('.export-acts button').first().click()
+  await keep(1, 'v-split.pdf', 200)
 
   console.log(errors.length === 0 ? 'no page errors' : `page errors:\n${errors.join('\n')}`)
 } finally {

@@ -93,6 +93,10 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   of tracks down a map's left or right edge runs on a few pixels past the map's foot, where its
   handles hang, and that map stood four pixels higher than the map beside it. Every map of the deck
   now leaves room for that too.
+- **A saved PDF draws the triangle that marks each file's key on a map comparing two (§7.2).** PDF's
+  Helvetica has no triangle, so the key read `? Balanced (log10)` where the screen and the PNG read
+  `◣ Balanced (log10)`, and so did `◥`, and `▲` and `▼` under a turn. They are drawn as shapes now,
+  and so is the `◤` a pair of points is named with on a 3D model's key, which read `^`.
 - **A map and its tracks fit the window under the offer to restore your tabs, and in a deck (§7.2).**
   While the blue note offering your last tabs back was up, a map opened under it ran its tracks and
   the `+` under them off the bottom of the window by the note's height, as a deck of one row did by
