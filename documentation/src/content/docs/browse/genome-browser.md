@@ -165,7 +165,8 @@ under 4 Mb ([Reference sequences](/files/sequences/)).
 Beside a contact map, tracks stack on its four edges. A track's **location**, in its settings, has a
 mark for each edge, lit where the track is drawn; a track can be on several. Drag a file over the
 map and a strip lights along each edge, with *on this map* in the middle: let go on a strip for that
-edge. A lane dragged by its handle moves to another edge.
+edge. A lane dragged by its handle moves to another edge. A [turned map](/browse/turn/#tracks-and-marks)
+has two places for tracks, above its band and below it.
 
 Lanes above and below the map grow up the page; on the left they grow away from the map, on the
 right towards it. On a lane's right-click menu, **Grow away from the map** (or **Grow towards the

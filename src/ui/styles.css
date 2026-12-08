@@ -4131,6 +4131,18 @@ body.is-carrying-tab * {
   right: 0;
 }
 
+/* A turned map has no stack beside its band (§17.4): up its side is a distance,
+   not a place, and a track put on the square's left is drawn above the band, on
+   its right below it. So the two strips down its sides are not offered at all,
+   and the two along it name the two stacks it has. Taken down outright rather
+   than left inert: a strip that lights up and lands somewhere other than where
+   it says is a drag that seems to have failed. `LaneGestures.offers` is the same
+   rule for the arithmetic that finds a strip under a carried lane. */
+.panel-grid.is-turned .lane-drop-left,
+.panel-grid.is-turned .lane-drop-right {
+  display: none;
+}
+
 /* The middle of the map: *on this map* (§8.1) — the one target an overlay has,
    since it is drawn on the map's face and along no edge of it, and for a track
    the map rather than a stack of it.

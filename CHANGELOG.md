@@ -53,6 +53,14 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   of a map a drag down or to the right makes a track taller, as under every track in the genome
   browser. A name or a range written at that end of a track stands clear of the edge, so it can still
   be clicked.
+- **Tracks stand above a turned map as well as below it (§17.4).** Turned 45°, a map drew every
+  track under its band, the ones above and left of the square map with the rest, and nothing could
+  be put above it. Now the tracks above and left of the square map are drawn above the band, and the
+  ones below and right of it below, each growing up the page; turned square again, every track is
+  where it was. While a track or a file is dragged over a turned map, it offers *above the map* and
+  *below the map* and nothing down its sides, where a track used to land somewhere other than the
+  rectangle said, and a track's right-click menu offers the same two. A track moved from one to the
+  other there stays where it was let go: above the map, or below it, once the map is square.
 
 ### Fixed
 

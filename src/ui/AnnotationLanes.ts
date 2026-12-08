@@ -68,6 +68,7 @@ import {
   laneX,
   laneY,
   MARK_WASH,
+  stackEdges,
   withinGrip,
   type LaneFrame,
   laneBands,
@@ -814,12 +815,14 @@ export class AnnotationLanes {
   }
 
   /**
-   * `true` while the map is turned 45°, which collapses the four stacks to one.
+   * `true` while the map is turned 45°, which folds the four stacks into two.
    *
    * A turned map has one genomic axis, along the bottom, and up its side is
    * distance from the diagonal — which is not a place, so there is nothing for a
    * vertical lane to be drawn against. Every track therefore falls into the
-   * stack below the rectangle for as long as the turn lasts.
+   * stack above the band or the one below it for as long as the turn lasts:
+   * above from the top and the left of the square, below from the bottom and
+   * the right (`render/lane.ts`'s `stackEdges`).
    *
    * Read from the axes rather than held as a flag of its own, because the axes
    * are what a turn actually *is* here and a second copy of the fact is a second
@@ -910,18 +913,20 @@ export class AnnotationLanes {
     const map = this.options.map ?? LEAD_MAP
     // The map on its own; see {@link setBare}.
     if (this.bare) return []
-    // Turned, every track is in the stack below the rectangle whatever edge it
-    // was put on, and the other three stacks are empty. A *presentation* of the
-    // placement rather than a rewrite of it: the turn is something the reader
-    // switches on and off, and a track that came back from it on the bottom
-    // edge because it happened to be turned when they pressed the button would
-    // be the picture editing their settings behind them. Which means "back
-    // where it came from on the way home" costs nothing — the store never moved.
-    if (this.turned && edge !== 'bottom') return []
+    // Turned, every track is in the stack above the band or the one below it,
+    // from the two edges of the square on that side, and the stacks beside it
+    // are empty. A *presentation* of the placement rather than a rewrite of it:
+    // the turn is something the reader switches on and off, and a track that
+    // came back from it on the top edge because it happened to be turned when
+    // they pressed the button would be the picture editing their settings
+    // behind them. Which means "back where it came from on the way home" costs
+    // nothing — the store never moved.
+    const edges = stackEdges(edge, this.turned)
+    if (edges.length === 0) return []
     const entries = loading
-      ? this.options.store.drawnOrLoadingOn(map, this.turned ? null : edge)
+      ? this.options.store.drawnOrLoadingOn(map, edges)
       : this.turned
-        ? this.options.store.drawnAnywhereOn(map)
+        ? this.options.store.drawnAnywhereOn(map, edges)
         : this.options.store.drawnOnMap(map, edge)
     // No axis on this edge, no lane — with one exception, which is the whole of
     // §8.12. Every *loaded* kind draws against genomic coordinates, so a
@@ -1237,8 +1242,8 @@ export class AnnotationLanes {
    * it, an arrowhead's anchors stand at their coordinates on the stack's outer
    * edge, and a box's wash covers its stretches across every lane. The place
    * along it is the whole of where each one is, and the same rules decide which
-   * lines an edge carries — the ones it measures, or every one under a turned
-   * map. A wash is found wherever the pointer is inside it, after the marks
+   * lines an edge carries — the ones it measures, or every one above and under
+   * a turned map. A wash is found wherever the pointer is inside it, after the marks
    * whose rule or triangle is within reach and the narrower of two boxes first,
    * as the 1D browser finds one: an area is not aimed at the way a rule is.
    */
@@ -2048,10 +2053,12 @@ export class AnnotationLanes {
       // under the map, a horizontal one is a row and belongs beside it. A mark
       // drawn on the axis it does not name would point at the wrong coordinate.
       //
-      // Every one of them under a turned map, whose bottom axis is the only place
-      // left: each line stands its V there, a horizontal one as much as a
-      // vertical (`drawManualLines`), and a V with nothing carrying on beneath
-      // it was a mark that stopped at the map's edge for no reason on screen.
+      // Every one of them above and under a turned map, whose bottom axis is the
+      // only place left: each line stands its V there, a horizontal one as much
+      // as a vertical (`drawManualLines`), and a V with nothing carrying on
+      // beneath it was a mark that stopped at the map's edge for no reason on
+      // screen. The stack above the band runs along the same axis, so the line
+      // is at the same place on its tracks.
       if (axis !== null) {
         const measures = laneIsHorizontal(edge) ? 'vertical' : 'horizontal'
         const everyLine = this.turned && laneIsHorizontal(edge)

@@ -40,6 +40,8 @@ import {
   laneOutward,
   laneRect,
   laneStartsFlipped,
+  stackEdges,
+  turnedStack,
   valueAcross,
   type LaneFrame,
 } from '../../src/render/lane'
@@ -247,29 +249,56 @@ describe('which way an unflipped lane grows', () => {
  * the kind of thing that fails silently in exactly one of a stack's lanes.
  */
 /**
- * A turned map has one stack, below the band, and every lane falls into it
- * (§17.4). Drawn with its own flip there, a lane from beside the map — turned on
- * arrival to grow away from it on that side, where a computed track opens —
- * hung downwards, away from the band, under lanes that rose to meet it.
+ * A turned map has a stack above the band and one below it, and every lane falls
+ * into one of them (§17.4): above from the square's top and left, below from its
+ * bottom and right. Drawn with its own flip there, a lane from beside the map —
+ * turned on arrival to grow away from it on that side, where a computed track
+ * opens — hung downwards from its ceiling among lanes that rose from their
+ * floors. Every lane grows up the page instead, as a track over a genomic axis
+ * does: towards the band under it, and away from it over it.
  */
 describe('a lane under a turned map', () => {
-  it('grows towards the band whatever it is stored as', () => {
+  it('grows up the page whatever it is stored as', () => {
     for (const flip of [false, true]) {
-      // The stack below the band is the bottom edge's, where unflipped is inward.
+      // Unflipped is up the page on both horizontal edges: towards the band
+      // below it, away from it above.
       expect(laneGrowsInward('bottom') !== drawnFlip({ flip }, true)).toBe(true)
+      expect(laneGrowsInward('top') !== drawnFlip({ flip }, true)).toBe(false)
     }
   })
 
-  it('grows towards the band from every edge it was put on, and as it was beside the square map', () => {
+  it('grows up the page from every edge it was put on, and as it was beside the square map', () => {
     for (const edge of LANE_EDGES) {
       const stored = laneStartsFlipped(edge)
-      expect(laneGrowsInward('bottom') !== drawnFlip({ flip: stored }, true)).toBe(true)
+      expect(drawnFlip({ flip: stored }, true)).toBe(laneStartsFlipped(turnedStack(edge)))
       // Back on the square map the lane is drawn as it is stored: the turn
       // edited nothing.
       expect(drawnFlip({ flip: stored }, false)).toBe(stored)
     }
     // On the left of a square map a lane grows away from it, as the top's does.
     expect(laneGrowsInward('left') !== drawnFlip({ flip: laneStartsFlipped('left') }, false)).toBe(false)
+  })
+
+  it('stands in the stack above the band from the square’s top or left, and below it from its bottom or right', () => {
+    expect(LANE_EDGES.map((edge) => [edge, turnedStack(edge)])).toEqual([
+      ['top', 'top'],
+      ['right', 'bottom'],
+      ['bottom', 'bottom'],
+      ['left', 'top'],
+    ])
+    expect(stackEdges('top', true)).toEqual(['top', 'left'])
+    expect(stackEdges('bottom', true)).toEqual(['bottom', 'right'])
+    // Beside the band there is no stack: up its side is a distance.
+    expect(stackEdges('left', true)).toEqual([])
+    expect(stackEdges('right', true)).toEqual([])
+    // Square, every stack draws its own edge and no other.
+    for (const edge of LANE_EDGES) expect(stackEdges(edge, false)).toEqual([edge])
+    // The two answers agree: each edge of the square is drawn by exactly the
+    // turned stack it is said to fall into.
+    for (const edge of LANE_EDGES) {
+      const drawing = LANE_EDGES.filter((stack) => stackEdges(stack, true).includes(edge))
+      expect(drawing).toEqual([turnedStack(edge)])
+    }
   })
 
   it('keeps the flip of a lane drawn as a heatmap, which reverses its colours rather than its direction', () => {

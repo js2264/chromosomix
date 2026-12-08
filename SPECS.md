@@ -8678,7 +8678,8 @@ on is turned for the edge it lands on (§8.9); and what it held of its own on th
 ceiling, set on that library's depth — stays behind with that map. **The lane is one edge's**: a
 track drawn along two sides of a map, one of them carried away, is still drawn along the other — the
 carry used to take it off the map altogether — and a grip let go on another of the same map's
-rectangles moves that lane there and leaves the track's lane on a third side where it is. Whatever
+rectangles moves that lane there and leaves the track's lane on a third side where it is. Beside a
+turned map the lane is one *stack*'s, and a stack there is two of the square's edges (§17.4). Whatever
 stays behind is turned for the edge it is left on before the lane lands, so the lane that left is not
 turned with it. The Tracks card is where a track is put somewhere *as well*. The grip drag is a
 pointer drag captured by the lane it began on, so nothing else on the page hears it as a drag: the
@@ -9129,39 +9130,58 @@ window, and is cut to its own box as a lone band is: the first map's reach is a 
 map's zoom, and a band cut to it changed height under every notch of a wheel over the other map.
 Back on the chain, it is cut to the first map's reach again.
 
-### 17.4 Tracks under a turned map, and marks on one
+### 17.4 Tracks above and below a turned map, and marks on one
 
-**Every track falls into the stack below the rectangle**, whichever edge it was put on, and a track
-placed on two edges arrives there once. There is nothing for a vertical lane to be drawn against:
-up the side is a distance, not a place.
+**A turned map has two stacks, one above the band and one below it, and every track falls into one
+of them**, whichever edge it was put on: **above** from the square's top and its left, **below**
+from its bottom and its right (`render/lane.ts`, `stackEdges`). A track placed on two edges of one
+side arrives there once, and a track placed on both sides is drawn on both. There is nothing beside
+the band for a vertical lane to be drawn against — up the side is a distance, not a place — and the
+left stack is the top one turned over the diagonal, the right the bottom one (§8.9), so a map turned
+onto its diagonal folds each onto the stack it mirrors. Every track used to fall into the stack
+below, wherever it had been put: the tracks a reader had arranged above and left of the square map
+came out under the turned one, and nothing could be put above it at all.
 
 This is a *presentation* of the placement and not a rewrite of it. The turn is something a reader
-switches on and off, and a track that came back from it on the bottom edge because it happened to be
+switches on and off, and a track that came back from it on the top edge because it happened to be
 turned when they pressed the button would be the picture editing their settings behind them — so
 "back where it came from on the way home" costs nothing, the store never having moved.
 
-**And every lane grows towards the band.** A lane put beside the square map is turned on arrival to
-grow away from it on that side (§8.9) — where a computed track opens (§18.5), or a lane moved there —
-and drawn with that flip in the stack below the band it hung downwards, away from the picture, under
-lanes from above and below that rose to meet it. Under a turn every lane is drawn growing up towards
-the band whatever its flip (`render/lane.ts`, `drawnFlip`), and its labels and its ceiling drag go with
-the drawing. The flip it is stored with is the square map's and is not touched, so a reader turning
-the map and back finds each lane on its side growing the way it did, as each is on the side it was. A
-lane drawn as a heatmap keeps its flip, which reverses its colours rather than its direction; and the
-lane menu's *Grow away from the map* is greyed while the map is turned, where it could change nothing
-on screen.
+**So a turned map offers a track the two places it has.** While a file, a row of the Tracks card or
+a lane by its grip is dragged, its rectangles are *above the map* and *below the map*, along the
+band; the two down its sides are not offered, where they lit up and then landed a track that was
+drawn somewhere else (`LaneGestures.offers`, and `.is-turned` in the stylesheet). The lane menu's
+*Draw it* lists the same two, the one a track is wholly in greyed. Those *are* edits, made by the
+reader's hand: a lane moved from one stack to the other is taken off every edge of the square its
+stack draws and put on the other stack's own — `top` above the band, `bottom` below it — so it is
+where it was let go while the map is turned and on that edge once it is square, and a lane carried
+off a turned map, to another map, a cell or a `+`, leaves both edges of its stack too
+(`ui/laneCarry.ts`, `edges`). Taken off its own edge alone, a lane dragged below the band from the
+square's left would stay on the left, and still be drawn above it.
+
+**And every lane grows up the page.** A lane put beside the square map is turned on arrival to grow
+away from it on that side (§8.9) — where a computed track opens (§18.5), or a lane moved there — and
+drawn with that flip beside the band it hung from its ceiling, among lanes that rose from their
+floors. Under a turn every lane is drawn growing up the page whatever its flip (`render/lane.ts`,
+`drawnFlip`) — towards the band below it and away from it above, which is how a horizontal lane
+grows beside a square map — and its labels and its ceiling drag go with the drawing. The flip it is
+stored with is the square map's and is not touched, so a reader turning the map and back finds each
+lane on its side growing the way it did, as each is on the side it was. A lane drawn as a heatmap
+keeps its flip, which reverses its colours rather than its direction; and the lane menu's *Grow away
+from the map* is greyed while the map is turned, where it could change nothing on screen.
 
 Marks are placed by the **pair of loci they were always about**, since there is no row axis to ask
 where a locus is:
 
 - a **line** becomes the **V** its place makes: the two 45° rays of contacts that place anchors,
-  standing on the axis at its position and opening to the far edge of the band — one V in each band of
-  a mirrored pair — and it carries on **straight down the lanes** from the V's apex, where the x axis
-  is the tracks' own. Drawn straight up the band, as it was, it crossed contacts between two *other*
-  places the whole height of it, a column of a turned picture not being a place; the V is what a
-  pointer on a track draws there too. A mark stored as horizontal is the same V, and continues down the
-  lanes too, the axis it was drawn against being gone but the locus it names not; and a place just off
-  the side of the picture still draws the arm that reaches into it;
+  standing on the axis at its position and opening to the far edge of the band — one V in each band
+  of a mirrored pair — and it carries on **straight across the lanes** at that place, down the stack
+  below from the V's apex and through the stack above, where the x axis is the tracks' own. Drawn
+  straight up the band, as it was, it crossed contacts between two *other* places the whole height
+  of it, a column of a turned picture not being a place; the V is what a pointer on a track draws
+  there too, from either stack. A mark stored as horizontal is the same V, and crosses the lanes
+  too, the axis it was drawn against being gone but the locus it names not; and a place just off the
+  side of the picture still draws the arm that reaches into it;
 - a **domain** becomes a triangle standing on the axis, apex over its own midpoint at the height of
   its own span;
 - a **loop** becomes one dot at that height — the pair and its mirror rotate to the same point, so

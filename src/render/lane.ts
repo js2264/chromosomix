@@ -163,16 +163,18 @@ export function laneStartsFlipped(edge: LaneEdge): boolean {
 
 /**
  * The flip a lane is **drawn** with: its own beside a square map, and under a
- * turn (§17.4) the one that has it grow **towards the band**, whatever it is
- * stored as.
+ * turn (§17.4) the one that has it grow **up the page**, whatever it is stored
+ * as — towards the band below it, and away from it above.
  *
- * A turned map has one stack, below the band, and every lane falls into it from
- * whichever edge it was put on. Drawn with its own flip there, a lane from beside
- * the map — turned on arrival to grow away from it on that side
- * ({@link laneStartsFlipped}), which is where a computed track opens — hung
- * downwards, away from the picture it annotates, under lanes from above and
- * below that rose to meet it. The turn is a presentation and not an edit, so the
- * stored flip is not touched and is what the square map draws again.
+ * A turned map has a stack above the band and one below it, and every lane falls
+ * into one of them from whichever edge it was put on ({@link stackEdges}). Drawn
+ * with its own flip there, a lane from beside the map — turned on arrival to grow
+ * away from it on that side ({@link laneStartsFlipped}), which is where a computed
+ * track opens — hung downwards from its ceiling, among lanes that rose from their
+ * floors: under the band, away from the picture it annotates. Up the page is what
+ * a track over a genomic axis does everywhere else, and what both horizontal
+ * edges draw unflipped. The turn is a presentation and not an edit, so the stored
+ * flip is not touched and is what the square map draws again.
  *
  * Except on a lane drawn as a **heatmap**, whose flip reverses its colours rather
  * than its direction (§18.12): there it is kept, so turning the map does not
@@ -180,7 +182,36 @@ export function laneStartsFlipped(edge: LaneEdge): boolean {
  */
 export function drawnFlip(style: { readonly flip: boolean; readonly mode?: string }, turned: boolean): boolean {
   if (!turned || style.mode === 'heatmap') return style.flip
-  return !laneGrowsInward('bottom')
+  return laneStartsFlipped('bottom')
+}
+
+/** The square map's edges drawn above a turned map's band, and below it ({@link stackEdges}). */
+const ABOVE_THE_BAND: readonly LaneEdge[] = ['top', 'left']
+const BELOW_THE_BAND: readonly LaneEdge[] = ['bottom', 'right']
+
+/**
+ * The edges of the square map whose tracks a stack draws: its own beside a square
+ * map, and under a turn (§17.4) the two that fall on its side of the band — the
+ * top and the left above it, the bottom and the right below it. Beside a turned
+ * band, none: up its side is a distance, not a place, and there is nothing for a
+ * lane standing there to be drawn against.
+ *
+ * Above and left go together because they are one stack mirrored in the diagonal
+ * ({@link laneStartsFlipped}), and so do below and right: a track the reader put
+ * on both axes of the square is drawn once on its side of the band, and the
+ * picture keeps the arrangement the reader made rather than gathering every track
+ * under the band, where none could be read above it.
+ */
+export function stackEdges(edge: LaneEdge, turned: boolean): readonly LaneEdge[] {
+  if (!turned) return [edge]
+  if (edge === 'top') return ABOVE_THE_BAND
+  if (edge === 'bottom') return BELOW_THE_BAND
+  return []
+}
+
+/** The stack of a turned map a track put on this edge of the square is drawn in: {@link stackEdges} the other way. */
+export function turnedStack(edge: LaneEdge): 'top' | 'bottom' {
+  return ABOVE_THE_BAND.includes(edge) ? 'top' : 'bottom'
 }
 
 /** Canvas coordinate of an across-offset, on the axis the lane is thick in. */

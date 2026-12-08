@@ -125,7 +125,7 @@ import {
   type DeckLead,
 } from './deck'
 import { ViewportLock, spansAgree, type LockUnit } from './lock'
-import { offerLanding, within, type LaneCarry, type LaneSurface } from '../ui/laneCarry'
+import { carriedEdges, offerLanding, within, type LaneCarry, type LaneSurface } from '../ui/laneCarry'
 import type { PickHandlers } from '../ui/mapPick'
 import { LEAD_MAP, type MapId } from '../annotations/placement'
 import { LANE_EDGES } from '../annotations/types'
@@ -3162,7 +3162,7 @@ export class PanelDeck {
       // cell of its own, is still on the other (§16.9). Taken off first, as
       // `LaneGestures.takeLane` does and for its reason: what stays behind may
       // turn, and the lane here must not turn with it.
-      if (carry.from !== to) store.unplaceEdge(id, carry.from, carry.edge)
+      if (carry.from !== to) for (const side of carriedEdges(carry)) store.unplaceEdge(id, carry.from, side)
       store.placeAt(id, to, placementOn('bottom'))
     }
   }

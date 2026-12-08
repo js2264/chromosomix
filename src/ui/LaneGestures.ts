@@ -25,7 +25,7 @@ import type { AnnotationStore } from '../annotations/store'
 import { LANE_EDGES, hasAMovableAxis, placementOn, type AnnotationEntry, type AnnotationKind, type FeatureSet } from '../annotations/types'
 import type { MapId } from '../annotations/placement'
 import { CROSSHAIR_COLOR, type HeatmapView } from '../render/heatmap'
-import { drawnFlip, laneIsHorizontal } from '../render/lane'
+import { drawnFlip, laneIsHorizontal, stackEdges } from '../render/lane'
 import type { OverlayAxes, OverlayFrame } from '../render/overlays'
 import { MARK_REACH } from '../render/overlays'
 import { placeRays, type RotatedBlock } from '../render/rotate'
@@ -39,6 +39,7 @@ import { openFeatureDialog } from './FeatureDialog'
 import { dragHasFileRow } from './fileDrag'
 import { HOVER_SOURCE_MAP, setHoverPlace } from './hoverLocus'
 import {
+  carriedEdges,
   endCarry,
   landingAt,
   startCarry,
@@ -187,7 +188,7 @@ export class LaneGestures {
     landingAt: (x, y, carry) => {
       if (carry.from === this.mapId) return null
       for (const [edge, zone] of this.edgeZones) {
-        if (!within(zone, x, y)) continue
+        if (!this.offers(edge) || !within(zone, x, y)) continue
         return {
           light: (on) => zone.classList.toggle('over', on),
           take: (moved) => this.takeLane(moved, edge),
@@ -557,7 +558,11 @@ export class LaneGestures {
     if (guide === null || !getPlotOptions().crosshair) return
     const { data, dpr } = frame
     const at = (Math.round(guide.along * dpr - 0.5) + 0.5) / dpr
-    if (guide.edge === 'bottom') {
+    // Along the axis the stack runs on: across the map for a stack above or
+    // under it, down it for one beside it. Tested as the bottom's alone, a
+    // pointer on a track above the map was held to the map's height, which on a
+    // band a fifth as tall as it is wide put most of the track out of bounds.
+    if (laneIsHorizontal(guide.edge)) {
       if (at < data.x || at > data.x + data.width) return
     } else if (at < data.y || at > data.y + data.height) return
 
@@ -892,6 +897,8 @@ export class LaneGestures {
           ids: lanes.membersOf(edge, handle.entry.id).map((member) => member.id),
           from: this.mapId,
           edge,
+          // Under a turn, every edge of the square this stack draws (§17.4).
+          edges: stackEdges(edge, this.turned !== null),
         }
         if (drag !== null) drag.carry = carry
         startCarry(carry)
@@ -1040,8 +1047,8 @@ export class LaneGestures {
             // the frame which way a larger value is drawn, and it can only be
             // asked in the units it answers in.
             drag.within + outward * (now - drag.from0),
-            // As the lane is drawn, which under a turn is towards the band
-            // whatever it is stored as (§17.4).
+            // As the lane is drawn, which under a turn is up the page whatever
+            // it is stored as (§17.4).
             drag.members[0] !== undefined && drawnFlip(drag.members[0].style, this.turned !== null),
           ),
         }
@@ -1171,6 +1178,12 @@ export class LaneGestures {
         const target = drag.to
         // Every member, because an overlay group is one lane on screen and would
         // otherwise be split across two edges by a single drag.
+        //
+        // Off every edge this stack draws, which under a turn is two of the
+        // square's (§17.4): a lane above the band may be on the square's left,
+        // and dragged below it, it has to leave the left as well as the top or it
+        // is still drawn where the hand took it from.
+        const from = stackEdges(edge, this.turned !== null)
         for (const member of lanes.membersOf(edge, drag.id)) {
           // **On this panel's own map.** The gesture was made on one picture and
           // it is about that picture: `place` writes the *track's* default and
@@ -1178,7 +1191,7 @@ export class LaneGestures {
           // out from under the first map and left the one the hand was over
           // exactly as it was (`annotations/store.ts`'s `placeAt`). And **this
           // edge** to that one: a track also drawn on a third side keeps it.
-          store.moveEdge(member.id, this.mapId, edge, target)
+          store.moveEdges(member.id, this.mapId, from, target)
         }
       }
       // Let go off this map, on a place another offered: the lane goes there
@@ -1238,7 +1251,7 @@ export class LaneGestures {
               run: (stretch) => void copyStretch(client, hit.entry.id, stretch),
             }
           : null,
-        // Under a turn every lane grows towards the band (§17.4).
+        // Under a turn every lane grows up the page (§17.4).
         this.turned !== null,
       )
     }
@@ -1336,7 +1349,9 @@ export class LaneGestures {
       // another side, what is left there may turn to grow away from it, and a
       // lane here that had not yet been given a turn of its own would turn
       // with it — a lane put under this map, drawn upside down.
-      if (carry.from !== this.mapId) this.laneStore.unplaceEdge(id, carry.from, carry.edge)
+      if (carry.from !== this.mapId) {
+        for (const side of carriedEdges(carry)) this.laneStore.unplaceEdge(id, carry.from, side)
+      }
       // Beside whatever edges it already has here: a track already under this
       // map, carried onto its left, is on both.
       const held = this.laneStore.laneFor(id, this.mapId)?.placement
@@ -1356,11 +1371,26 @@ export class LaneGestures {
     for (const [edge, zone] of this.edgeZones) {
       // A rectangle the gesture is not being offered is not a target either;
       // one place decides that, so what lights up and what lands cannot differ.
-      if (zone.classList.contains('away')) continue
+      if (zone.classList.contains('away') || !this.offers(edge)) continue
       const box = zone.getBoundingClientRect()
       if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return edge
     }
     return null
+  }
+
+  /**
+   * Whether this map has a rectangle on `edge` for a track to be put on: all
+   * four beside a square map, and above and below a turned one (§17.4).
+   *
+   * Beside a turned band there is no stack — up its side is a distance, not a
+   * place — so a track let go on the left of one is drawn above the band, and a
+   * rectangle saying *left of the map* named a place the picture does not have.
+   * The stylesheet takes the same two down under `.is-turned`; this is what the
+   * arithmetic that finds a rectangle under the hand reads, so a hidden one
+   * cannot be landed on.
+   */
+  private offers(edge: LaneEdge): boolean {
+    return this.turned === null || laneIsHorizontal(edge)
   }
 
   /** Hand the current lane hover to whoever is listening, in matrix units. */
