@@ -101,6 +101,16 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 - **The Analysis panel's box filters a column whose cards you have moved (§18.1).** Once a card of
   the column had been dragged, typing in the box narrowed nothing on screen: the rows it took away
   were still drawn.
+- **A drag away from the diagonal leaves it, on a map too large to be read whole (§2).** With the
+  lock let go, a drag straight off the diagonal of a human chromosome slid along it instead and
+  stayed within a few megabases of the line: every block was read on the rows' window for both
+  axes, so the view was put back inside that square each time one landed — chr4 at 10 kb pulled
+  1 to 2.5 Mb back at every block. Each axis is now read for its own window off the diagonal, and
+  the block is a square again while the diagonal crosses the view. A map read whole — a yeast
+  chromosome, until it is zoomed to a few hundred kilobases — never showed it. However far off the
+  line of such a map, the diagonal lock and the turn still work: Space reads the way back and puts
+  the view on the diagonal at the foot of its centre, at the zoom it was at, and the turn reads the
+  square the stretch across the view cuts from the sequence and turns it (§8.9, §17.2).
 - **The R package's `import()` of a view reads a map under a Windows short name (§21.5).** A path
   such as `C:\Users\RUNNER~1\AppData\Local\Temp\...` — where R puts its temporary files on many
   Windows machines — was said not to exist, as was `resolutions()` of its view, because

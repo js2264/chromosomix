@@ -80,8 +80,14 @@ A map opens free: a drag goes where your hand does. <kbd>Space</kbd>, or the dia
 **picture** row, slides the view onto the diagonal and holds it there: every drag, scroll, arrow key
 and <kbd>⌥ Option</kbd>-drag box then runs along it, until you press again to let go. The lock holds
 from one sequence to the next and on every map of a [deck](/browse/deck/), until you let go or reload
-the page; the app always opens with it off. It is greyed on a block the diagonal does not cross, and
-on a [turned map](/browse/turn/).
+the page; the app always opens with it off. It is greyed where the map has no diagonal, as on two
+different sequences, and on a [turned map](/browse/turn/).
+
+A drag takes the view as far from the diagonal as your hand goes, on a yeast genome or a human
+chromosome alike. However far off you are, <kbd>Space</kbd> brings you back: the view goes to the
+nearest place on the diagonal, at the zoom it is at, and is held there. On a chromosome too long to
+read whole, the stretch there is read first, so the view moves a moment after the press; move before
+it does and the press is forgotten.
 
 Off the diagonal, contacts are orders of magnitude fainter than on it, so a map you drag away from
 the line has its automatic colour range measured on what is in view once you stop; back on the

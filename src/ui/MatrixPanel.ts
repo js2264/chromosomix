@@ -333,8 +333,9 @@ const diagonalHint = (): string =>
   'on-diagonal window at the zoom it is already at and keeps it there: a drag, a scroll, a ' +
   'zoom or an arrow key moves it along the diagonal, a sideways scroll slides down it, and ' +
   `${optionKey()} + drag draws its box on it. Pressed again, it lets go, and a sideways scroll ` +
-  'is the columns alone. Greyed on a block that has no diagonal, and while the map is turned, ' +
-  'where the picture already is one.'
+  'is the columns alone. Far off the diagonal of a long sequence it reads the way back first. ' +
+  'Greyed where the map has no diagonal to go to, and while the map is turned, where the picture ' +
+  'already is one.'
 
 const OE_HINT =
   'Observed over expected. Divide each cell by what its genomic distance predicts — the mean ' +
@@ -1321,6 +1322,34 @@ export class MatrixPanel {
   private diagonalButton: HTMLElement | null = null
   /** Whether there is a diagonal to go to: one in the block, and no turn. */
   private diagonalPossible = false
+  /**
+   * Whether the diagonal can be read in from off the block: the view is one
+   * sequence against itself, read as windows by a refine that can reach past
+   * the block in hand ({@link setDiagonalReach}), and not turned.
+   */
+  private diagonalReachable = false
+  /** Whether the block in hand can be turned (`isTurnable`). */
+  private turnPossible = false
+  /** Said by the refine: it reads one sequence against itself, so the diagonal is within reach. */
+  private diagonalReach = false
+  /**
+   * A press far off the diagonal, waiting for its block ({@link reachDiagonal}):
+   * the window to show on it, in absolute bins of the open map; what to do once
+   * it is shown; and the window on screen when it was asked, which the reader
+   * has not moved from if it still is.
+   */
+  private diagonalGoal: {
+    then: 'diagonal' | 'turn'
+    target: { rows: Extent; cols: Extent }
+    from: RefineView
+    /**
+     * Shown already, on whichever block reached it first — often one held
+     * from long before, coarser than the view, whose cells it is rounded to
+     * and whose zoom may not go as far in — and put back on each block read
+     * for the view after it, until one places it exactly.
+     */
+    landed?: boolean
+  } | null = null
   /** The adaptive-resolution switch, and its unsubscribe. */
   private stopRefineWatch: (() => void) | null = null
   /** The O/E control, lit from {@link setDerive} rather than from its own click. */
@@ -2080,8 +2109,13 @@ export class MatrixPanel {
     // off it by its own neighbour (`ui/diagonalLock.ts`).
     this.heatmap.setDiagonalLock(diagonalLocked())
     this.unsubscribeDiagonalLock = subscribeDiagonalLock((on) => {
+      // Where it would land before the view moves: the foot of the picture's
+      // own centre, which the slide below may only go part of the way to.
+      const goal = on ? this.diagonalFoot() : null
       this.heatmap.setDiagonalLock(on)
       this.paintDiagonalLock(on)
+      if (goal !== null) this.reachDiagonal('diagonal', goal)
+      else if (this.diagonalGoal?.then === 'diagonal') this.diagonalGoal = null
       this.paintReframeHint()
       this.schedule()
     })
@@ -2248,6 +2282,10 @@ export class MatrixPanel {
         TURN_HINT,
         () => {
           const held = this.options.turn
+          // Far off the diagonal, the stretch across the view is read as the
+          // square it cuts from its own sequence first, and turned once it is
+          // in: the block in hand has no diagonal to turn on (§17.2).
+          if (held?.on !== true && !this.turnPossible && this.reachDiagonal('turn')) return
           held?.onChange?.(held.on !== true)
         },
         { class: 'btn btn-icon btn-toggle', size: 15 },
@@ -2845,18 +2883,241 @@ export class MatrixPanel {
     if (this.canToggleExpected) this.expectedButton?.click()
   }
 
-  /** Whether {@link centreOnDiagonal} has somewhere to go: a diagonal in the block, and no turn. */
+  /**
+   * Whether {@link centreOnDiagonal} has somewhere to go: a diagonal in the
+   * block, or one the refine can read in from off it — and no turn.
+   */
   get canCentreOnDiagonal(): boolean {
-    return this.diagonalPossible
+    return this.diagonalPossible || this.diagonalReachable
   }
 
   /**
    * The view slid onto the diagonal at the zoom it is at — what taking the
    * diagonal lock does first (§7.2), and nothing where its button is greyed: a
-   * block with no diagonal, or a turned map, whose picture already is one.
+   * block with no diagonal that no read can bring in, or a turned map, whose
+   * picture already is one. Where the block holds only part of the way there,
+   * it goes that far now and the rest once the block for it lands
+   * ({@link reachDiagonal}).
    */
   centreOnDiagonal(): void {
+    const goal = this.diagonalFoot()
     if (this.diagonalPossible) this.heatmap.centreOnDiagonal()
+    if (goal !== null) this.reachDiagonal('diagonal', goal)
+  }
+
+  /**
+   * Say whether the refine reads one sequence against itself, so a diagonal
+   * the block in hand does not hold is a read away (`ui/refine.ts`,
+   * `attachRefine`): the lock and the turn are then offered off it as well.
+   */
+  setDiagonalReach(on: boolean): void {
+    this.diagonalReach = on
+    if (!on) this.diagonalGoal = null
+    this.paintDiagonal(this.diagonalPossible, this.turned === null && this.reachesDiagonal(this.data))
+    this.paintTurnOffer()
+  }
+
+  /** Whether a press far off the diagonal can read it in ({@link setDiagonalReach}). */
+  private reachesDiagonal(data: MatrixResult | null): boolean {
+    return (
+      this.diagonalReach &&
+      this.reachListener !== null &&
+      data !== null &&
+      data.level === 'bin' &&
+      (data.contigsPerCell ?? 1) <= 1
+    )
+  }
+
+  /**
+   * The window on the diagonal a press of the lock goes to, in absolute bins
+   * of the open map — the perpendicular foot of the picture's centre at the
+   * zoom it is at, as `HeatmapView.centreOnDiagonal` finds it in the block's
+   * cells — or `null` where no read can take the view there.
+   */
+  private diagonalFoot(): { rows: Extent; cols: Extent } | null {
+    if (this.turned !== null || !this.reachesDiagonal(this.data)) return null
+    const view = this.binsOnScreen()
+    if (view === null) return null
+    const rows = view.rows[1] - view.rows[0]
+    const cols = view.cols[1] - view.cols[0]
+    const foot = (view.rows[0] + view.rows[1] + view.cols[0] + view.cols[1]) / 4
+    return { rows: [foot - rows / 2, foot + rows / 2], cols: [foot - cols / 2, foot + cols / 2] }
+  }
+
+  /**
+   * The window on screen in absolute bins of the open map, **unrounded** —
+   * {@link refineWindow}'s square case without the whole bins it rounds out to
+   * for a read. A window found from it and shown again through
+   * {@link cellsOfBins} is the same window: rounded, a view of 41 bins of a
+   * 500 bp map came back one bin wider on each side, two and a half per cent of
+   * its zoom lost to a press of the lock.
+   */
+  private binsOnScreen(): { rows: Extent; cols: Extent } | null {
+    const data = this.data
+    if (data === null || data.level !== 'bin' || this.turned !== null) return null
+    if (this.raw !== null && data !== this.raw.data) return null
+    if ((data.contigsPerCell ?? 1) > 1) return null
+    const window = this.heatmap.cellWindow()
+    const source = data.source
+    if (source !== undefined) {
+      const along = (view: readonly [number, number], cells: number, into: Extent): Extent => {
+        const per = Math.max(1, into[1] - into[0]) / Math.max(1, cells)
+        return [into[0] + view[0] * per, into[0] + view[1] * per]
+      }
+      return { rows: along(window.rows, data.nrows, source.rows), cols: along(window.cols, data.ncols, source.cols) }
+    }
+    const k = Math.max(1, data.binsPerCell ?? 1)
+    const along = (view: readonly [number, number], extent: Extent): Extent => [
+      extent[0] + view[0] * k,
+      extent[0] + view[1] * k,
+    ]
+    return { rows: along(window.rows, data.rowExtent), cols: along(window.cols, data.colExtent) }
+  }
+
+  /**
+   * Take the view onto the diagonal from a block that does not hold the way
+   * there — a view dragged far off the line of a sequence read as windows
+   * (§2), where the block is read for the view's own two stretches and has no
+   * diagonal in it. The window on the diagonal is read as a deck's window past
+   * the block is ({@link reachViewport}), and shown when its block lands; then
+   * the lock holds it, or the turn is taken.
+   *
+   * `diagonal` is the lock's: `target`, the foot of the view's centre, found
+   * before the lock slid the view as far as the block let it. `turn` is the
+   * turn's: the square the stretch across the view cuts from its own
+   * sequence, which a press of the turn keeps (§17.2). `false`, and nothing
+   * asked, where the refine cannot read it, or the block in hand already
+   * holds it.
+   *
+   * Dropped if the reader moves before the block lands: a view that went on
+   * somewhere else was not waiting for it, and the read was called off.
+   */
+  private reachDiagonal(then: 'diagonal' | 'turn', target?: { rows: Extent; cols: Extent }): boolean {
+    const listener = this.reachListener
+    if (listener === null || this.turned !== null || !this.reachesDiagonal(this.data)) return false
+    const from = this.refineWindow()
+    const exact = this.binsOnScreen()
+    if (from === null || exact === null) return false
+    const wanted = target ?? { rows: exact.cols, cols: exact.cols }
+    const held = this.cellsOfBins(wanted)
+    if (then === 'diagonal' && held !== null && this.holdsWindow(held)) return false
+    this.diagonalGoal = { then, target: wanted, from }
+    // In whole bins, rounded out, as every window the refine is asked for is.
+    const whole = (extent: Extent): Extent => [Math.floor(extent[0]), Math.ceil(extent[1])]
+    listener({ rows: whole(wanted.rows), cols: whole(wanted.cols), screen: this.screenWidth(), fit: 1 })
+    return true
+  }
+
+  /**
+   * Show {@link diagonalGoal}'s window on the block that has just landed, if it
+   * is the block it was waiting for: one with a diagonal — square, for a turn —
+   * that holds the middle of the window. A block that lands for another
+   * reason, under a view that has not moved, leaves it waiting; one that lands
+   * under a view the reader moved drops it. `before` is the window on screen
+   * as the block came in.
+   */
+  private landDiagonalGoal(before: RefineView | null): void {
+    const goal = this.diagonalGoal
+    if (goal === null) return
+    if (before === null || !sameRefineWindow(before, goal.from)) {
+      this.diagonalGoal = null
+      return
+    }
+    const cells = this.cellsOfBins(goal.target)
+    const data = this.data
+    const meets =
+      data !== null &&
+      cells !== null &&
+      (goal.then === 'turn' ? this.turnPossible : this.heatmap.hasDiagonal) &&
+      this.holdsMiddle(cells)
+    if (goal.landed === true) {
+      // A block read for the view after it landed: the window again, on cells
+      // that may now be fine enough to place it exactly.
+      this.diagonalGoal = null
+      if (meets && cells !== null) this.showDiagonalGoal(goal, cells)
+      return
+    }
+    if (!meets) {
+      // Carried onto the incoming block where it was: the next one to land is
+      // compared with the window as this one describes it.
+      goal.from = this.refineWindow() ?? goal.from
+      return
+    }
+    this.diagonalGoal = null
+    if (goal.then === 'diagonal') {
+      this.showDiagonalGoal(goal, cells)
+      return
+    }
+    this.heatmap.showCellWindow(cells.rows, cells.cols)
+    const turn = this.options.turn
+    if (turn?.on !== true) turn?.onChange?.(true)
+  }
+
+  /**
+   * Show the lock's window on the block in hand, on the block's own line — the
+   * bins of the window and the cells of the block agree to a cell, and the lock
+   * holds the line, not the window — and stay owed it while the block placed
+   * it only roughly ({@link diagonalGoal}'s `landed`).
+   */
+  private showDiagonalGoal(
+    goal: NonNullable<MatrixPanel['diagonalGoal']>,
+    cells: { rows: [number, number]; cols: [number, number] },
+  ): void {
+    this.heatmap.showCellWindow(cells.rows, cells.cols)
+    this.heatmap.centreOnDiagonal()
+    const now = this.refineWindow()
+    if (now === null) return
+    const slack = (extent: Extent): number => 1 + (extent[1] - extent[0]) * 0.005
+    const near = (shown: Extent, wanted: Extent): boolean =>
+      Math.abs(shown[0] - wanted[0]) <= slack(wanted) && Math.abs(shown[1] - wanted[1]) <= slack(wanted)
+    if (near(now.rows, goal.target.rows) && near(now.cols, goal.target.cols)) return
+    this.diagonalGoal = { ...goal, from: now, landed: true }
+  }
+
+  /**
+   * A window in absolute bins of the open map, in the block's cells — the
+   * inverse of {@link refineWindow}'s square case, and carried on past the
+   * block's edges as {@link reachViewport}'s is. `null` where the block's cells
+   * are not positions.
+   */
+  private cellsOfBins(window: { rows: Extent; cols: Extent }): {
+    rows: [number, number]
+    cols: [number, number]
+  } | null {
+    const data = this.data
+    if (data === null || data.level !== 'bin' || this.turned !== null) return null
+    if (this.raw !== null && data !== this.raw.data) return null
+    if ((data.contigsPerCell ?? 1) > 1) return null
+    const source = data.source
+    if (source !== undefined) {
+      const along = (bins: Extent, cells: number, into: Extent): [number, number] => {
+        const per = Math.max(1, into[1] - into[0]) / Math.max(1, cells)
+        return [(bins[0] - into[0]) / per, (bins[1] - into[0]) / per]
+      }
+      return { rows: along(window.rows, data.nrows, source.rows), cols: along(window.cols, data.ncols, source.cols) }
+    }
+    const k = Math.max(1, data.binsPerCell ?? 1)
+    const along = (bins: Extent, extent: Extent): [number, number] => [
+      (bins[0] - extent[0]) / k,
+      (bins[1] - extent[0]) / k,
+    ]
+    return { rows: along(window.rows, data.rowExtent), cols: along(window.cols, data.colExtent) }
+  }
+
+  /** Whether the block holds the whole of a cell window, to within a cell. */
+  private holdsWindow(cells: { rows: [number, number]; cols: [number, number] }): boolean {
+    const data = this.data
+    if (data === null) return false
+    return cells.rows[0] >= -1 && cells.rows[1] <= data.nrows + 1 && cells.cols[0] >= -1 && cells.cols[1] <= data.ncols + 1
+  }
+
+  /** Whether the block holds the middle of a cell window, on both axes. */
+  private holdsMiddle(cells: { rows: [number, number]; cols: [number, number] }): boolean {
+    const data = this.data
+    if (data === null) return false
+    const row = (cells.rows[0] + cells.rows[1]) / 2
+    const col = (cells.cols[0] + cells.cols[1]) / 2
+    return row >= 0 && row <= data.nrows && col >= 0 && col <= data.ncols
   }
 
   fitTracks(): void {
@@ -2960,12 +3221,27 @@ export class MatrixPanel {
    * second is not a technicality: a turned picture *is* the diagonal, so the
    * button would be offering to move the view to where it already is.
    */
-  private paintDiagonal(possible: boolean): void {
+  private paintDiagonal(possible: boolean, reachable = false): void {
     this.diagonalPossible = possible
+    // Live as well off a block with no diagonal where a read can bring one in:
+    // far off the line of a sequence read as windows, a press reads the way
+    // back ({@link reachDiagonal}).
+    this.diagonalReachable = reachable
     const button = this.diagonalButton
     if (button === null) return
-    button.classList.toggle('is-disabled', !possible)
-    if (button instanceof HTMLButtonElement) button.disabled = !possible
+    const live = possible || reachable
+    button.classList.toggle('is-disabled', !live)
+    if (button instanceof HTMLButtonElement) button.disabled = !live
+  }
+
+  /**
+   * Offer the turn where the block can be turned, and where a press can read
+   * the square it turns on ({@link reachDiagonal}); grey it elsewhere.
+   */
+  private paintTurnOffer(): void {
+    const live = this.turnPossible || this.diagonalReachable
+    this.turnButton?.classList.toggle('is-disabled', !live)
+    if (this.turnButton instanceof HTMLButtonElement) this.turnButton.disabled = !live
   }
 
   /**
@@ -3345,6 +3621,7 @@ export class MatrixPanel {
    */
   setReachListener(listener: ((view: RefineView) => void) | null): void {
     this.reachListener = listener
+    if (listener === null) this.setDiagonalReach(false)
   }
 
   /**
@@ -4285,6 +4562,9 @@ export class MatrixPanel {
     // anything is replaced, then put back once the block's own axes are in.
     const carried = options.preview !== true && options.again !== true && this.previewMoved ? this.shownPlaces() : null
     const along = options.again === true ? this.alongDiagonal() : null
+    // A block of its own, not this one re-run: a press far off the diagonal was
+    // waiting for a read of the place the view has just left.
+    if (options.again !== true) this.diagonalGoal = null
     // The block as read, kept beside the one drawn in the reader's order (§7.6).
     this.raw = { data: read, second: readSecond }
     const data = this.ordered(read)
@@ -4648,6 +4928,9 @@ export class MatrixPanel {
    */
   regrid(read: MatrixResult, binsize: number, readSecond?: MatrixResult): boolean {
     if (this.data === null) return false
+    // Where the view stood as the block came in, for a press far off the
+    // diagonal still waiting for it ({@link landDiagonalGoal}).
+    const before = this.diagonalGoal === null ? null : this.refineWindow()
     const data = this.ordered(read)
     const second = readSecond === undefined ? undefined : this.ordered(readSecond)
     // Read *before* anything moves, off the axes the picture is currently drawn
@@ -4678,11 +4961,24 @@ export class MatrixPanel {
     )
 
     const axes = this.locusAxesOf(data, turned)
-    const cols = spanOnAxis(axes.drawn.cols, want.cols, dense.ncols)
-    const rows =
+    let cols = spanOnAxis(axes.drawn.cols, want.cols, dense.ncols)
+    let rows =
       turned === null
         ? spanOnAxis(axes.drawn.rows, want.rows, dense.nrows)
         : ([0, dense.nrows] as const)
+    // **A press far off the diagonal lands somewhere else.** The block it read
+    // is on the line and the view it was pressed on is not: that view is not
+    // in it to carry, and the window the press was for is placed instead
+    // ({@link reachDiagonal}). Asked of the incoming block, which `this.data`
+    // now is.
+    if ((cols === null || rows === null) && turned === null && this.diagonalGoal !== null) {
+      const goal = this.diagonalGoal
+      const cells = before !== null && sameRefineWindow(before, goal.from) ? this.cellsOfBins(goal.target) : null
+      if (cells !== null && this.holdsMiddle(cells)) {
+        rows = cells.rows
+        cols = cells.cols
+      }
+    }
     if (cols === null || rows === null) {
       // Put back what was moved. `derive` has already written `this.square`,
       // `this.drawn` and `this.second`, so the caller must re-run it — which
@@ -4752,6 +5048,7 @@ export class MatrixPanel {
     // for larger numbers than this one holds.
     if (this.measuredOff) this.settleOffDiagonal()
     this.regridListener?.()
+    this.landDiagonalGoal(before)
     return true
   }
 
@@ -5343,10 +5640,7 @@ export class MatrixPanel {
     // diagonal to measure from is a fact about the block.
     const canTurn = isTurnable(data)
     this.options.turn?.onAvailable?.(canTurn)
-    // Greyed rather than hidden: a reader looking at a whole metagenome should
-    // be able to see that the control exists and find out what it wants of them.
-    this.turnButton?.classList.toggle('is-disabled', !canTurn)
-    if (this.turnButton instanceof HTMLButtonElement) this.turnButton.disabled = !canTurn
+    this.turnPossible = canTurn
     let out = dense
     // **Two files under a split get two bands.** The square is the first file
     // above the matrix diagonal and the second below it, and turning it keeps
@@ -5387,7 +5681,12 @@ export class MatrixPanel {
       turned === null &&
         Math.max(data.rowExtent[0], data.colExtent[0]) <
           Math.min(data.rowExtent[1], data.colExtent[1]),
+      turned === null && this.reachesDiagonal(data),
     )
+    // Greyed rather than hidden: a reader looking at a whole metagenome should
+    // be able to see that the control exists and find out what it wants of them.
+    // Live off the diagonal where the press can read the square it turns on.
+    this.paintTurnOffer()
     this.paintReframeHint(turned !== null)
     // The **square** block's values, even under a turn, because the one reader
     // of this indexes it by square row and column ({@link derivedReading}). It
@@ -8623,6 +8922,11 @@ function sameColorScale(a: ColorScale, b: ColorScale | null): boolean {
     a.colormap === b.colormap &&
     a.balanced === b.balanced
   )
+}
+
+/** Whether two windows in bins are the same window — the view has not moved between them. */
+function sameRefineWindow(a: RefineView, b: RefineView): boolean {
+  return a.rows[0] === b.rows[0] && a.rows[1] === b.rows[1] && a.cols[0] === b.cols[0] && a.cols[1] === b.cols[1]
 }
 
 /** The width below which the plot takes the whole column; `styles.css` agrees. */
