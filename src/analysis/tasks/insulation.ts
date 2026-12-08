@@ -273,7 +273,7 @@ function estimate(context: AnalysisContext, params: Params): CostEstimate {
 export const INSULATION_TASK: AnalysisTask = {
   id: 'insulation',
   title: 'Diamond insulation',
-  blurb: 'How much contact crosses each bin, and where the boundaries are.',
+  blurb: 'How much contact crosses each bin, and where the boundaries are (cooltools).',
   keywords: ['TAD', 'domains', 'boundaries', 'insulation score'],
   group: '2d',
   venue: 'analysis',

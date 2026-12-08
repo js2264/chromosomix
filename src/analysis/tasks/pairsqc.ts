@@ -235,7 +235,7 @@ function digestLabel(choice: string, sites: string): string {
 export const PAIRS_QC_TASK: AnalysisTask = {
   id: 'pairsqc',
   title: 'Pairs QC',
-  blurb: 'A library’s records: pairtools stats, P(s) by orientation, and restriction fragments.',
+  blurb: 'A library’s records: their statistics, P(s) by orientation, and restriction fragments (pairtools).',
   keywords: [
     'pairtools',
     'stats',

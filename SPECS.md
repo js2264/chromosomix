@@ -9422,6 +9422,21 @@ the DOI; on a touch screen a tap shows it and a tap elsewhere puts it away. The 
 `src/analysis/references.ts`, and `test/unit/references.test.ts` holds each line to a task, each green
 one to a section of the validation's own table, and the tasks without one to having none.
 
+**The row's line of description names the tool as well, where a reader knows the method by it**, in
+brackets at its end — *Narrow peaks from a coverage track, where its smoothed signal curves down
+(yapc).* — so the tool a result is set beside is read on the row, without a hover: Pairs QC
+(pairtools), Diamond insulation (cooltools), the directionality index (domaincaller), TAD annotation
+(Arrowhead, Juicer Tools), loop calling (HiCCUPS, cooltools dots), pattern detection (Chromosight),
+reproducibility (HiCRep), the model from the map (ShRec3D or pastis-NB), the motif scan (seqkit), peak
+calling (yapc), the metaplot and track correlation (deepTools), the fraction in features (ENCODE's
+FRiP) and the overlap (bedtools). The rest name nothing and leave it to the `?`: a paper's method, with
+no package to name — the scalogram, the HiC score, per-cell contact QC, the map report — and the counts,
+sums and tests that come out the same whichever package they are checked against — coverage, cis and
+trans, P(s), the 4C profile, the compartments' eigenvector, the pile-up, the digest, the base
+composition and the tests by group — where a package's name on the row would read as a method of its
+own. A task with no `?` names nothing either. The same test holds each line to what it names, and
+every other to naming nothing.
+
 **Over the cards, a box narrows the list** — `filter 25 tasks…` — because thirty tasks in four cards
 is a list read top to bottom by somebody who already knows the one they want. It is a filter over the
 list rather than a control over any task: every word typed must be found in a task's title, its
@@ -13893,10 +13908,15 @@ order — a translation, which is a copy in another language and owes what a cop
 by the files that hold it, beside the material above: yapc's peak calling (GPL-3.0) and IDR's fit
 (GPL-2.0 or later), cooltools' HiCCUPS and peak prominence (MIT),
 cooler's region parsing (BSD-3-Clause), chromosight's detection functions (MIT, with its kernels),
-the cephes functions SciPy's `xsf` carries and SciPy's `fminbound` (BSD-3-Clause), NumPy's pairwise
+Juicer Tools' Arrowhead (MIT, from the Juicebox repository), pairtools' `stats` counts (MIT),
+pastis-NB (BSD-3-Clause), the cephes functions SciPy's `xsf` carries behind the Poisson and
+chi-square tails and SciPy's `fminbound` (BSD-3-Clause), NumPy's pairwise
 sum and its two samplers (BSD-3-Clause, and NCSA or BSD-3-Clause for `numpy.random`), scikit-learn's
 BIRCH (BSD-3-Clause), Boost-HiC (MIT) and fdlibm's `erf` (Sun's notice). An implementation written
 from a paper and checked against a tool's output owes that tool nothing, and is not listed.
+*Signal by group*'s chi-square tail is cephes' `igamc`, as SciPy's `chi2.sf` computes it, rather than
+the transcription of *Numerical Recipes*' `gser` and `gcf` it once was: that book's code is not free
+to copy, and SciPy's is.
 
 **chromosomix's own licence leads the texts**, because the desktop's asar and the standalone page
 carry no `LICENSE` beside them. **A package that ships no licence text** — `generic-filehandle2`,

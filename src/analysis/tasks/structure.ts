@@ -474,7 +474,7 @@ function binWords(binsize: number): string {
 export const RECONSTRUCT_TASK: AnalysisTask = {
   id: 'reconstruct3d',
   title: 'Model from the map',
-  blurb: 'A 3D model of what is loaded: contacts read as distances, beads placed to honour them.',
+  blurb: 'A 3D model of what is loaded: contacts read as distances, beads placed to honour them (ShRec3D or pastis-NB).',
   keywords: ['3D', 'structure', 'reconstruction', 'ShRec3D', 'negative binomial'],
   group: '3d',
   venue: 'analysis',

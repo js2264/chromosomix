@@ -29,10 +29,18 @@
  * and `Math.pow` are V8's and SciPy calls glibc's, and the two can part in the
  * last bit. That is the whole of the difference, and the golden measures it.
  *
- * Only what a Poisson tail reaches is here. `pdtrc` is `igam` at an integer
- * `a ≥ 1`, so `lgam` is never asked for a negative argument and `lgam1p` never
- * for one near 0 or 1 but `a = 1` itself; both refuse the rest by name rather
- * than answer it wrongly.
+ * ## And the chi-square tail
+ *
+ * `scipy.stats.chi2.sf(x, k)` is cephes' `chdtrc(k, x)`, which is
+ * `igamc(k / 2, x / 2)` — the P of the Kruskal–Wallis test *Signal by group*
+ * reports (`analysis/groupstats.ts`), at half a whole number of degrees of
+ * freedom. At `a = ½` and a small `x` `igamc` takes the series that needs
+ * `lgam1p(½)`, so `lgam1p` is here whole, with the Taylor series about zero
+ * cephes writes it with and the Hurwitz `zeta` that series' coefficients are.
+ *
+ * Only what those two tails reach is here: `lgam` is never asked for a
+ * negative argument, nor `zeta` for a `q` that is not positive, and both refuse
+ * one by name rather than answer it wrongly.
  */
 
 import { IGAM_ASYMPTOTIC } from './hiccupsTables'
@@ -63,6 +71,7 @@ const LS2PI = 0.91893853320467274178
 const MAXLGM = 2.556348e305
 const M_SQRT2 = 1.4142135623730950488
 const M_SQRT1_2 = 0.707106781186547524401
+const SCIPY_EULER = 0.577215664901532860606512090082402431
 /** `unity.h`'s `detail::MAXITER`, which `log1pmx` stops at. */
 const UNITY_MAXITER = 500
 
@@ -187,15 +196,78 @@ export function lgam(x: number): number {
   return q + polevl(p, GAMMA_A, 4) / x
 }
 
-/** cephes' `lgam1p`, `lgam(x + 1)`, where a Poisson tail asks for it: `x ≥ 1`. */
-function lgam1p(x: number): number {
-  if (x === 1) {
-    // `log(x) + lgam1p_taylor(x - 1)`, and the Taylor series at zero is zero.
-    return 0
+// ---------------------------------------------------------------------------
+// zeta.h: the Hurwitz zeta function, for the Taylor series of lgam1p
+// ---------------------------------------------------------------------------
+
+/** `(2k)! / B₂ₖ`, the Euler–Maclaurin coefficients, `B₂ₖ` the Bernoulli numbers. */
+const ZETA_A = [
+  12.0, -720.0, 30240.0, -1209600.0, 47900160.0, -1.8924375803183791606e9, 7.47242496e10,
+  -2.950130727918164224e12, 1.1646782814350067249e14, -4.5979787224074726105e15,
+  1.8152105401943546773e17, -7.1661652561756670113e18,
+]
+
+/**
+ * cephes' `zeta(x, q)`: `Σₖ (k + q)^(−x)`, by Euler–Maclaurin summation.
+ *
+ * For `x > 1` and `q > 0`, which is all `lgam1p`'s series asks of it (`q = 1`
+ * and a whole `x` from 2); the rest is refused by name.
+ */
+export function zeta(x: number, q: number): number {
+  if (Number.isNaN(x) || Number.isNaN(q)) return Number.NaN
+  if (x === 1.0) return Number.POSITIVE_INFINITY
+  if (x < 1.0) return Number.NaN
+  if (!(q > 0)) throw new RangeError(`zeta is ported for q > 0 only, not ${q}`)
+  if (q > 1e8) return (1 / (x - 1) + 1 / (2 * q)) * Math.pow(q, 1 - x)
+  let s = Math.pow(q, -x)
+  let a = q
+  let i = 0
+  let b = 0.0
+  while (i < 9 || a <= 9.0) {
+    i += 1
+    a += 1.0
+    b = Math.pow(a, -x)
+    s += b
+    if (Math.abs(b / s) < MACHEP) return s
   }
-  if (Math.abs(x) <= 0.5 || Math.abs(x - 1) < 0.5) {
-    throw new RangeError(`lgam1p is ported for x = 1 and x ≥ 1.5 only, not ${x}`)
+  const w = a
+  s += (b * w) / (x - 1.0)
+  s -= 0.5 * b
+  a = 1.0
+  let k = 0.0
+  for (i = 0; i < 12; i++) {
+    a *= x + k
+    b /= w
+    let t = (a * b) / ZETA_A[i]
+    s = s + t
+    t = Math.abs(t / s)
+    if (t < MACHEP) return s
+    k += 1.0
+    a *= x + k
+    b /= w
+    k += 1.0
   }
+  return s
+}
+
+/** `lgam(x + 1)` about `x = 0`, by its Taylor series, whose coefficients are `ζ(n)/n`. */
+function lgam1pTaylor(x: number): number {
+  if (x === 0) return 0
+  let res = -SCIPY_EULER * x
+  let xfac = -x
+  for (let n = 2; n < 42; n++) {
+    xfac *= -x
+    const coeff = (zeta(n, 1) * xfac) / n
+    res += coeff
+    if (Math.abs(coeff) < MACHEP * Math.abs(res)) break
+  }
+  return res
+}
+
+/** cephes' `lgam1p`: `lgam(x + 1)`, by the series where `x` is near 0 or 1. */
+export function lgam1p(x: number): number {
+  if (Math.abs(x) <= 0.5) return lgam1pTaylor(x)
+  if (Math.abs(x - 1) < 0.5) return Math.log(x) + lgam1pTaylor(x - 1)
   return lgam(x + 1)
 }
 

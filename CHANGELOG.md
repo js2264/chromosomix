@@ -72,6 +72,14 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   the map are drawn at the share of their heights that fits, every one the same share, and at their
   own heights again as soon as there is room — the heights you gave them are kept, and saved with the
   view. Only a deck of several rows is taller than the window.
+- **An analysis known by a tool names it on its row (§18.1).** A task whose method a reader knows by
+  a tool says which in brackets at the end of its line in the Analysis panel, as *Peak calling* named
+  yapc: *Pairs QC* (pairtools), *Diamond insulation* (cooltools), *Directionality index*
+  (domaincaller), *TAD annotation* (Arrowhead, Juicer Tools), *Loop calling* (HiCCUPS, cooltools
+  dots), *Pattern detection* (Chromosight), *Reproducibility* (HiCRep), *Model from the map* (ShRec3D
+  or pastis-NB), *Find a motif* (seqkit), the metaplot and *Track correlation* (deepTools), *Fraction
+  of signal in features* (ENCODE's FRiP) and *Interval set overlap* (bedtools). The filter over the
+  list finds a task by that name too.
 
 ### Fixed
 
@@ -98,6 +106,18 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   Windows machines — was said not to exist, as was `resolutions()` of its view, because
   HiCExperiment reads every `~` in a path as the home directory. The path is now given in its long
   form; one that still has a `~` in it is refused with a message that says why.
+- **The notices credit Juicer Tools, pairtools and pastis (§22.4).** Arrowhead is ported from Juicer
+  Tools' Java (MIT, the Juicebox repository), the statistics of a `.pairs` import from `pairtools
+  stats` (MIT), and *Model from the map*'s pastis-NB from pastis (BSD-3-Clause), each function for
+  function, and none of the three was in `THIRD-PARTY-NOTICES.txt`, *About → Licences* or the README,
+  though each licence asks for its copyright notice in every copy. All three are now, with their
+  licences under `licenses/`.
+- **Signal by group's Kruskal–Wallis P is SciPy's own (§18.8, §22.4).** The chi-square tail is now
+  cephes' `igamc`, which `scipy.stats.chi2.sf` runs, in place of a transcription of *Numerical
+  Recipes*' incomplete gamma, whose code is not free to copy. Over 2,091 points from 1 to 100 degrees
+  of freedom it agrees with SciPy 1.16.3 to 9 × 10⁻¹⁶, where it agreed to 3 × 10⁻¹⁴; a P can move in
+  its last digits. cephes' `lgam1p` is now ported whole, with the `zeta` its series is written in,
+  because `igamc` asks for it at one degree of freedom.
 
 ## [0.22.0] - 2026-12-06
 
