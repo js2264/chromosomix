@@ -1,6 +1,13 @@
 {
-  "latest": "91ea0ad",
+  "latest": "da03949",
   "versions": [
+    {
+      "commit": "da03949",
+      "version": "0.22.0",
+      "date": "2026-12-08T18:20:41+01:00",
+      "subject": "fix(licences): credit three ports, take the chi-square tail from cephes, and name a task's tool on its row (§18.1, §18.8, §22.4) (#201)",
+      "tag": ""
+    },
     {
       "commit": "91ea0ad",
       "version": "0.22.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-11-18T18:11:13+01:00",
       "subject": "Run a deck's map tasks on every map at once while no map is starred (#177)",
-      "tag": ""
-    },
-    {
-      "commit": "46fbac4",
-      "version": "0.21.0",
-      "date": "2026-11-18T15:49:52+01:00",
-      "subject": "Keep a turned deck in step: frame each map's region as the square, through the turn (#178)",
       "tag": ""
     },
     {
@@ -282,13 +282,6 @@
       "title": "fix(ui): leave the diagonal of a long sequence, and come back to it from anywhere (§2, §8.9, §17.2)",
       "branch": "js/jolly-dirac-79w5ej",
       "date": "2026-12-08T16:10:31Z"
-    },
-    {
-      "number": 201,
-      "commit": "f35dd09",
-      "title": "fix(licences): credit three ports, take the chi-square tail from cephes, and name a task's tool on its row (§18.1, §18.8, §22.4)",
-      "branch": "js/lucid-franklin-xgbonq",
-      "date": "2026-12-08T16:52:59Z"
     }
   ]
 }
