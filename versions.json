@@ -270,6 +270,13 @@
   ],
   "pulls": [
     {
+      "number": 203,
+      "commit": "bae4aa8",
+      "title": "Fix wrapped window reads across circle origins on other rungs",
+      "branch": "js/admiring-sagan-v4s9fu",
+      "date": "2026-12-08T16:29:05Z"
+    },
+    {
       "number": 202,
       "commit": "ec51665",
       "title": "fix(ui): leave the diagonal of a long sequence, and come back to it from anywhere (§2, §8.9, §17.2)",
