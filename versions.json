@@ -1,6 +1,13 @@
 {
-  "latest": "da03949",
+  "latest": "cc2d4ea",
   "versions": [
+    {
+      "commit": "cc2d4ea",
+      "version": "0.22.0",
+      "date": "2026-12-08T18:40:31+01:00",
+      "subject": "fix(ui): leave the diagonal of a long sequence, and come back to it from anywhere (§2, §8.9, §17.2) (#202)",
+      "tag": ""
+    },
     {
       "commit": "da03949",
       "version": "0.22.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-11-18T18:11:26+01:00",
       "subject": "CI: build every fixture from PyPI and run the suite once (#176)",
-      "tag": ""
-    },
-    {
-      "commit": "51de99a",
-      "version": "0.21.0",
-      "date": "2026-11-18T18:11:13+01:00",
-      "subject": "Run a deck's map tasks on every map at once while no map is starred (#177)",
       "tag": ""
     },
     {
@@ -275,13 +275,6 @@
       "title": "Fix wrapped window reads across circle origins on other rungs",
       "branch": "js/admiring-sagan-v4s9fu",
       "date": "2026-12-08T16:29:05Z"
-    },
-    {
-      "number": 202,
-      "commit": "94879b6",
-      "title": "fix(ui): leave the diagonal of a long sequence, and come back to it from anywhere (§2, §8.9, §17.2)",
-      "branch": "js/jolly-dirac-79w5ej",
-      "date": "2026-12-08T17:22:36Z"
     }
   ]
 }
