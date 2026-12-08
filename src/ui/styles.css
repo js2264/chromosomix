@@ -9205,8 +9205,11 @@ body.is-carrying-card * {
 
 /* Taken away by that box and its pills: a class of its own rather than
    `.hidden`, which the list's ten-hertz paint already toggles on the same nodes
-   for another reason. */
-.analysis-tasks .is-filtered-out {
+   for another reason. Named by the nodes it takes away rather than by the list
+   they were built in: a column whose cards the reader has rearranged holds
+   them in its zone (`ui/cardLayout.ts`), out from under `.analysis-tasks`, and
+   a filter scoped to it hid nothing there. */
+:is(.analysis-card, .analysis-row, .analysis-row-needs).is-filtered-out {
   display: none;
 }
 

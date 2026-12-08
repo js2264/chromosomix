@@ -9255,7 +9255,8 @@ for a task by that neither of the first two says: *TAD* for insulation and the d
 *pileup* for APA, *A/B* and *eigenvector* for the compartments, *decay* for P(s). A card with nothing
 left in it goes, a list narrowed to nothing says *No task matches “…”*, Escape empties the box and
 Enter opens the first task left that can run. The rows are hidden rather than rebuilt, so a job
-running under a filter that has taken its row away keeps counting and comes back as it is.
+running under a filter that has taken its row away keeps counting and comes back as it is — and
+hidden wherever the reader has moved their card, not only where the column built it.
 
 **Under the box, a pill per card** — `1D`, `2D`, `3D`, and `meta` where the Metagenome card is, so
 only with the dev features on (§29) — for the reader who knows the kind of question before its

@@ -29,6 +29,9 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **The Analysis panel's box filters a column whose cards you have moved (§18.1).** Once a card of
+  the column had been dragged, typing in the box narrowed nothing on screen: the rows it took away
+  were still drawn.
 - **The R package's `import()` of a view reads a map under a Windows short name (§21.5).** A path
   such as `C:\Users\RUNNER~1\AppData\Local\Temp\...` — where R puts its temporary files on many
   Windows machines — was said not to exist, as was `resolutions()` of its view, because

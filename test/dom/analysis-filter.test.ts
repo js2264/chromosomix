@@ -14,6 +14,9 @@
  * is pinned here, since that is what every reader gets.
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { AnalysisContext, AnalysisFraming } from '@/analysis/types'
@@ -21,6 +24,7 @@ import type { BedGraphContig } from '@/analysis/write/bedgraph'
 import { AnalysisWorkspace, type AnalysisWorkspaceHost } from '@/analysis/workspace'
 import { AnnotationStore } from '@/annotations/store'
 import { resetDevFeatures } from '@/state/devFeatures'
+import { CardArranger, cardsIn } from '@/ui/cardLayout'
 import { setUpDom, type DomTeardown } from '../support/dom'
 
 let teardown: DomTeardown
@@ -295,5 +299,70 @@ describe('the pills under the box', () => {
     const { el } = panel(context(true))
     expect(pills(el)).toEqual(['1D', '2D', '3D'])
     expect(el.querySelector('.analysis-pill[data-group="metagenome"]')).toBeNull()
+  })
+})
+
+describe('the box over a column whose cards the reader has moved', () => {
+  /**
+   * Whether the stylesheet takes a node away: one of its rules setting
+   * `display: none` on what the box and the pills mark reaches it. jsdom lays
+   * nothing out, so this is the rule read out of `ui/styles.css` and matched
+   * where the node now stands — from the working directory, for the reason
+   * `side-panel.test.ts` gives.
+   */
+  function takenAway(node: HTMLElement): boolean {
+    const css = readFileSync(resolve(process.cwd(), 'src/ui/styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!selectors.includes('is-filtered-out') || !/display:\s*none/.test(body)) continue
+      if (node.matches(selectors.trim())) return true
+    }
+    return false
+  }
+
+  it('takes rows away from a card carried out of the list it was built in', () => {
+    const { el, box } = panel()
+    // The column as `SidePanel` makes one: a body, the panel's host in it, a
+    // zone after, where an arranged column holds its cards (`ui/cardLayout.ts`).
+    const bodyEl = document.createElement('div')
+    bodyEl.className = 'panel-column-body'
+    const host = document.createElement('div')
+    host.className = 'panel-host'
+    const zone = document.createElement('div')
+    zone.className = 'card-zone'
+    host.append(el)
+    bodyEl.append(host, zone)
+    document.body.append(bodyEl)
+    const arranger = new CardArranger({
+      columns: () => [{ id: 'analysis', bodyEl, zone, isOpen: true }],
+      remembers: false,
+    })
+    const oneD = cardsIn(bodyEl).find((card) => card.querySelector('.card-head')?.textContent?.trim() === '1D tasks')
+    if (oneD === undefined) throw new Error('no 1D card')
+    arranger.place(oneD, 'analysis', 0)
+    // What the reader's drag did: every card of the column now in its zone,
+    // out from under the list that built them.
+    const moved = [...zone.querySelectorAll<HTMLElement>('.analysis-card')]
+    expect(moved.map((card) => card.querySelector('.card-head')?.textContent?.trim())).toEqual([
+      '1D tasks',
+      '2D tasks',
+      '3D tasks',
+    ])
+    expect(moved.some((card) => el.contains(card))).toBe(false)
+
+    // A word, then a pill: each takes away what it marks, there as well.
+    type(box, 'TAD')
+    press(el, '2d')
+    expect(shown(zone)).toHaveLength(3)
+    const marked = [...zone.querySelectorAll<HTMLElement>('.analysis-card, .analysis-row, .analysis-row-needs')].filter(
+      (node) => node.classList.contains('is-filtered-out'),
+    )
+    expect(marked.map((node) => node.className)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/analysis-card/), expect.stringMatching(/analysis-row-needs/)]),
+    )
+    for (const node of marked) expect(takenAway(node), node.className).toBe(true)
+    // …and nothing the two have left is.
+    for (const row of zone.querySelectorAll<HTMLElement>('.analysis-row:not(.is-filtered-out)')) {
+      expect(takenAway(row)).toBe(false)
+    }
   })
 })
