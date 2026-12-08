@@ -46,11 +46,16 @@ import {
   type FeatureLayout,
 } from '../render/features'
 import {
+  BORDER_PILL_ACROSS,
   BORDER_RULE,
   GRIP_ROOM,
   GROUP_BAR,
+  acrossToCanvas,
+  borderAcross,
+  borderPillAlong,
   borderRuleAt,
   clipLane,
+  drawBorderPill,
   drawGrip,
   drawGroupBars,
   drawnFlip,
@@ -63,6 +68,7 @@ import {
   laneX,
   laneY,
   MARK_WASH,
+  stackEdges,
   withinGrip,
   type LaneFrame,
   laneBands,
@@ -146,6 +152,7 @@ import { devFeature } from '../state/devFeatures'
 import { drawTree } from '../render/dendrogram'
 import { el, fmt } from './dom'
 import type { LaneMark } from './LaneControls'
+import { scaledSize } from './laneSqueeze'
 import { LANE_MIN_SIZE } from './trackControls'
 import { getPlotOptions } from './plotOptions'
 import { noteDrawnLimits } from './drawnLimits'
@@ -216,7 +223,7 @@ export interface LaneGeometry {
    * from beside it, and it is what the hairline is drawn through.
    */
   guide: { edge: LaneEdge; along: number } | null
-  /** The id of the lane whose far border is under the pointer, if any. */
+  /** The id of the lane whose resize border is under the pointer, if any. */
   border: string | null
   /**
    * Whether the lanes draw their handles at all.
@@ -228,6 +235,17 @@ export interface LaneGeometry {
   handles: boolean
   /** The id of the lane under the pointer, whose handle is drawn full strength. */
   grip: string | null
+  /**
+   * Where the pill on a lane's resize border goes: the lane under the pointer, and
+   * the pointer's place along it in that stack's canvas pixels (`render/lane.ts`,
+   * `drawBorderPill`). Drawn in the crosshair's blue where that lane is also
+   * {@link border}, and faint otherwise.
+   *
+   * `null` in a figure, and while the hand is busy with another gesture on the
+   * stack — carrying a lane by its handle or dragging its ceiling — which a mark
+   * offering a third would only get in the way of.
+   */
+  pill: { id: string; along: number } | null
   /**
    * A lane whose ceiling is being dragged, and how far it has moved.
    *
@@ -317,8 +335,9 @@ interface Lane {
    */
   trees: TreeCells | null
   /**
-   * The canvas coordinate of the border a resize drag grabs — the lane's far
-   * edge, away from the map.
+   * The canvas coordinate of the border a resize drag grabs — the lane's lower
+   * edge, or its right edge down a side of the map (`render/lane.ts`,
+   * `borderAcross`).
    */
   border: number
 }
@@ -453,7 +472,7 @@ const CORNER_GAP = 4
 const CORNER_MAX = 150
 
 /**
- * How close to a lane's far border counts as being on it.
+ * How close to a lane's resize border counts as being on it.
  *
  * Four pixels either side. The same number the side panels' drag handle is
  * wide, and for the same reason: a border is a line, and a line is not
@@ -555,6 +574,14 @@ export class AnnotationLanes {
    * measured by writing it.
    */
   private corners: Record<LaneEdge, number> = { top: 0, right: 0, bottom: 0, left: 0 }
+  /**
+   * The share of their tracks' heights that the stacks above and under the map
+   * are drawn at: `1` as the tracks are, less while the window is too short for
+   * the map at its smallest and its tracks at their heights (§7.2,
+   * `MapBox.fitTracks`). The tracks' own heights are not touched, so they are
+   * drawn at those heights again as soon as there is room.
+   */
+  private fit = 1
 
   private axes: OverlayAxes = { rows: null, cols: null }
   /**
@@ -797,12 +824,14 @@ export class AnnotationLanes {
   }
 
   /**
-   * `true` while the map is turned 45°, which collapses the four stacks to one.
+   * `true` while the map is turned 45°, which folds the four stacks into two.
    *
    * A turned map has one genomic axis, along the bottom, and up its side is
    * distance from the diagonal — which is not a place, so there is nothing for a
    * vertical lane to be drawn against. Every track therefore falls into the
-   * stack below the rectangle for as long as the turn lasts.
+   * stack above the band or the one below it for as long as the turn lasts:
+   * above from the top and the left of the square, below from the bottom and
+   * the right (`render/lane.ts`'s `stackEdges`).
    *
    * Read from the axes rather than held as a flag of its own, because the axes
    * are what a turn actually *is* here and a second copy of the fact is a second
@@ -852,15 +881,49 @@ export class AnnotationLanes {
    * shares one pair of limits, the two are directly comparable by construction.
    */
   private slotsFor(edge: LaneEdge): Slot[] {
-    return this.plan(this.drawnOn(edge))
+    return this.plan(this.drawnOn(edge), this.sizeOn(edge))
   }
 
-  /** {@link slotsFor}'s arithmetic over any list of rows. */
-  private plan(entries: AnnotationEntry[]): Slot[] {
+  /**
+   * Draw the stacks above and under the map at `factor` of their tracks'
+   * heights, `1` putting them back as they are ({@link fit}). Whether that
+   * changed anything, so the panel asks for a frame only when it did.
+   */
+  setFit(factor: number): boolean {
+    const next = Math.max(0, Math.min(1, factor))
+    if (next === this.fit) return false
+    this.fit = next
+    return true
+  }
+
+  /** The share of their tracks' heights the stacks on `edge` are drawn at: {@link fit} above and under the map, all of it beside it. */
+  fitOn(edge: LaneEdge): number {
+    return laneIsHorizontal(edge) ? this.fit : 1
+  }
+
+  /**
+   * How high each track on `edge` is drawn: its own height, or the share of it
+   * the window has room for above and under the map ({@link fit}), held to
+   * what a lane may be as a map's squeeze holds it.
+   */
+  private sizeOn(edge: LaneEdge): (entry: AnnotationEntry) => number {
+    const fit = this.fitOn(edge)
+    return fit >= 1 ? (entry) => entry.style.size : (entry) => scaledSize(entry.style.size, fit)
+  }
+
+  /**
+   * {@link slotsFor}'s arithmetic over any list of rows — at the sizes the rows
+   * have, or at the sizes `sizeOf` says, for a stack worked out before it is
+   * drawn ({@link thicknessOf}).
+   */
+  private plan(
+    entries: AnnotationEntry[],
+    sizeOf: (entry: AnnotationEntry) => number = (entry) => entry.style.size,
+  ): Slot[] {
     return planStack(entries, {
       groupOf: (entry) => entry.style.group,
       modeOf: (group) => this.groups.modeOf(group),
-      sizeOf: (entry) => entry.style.size,
+      sizeOf,
       gap: LANE_GAP,
       minimum: LANE_MIN_SIZE,
     }).map((slot) => ({
@@ -886,18 +949,20 @@ export class AnnotationLanes {
     const map = this.options.map ?? LEAD_MAP
     // The map on its own; see {@link setBare}.
     if (this.bare) return []
-    // Turned, every track is in the stack below the rectangle whatever edge it
-    // was put on, and the other three stacks are empty. A *presentation* of the
-    // placement rather than a rewrite of it: the turn is something the reader
-    // switches on and off, and a track that came back from it on the bottom
-    // edge because it happened to be turned when they pressed the button would
-    // be the picture editing their settings behind them. Which means "back
-    // where it came from on the way home" costs nothing — the store never moved.
-    if (this.turned && edge !== 'bottom') return []
+    // Turned, every track is in the stack above the band or the one below it,
+    // from the two edges of the square on that side, and the stacks beside it
+    // are empty. A *presentation* of the placement rather than a rewrite of it:
+    // the turn is something the reader switches on and off, and a track that
+    // came back from it on the top edge because it happened to be turned when
+    // they pressed the button would be the picture editing their settings
+    // behind them. Which means "back where it came from on the way home" costs
+    // nothing — the store never moved.
+    const edges = stackEdges(edge, this.turned)
+    if (edges.length === 0) return []
     const entries = loading
-      ? this.options.store.drawnOrLoadingOn(map, this.turned ? null : edge)
+      ? this.options.store.drawnOrLoadingOn(map, edges)
       : this.turned
-        ? this.options.store.drawnAnywhereOn(map)
+        ? this.options.store.drawnAnywhereOn(map, edges)
         : this.options.store.drawnOnMap(map, edge)
     // No axis on this edge, no lane — with one exception, which is the whole of
     // §8.12. Every *loaded* kind draws against genomic coordinates, so a
@@ -1001,8 +1066,26 @@ export class AnnotationLanes {
       : frame.alongFrom - GROUP_GAP - GROUP_BAR
   }
 
-  /** Total thickness one edge needs, or `0` when it has no lanes. */
-  thicknessOf(edge: LaneEdge): number {
+  /**
+   * The rows one edge's stack is planned over, nearest the map first: the ones
+   * drawn there and the ones still reading ({@link thicknessOf}). What a map
+   * grown into its tracks shrinks (`ui/MapBox.ts`, §7.2).
+   */
+  stackedOn(edge: LaneEdge): AnnotationEntry[] {
+    return this.drawnOn(edge, true)
+  }
+
+  /**
+   * Total thickness one edge needs, or `0` when it has no lanes.
+   *
+   * At the sizes the rows are drawn at ({@link sizeOn}), or at the sizes
+   * `sizeOf` gives them: a map grown past its room asks how thick its stacks
+   * would be with every track scaled down, before it scales any
+   * (`ui/MapBox.ts`, §7.2) — and asks this, so that the answer is the stack's
+   * own arithmetic, the names hanging past the last lane included, rather than
+   * a second copy of it.
+   */
+  thicknessOf(edge: LaneEdge, sizeOf: (entry: AnnotationEntry) => number = this.sizeOn(edge)): number {
     // Planned over the rows still **reading** as well as the ones drawn, so
     // the stack — and the map it shares the grid with — is laid out once for
     // the tracks a session opened with, rather than shrunk again each time one
@@ -1011,10 +1094,10 @@ export class AnnotationLanes {
     // picture when it did. A row still reading is a band nothing is drawn in
     // yet, at the far end of the stack from the map: the rows are drawn from
     // the map outward and every coordinate here is measured from the map.
-    const slots = this.plan(this.drawnOn(edge, true))
+    const slots = this.plan(this.stackedOn(edge), sizeOf)
     if (slots.length === 0) return 0
     const last = slots[slots.length - 1]
-    return last.acrossFrom + last.thickness + this.overhangOf(last) + this.anchorBand()
+    return last.acrossFrom + last.thickness + this.overhangOf(last, edge) + this.anchorBand()
   }
 
   /**
@@ -1035,16 +1118,19 @@ export class AnnotationLanes {
    * of stacked heatmaps names each row inside the row (§18.11), so the block that
    * can reach past it is its last row's.
    */
-  private overhangOf(lane: {
-    entry: AnnotationEntry
-    overlaid: readonly AnnotationEntry[]
-    thickness: number
-  }): number {
+  private overhangOf(
+    lane: {
+      entry: AnnotationEntry
+      overlaid: readonly AnnotationEntry[]
+      thickness: number
+    },
+    edge: LaneEdge,
+  ): number {
     // With the names in a corner nothing hangs off a lane.
     if (!getPlotOptions().text || this.inCorners) return 0
     const members = [lane.entry, ...lane.overlaid]
     const row = stacksAsHeatmaps(members) ? lane.thickness / members.length : lane.thickness
-    return Math.ceil(labelReach(row, laneLabelStyle()) - row)
+    return Math.ceil(labelReach(row, laneLabelStyle(), edge) - row)
   }
 
   /**
@@ -1193,8 +1279,8 @@ export class AnnotationLanes {
    * it, an arrowhead's anchors stand at their coordinates on the stack's outer
    * edge, and a box's wash covers its stretches across every lane. The place
    * along it is the whole of where each one is, and the same rules decide which
-   * lines an edge carries — the ones it measures, or every one under a turned
-   * map. A wash is found wherever the pointer is inside it, after the marks
+   * lines an edge carries — the ones it measures, or every one above and under
+   * a turned map. A wash is found wherever the pointer is inside it, after the marks
    * whose rule or triangle is within reach and the narrower of two boxes first,
    * as the 1D browser finds one: an area is not aimed at the way a rule is.
    */
@@ -1472,7 +1558,7 @@ export class AnnotationLanes {
         entry: slot.entry,
         overlaid: slot.overlaid,
         frame,
-        border: this.nearEdgeOf(edge, slot) + laneOutward(edge) * slot.thickness,
+        border: acrossToCanvas(frame, borderAcross(edge, slot.thickness)),
         profiles,
         categories,
         trees,
@@ -1962,7 +2048,7 @@ export class AnnotationLanes {
         hairline(ctx, frame, geometry.guide.along, geometry.palette.crosshair, dpr)
       }
 
-      // The resize rule, where the pointer is on this lane's far border. The
+      // The resize rule, where the pointer is on this lane's resize border. The
       // cursor is the drawn arrowhead everywhere on these canvases — it is what
       // points at a base pair — so an affordance that lived in the cursor would
       // not exist. The same rule the 1D browser draws, for the same gesture.
@@ -1971,7 +2057,7 @@ export class AnnotationLanes {
         ctx.strokeStyle = geometry.palette.crosshair
         ctx.lineWidth = BORDER_RULE
         ctx.beginPath()
-        const at = borderRuleAt(lane.border, laneOutward(edge), this.thicknessOf(edge))
+        const at = borderRuleAt(lane.border, this.thicknessOf(edge))
         if (laneIsHorizontal(edge)) {
           ctx.moveTo(frame.alongFrom, at)
           ctx.lineTo(frame.alongTo, at)
@@ -1982,16 +2068,34 @@ export class AnnotationLanes {
         ctx.stroke()
         ctx.restore()
       }
+      // …and the pill that says the border is there before the pointer is on
+      // it, on the lane under the pointer and under the pointer along it: faint
+      // while the hand is anywhere on the track, and the rule's blue on the
+      // rule once it is on the border — where it sits a pixel proud of the
+      // rule, as the knob the hand has hold of.
+      if (geometry.pill !== null && geometry.pill.id === entry.id) {
+        const held = geometry.border === entry.id
+        drawBorderPill(
+          ctx,
+          frame,
+          borderPillAlong(frame, geometry.pill.along),
+          borderRuleAt(lane.border, this.thicknessOf(edge), BORDER_PILL_ACROSS),
+          held ? geometry.palette.crosshair : geometry.palette.guide,
+          held ? 1 : GRIP_IDLE,
+        )
+      }
 
       // The reader's hand-drawn lines, continued off the map. Only the ones
       // this edge measures: a vertical rule is a column and belongs over and
       // under the map, a horizontal one is a row and belongs beside it. A mark
       // drawn on the axis it does not name would point at the wrong coordinate.
       //
-      // Every one of them under a turned map, whose bottom axis is the only place
-      // left: each line stands its V there, a horizontal one as much as a
-      // vertical (`drawManualLines`), and a V with nothing carrying on beneath
-      // it was a mark that stopped at the map's edge for no reason on screen.
+      // Every one of them above and under a turned map, whose bottom axis is the
+      // only place left: each line stands its V there, a horizontal one as much
+      // as a vertical (`drawManualLines`), and a V with nothing carrying on
+      // beneath it was a mark that stopped at the map's edge for no reason on
+      // screen. The stack above the band runs along the same axis, so the line
+      // is at the same place on its tracks.
       if (axis !== null) {
         const measures = laneIsHorizontal(edge) ? 'vertical' : 'horizontal'
         const everyLine = this.turned && laneIsHorizontal(edge)
@@ -2047,7 +2151,7 @@ export class AnnotationLanes {
       // a triangle by the axis's start is not drawn into that name.
       const past =
         last.frame.thickness +
-        this.overhangOf({ entry: last.entry, overlaid: last.overlaid, thickness: last.frame.thickness })
+        this.overhangOf({ entry: last.entry, overlaid: last.overlaid, thickness: last.frame.thickness }, edge)
       for (const mark of axis === null ? [] : anchorsOf(this.manual)) {
         const drawn = new Set<number>()
         for (const anchor of mark.at) {
@@ -2374,13 +2478,17 @@ export class AnnotationLanes {
    */
   /**
    * Which lane a point in a stack's canvas is on, and whether it is on the
-   * *border* between that lane and the next.
+   * *border* that resizes it — its lower edge, or its right edge down a side of
+   * the map (`render/lane.ts`, `borderAcross`).
    *
    * The border is what a resize drag grabs, so it is given a few pixels of
    * slack on either side — a one-pixel target is a target nobody hits. Ordering
-   * matters: a point in the slack of one lane's far border belongs to that
-   * border, not to the lane after it, because the border is what the pointer
-   * changed shape for.
+   * matters: a point in the slack of one lane's border belongs to that border,
+   * not to the lane on the other side of it, because the border is what the
+   * pointer changed shape for. So the borders are asked first, and the lanes
+   * after: above and left of the map a lane's border is its edge *against* the
+   * map, whose slack runs into the lane before it in the stack, where a single
+   * pass in stack order would have found that lane first.
    *
    * `null` between lanes and past the last one, so a drag begun in the gap does
    * nothing rather than something arbitrary.
@@ -2392,16 +2500,20 @@ export class AnnotationLanes {
   ): { entry: AnnotationEntry; members: AnnotationEntry[]; index: number; onBorder: boolean } | null {
     const across = this.stackAcross(edge, x, y)
     const slots = this.slotsFor(edge)
+    const hit = (index: number, onBorder: boolean) => ({
+      entry: slots[index].entry,
+      members: [slots[index].entry, ...slots[index].overlaid],
+      index,
+      onBorder,
+    })
     for (let index = 0; index < slots.length; index++) {
       const slot = slots[index]
-      const offset = across - slot.acrossFrom
-      if (offset < -LANE_GRIP || offset > slot.thickness + LANE_GRIP) continue
-      return {
-        entry: slot.entry,
-        members: [slot.entry, ...slot.overlaid],
-        index,
-        onBorder: offset > slot.thickness - LANE_GRIP,
-      }
+      const border = slot.acrossFrom + borderAcross(edge, slot.thickness)
+      if (across > border - LANE_GRIP && across <= border + LANE_GRIP) return hit(index, true)
+    }
+    for (let index = 0; index < slots.length; index++) {
+      const offset = across - slots[index].acrossFrom
+      if (offset >= -LANE_GRIP && offset <= slots[index].thickness + LANE_GRIP) return hit(index, false)
     }
     return null
   }

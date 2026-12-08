@@ -77,9 +77,10 @@ const CANVAS_KEYS: Array<[string, string]> = [
   // The lanes are part of this picture, and their gestures are the browser's
   // rather than the canvas's — which is exactly the kind of thing that is
   // undiscoverable unless it is written down beside the map it is on.
-  // `MatrixPanel`'s lane handlers: the border a resize grabs is the lane's far
-  // one, away from the map, and a drag across the lane is its ceiling.
-  ['drag a lane’s far edge', 'Make that track thicker or thinner'],
+  // `MatrixPanel`'s lane handlers: the border a resize grabs is the lane's
+  // lower one — its right one on a lane down a side of the map — on every edge
+  // of the map, and a drag across the lane is its ceiling.
+  ['drag a lane’s lower edge', 'Make that track thicker or thinner — its right edge, on a track left or right of the map'],
   ['drag across a lane', 'Raise or lower that track’s ceiling'],
   [
     'drag a lane’s grip',

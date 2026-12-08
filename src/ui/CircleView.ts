@@ -371,7 +371,7 @@ export class CircleView {
   private gripHover: string | null = null
   /**
    * A ring made thicker or thinner by its foot — its inner edge, the one a
-   * thicker ring moves, as a lane's is its far border (§7.6). Held here while
+   * thicker ring moves, as a lane's is its lower border (§7.6). Held here while
    * the hand is down, as a ring carried is, and written to the track's height
    * once it lets go; Escape puts the height back.
    */

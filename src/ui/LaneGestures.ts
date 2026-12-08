@@ -4,12 +4,13 @@
  *
  * Several gestures share each stack and are told apart by where the press
  * lands: the handle moves a track — along its stack, onto another edge of this
- * map, or off it to another map of the deck — the far border resizes it, and
- * the body pans and zooms the map along the axis the two share or, dragged
- * across the lane, moves its ceiling. A held Shift names a stretch, a click
- * opens what is under it, and a right click opens the lane's menu. The
- * rectangles are where a row of the Tracks card, a file from the desktop or a
- * lane carried from another map lands: on one edge, or on the map's face.
+ * map, or off it to another map of the deck — its lower border (its right one,
+ * down a side of the map) resizes it, and the body pans and zooms the map along
+ * the axis the two share or, dragged across the lane, moves its ceiling. A held
+ * Shift names a stretch, a click opens what is under it, and a right click opens
+ * the lane's menu. The rectangles are where a row of the Tracks card, a file
+ * from the desktop or a lane carried from another map lands: on one edge, or on
+ * the map's face.
  *
  * Its own class rather than a run of methods on `ui/MatrixPanel.ts`, because
  * those gestures carry state of their own — the drag in progress, the border
@@ -24,7 +25,7 @@ import type { AnnotationStore } from '../annotations/store'
 import { LANE_EDGES, hasAMovableAxis, placementOn, type AnnotationEntry, type AnnotationKind, type FeatureSet } from '../annotations/types'
 import type { MapId } from '../annotations/placement'
 import { CROSSHAIR_COLOR, type HeatmapView } from '../render/heatmap'
-import { drawnFlip, laneIsHorizontal } from '../render/lane'
+import { drawnFlip, laneIsHorizontal, stackEdges } from '../render/lane'
 import type { OverlayAxes, OverlayFrame } from '../render/overlays'
 import { MARK_REACH } from '../render/overlays'
 import { placeRays, type RotatedBlock } from '../render/rotate'
@@ -38,6 +39,7 @@ import { openFeatureDialog } from './FeatureDialog'
 import { dragHasFileRow } from './fileDrag'
 import { HOVER_SOURCE_MAP, setHoverPlace } from './hoverLocus'
 import {
+  carriedEdges,
   endCarry,
   landingAt,
   startCarry,
@@ -115,7 +117,7 @@ export class LaneGestures {
    */
   laneHover: { edge: LaneEdge; along: number } | null = null
   /**
-   * The lane whose far border the pointer is on, so the rule can be drawn.
+   * The lane whose resize border the pointer is on, so the rule can be drawn.
    *
    * Drawn rather than shown as a cursor, which is the rule this canvas already
    * follows: the pointer is the arrowhead everywhere here, so an affordance that
@@ -143,6 +145,29 @@ export class LaneGestures {
    */
   private laneGripping = false
   /**
+   * Set while the hand is busy on a stack with a gesture other than a resize:
+   * carrying a lane by its handle, dragging its ceiling, panning, or marking a
+   * stretch to zoom into. Cleared with the gesture.
+   */
+  private laneBusy = false
+
+  /**
+   * Where the pill on a lane's resize border is drawn: on the lane under the
+   * pointer ({@link laneHandle}), where the pointer is along it
+   * ({@link laneHover}).
+   *
+   * Through a resize too, since the border keeps its lane for the length of
+   * the drag and the hover follows the hand along it. Not through any other
+   * gesture on the stack: the hover is not read while the button is down, so
+   * the pill would be left where the press was, offering a resize to a hand
+   * that is busy with something else — the 1D browser's rule too.
+   */
+  get lanePill(): { id: string; along: number } | null {
+    if (this.laneBusy || this.laneScaling !== null) return null
+    if (this.laneHandle === null || this.laneHover === null) return null
+    return { id: this.laneHandle, along: this.laneHover.along }
+  }
+  /**
    * The two edge rectangles, by the edge they stand for.
    *
    * Kept because two gestures aim at them and only one of them is a DOM event
@@ -163,7 +188,7 @@ export class LaneGestures {
     landingAt: (x, y, carry) => {
       if (carry.from === this.mapId) return null
       for (const [edge, zone] of this.edgeZones) {
-        if (!within(zone, x, y)) continue
+        if (!this.offers(edge) || !within(zone, x, y)) continue
         return {
           light: (on) => zone.classList.toggle('over', on),
           take: (moved) => this.takeLane(moved, edge),
@@ -533,7 +558,11 @@ export class LaneGestures {
     if (guide === null || !getPlotOptions().crosshair) return
     const { data, dpr } = frame
     const at = (Math.round(guide.along * dpr - 0.5) + 0.5) / dpr
-    if (guide.edge === 'bottom') {
+    // Along the axis the stack runs on: across the map for a stack above or
+    // under it, down it for one beside it. Tested as the bottom's alone, a
+    // pointer on a track above the map was held to the map's height, which on a
+    // band a fifth as tall as it is wide put most of the track out of bounds.
+    if (laneIsHorizontal(guide.edge)) {
       if (at < data.x || at > data.x + data.width) return
     } else if (at < data.y || at > data.y + data.height) return
 
@@ -821,6 +850,8 @@ export class LaneGestures {
         carry: null,
         landing: null,
       }
+      // A press is no gesture yet, and a resize is the one the pill offers.
+      this.laneBusy = kind === 'grip' || kind === 'zoom'
       canvas.setPointerCapture(event.pointerId)
       event.preventDefault()
     }
@@ -866,6 +897,8 @@ export class LaneGestures {
           ids: lanes.membersOf(edge, handle.entry.id).map((member) => member.id),
           from: this.mapId,
           edge,
+          // Under a turn, every edge of the square this stack draws (§17.4).
+          edges: stackEdges(edge, this.turned !== null),
         }
         if (drag !== null) drag.carry = carry
         startCarry(carry)
@@ -909,7 +942,13 @@ export class LaneGestures {
         within,
         hit.members.filter((member) => hasAMovableAxis(member.kind)),
       )
-      if (!hit.onBorder) canvas.classList.add('grabbing')
+      // The readout goes while a border is held: it names where the hand was
+      // pressed, no `mousemove` arrives to move it until the button is up, and
+      // the hairline and the pill go on with the hand (§8.8) — left up, it
+      // names a place the hairline has left. The 1D browser hides its own on a
+      // press for the same reason.
+      if (hit.onBorder) this.readout.hide()
+      else canvas.classList.add('grabbing')
     }
 
     const onMove = (event: PointerEvent): void => {
@@ -939,7 +978,7 @@ export class LaneGestures {
         // hold of, and the open hand is what says so.
         const onHandle = !onRange && lanes.gripAt(edge, x, y, this.host.laneGeometry()) !== null
         canvas.classList.toggle('is-grab', onHandle)
-        // The far border, where a drag resizes the lane. The same double arrow
+        // The resize border, where a drag resizes the lane. The same double arrow
         // the map's own box handles carry, on the axis this border moves on:
         // there is a rule drawn under the pointer already, and a rule with no
         // cursor to go with it is a mark the reader has to guess is a control.
@@ -983,6 +1022,7 @@ export class LaneGestures {
         // its axis stays the pan it started as.
         drag.kind =
           Math.abs(across) > Math.abs(along) && drag.members.length > 0 ? 'scale' : 'pan'
+        this.laneBusy = true
         // `drag.along` is still where the press landed, so the pan below applies
         // the whole travel in this one event: the gesture catches up rather than
         // starting three pixels late, which on a canvas glued to the map is the
@@ -1007,8 +1047,8 @@ export class LaneGestures {
             // the frame which way a larger value is drawn, and it can only be
             // asked in the units it answers in.
             drag.within + outward * (now - drag.from0),
-            // As the lane is drawn, which under a turn is towards the band
-            // whatever it is stored as (§17.4).
+            // As the lane is drawn, which under a turn is up the page whatever
+            // it is stored as (§17.4).
             drag.members[0] !== undefined && drawnFlip(drag.members[0].style, this.turned !== null),
           ),
         }
@@ -1069,13 +1109,36 @@ export class LaneGestures {
         return
       }
 
-      // Thickness grows *away* from the map on every edge, so the delta is the
-      // pointer's displacement in the outward direction — which above the map
-      // and to its left is the canvas direction reversed.
+      // The hand along the border it holds, which the pill follows
+      // ({@link lanePill}) and the hairline with it. Read here because the press
+      // was taken as a pointer gesture, and the `mousemove` the hover is
+      // otherwise read from does not arrive until the button is let go: the
+      // pill stayed where the press was while the hand went along the border.
+      const along = alongNow - (horizontal ? box.left : box.top)
+      if (this.laneHover === null || this.laneHover.edge !== edge || this.laneHover.along !== along) {
+        this.laneHover = { edge, along }
+        this.reportLaneHover()
+        this.host.schedule()
+      }
+
+      // The border is the lane's lower edge, or its right one down a side of
+      // the map, on every edge (`render/lane.ts`, `borderIsFar`), so the delta
+      // is the pointer's displacement down the page or across it to the right:
+      // a track is made taller one way wherever it stands, and its border goes
+      // with the hand, the stacks above and left of the map growing down and
+      // right as every stack does.
       // Every track in the lane, because an overlay group shares one strip:
       // resizing the host alone would leave its members claiming a height the
       // stack no longer gives them.
-      const next = laneSize(drag.size + outward * (now - drag.from))
+      //
+      // By the hand's travel even while a short window draws the stacks above
+      // and under the map at a share of their heights (§7.2), not by the travel
+      // over that share: the height is the track's own, the one it is drawn at
+      // whole wherever there is room, and a track on two edges has one. Divided
+      // by the share, a drag under the map made the same track wider beside it,
+      // where nothing is drawn at a share, by the travel over the share: at a
+      // share of a half, by twice what the hand moved.
+      const next = laneSize(drag.size + (now - drag.from))
       for (const member of lanes.membersOf(edge, drag.id)) {
         store.restyle(member.id, { size: next })
       }
@@ -1090,6 +1153,7 @@ export class LaneGestures {
         const alongNow = horizontal ? event.clientX : event.clientY
         this.bandOnLane(edge, drag.along0 - origin, alongNow - origin)
         drag = null
+        this.laneBusy = false
         canvas.style.cursor = ''
         canvas.classList.remove('grabbing')
         canvas.releasePointerCapture(event.pointerId)
@@ -1122,6 +1186,12 @@ export class LaneGestures {
         const target = drag.to
         // Every member, because an overlay group is one lane on screen and would
         // otherwise be split across two edges by a single drag.
+        //
+        // Off every edge this stack draws, which under a turn is two of the
+        // square's (§17.4): a lane above the band may be on the square's left,
+        // and dragged below it, it has to leave the left as well as the top or it
+        // is still drawn where the hand took it from.
+        const from = stackEdges(edge, this.turned !== null)
         for (const member of lanes.membersOf(edge, drag.id)) {
           // **On this panel's own map.** The gesture was made on one picture and
           // it is about that picture: `place` writes the *track's* default and
@@ -1129,7 +1199,7 @@ export class LaneGestures {
           // out from under the first map and left the one the hand was over
           // exactly as it was (`annotations/store.ts`'s `placeAt`). And **this
           // edge** to that one: a track also drawn on a third side keeps it.
-          store.moveEdge(member.id, this.mapId, edge, target)
+          store.moveEdges(member.id, this.mapId, from, target)
         }
       }
       // Let go off this map, on a place another offered: the lane goes there
@@ -1147,6 +1217,7 @@ export class LaneGestures {
         if (drag.carry !== null) endCarry()
       }
       drag = null
+      this.laneBusy = false
       canvas.style.cursor = ''
       canvas.classList.remove('grabbing')
       canvas.releasePointerCapture(event.pointerId)
@@ -1188,7 +1259,7 @@ export class LaneGestures {
               run: (stretch) => void copyStretch(client, hit.entry.id, stretch),
             }
           : null,
-        // Under a turn every lane grows towards the band (§17.4).
+        // Under a turn every lane grows up the page (§17.4).
         this.turned !== null,
       )
     }
@@ -1286,7 +1357,9 @@ export class LaneGestures {
       // another side, what is left there may turn to grow away from it, and a
       // lane here that had not yet been given a turn of its own would turn
       // with it — a lane put under this map, drawn upside down.
-      if (carry.from !== this.mapId) this.laneStore.unplaceEdge(id, carry.from, carry.edge)
+      if (carry.from !== this.mapId) {
+        for (const side of carriedEdges(carry)) this.laneStore.unplaceEdge(id, carry.from, side)
+      }
       // Beside whatever edges it already has here: a track already under this
       // map, carried onto its left, is on both.
       const held = this.laneStore.laneFor(id, this.mapId)?.placement
@@ -1306,11 +1379,26 @@ export class LaneGestures {
     for (const [edge, zone] of this.edgeZones) {
       // A rectangle the gesture is not being offered is not a target either;
       // one place decides that, so what lights up and what lands cannot differ.
-      if (zone.classList.contains('away')) continue
+      if (zone.classList.contains('away') || !this.offers(edge)) continue
       const box = zone.getBoundingClientRect()
       if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return edge
     }
     return null
+  }
+
+  /**
+   * Whether this map has a rectangle on `edge` for a track to be put on: all
+   * four beside a square map, and above and below a turned one (§17.4).
+   *
+   * Beside a turned band there is no stack — up its side is a distance, not a
+   * place — so a track let go on the left of one is drawn above the band, and a
+   * rectangle saying *left of the map* named a place the picture does not have.
+   * The stylesheet takes the same two down under `.is-turned`; this is what the
+   * arithmetic that finds a rectangle under the hand reads, so a hidden one
+   * cannot be landed on.
+   */
+  private offers(edge: LaneEdge): boolean {
+    return this.turned === null || laneIsHorizontal(edge)
   }
 
   /** Hand the current lane hover to whoever is listening, in matrix units. */

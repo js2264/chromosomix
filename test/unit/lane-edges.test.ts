@@ -6,9 +6,11 @@
  * which of *along* and *across* is x, which way each of them points, or where a
  * value of zero sits. Two things follow, and both fail silently if they are
  * wrong: `across` always runs **outward, away from the map**, so "the far
- * border" is `thickness` on every edge; and an unflipped lane grows in the
+ * edge" is `thickness` on every edge; and an unflipped lane grows in the
  * conventional direction for its axis — up the page, or right across it — which
- * is towards the matrix on two edges and away from it on the other two.
+ * is towards the matrix on two edges and away from it on the other two. The
+ * border a lane is resized by is the one fact about the page rather than the
+ * map: its lower edge, or its right edge down a side, wherever it stands.
  *
  * Asserted as arithmetic rather than looked at on screen, because the failure
  * mode of a mirrored coordinate is a picture that looks plausible and is upside
@@ -19,11 +21,17 @@ import { describe, expect, it } from 'vitest'
 
 import { LANE_EDGES, type LaneEdge } from '../../src/annotations/types'
 import {
+  BORDER_PILL_ACROSS,
+  BORDER_PILL_ALONG,
   BORDER_RULE,
   GRIP_GAP,
   acrossToCanvas,
+  borderAcross,
+  borderIsFar,
+  borderPillAlong,
   borderRuleAt,
   canvasToAcross,
+  drawBorderPill,
   drawnFlip,
   gripBox,
   gripFrom,
@@ -32,6 +40,8 @@ import {
   laneOutward,
   laneRect,
   laneStartsFlipped,
+  stackEdges,
+  turnedStack,
   valueAcross,
   type LaneFrame,
 } from '../../src/render/lane'
@@ -88,11 +98,11 @@ describe('across, measured outward from the map', () => {
     expect(laneOutward('left')).toBe(-1)
   })
 
-  it('puts the lane’s far border at `thickness` on every edge', () => {
+  it('puts the lane’s far edge at `thickness` on every edge', () => {
     for (const edge of LANE_EDGES) {
       const frame = frameOf(edge)
       // Whatever the canvas direction, zero is against the map and `thickness`
-      // is the border a resize drag grabs.
+      // is the edge away from it.
       // `toBeCloseTo` rather than `toBe`, only because `-1 * 0` is `-0` and
       // `Object.is` tells the two zeroes apart. Nothing else does.
       expect(canvasToAcross(frame, acrossToCanvas(frame, 0))).toBeCloseTo(0)
@@ -231,36 +241,64 @@ describe('which way an unflipped lane grows', () => {
  * The rule that marks the border a resize drag grabs.
  *
  * It is drawn a pixel outside the lane, in the gap before the next one — and the
- * last lane of a stack has no gap, because its far edge *is* the canvas's own.
+ * lane at the end of a stack has no gap, because its border *is* the canvas's own
+ * edge.
  * A rule centred past that edge is drawn entirely outside the canvas: invisible,
  * while the drag it announces goes on working perfectly. That is the worst of
  * both, because a reader finds the gesture by accident or not at all, and it is
  * the kind of thing that fails silently in exactly one of a stack's lanes.
  */
 /**
- * A turned map has one stack, below the band, and every lane falls into it
- * (§17.4). Drawn with its own flip there, a lane from beside the map — turned on
- * arrival to grow away from it on that side, where a computed track opens —
- * hung downwards, away from the band, under lanes that rose to meet it.
+ * A turned map has a stack above the band and one below it, and every lane falls
+ * into one of them (§17.4): above from the square's top and left, below from its
+ * bottom and right. Drawn with its own flip there, a lane from beside the map —
+ * turned on arrival to grow away from it on that side, where a computed track
+ * opens — hung downwards from its ceiling among lanes that rose from their
+ * floors. Every lane grows up the page instead, as a track over a genomic axis
+ * does: towards the band under it, and away from it over it.
  */
 describe('a lane under a turned map', () => {
-  it('grows towards the band whatever it is stored as', () => {
+  it('grows up the page whatever it is stored as', () => {
     for (const flip of [false, true]) {
-      // The stack below the band is the bottom edge's, where unflipped is inward.
+      // Unflipped is up the page on both horizontal edges: towards the band
+      // below it, away from it above.
       expect(laneGrowsInward('bottom') !== drawnFlip({ flip }, true)).toBe(true)
+      expect(laneGrowsInward('top') !== drawnFlip({ flip }, true)).toBe(false)
     }
   })
 
-  it('grows towards the band from every edge it was put on, and as it was beside the square map', () => {
+  it('grows up the page from every edge it was put on, and as it was beside the square map', () => {
     for (const edge of LANE_EDGES) {
       const stored = laneStartsFlipped(edge)
-      expect(laneGrowsInward('bottom') !== drawnFlip({ flip: stored }, true)).toBe(true)
+      expect(drawnFlip({ flip: stored }, true)).toBe(laneStartsFlipped(turnedStack(edge)))
       // Back on the square map the lane is drawn as it is stored: the turn
       // edited nothing.
       expect(drawnFlip({ flip: stored }, false)).toBe(stored)
     }
     // On the left of a square map a lane grows away from it, as the top's does.
     expect(laneGrowsInward('left') !== drawnFlip({ flip: laneStartsFlipped('left') }, false)).toBe(false)
+  })
+
+  it('stands in the stack above the band from the square’s top or left, and below it from its bottom or right', () => {
+    expect(LANE_EDGES.map((edge) => [edge, turnedStack(edge)])).toEqual([
+      ['top', 'top'],
+      ['right', 'bottom'],
+      ['bottom', 'bottom'],
+      ['left', 'top'],
+    ])
+    expect(stackEdges('top', true)).toEqual(['top', 'left'])
+    expect(stackEdges('bottom', true)).toEqual(['bottom', 'right'])
+    // Beside the band there is no stack: up its side is a distance.
+    expect(stackEdges('left', true)).toEqual([])
+    expect(stackEdges('right', true)).toEqual([])
+    // Square, every stack draws its own edge and no other.
+    for (const edge of LANE_EDGES) expect(stackEdges(edge, false)).toEqual([edge])
+    // The two answers agree: each edge of the square is drawn by exactly the
+    // turned stack it is said to fall into.
+    for (const edge of LANE_EDGES) {
+      const drawing = LANE_EDGES.filter((stack) => stackEdges(stack, true).includes(edge))
+      expect(drawing).toEqual([turnedStack(edge)])
+    }
   })
 
   it('keeps the flip of a lane drawn as a heatmap, which reverses its colours rather than its direction', () => {
@@ -270,30 +308,117 @@ describe('a lane under a turned map', () => {
   })
 })
 
-describe('the rule on a lane’s draggable border', () => {
+/**
+ * The border a resize drag grabs: a lane's lower edge, or its right edge down a
+ * side of the map, on all four edges (§8.8) — so that a track is made taller one
+ * way wherever it stands, and the border goes with the hand. Above the map and
+ * left of it that is the edge *against* the map: the stacks there hang from the
+ * top of the panel and start at its left, and grow down and right as every
+ * stack does, so a border on their far side stayed put under a hand dragging
+ * it up or left while the lane grew the other way.
+ */
+describe('the border a lane is resized by', () => {
+  it('is the edge away from the map below it and right of it, and the edge against it above and left', () => {
+    expect(borderIsFar('bottom')).toBe(true)
+    expect(borderIsFar('right')).toBe(true)
+    expect(borderIsFar('top')).toBe(false)
+    expect(borderIsFar('left')).toBe(false)
+    expect(borderAcross('bottom', 40)).toBe(40)
+    expect(borderAcross('top', 40)).toBe(0)
+  })
+
+  it('is the lane’s lower edge, or its right one, in the canvas on every edge', () => {
+    for (const edge of LANE_EDGES) {
+      const frame = frameOf(edge)
+      const ends = [acrossToCanvas(frame, 0), acrossToCanvas(frame, frame.thickness)]
+      // The larger canvas coordinate: down the page, or right across it.
+      expect(acrossToCanvas(frame, borderAcross(edge, frame.thickness))).toBe(Math.max(...ends))
+    }
+  })
+})
+
+describe('the rule on a lane’s resize border', () => {
   const total = 200
 
-  it('sits in the gap for a lane with one after it', () => {
-    // Below and beside the map, where outward runs with the canvas…
-    expect(borderRuleAt(90, 1, total)).toBe(91)
-    // …and above it and to its left, where it runs against it.
-    expect(borderRuleAt(110, -1, total)).toBe(109)
+  it('sits in the gap past the border, under it or right of it, on every edge', () => {
+    expect(borderRuleAt(90, total)).toBe(91)
+    expect(borderRuleAt(110, total)).toBe(111)
   })
 
-  it('stays inside the canvas on the last lane of a stack', () => {
-    // The last lane's far edge is the canvas's own end, whichever end that is.
-    expect(borderRuleAt(total, 1, total)).toBe(total - BORDER_RULE / 2)
-    expect(borderRuleAt(0, -1, total)).toBe(BORDER_RULE / 2)
+  it('stays inside the canvas where the border is the canvas’s own edge', () => {
+    // The last lane's lower edge under the map, and the first one's above it.
+    expect(borderRuleAt(total, total)).toBe(total - BORDER_RULE / 2)
   })
 
-  // The property the two cases above are examples of, and the one that actually
+  // The property the cases above are examples of, and the one that actually
   // matters: wherever the border is, the whole stroke lands on the canvas.
   it('never draws a stroke outside the canvas, at any border', () => {
-    for (const outward of [1, -1] as const) {
-      for (let border = 0; border <= total; border += 1) {
-        const at = borderRuleAt(border, outward, total)
-        expect(at - BORDER_RULE / 2).toBeGreaterThanOrEqual(0)
-        expect(at + BORDER_RULE / 2).toBeLessThanOrEqual(total)
+    for (let border = 0; border <= total; border += 1) {
+      const at = borderRuleAt(border, total)
+      expect(at - BORDER_RULE / 2).toBeGreaterThanOrEqual(0)
+      expect(at + BORDER_RULE / 2).toBeLessThanOrEqual(total)
+    }
+  })
+})
+
+/**
+ * The pill on the resize border of the lane under the pointer: where along the
+ * lane it is centred, where across, and the box it fills on each edge.
+ */
+describe('the pill on a lane’s resize border', () => {
+  it('starts at the lane’s edge, as the rule does, and stays inside the canvas', () => {
+    // Out into the gap from the same edge the rule starts at, a pixel further.
+    expect(borderRuleAt(90, 200, BORDER_PILL_ACROSS)).toBe(90 + BORDER_PILL_ACROSS / 2)
+    for (let border = 0; border <= 200; border += 1) {
+      const at = borderRuleAt(border, 200, BORDER_PILL_ACROSS)
+      expect(at - BORDER_PILL_ACROSS / 2).toBeGreaterThanOrEqual(0)
+      expect(at + BORDER_PILL_ACROSS / 2).toBeLessThanOrEqual(200)
+    }
+  })
+
+  it('is centred under the pointer along the lane', () => {
+    const frame = frameOf('bottom')
+    expect(borderPillAlong(frame, 120)).toBe(120)
+    expect(borderPillAlong(frame, 333)).toBe(333)
+  })
+
+  it('never hangs off either end of the data, however far the pointer is past it', () => {
+    // The handle's margin before the lane is where a pointer on the lane's
+    // handle is, and the pill stops at the data rather than following it there.
+    for (const edge of LANE_EDGES) {
+      const frame = frameOf(edge)
+      for (const pointer of [-50, 0, 40, 45, 395, 400, 900]) {
+        const along = borderPillAlong(frame, pointer)
+        expect(along - BORDER_PILL_ALONG / 2).toBeGreaterThanOrEqual(frame.alongFrom)
+        expect(along + BORDER_PILL_ALONG / 2).toBeLessThanOrEqual(frame.alongTo)
+      }
+    }
+  })
+
+  it('sits in the middle of a lane too short to hold it', () => {
+    const frame = { ...frameOf('bottom'), alongFrom: 100, alongTo: 110 }
+    expect(borderPillAlong(frame, 0)).toBe(105)
+    expect(borderPillAlong(frame, 500)).toBe(105)
+  })
+
+  it('lies along the lane on every edge: long along it, thin across it', () => {
+    for (const edge of LANE_EDGES) {
+      const boxes: number[][] = []
+      const ctx = {
+        save() {},
+        restore() {},
+        beginPath() {},
+        fill() {},
+        globalAlpha: 1,
+        fillStyle: '',
+        roundRect: (x: number, y: number, w: number, h: number) => boxes.push([x, y, w, h]),
+      } as unknown as CanvasRenderingContext2D
+      drawBorderPill(ctx, frameOf(edge), 200, 141.5, '#000', 1)
+      const [x, y, w, h] = boxes[0]
+      if (laneIsHorizontal(edge)) {
+        expect([x, y, w, h]).toEqual([200 - BORDER_PILL_ALONG / 2, 140, BORDER_PILL_ALONG, BORDER_PILL_ACROSS])
+      } else {
+        expect([x, y, w, h]).toEqual([140, 200 - BORDER_PILL_ALONG / 2, BORDER_PILL_ACROSS, BORDER_PILL_ALONG])
       }
     }
   })

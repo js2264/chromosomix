@@ -68,8 +68,9 @@ other maps a comparison such as Reproducibility reads.
 
 - Shared: the region, the sequence or selection, the level, the resolution, pan and zoom (unless a
   map is off the chain), the [45° turn](/browse/turn/) and the
-  [size of the maps](/browse/navigating/#the-size-of-the-map): drag an edge of any map, and every map
-  takes the size.
+  [size of the maps](/browse/navigating/#the-size-of-the-map): drag an edge or the lower-right corner
+  of any map, and every map takes the size — dragged past the room, the tracks of every map make way
+  for it together, and get it back together when the maps are made smaller again.
 - Each map's own, starting as the first map's: the score, O/E, smoothing, arms, transform, colours
   and clip.
 
@@ -100,7 +101,10 @@ map's still follows, with paper above its band where its block holds no more.
 ## Arranging the cells
 
 Every cell and every map is drawn at one size, so the pictures line up. A stack of tracks too wide
-for its cell scrolls sideways.
+for its cell scrolls sideways. A deck of one row fits the window, its tracks and the `+` under them
+included, as a single map does ([The size of the map](/browse/navigating/#the-size-of-the-map));
+with more rows than that, every row is drawn at the first row's size and the page scrolls to the
+next.
 
 - Drag a cell by the grip before its name onto another cell to swap the two.
 - The **Contact maps** card (**Annotations** panel) lists the maps in grid order. A row's **eye**
