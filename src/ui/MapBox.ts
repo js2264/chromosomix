@@ -8,7 +8,9 @@
  * the box is in, which would follow the box down. This writes the box onto the
  * grid as the custom properties the stylesheet lays the map and its lanes out
  * from, lays the handles along the picture on every frame, and turns a drag or
- * a key on one of them into a new size in the store.
+ * a key on one of them into a new size in the store — and, where a square map
+ * is asked to be bigger than its room, into new heights for the tracks round it,
+ * which is where the room went ({@link MapBox.askSquare}).
  *
  * Out of `ui/MatrixPanel.ts` because it is layout and not data: it reads which
  * presentation is on screen, and two rectangles off the renderer, and nothing
@@ -17,10 +19,13 @@
  * axes measured from it, and asks this only how tall the box is.
  */
 
+import type { AnnotationStore } from '../annotations/store'
+import { LANE_EDGES, type AnnotationEntry, type LaneEdge } from '../annotations/types'
 import type { HeatmapView } from '../render/heatmap'
 import type { RotatedBlock } from '../render/rotate'
 import type { AnnotationLanes } from './AnnotationLanes'
 import { el } from './dom'
+import { scaledSize, squeezeFactors, squeezedSizes, type SqueezeAxis } from './laneSqueeze'
 import { MIN_MAP_SIZE, fitMapSize, getMapSize, setMapSize, subscribeMapSize } from './mapSize'
 import type { MatrixPanel } from './MatrixPanel'
 import {
@@ -53,6 +58,57 @@ export interface BoxHost {
   hostSize(): { width: number; height: number }
   /** Ask the panel for a frame. */
   schedule(): void
+  /**
+   * The room one edge's stack would take with each of its tracks at the height
+   * `sizeOf` gives: the figure the stylesheet is told for that edge, the gap
+   * and the corner its names run into included (`MatrixPanel.roomOn`).
+   */
+  stackRoom(edge: LaneEdge, sizeOf: (entry: AnnotationEntry) => number): number
+  /** The store the lanes are drawn from, whose tracks' heights a map grown into them sets. */
+  store(): AnnotationStore
+}
+
+/**
+ * The floor and the ceiling of a square map's height budget, in rem: the two
+ * ends of `--map-budget`'s `clamp()` in `styles.css`, which
+ * `test/unit/map-budget-css.test.ts` keeps the same as these.
+ */
+export const MAP_BUDGET_REM = { floor: 20, ceiling: 60 } as const
+
+/**
+ * Every box on screen, so that a drag on one can find the others of its deck,
+ * whose tracks are in the same budget (§16.8).
+ */
+const boxes = new Set<MapBox>()
+
+/**
+ * The tracks round the maps of one view as a drag found them, and the room a
+ * square map would have on each axis with all of them scaled
+ * (`ui/laneSqueeze.ts`).
+ */
+interface Squeeze {
+  /** Every track's height when the drag began, by id. */
+  from: ReadonlyMap<string, number>
+  /** The store each of them is in: a deck's maps share the session's, but nothing here needs them to. */
+  stores: ReadonlyMap<string, AnnotationStore>
+  /** The tracks beside the maps (`x`), and above or under them (`y`). */
+  across: Record<'x' | 'y', ReadonlySet<string>>
+  /** The room the map has on each axis at a factor of those heights. */
+  axes: Record<'x' | 'y', SqueezeAxis>
+  /** The heights last written, so that a move that changes none writes nothing. */
+  written: Map<string, number>
+}
+
+/** A drag on one of the handles, from the press to the release. */
+interface Gesture {
+  /** The square map's size as the reader had asked for it, for Escape to put back. */
+  asked: number | null
+  /** The band's box, likewise. */
+  box: TurnBox
+  /** The tracks a square map may grow into, or `null` for a band or where there are none. */
+  squeeze: Squeeze | null
+  /** Let go of the window's Escape. */
+  stop(): void
 }
 
 /** The box one map is drawn in, its handles, and the room it has. */
@@ -107,6 +163,8 @@ export class MapBox {
   private gripMode: 'square' | 'band' | null = null
   /** The room the box has, measured once per resize. See {@link measureRoom}. */
   private room: { width: number; height: number } | null = null
+  /** The drag under way on one of the handles, if any; see {@link begin}. */
+  private gesture: Gesture | null = null
   private readonly unsubscribeTurnBox: () => void
   private readonly unsubscribeMapSize: () => void
   private readonly heatmap: HeatmapView
@@ -123,6 +181,7 @@ export class MapBox {
     this.unsubscribeMapSize = subscribeMapSize(() => this.applyTurnBox())
     this.watchGrips()
     this.watchCorner()
+    boxes.add(this)
   }
 
   /** The turned band on screen, as the panel holds it now. */
@@ -251,7 +310,7 @@ export class MapBox {
       this.grips[edge].title =
         mode === 'square'
           ? `Drag to set how big this map is drawn — every edge sets the same size, because a ` +
-            `square block has no shape to choose. ${same}`
+            `square block has no shape to choose. ${GIVE_WAY} ${same}`
           : edgeAxis(edge) === 'y'
             ? `Drag to set how tall this band is drawn. The distance from the diagonal it ` +
               `reaches follows from the zoom — the box keeps its shape and the picture fills ` +
@@ -307,7 +366,7 @@ export class MapBox {
         // Both ends of a centred box move; one horizontal edge moves alone.
         gain: axis === 'x' ? 2 : 1,
         set: (value) => {
-          if (this.turned === null) this.setSquare(value)
+          if (this.turned === null) this.askSquare(value)
           else if (axis === 'x') this.setTurnBox({ width: value })
           else this.setTurnBox({ height: value })
         },
@@ -339,7 +398,13 @@ export class MapBox {
       reset(): void
     },
   ): void {
-    let from: { at: number; size: number } | null = null
+    let from: { at: number; size: number; pointer: number } | null = null
+    const release = (): void => {
+      if (from === null) return
+      grip.releasePointerCapture(from.pointer)
+      from = null
+      grip.classList.remove('is-dragging')
+    }
     const onDown = (event: PointerEvent): void => {
       // No guard on the presentation any more: both of them have a size for this
       // handle to move, and the one edge that has none — the diagonal a band
@@ -347,20 +412,24 @@ export class MapBox {
       if (event.button !== 0) return
       event.preventDefault()
       event.stopPropagation()
-      from = { at: rule.axis === 'x' ? event.clientX : event.clientY, size: rule.held() }
+      from = {
+        at: rule.axis === 'x' ? event.clientX : event.clientY,
+        size: rule.held(),
+        pointer: event.pointerId,
+      }
       grip.setPointerCapture(event.pointerId)
       grip.classList.add('is-dragging')
+      this.begin(release)
     }
     const onMove = (event: PointerEvent): void => {
       if (from === null) return
       const now = rule.axis === 'x' ? event.clientX : event.clientY
       rule.set(from.size + (now - from.at) * rule.away() * rule.gain)
     }
-    const onUp = (event: PointerEvent): void => {
+    const onUp = (): void => {
       if (from === null) return
-      from = null
-      grip.releasePointerCapture(event.pointerId)
-      grip.classList.remove('is-dragging')
+      release()
+      this.end()
     }
     const onKey = (event: KeyboardEvent): void => {
       const size = rule.held()
@@ -401,27 +470,33 @@ export class MapBox {
    */
   private watchCorner(): void {
     const corner = this.corner
-    let from: { x: number; y: number; size: number } | null = null
+    let from: { x: number; y: number; size: number; pointer: number } | null = null
+    const release = (): void => {
+      if (from === null) return
+      corner.releasePointerCapture(from.pointer)
+      from = null
+      corner.classList.remove('is-dragging')
+    }
     corner.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return
       event.preventDefault()
       event.stopPropagation()
-      from = { x: event.clientX, y: event.clientY, size: this.mapSize() }
+      from = { x: event.clientX, y: event.clientY, size: this.mapSize(), pointer: event.pointerId }
       corner.setPointerCapture(event.pointerId)
       corner.classList.add('is-dragging')
+      this.begin(release)
     })
     corner.addEventListener('pointermove', (event) => {
       if (from === null) return
-      this.setSquare(from.size + cornerGrowth(event.clientX - from.x, event.clientY - from.y))
+      this.askSquare(from.size + cornerGrowth(event.clientX - from.x, event.clientY - from.y))
     })
-    const release = (event: PointerEvent): void => {
+    const up = (): void => {
       if (from === null) return
-      from = null
-      corner.releasePointerCapture(event.pointerId)
-      corner.classList.remove('is-dragging')
+      release()
+      this.end()
     }
-    corner.addEventListener('pointerup', release)
-    corner.addEventListener('pointercancel', release)
+    corner.addEventListener('pointerup', up)
+    corner.addEventListener('pointercancel', up)
     // What a double-click on any edge does, for the same reason.
     corner.addEventListener('dblclick', () => setMapSize(null))
   }
@@ -554,7 +629,8 @@ export class MapBox {
   }
 
   /**
-   * Set the square map's size from a hand, in CSS pixels.
+   * Set the square map's size from a hand or a key, in CSS pixels, and take the
+   * room it lacks from the tracks in its way (§7.2).
    *
    * Floored at the smallest map worth drawing before it reaches the store,
    * because the store takes a size that is not one — zero or less — as no
@@ -562,9 +638,208 @@ export class MapBox {
    * middle of the map, at twice the hand, made it jump to the biggest it could
    * be, the opposite of what the hand was asking for. The ceiling is left to
    * {@link mapSize}, which fits what is asked to the room on the way out.
+   *
+   * **And the tracks give way.** The room is what the window leaves once the
+   * stacks above, under and beside the map are taken out of it, so a map with
+   * seven tracks under it stopped where they began, and the handle went on with
+   * the hand alone. A size asked for past the room is now taken from them, every
+   * track in proportion, as far as it buys the map anything
+   * (`ui/laneSqueeze.ts`); the map then fits the room they leave, through the
+   * same refit every change of a stack makes ({@link refit}).
+   *
+   * From the heights the tracks had when the drag began rather than the ones a
+   * move before, so that the drag is elastic until it is let go: a hand that
+   * comes back gives the tracks back, and Escape puts them as they were. A key
+   * press is a drag of one step.
    */
-  private setSquare(value: number): void {
-    setMapSize(Math.max(MIN_MAP_SIZE, value))
+  private askSquare(value: number): void {
+    const asked = Math.max(MIN_MAP_SIZE, value)
+    const squeeze = this.gesture !== null ? this.gesture.squeeze : this.squeezeFrom()
+    if (squeeze !== null) {
+      this.writeSizes(squeeze, squeezedSizes(squeeze.from, squeeze.across, squeezeFactors(asked, squeeze.axes)))
+    }
+    setMapSize(asked)
+  }
+
+  /**
+   * A drag on a handle has begun: note what Escape puts back, and the tracks a
+   * square map may grow into.
+   *
+   * Escape is the drag's while it lasts, as it is on the 1D browser's stack bar
+   * (`ui/BrowserView.ts`): it puts the size and every track back as they were
+   * when the hand went down, and ends the drag — `release` lets go of the
+   * pointer the handle captured.
+   */
+  private begin(release: () => void): void {
+    this.end()
+    const escape = (event: KeyboardEvent): void => {
+      const gesture = this.gesture
+      if (event.key !== 'Escape' || gesture === null) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (gesture.squeeze !== null) this.writeSizes(gesture.squeeze, gesture.squeeze.from)
+      setMapSize(gesture.asked)
+      rememberTurnBox(gesture.box)
+      release()
+      this.end()
+    }
+    window.addEventListener('keydown', escape, true)
+    this.gesture = {
+      asked: getMapSize(),
+      box: getTurnBox(),
+      squeeze: this.squeezeFrom(),
+      stop: () => window.removeEventListener('keydown', escape, true),
+    }
+  }
+
+  /** The drag is over, kept as it stands. */
+  private end(): void {
+    this.gesture?.stop()
+    this.gesture = null
+  }
+
+  /**
+   * The tracks round the maps of this view as they are now, for a size that
+   * may be taken from them.
+   *
+   * Every track of every edge of every map the size is drawn by ({@link peers}),
+   * because the size is one number for all of them: in a deck the stacks over
+   * and under each map are the deepest of any map's (§16.8), so a map grows
+   * only as far as the deepest stack lets it, and that is the one to take from
+   * — and a track has one height whichever map it stands by, so it is shrunk
+   * once for all of them. `null` for a band, whose box is not this one number,
+   * and where there is no track to take anything from.
+   */
+  private squeezeFrom(): Squeeze | null {
+    if (this.turned !== null) return null
+    const peers = this.peers()
+    const from = new Map<string, number>()
+    const stores = new Map<string, AnnotationStore>()
+    const across = { x: new Set<string>(), y: new Set<string>() }
+    for (const peer of peers) {
+      const store = peer.host.store()
+      for (const edge of LANE_EDGES) {
+        for (const entry of peer.lanes.stackedOn(edge)) {
+          from.set(entry.id, entry.style.size)
+          stores.set(entry.id, store)
+          across[edge === 'left' || edge === 'right' ? 'x' : 'y'].add(entry.id)
+        }
+      }
+    }
+    if (from.size === 0) return null
+    const at =
+      (factor: number) =>
+      (entry: AnnotationEntry): number =>
+        scaledSize(from.get(entry.id) ?? entry.style.size, factor)
+    return {
+      from,
+      stores,
+      across,
+      axes: { x: this.widthAxis(peers, at), y: this.heightAxis(peers, at) },
+      written: new Map(from),
+    }
+  }
+
+  /**
+   * The maps a square size asked of this one is drawn by, this one first: the
+   * others of its deck, whose size it is as much as this one's, or this one
+   * alone.
+   */
+  private peers(): MapBox[] {
+    const deck = this.grid.closest('.deck-grid')
+    if (deck === null) return [this]
+    const others = [...boxes].filter(
+      (box) =>
+        box !== this &&
+        box.turned === null &&
+        box.grid.isConnected &&
+        box.grid.closest('.deck-grid') === deck,
+    )
+    return [this, ...others]
+  }
+
+  /**
+   * The height a square map has with the stacks above and under the maps of its
+   * view at a factor of their tracks' heights.
+   *
+   * The stylesheet's own arithmetic run forward: `--map-budget` is the window
+   * less its furniture less the two stacks, clamped to a floor and a ceiling
+   * (`styles.css`). The window less its furniture is read back — `--map-room`,
+   * the budget before it is clamped, plus the two stacks the stylesheet was told
+   * — so the stacks are all this has to work out, and the panel works them out
+   * with its own arithmetic ({@link BoxHost.stackRoom}). The deepest of the
+   * maps' on each edge, which is what a deck tells every one of them.
+   */
+  private heightAxis(peers: MapBox[], at: (factor: number) => (entry: AnnotationEntry) => number): SqueezeAxis {
+    const told = (name: string): number => {
+      const value = Number.parseFloat(this.grid.style.getPropertyValue(name))
+      return Number.isFinite(value) ? value : 0
+    }
+    const open = this.openHeight() + told('--lane-top') + told('--lane-bottom')
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const floor = MAP_BUDGET_REM.floor * rem
+    const ceiling = MAP_BUDGET_REM.ceiling * rem
+    return {
+      room: (factor) => {
+        const sizeOf = at(factor)
+        let stacks = 0
+        for (const edge of ['top', 'bottom'] as const) {
+          stacks += Math.max(0, ...peers.map((peer) => peer.host.stackRoom(edge, sizeOf)))
+        }
+        return Math.max(floor, Math.min(ceiling, open - stacks))
+      },
+    }
+  }
+
+  /**
+   * The height the window leaves a square map before the stylesheet clamps it:
+   * `--map-room`, registered as a length so that it reads back as one rather
+   * than as the `calc()` it was written as.
+   *
+   * Where it does not — a browser without `@property`, jsdom — the budget the
+   * map was given, which is the same number until it is clamped.
+   */
+  private openHeight(): number {
+    const room = getComputedStyle(this.grid).getPropertyValue('--map-room').trim()
+    const value = room.endsWith('px') ? Number.parseFloat(room) : Number.NaN
+    return Number.isFinite(value) ? value : this.measureRoom().height
+  }
+
+  /**
+   * The width a square map has with the stacks beside the maps of its view at a
+   * factor of their tracks' heights: each map's room as {@link measureRoom}
+   * takes it, given back what its two stacks would give up, and the narrowest
+   * of them, since the size is all of theirs.
+   */
+  private widthAxis(peers: MapBox[], at: (factor: number) => (entry: AnnotationEntry) => number): SqueezeAxis {
+    const rooms = peers.map((peer) => {
+      const beside = (factor: number): number => {
+        const sizeOf = at(factor)
+        return peer.lanes.thicknessOf('left', sizeOf) + peer.lanes.thicknessOf('right', sizeOf)
+      }
+      const now = beside(1)
+      const width = (peer === this ? peer.measureRoom() : peer.turnRoom()).width
+      return (factor: number): number => width + now - beside(factor)
+    })
+    return { room: (factor) => Math.min(...rooms.map((room) => room(factor))) }
+  }
+
+  /**
+   * Give the tracks these heights: only the ones that moved since the last
+   * write, and each store told once (`AnnotationStore.restyleEach`), so that a
+   * move of the hand is one change to the session however many tracks it moves.
+   */
+  private writeSizes(squeeze: Squeeze, sizes: ReadonlyMap<string, number>): void {
+    const moved = new Map<AnnotationStore, string[]>()
+    for (const [id, size] of sizes) {
+      const store = squeeze.stores.get(id)
+      if (store === undefined || squeeze.written.get(id) === size) continue
+      squeeze.written.set(id, size)
+      moved.set(store, [...(moved.get(store) ?? []), id])
+    }
+    for (const [store, ids] of moved) {
+      store.restyleEach(ids, (style, id) => ({ size: sizes.get(id) ?? style.size }))
+    }
   }
 
   /**
@@ -612,6 +887,8 @@ export class MapBox {
 
   /** Stop following the session's two sizes: the panel is going away. */
   destroy(): void {
+    this.end()
+    boxes.delete(this)
     this.unsubscribeTurnBox()
     this.unsubscribeMapSize()
   }
@@ -641,13 +918,23 @@ export function cornerGrowth(dx: number, dy: number): number {
   return (2 * dx + 4 * dy) / 5
 }
 
+/**
+ * What a square map's handles say about its tracks: that a map dragged past its
+ * room takes the room from them, and how to have them back
+ * ({@link MapBox.askSquare}). A reader whose tracks thin under a drag of the map
+ * is otherwise left to work out why.
+ */
+const GIVE_WAY =
+  'Dragged past its room, the map takes it from the tracks round it, each in proportion; ' +
+  'Escape before letting go puts them back.'
+
 /** The square map's lower-right corner; see {@link MapBox.corner}. */
 function plotCorner(): HTMLElement {
   return el('div', {
     class: 'plot-corner hidden',
     title:
       'Drag to set how big this map is drawn — the corner moves the bottom edge and both ' +
-      'ends together, so the map stays square. Double-click for as much room as there is.',
+      `ends together, so the map stays square. ${GIVE_WAY} Double-click for as much room as there is.`,
     // The edges carry the role and the keys; this is the same control again.
     attrs: { 'aria-hidden': 'true' },
   })

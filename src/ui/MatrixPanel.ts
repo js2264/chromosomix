@@ -2071,6 +2071,8 @@ export class MatrixPanel {
       turned: () => this.turned,
       hostSize: () => this.readout.hostSize,
       schedule: () => this.schedule(),
+      stackRoom: (edge, sizeOf) => this.stackRoom(this.lanes.thicknessOf(edge, sizeOf), edge),
+      store: () => this.laneStore,
     })
     // Every map's, a companion's as well as the lead's: a deck's maps move as
     // one, and one held on its diagonal beside one that was not would be dragged
@@ -8204,7 +8206,15 @@ export class MatrixPanel {
    * between itself and the map.
    */
   private roomOn(edge: LaneEdge): number {
-    const thickness = this.laneBudget[edge]
+    return this.stackRoom(this.laneBudget[edge], edge)
+  }
+
+  /**
+   * {@link roomOn} for a stack of any thickness: the figure the stylesheet would
+   * be told for it, which is what a map grown into its tracks asks of a stack
+   * it has not shrunk yet (`ui/MapBox.ts`, §7.2).
+   */
+  private stackRoom(thickness: number, edge: LaneEdge): number {
     const stack = thickness <= 0 ? 0 : thickness + LANE_GAP
     // …or the corner on that side, where a stack's names run out wider than
     // the stack beside it (§8.8): the grid's track is the wider of the two.

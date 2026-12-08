@@ -31,6 +31,14 @@ Point near any edge of the map for a bar that does the same. The map stays squar
 double-click the corner or a bar for the size it opens at. Make a track above or below the map taller
 and the square shrinks to fit.
 
+Drag the map bigger than the room its tracks leave it and the tracks make way: the ones above and
+under the map get shorter so that it can be taller, the ones beside it narrower so that it can be
+wider, every track by the same fraction of its height, until each is as thin as a track is drawn.
+They only shrink as far as the map can use: a map the window holds narrower takes nothing from the
+tracks under it. Drag back and the tracks come back, until you let go; press <kbd>Esc</kbd> before
+letting go to put the map and every track as they were. In a [deck](/browse/deck/) the tracks of
+every map make way together, whichever map you drag.
+
 This browser keeps the size for every tab and after a reload, and every map of a
 [deck](/browse/deck/) has the same one. A [turned map](/browse/turn/) has a size of its own.
 

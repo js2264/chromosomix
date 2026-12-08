@@ -869,12 +869,19 @@ export class AnnotationLanes {
     return this.plan(this.drawnOn(edge))
   }
 
-  /** {@link slotsFor}'s arithmetic over any list of rows. */
-  private plan(entries: AnnotationEntry[]): Slot[] {
+  /**
+   * {@link slotsFor}'s arithmetic over any list of rows — at the sizes the rows
+   * have, or at the sizes `sizeOf` says, for a stack worked out before it is
+   * drawn ({@link thicknessOf}).
+   */
+  private plan(
+    entries: AnnotationEntry[],
+    sizeOf: (entry: AnnotationEntry) => number = (entry) => entry.style.size,
+  ): Slot[] {
     return planStack(entries, {
       groupOf: (entry) => entry.style.group,
       modeOf: (group) => this.groups.modeOf(group),
-      sizeOf: (entry) => entry.style.size,
+      sizeOf,
       gap: LANE_GAP,
       minimum: LANE_MIN_SIZE,
     }).map((slot) => ({
@@ -1015,8 +1022,25 @@ export class AnnotationLanes {
       : frame.alongFrom - GROUP_GAP - GROUP_BAR
   }
 
-  /** Total thickness one edge needs, or `0` when it has no lanes. */
-  thicknessOf(edge: LaneEdge): number {
+  /**
+   * The rows one edge's stack is planned over, nearest the map first: the ones
+   * drawn there and the ones still reading ({@link thicknessOf}). What a map
+   * grown into its tracks shrinks (`ui/MapBox.ts`, §7.2).
+   */
+  stackedOn(edge: LaneEdge): AnnotationEntry[] {
+    return this.drawnOn(edge, true)
+  }
+
+  /**
+   * Total thickness one edge needs, or `0` when it has no lanes.
+   *
+   * At the sizes the rows have, or at the sizes `sizeOf` gives them: a map
+   * grown past its room asks how thick its stacks would be with every track
+   * scaled down, before it scales any (`ui/MapBox.ts`, §7.2) — and asks this,
+   * so that the answer is the stack's own arithmetic, the names hanging past
+   * the last lane included, rather than a second copy of it.
+   */
+  thicknessOf(edge: LaneEdge, sizeOf?: (entry: AnnotationEntry) => number): number {
     // Planned over the rows still **reading** as well as the ones drawn, so
     // the stack — and the map it shares the grid with — is laid out once for
     // the tracks a session opened with, rather than shrunk again each time one
@@ -1025,7 +1049,7 @@ export class AnnotationLanes {
     // picture when it did. A row still reading is a band nothing is drawn in
     // yet, at the far end of the stack from the map: the rows are drawn from
     // the map outward and every coordinate here is measured from the map.
-    const slots = this.plan(this.drawnOn(edge, true))
+    const slots = this.plan(this.stackedOn(edge), sizeOf)
     if (slots.length === 0) return 0
     const last = slots[slots.length - 1]
     return last.acrossFrom + last.thickness + this.overhangOf(last) + this.anchorBand()

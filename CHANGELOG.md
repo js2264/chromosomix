@@ -37,6 +37,13 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   the reader takes the lock — Space, the toggle beside the turn, or the palette's *Diagonal lock* —
   and a press still lasts as long as the page, on every map and from one sequence to the next. Held
   from the start, a plain drag could not leave the line until the lock was let go.
+- **A map dragged past its room takes the room from its tracks, each in proportion (§7.2).** With
+  tracks under a square map, making the map bigger stopped where the tracks began; now they give
+  way — the ones above and under it for its height, the ones beside it for its width — every track
+  shrinking by the same fraction, down to the smallest a track is drawn, and only as far as the map
+  can use. From an edge, the corner or the arrow keys, and in a deck from any of its maps. Dragging
+  back gives the tracks back until you let go, and Escape before letting go puts the map and every
+  track as they were — as it now puts back a turned map's box.
 
 ### Fixed
 

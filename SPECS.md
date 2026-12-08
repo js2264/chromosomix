@@ -2926,6 +2926,27 @@ gives up exactly the height a lane took, and nothing else fitted the box again: 
 drawn, which the next touch of a bar snapped back to a smaller square. Every change to the room the
 stacks leave now fits the box again (`MatrixPanel.writeLaneMetrics`).
 
+**Dragged past its room, the map takes the room from its tracks, every one in proportion**
+(`ui/laneSqueeze.ts`). The room is what the window leaves once the stacks above, under and beside the
+map are taken out of it, so a map with seven tracks under it stopped where they began, and the bar
+went on with the hand alone. A size asked past the room — from a bar, the corner or a key — now
+shrinks the tracks across the axis that is short of it: the stacks above and under the map for its
+height, the ones beside it for its width, each track at one fraction of the height it had and held to
+what a lane may be (`trackControls.ts`), as the 1D browser's stack bar scales them (§5.8). Only as
+far as it buys the map something: a square is as big as the tighter of its two rooms, so the most it
+can be is the room it has with every track in its way at the floor, and on each axis the tracks give
+up the least that reaches the smaller of that and the size asked — tracks under a map its column
+holds narrower give up nothing. The height is the stylesheet's own budget worked forward:
+`--map-room`, the window less its furniture and the two stacks before the clamp, is registered as a
+length so that it reads back as pixels (`styles.css`), and the stacks are worked out by the panel's
+own arithmetic, the names hanging past the last lane included (`AnnotationLanes.thicknessOf`). In a
+deck every map is told the deepest stack on each edge (§16.8), so the deepest is the one that gives
+way, from whichever map the hand is on; a track has one height whichever map it stands by. The drag
+is elastic until it is let go — each move is taken from the heights the tracks had when the hand went
+down, so a hand that comes back gives them back — and Escape before letting go puts the size and
+every track as they were, as it puts a band's box back (§17.2). A key press is a drag of one step. A
+turned map takes nothing from its tracks: its box is its own.
+
 The size is a preference about the window, like the band's (§17.2): kept in this browser's storage
 (`ui/mapSize.ts`) rather than in a link, shared by every map on screen, and fitted to each panel on the
 way out, so a size chosen beside a wide map is as much of it as fits beside a narrow one and comes
@@ -8950,7 +8971,8 @@ for. It is carried across a navigation of the same file exactly as the deck and 
 
 **A turned map is a rectangle of a size the reader chose.** Its height and its width are set by
 dragging its own edges — a bar along the top, and one at each end — and neither moves when the map is
-zoomed. What the zoom changes is what is *inside* the box: more or less genome across, more or less
+zoomed; Escape before the hand lets go puts the box back as the drag found it, as on a square map
+(§7.2). What the zoom changes is what is *inside* the box: more or less genome across, more or less
 distance up.
 
 That is the whole of what the turn is for, and the alternative is what this used to do. A band was

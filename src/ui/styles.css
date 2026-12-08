@@ -3889,6 +3889,18 @@ body.is-carrying-tab * {
    `position: relative` because this is the tooltip's positioning parent: the
    card has to be able to float over a lane as well as over the map, and this is
    the one box that contains both. */
+/* The height the window leaves a square map, before `--map-budget` clamps it:
+   registered as a length so that `getComputedStyle` gives it back as pixels
+   rather than as the `calc()` it is written as. A map asked to be bigger than
+   its room takes the difference from its tracks (§7.2), and how much a track
+   given up buys the map is this number, which the clamped budget cannot say
+   while it sits on its floor (`ui/MapBox.ts`'s `openHeight`). */
+@property --map-room {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 .panel-grid {
   position: relative;
   display: grid;
@@ -3896,15 +3908,13 @@ body.is-carrying-tab * {
      read by `.heatmap-wrap` for its side and by `.panel-grid.is-turned` for the
      height it reserves while the map is a band. Declared here rather than on the
      wrap because two rules need the same number and a second copy of a `clamp`
-     this long is a second copy to keep in step. */
-  --map-budget: clamp(
-    20rem,
-    calc(
-      100vh - 14rem - var(--tabstrip-h) + var(--embed-room) - var(--lane-bottom, 0px) -
-        var(--lane-top, 0px) - var(--deck-edge, 0px)
-    ),
-    60rem
+     this long is a second copy to keep in step. The two ends of the clamp are
+     `MAP_BUDGET_REM` in `ui/MapBox.ts`, which works the budget forward. */
+  --map-room: calc(
+    100vh - 14rem - var(--tabstrip-h) + var(--embed-room) - var(--lane-bottom, 0px) -
+      var(--lane-top, 0px) - var(--deck-edge, 0px)
   );
+  --map-budget: clamp(20rem, var(--map-room), 60rem);
   /* The map's column gives way to the lane stacks beside it, down to a floor.
 
      Not plain `auto`: an `auto` track will not go under its own min-content,
