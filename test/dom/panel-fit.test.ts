@@ -27,7 +27,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { MatrixPanel } from '@/ui/MatrixPanel'
 import { MIN_MAP_SIZE, getMapSize, setMapSize } from '@/ui/mapSize'
-import { MIN_TURN_WIDTH, getTurnBox, setTurnBox } from '@/ui/turnBox'
+import { MIN_TURN_HEIGHT, MIN_TURN_WIDTH, getTurnBox, setTurnBox } from '@/ui/turnBox'
 import type { MatrixResult } from '@/worker/protocol'
 import { setUpDom, type DomTeardown } from '../support/dom'
 
@@ -224,6 +224,57 @@ describe('a turned map', () => {
     fit.panel.remeasure()
     expect(fit.boxWidth()).toBe(300)
   })
+
+  it('sets its width and its height from its lower-right corner, which stays under the hand', () => {
+    // Twice the travel across, since both ends move about the middle, and the
+    // travel down, since the box hangs from the top of its column.
+    setTurnBox({ width: 500, height: 200 })
+    const band = harness(true)
+    band.panel.setData(block(64), 'IV')
+    band.paint()
+    const corner = handle(band, 'corner')
+    point(corner, 'pointerdown', 100, 100)
+    expect(corner.classList.contains('is-dragging')).toBe(true)
+    point(corner, 'pointermove', 80, 130)
+    expect(getTurnBox()).toEqual({ width: 460, height: 230 })
+    expect(band.boxWidth()).toBe(460)
+    point(corner, 'pointermove', 60, 90)
+    expect(getTurnBox()).toEqual({ width: 420, height: 190 })
+    point(corner, 'pointerup', 60, 90)
+    expect(corner.classList.contains('is-dragging')).toBe(false)
+    // Over now: a move with no button down is not a drag.
+    point(corner, 'pointermove', 300, 300)
+    expect(getTurnBox()).toEqual({ width: 420, height: 190 })
+    // And not the square map's size, which a band's corner has nothing to do with.
+    expect(getMapSize()).toBeNull()
+  })
+
+  it('keeps its corner inside the room, and puts the box back on Escape', () => {
+    setTurnBox({ width: 500, height: 200 })
+    const band = harness(true)
+    band.panel.setData(block(64), 'IV')
+    band.paint()
+    const corner = handle(band, 'corner')
+    point(corner, 'pointerdown', 100, 100)
+    // Out past the panel's 600 pixels, and up past the smallest band.
+    point(corner, 'pointermove', 400, -400)
+    expect(getTurnBox()).toEqual({ width: 600, height: MIN_TURN_HEIGHT })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(getTurnBox()).toEqual({ width: 500, height: 200 })
+    expect(corner.classList.contains('is-dragging')).toBe(false)
+    point(corner, 'pointermove', 0, 0)
+    expect(getTurnBox()).toEqual({ width: 500, height: 200 })
+  })
+
+  it('takes as much room as there is on a double-click of its corner', () => {
+    setTurnBox({ width: 500, height: 200 })
+    const band = harness(true)
+    band.panel.setData(block(64), 'IV')
+    band.paint()
+    point(handle(band, 'corner'), 'dblclick', 0, 0)
+    expect(getTurnBox()).toEqual({ width: null, height: null })
+    expect(band.boxWidth()).toBe(600)
+  })
 })
 
 /**
@@ -342,7 +393,7 @@ describe('a square map', () => {
     expect(shownGrips(band)).toEqual(['top', 'left', 'right'])
   })
 
-  it('marks its lower-right corner as a handle too, where a band has none', () => {
+  it('marks its lower-right corner as a handle too, and a band’s', () => {
     // On the frame's corner itself: where the bottom edge meets the right end,
     // which are two of the three edges it moves.
     const square = harness(false)
@@ -353,11 +404,18 @@ describe('a square map', () => {
     expect(corner.style.left).not.toBe('')
     expect(corner.style.left).toBe(handle(square, 'right').style.left)
     expect(corner.style.top).toBe(handle(square, 'bottom').style.top)
-    // A band's lower corners are on the diagonal it stands on.
+    // A band's is where its right end stops at the foot of the box, beside the
+    // diagonal it stands on, which has no bar of its own.
     const band = harness(true)
     band.panel.setData(block(64), 'IV')
     band.paint()
-    expect(handle(band, 'corner').classList.contains('hidden')).toBe(true)
+    const bandCorner = handle(band, 'corner')
+    const end = handle(band, 'right')
+    expect(bandCorner.classList.contains('hidden')).toBe(false)
+    expect(bandCorner.style.left).toBe(end.style.left)
+    expect(Number.parseInt(bandCorner.style.top, 10)).toBe(
+      Number.parseInt(end.style.top, 10) + Number.parseInt(end.style.height, 10),
+    )
   })
 
   it('takes the size the corner is dragged to, which every edge then shows', () => {
@@ -452,5 +510,7 @@ describe('a square map', () => {
     const titles = [...fit.panel.el.querySelectorAll<HTMLElement>('.plot-grip')].map((g) => g.title)
     expect(titles.some((title) => title.includes('how tall this band is drawn'))).toBe(true)
     expect(titles.some((title) => title.includes('how wide this band is drawn'))).toBe(true)
+    expect(handle(fit, 'corner').title).toContain('how wide and how tall this band is drawn')
+    expect(handle(fit, 'corner').title).toContain('Double-click')
   })
 })

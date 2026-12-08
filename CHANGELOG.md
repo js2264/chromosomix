@@ -24,6 +24,11 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   marked. Drag them and the map grows or shrinks from that corner, staying square — the bottom edge
   and both ends move together, and are lit while the corner is pointed at; double-click them for
   the size the map opens at. In a deck every map has its own, and they all set the one size.
+- **A turned map's corner sets its width and its height at once (§17.2).** Turned 45°, a map is a
+  band in a box whose width its two ends set and whose height its top edge sets; its lower-right
+  corner now carries the same two strokes, and dragging it makes the box wider or narrower and taller
+  or shorter together, the corner staying under the pointer. Escape before letting go puts the box
+  back, and a double click gives it as much room as there is.
 - **A track shows the border that resizes it (§8.8).** Point at a track and a short pill appears,
   under the pointer, on the edge a drag resizes it by — its lower edge, or its right one beside the
   map — and slides along with the pointer; on that edge it turns blue, and it goes with the hand

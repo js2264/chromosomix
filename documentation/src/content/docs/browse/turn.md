@@ -40,8 +40,10 @@ icon is the shape a press gives: a triangle, or a square once turned. A link ask
 ## The size of the band
 
 Drag the bar along the top to make the band taller or shorter, and either end to make it wider or
-narrower; it stays centred and the tracks follow. Double-click a handle for all the room there is.
-It opens as wide as the panel allows and a quarter as tall.
+narrower; it stays centred and the tracks follow. Its lower-right corner carries two short strokes,
+as a square map's does: drag it to change both at once, the corner staying under the pointer. Press
+<kbd>Esc</kbd> before letting go to put the band back as it was, and double-click a handle or the
+corner for all the room there is. It opens as wide as the panel allows and a quarter as tall.
 
 Zooming changes what the band holds, not its size, and there is no panning up or down. This browser
 keeps the size for every tab and after a reload, and every map of a deck shares it.

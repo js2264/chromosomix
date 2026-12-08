@@ -28,12 +28,18 @@
  * the lane taller and the border with the hand; Pol II's pill on its right
  * border, and that border dragged right.
  *
+ * Then the map turned (§17.2): the band's lower-right corner at rest and under
+ * the pointer, both ends and the corner lit; dragged in and down, the band
+ * narrower at both ends and deeper, the corner still under the hand; a drag out
+ * undone with Escape; a double click, as much room as there is. And the deck
+ * with its first map turned, that band's corner dragged the same way.
+ *
  * The log prints, at each step, the maps' boxes or the stack's height, and
  * after each drag where the corner, the pill or the border ended against the
  * pointer.
  *
  *   npm run dev -- --host 127.0.0.1 --port 5173 &
- *   node scripts/ui-resize-cues.mjs [out-dir]     # rc01 … rc24
+ *   node scripts/ui-resize-cues.mjs [out-dir]     # rc01 … rc29
  */
 
 import { join } from 'node:path'
@@ -391,6 +397,84 @@ try {
   await sleep(900)
   const afterLeft = await borders('.lane-canvas.lane-left:not(.hidden)', 'x', 0.5, 'is-resize-along')
   console.log(`the stack left of the map ${Math.round(leftStack.width)} → ${Math.round(afterLeft.canvas.width)} px wide; its border ${Math.round(afterLeft.found[0] + 2 - outward2.x)} px from where the hand let go`)
+
+  // ---- A turned map: the band's lower-right corner sets its width and its height at once (§17.2).
+  page = await fresh()
+  await openMap('Yeast_microC.chromosomix.json')
+  // The turn is in the Aesthetics panel's Map section: pressed before that panel folds.
+  await press('Turn this map')
+  await press('Fold the General panel')
+  await press('Fold the Aesthetics panel')
+  await sleep(4000)
+  /** The band's picture, and the turn box the session keeps. */
+  const band = async (label) => {
+    const drawn = await box('.heatmap-canvas')
+    const kept = await page.evaluate(() => localStorage.getItem('chromosomix:turn-box'))
+    console.log(`${label.padEnd(40)} ${Math.round(drawn.width)} × ${Math.round(drawn.height)}, kept ${kept}`)
+    return drawn
+  }
+  const flat = await band('a band at rest')
+  corner = await box('.plot-corner')
+  hand = centre(corner)
+  console.log('band corner title:', await page.locator('.plot-corner').first().getAttribute('title'))
+  await page.mouse.move(5, 995)
+  await sleep(500)
+  await shot('rc25-band-corner-at-rest', { x: hand.x - 170, y: hand.y - 130, width: 260, height: 210 })
+  const bandClip = { x: flat.x - 30, y: flat.y - 40, width: flat.width + 60, height: flat.height + 190 }
+  await page.mouse.move(hand.x, hand.y)
+  await sleep(700)
+  await shot('rc26-band-corner-hovered', bandClip)
+  // In by 150 and down by 30: the band narrower at both ends and deeper, the corner with the hand.
+  // Not further down: a band is never deeper than the square map would be tall (§17.2).
+  const bandTo = { x: hand.x - 150, y: hand.y + 30 }
+  await drag(hand, bandTo)
+  await sleep(600)
+  await shot('rc27-band-corner-dragged', bandClip)
+  await page.mouse.up()
+  await sleep(1000)
+  corner = await box('.plot-corner')
+  await band('the corner in and down')
+  console.log(`  the corner ended ${missed(corner, bandTo)} px from the hand`)
+  // Out again with Escape before letting go: the box as it was.
+  hand = centre(corner)
+  await drag(hand, { x: hand.x + 120, y: hand.y - 60 }, 8)
+  await sleep(400)
+  await band('  held further out')
+  await page.keyboard.press('Escape')
+  await sleep(400)
+  await page.mouse.up()
+  await sleep(800)
+  await band('  Escape, then let go')
+  corner = await box('.plot-corner')
+  await page.mouse.dblclick(centre(corner).x, centre(corner).y)
+  await sleep(1500)
+  await band('a double click on it')
+  await page.mouse.move(5, 995)
+  await sleep(600)
+  await shot('rc28-band-corner-double-clicked')
+
+  // The deck turned: one box for every band in it.
+  page = await fresh()
+  await page.goto(`${g.base}/?config=${g.base}/demo/yeast/Yeast_deck.chromosomix.json`)
+  await page.waitForFunction(() => document.querySelectorAll('.deck-grid .plot-corner:not(.hidden)').length >= 2, null, { timeout: 240000 })
+  await sleep(7000)
+  await press('Turn this map')
+  await press('Fold the General panel')
+  await press('Fold the Aesthetics panel')
+  await sleep(4000)
+  await maps('a deck, its first map turned')
+  corner = await box('.deck-grid .plot-corner')
+  hand = centre(corner)
+  const deckBandTo = { x: hand.x - 80, y: hand.y + 60 }
+  await drag(hand, deckBandTo)
+  await sleep(600)
+  const deckFrame = await box('.deck-grid')
+  await shot('rc29-deck-band-corner-dragged', { x: deckFrame.x, y: deckFrame.y, width: deckFrame.width, height: Math.min(deckFrame.height, 1000 - deckFrame.y) })
+  await page.mouse.up()
+  await sleep(1200)
+  corner = await box('.deck-grid .plot-corner')
+  await maps('its corner in and down')
+  console.log(`  the corner ended ${missed(corner, deckBandTo)} px from the hand`)
 } catch (err) {
   console.error('FAILED', err)
   process.exitCode = 1

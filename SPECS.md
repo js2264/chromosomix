@@ -2920,8 +2920,9 @@ it, so a side longer by *s* puts the corner *s*/2 further right and *s* further 
 taken is the one whose corner lands nearest the pointer (`cornerGrowth`, `(2·dx + 4·dy)/5`); along
 the corner's own line the corner stays under the hand. While it is pointed at or held, the three bars
 it moves are lit with it, and a double click gives back the size the map opens at, as on a bar. It
-takes no keys and no focus, the bars having both. A turned map has none: its lower corners are on the
-diagonal it stands on (§17.2). In a deck every map carries its own, and each sets the one size.
+takes no keys and no focus, the bars having both. A turned map has one too, on its box's lower-right
+corner, which sets the box's width and height at once (§17.2). In a deck every map carries its own,
+and each sets the one size.
 
 **Dragged in, the map stops at its smallest** (`MIN_MAP_SIZE`, 160 pixels), from a bar or from the
 corner. The store reads a size of nought or less as no size — as much room as there is — and an end
@@ -9064,8 +9065,14 @@ for. It is carried across a navigation of the same file exactly as the deck and 
 **A turned map is a rectangle of a size the reader chose.** Its height and its width are set by
 dragging its own edges — a bar along the top, and one at each end — and neither moves when the map is
 zoomed; Escape before the hand lets go puts the box back as the drag found it, as on a square map
-(§7.2). What the zoom changes is what is *inside* the box: more or less genome across, more or less
-distance up.
+(§7.2). **And by its lower-right corner, both at once**, marked as the square map's is with two short
+strokes in the gutter beside the box's foot (`MapBox.corner`): the box is centred across its column
+and hangs from the top of it, so the corner sets the width at twice the hand's travel across and the
+height at its travel down, and stays under the hand (`bandGrowth`), within the room the panel has.
+Its foot is the diagonal the band stands on, which has no bar along it, but its corner is the end of
+the box like any other. While it is pointed at or held the two ends are lit with it; a double click
+gives the box back as much room as there is, as on a bar. What the zoom changes is what is *inside*
+the box: more or less genome across, more or less distance up.
 
 That is the whole of what the turn is for, and the alternative is what this used to do. A band was
 fitted like any other matrix, on whichever axis was tighter, so its height was `depth × zoom` and

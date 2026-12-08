@@ -4593,8 +4593,8 @@ body.is-carrying-tab * {
   outline: none;
 }
 
-/* The square map's lower-right corner, marked as a text box marks its own: two
-   short strokes cut across it (`MapBox.corner`).
+/* The picture's lower-right corner, a square map's or a band's, marked as a
+   text box marks its own: two short strokes cut across it (`MapBox.corner`).
 
    The box is centred on the frame's corner by its negative margins and the
    strokes lie in its outer half, in the six pixels of gutter the plot keeps on
@@ -4629,10 +4629,12 @@ body.is-carrying-tab * {
   background: var(--accent);
 }
 
-/* And the three edges it moves, lit with it: the bottom edge and both ends, not
-   the top, which the map hangs from. What a hand has hold of is then on screen
-   before it moves. Rules of their own rather than more selectors on the edges'
-   hover rules, so a browser that cannot read `:has()` loses only these. */
+/* And the edges it moves, lit with it: the bottom edge and both ends, not the
+   top, which the map hangs from — and on a band standing on its diagonal, the
+   two ends alone, the diagonal having no bar. What a hand has hold of is then
+   on screen before it moves. Rules of their own rather than more selectors on
+   the edges' hover rules, so a browser that cannot read `:has()` loses only
+   these. */
 .heatmap-wrap:has(> .plot-corner:hover) > .plot-grip-bottom,
 .heatmap-wrap:has(> .plot-corner.is-dragging) > .plot-grip-bottom {
   opacity: 1;

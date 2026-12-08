@@ -21,7 +21,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { cornerGrowth } from '@/ui/MapBox'
+import { bandGrowth, cornerGrowth } from '@/ui/MapBox'
 import { MIN_MAP_SIZE, fitMapSize, getMapSize, setMapSize, subscribeMapSize } from '@/ui/mapSize'
 
 const ROOM = { width: 900, height: 600 }
@@ -126,5 +126,32 @@ describe('a drag of the lower-right corner', () => {
     // Up and to the right, along the corner's own perpendicular, asks for no
     // size at all, and gets none.
     expect(cornerGrowth(20, -10)).toBe(0)
+  })
+})
+
+describe('a drag of a band’s lower-right corner', () => {
+  // A band's box is centred across its column and hangs from the top of it, as
+  // a square map does, but it has two numbers rather than one: wider by w puts
+  // its right end w / 2 further right, and taller by h puts its foot h lower.
+  const corner = (box: { width: number; height: number }, from: { width: number; height: number }): [number, number] => [
+    (box.width - from.width) / 2,
+    box.height - from.height,
+  ]
+  const from = { width: 900, height: 225 }
+
+  it('keeps the corner under the hand, wherever the hand goes', () => {
+    for (const [dx, dy] of [
+      [0, 60],
+      [-120, 0],
+      [-75, -40],
+      [33, 17],
+    ] as const) {
+      expect(corner(bandGrowth(from, dx, dy), from)).toEqual([dx, dy])
+    }
+  })
+
+  it('is twice as much wider as the hand moved across, and as much taller as it moved down', () => {
+    expect(bandGrowth(from, -100, 50)).toEqual({ width: 700, height: 275 })
+    expect(bandGrowth(from, 0, 0)).toEqual(from)
   })
 })
