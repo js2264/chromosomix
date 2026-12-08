@@ -16,7 +16,9 @@ icon is the shape a press gives: a triangle, or a square once turned. A link ask
 `flip=true`.
 
 - It is offered only on one sequence against itself, at bin level: a chromosome or a window of one.
-  A circular sequence framed across its origin with **ori** turns like any other.
+  A circular sequence framed across its origin with **ori** turns like any other. On a chromosome too
+  long to read whole, it is greyed while the view is dragged well off the diagonal, and offered
+  again once the view is back across it.
 - A map opens square unless its link says otherwise, and once turned stays turned as you move around
   the same file.
 - A press keeps the stretch of genome you are looking at: zoomed onto 600–930 kb, the band shows

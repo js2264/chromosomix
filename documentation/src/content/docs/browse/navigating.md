@@ -58,6 +58,11 @@ there. The lock holds from one sequence to the next and on every map of a [deck]
 go, it stays let go until you reload the page, and the app opens held again. It is greyed on a block
 the diagonal does not cross, and on a [turned map](/browse/turn/).
 
+Let go, a drag takes the view as far from the diagonal as your hand goes, on a yeast genome or a
+human chromosome alike. A chromosome too long to read whole is read around the stretch you are
+looking at, so once you are well off the line the button greys, as the turn does: drag back across
+the diagonal and both are offered again.
+
 Off the diagonal, contacts are orders of magnitude fainter than on it, so a map you drag away from
 the line has its automatic colour range measured on what is in view once you stop; back on the
 line, it gets the range it had there before. A bound you typed is kept

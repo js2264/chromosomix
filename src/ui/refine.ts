@@ -298,6 +298,16 @@ export interface LadderOptions {
    */
   reach?(): number
   /**
+   * The two axes are **one stretch against itself** — a region view of one
+   * sequence, or of one window of it — so the block keeps its diagonal while
+   * the view has it ({@link BlockLadder.windowFor}): while the diagonal crosses
+   * the view, both axes are read over one window, the square holding the
+   * view's rows and its columns, and once the view is off the diagonal each
+   * axis is read around its own stretch. Absent, each axis is always read
+   * around its own. Needs one ceiling for both axes; with two, it is ignored.
+   */
+  square?: boolean
+  /**
    * Told when a read is outstanding, for whatever the view shows meanwhile —
    * the spinner in the map's top right corner, over a view that still takes
    * every gesture (`MatrixPanel.setWaiting`).
@@ -738,7 +748,10 @@ export class BlockLadder {
   }
 
   /**
-   * What to ask for: the window, padded, clipped to the ceiling.
+   * What to ask for: the window, padded, clipped to the ceiling — on each axis
+   * around its own stretch of the view, or on both around the two together
+   * while the diagonal crosses a map of one stretch against itself
+   * ({@link squareSpan}).
    *
    * Padded outward when the picture is leaving what is held, because that is a
    * reader on their way somewhere; padded by half a screen otherwise, because
@@ -747,17 +760,95 @@ export class BlockLadder {
    */
   private windowFor(view: RefineView): { rows: Extent; cols: Extent } {
     const block = this.held0()
+    const most = this.most()
+    const both = this.squareSpan(view)
+    if (both !== null) {
+      const square = this.squarePlan(view, both, block)
+      const window = most === undefined ? square : around(square, both, most)
+      return { rows: window, cols: window }
+    }
     const window = {
       rows: this.axisPlan(view.rows, block?.rows ?? null, this.options.ceiling.rows),
       cols: this.axisPlan(view.cols, block?.cols ?? null, this.options.ceiling.cols),
     }
-    const most = this.options.screenSized?.() === false ? this.options.reach?.() : undefined
-    if (most === undefined || !(most > 0)) return window
-    // **As memory allows, at the picked resolution** (§3.4): no wider than one
-    // block at that grid can be, around the view, so the picked resolution is
-    // what is read as soon as the view itself fits — rather than once twice
-    // the view does, which is what padding it by half a view each side asked.
+    if (most === undefined) return window
     return { rows: around(window.rows, view.rows, most), cols: around(window.cols, view.cols, most) }
+  }
+
+  /**
+   * **As memory allows, at the picked resolution** (§3.4): the most bins a read
+   * may span on an axis, around the view — no wider than one block at that grid
+   * can be, so the picked resolution is what is read as soon as the view itself
+   * fits, rather than once twice the view does, which is what padding it by
+   * half a view each side asked. `undefined` while reads are sized to the
+   * screen.
+   */
+  private most(): number | undefined {
+    const most = this.options.screenSized?.() === false ? this.options.reach?.() : undefined
+    return most !== undefined && most > 0 ? most : undefined
+  }
+
+  /**
+   * The stretch **both** axes are read over, or `null` where each is read over
+   * its own: the view's rows and columns together, on a map of one stretch
+   * against itself ({@link LadderOptions.square}) while the diagonal crosses the
+   * view — while its rows and its columns share a bin.
+   *
+   * **Each axis is the reader's.** A region view of one sequence used to ask
+   * for its rows' window alone and read it on both axes, so every block was the
+   * square of the rows: dragged off the diagonal, the view's columns were not in
+   * the block that landed, and the view was put back inside it — pulled towards
+   * the diagonal at every landing. On a human chromosome at 10 kb, dragged
+   * straight up from the end of chr4, the columns slid back 1–2.5 Mb at each
+   * block, so the view tilted along the diagonal and never got further than
+   * about 6 Mb from it. A yeast chromosome is read whole, which is why only a
+   * large map showed it.
+   *
+   * **The square, while the diagonal is in the picture**, because a block of
+   * two stretches has no square in it: the turn needs one, and is greyed over
+   * anything else, and a lane's echo on the map is drawn only on one (§8.4).
+   * Its two windows apart differ by as much as the view is off the line, so
+   * that would be after any drag that was not along it. The square costs
+   * little there: the view's two stretches overlap, so together they are less
+   * than twice the view, and padded as each would be, less than three views
+   * across, inside the 3.2 screens a read is sized to. Off the diagonal it
+   * would grow with the distance — the whole sequence, far enough out — so each
+   * axis is read around its own stretch, and the block stays the screen's size
+   * wherever the reader goes.
+   *
+   * As memory allows, not where the two stretches together are wider than a
+   * block at the pick holds: each axis is read around its own.
+   */
+  private squareSpan(view: RefineView): Extent | null {
+    const { ceiling } = this.options
+    if (this.options.square !== true || !sameExtent(ceiling.rows, ceiling.cols)) return null
+    const both: Extent = [Math.min(view.rows[0], view.cols[0]), Math.max(view.rows[1], view.cols[1])]
+    // The diagonal crosses the view where its rows and its columns share a bin.
+    if (!(Math.max(view.rows[0], view.cols[0]) < Math.min(view.rows[1], view.cols[1]))) return null
+    const most = this.most()
+    return most !== undefined && both[1] - both[0] > most ? null : both
+  }
+
+  /**
+   * {@link axisPlan} for the square: `both` is the view's two stretches
+   * together ({@link squareSpan}), planned against the square block in hand.
+   *
+   * Padded as each axis would be — half a view of its own beyond each of its
+   * stretches, which is the two padded windows together — and recentred, when
+   * the view is travelling, keeping the square's own width: one width for both
+   * axes, so a pan along the line does not grow the block. A block of two
+   * stretches, read while the view was off the line, is no square to plan
+   * against, and the square round the view is read at the zoom's padding.
+   */
+  private squarePlan(view: RefineView, both: Extent, block: Held | null): Extent {
+    const bound = this.options.ceiling.rows
+    const padded = (fraction: number): Extent => {
+      const rows = pad(view.rows, fraction)
+      const cols = pad(view.cols, fraction)
+      return [Math.min(rows[0], cols[0]), Math.max(rows[1], cols[1])]
+    }
+    if (block !== null && !sameExtent(block.rows, block.cols)) return clip(padded(REFINE_PAD), bound)
+    return this.axisPlan(both, block?.rows ?? null, bound, padded)
   }
 
   /**
@@ -779,7 +870,12 @@ export class BlockLadder {
    *   once. That is a zoom *out*, so buy more than one window at a stroke rather
    *   than stopping again on the next notch.
    */
-  private axisPlan(view: Extent, block: Extent | null, bound: Extent): Extent {
+  private axisPlan(
+    view: Extent,
+    block: Extent | null,
+    bound: Extent,
+    padded: (fraction: number) => Extent = (fraction) => pad(view, fraction),
+  ): Extent {
     // A circle is not special here (SPECS §8.15). A window across its origin is
     // a *frame* the view hands over as the ceiling — the reads are resolved
     // modulo the sequence by the worker, and every one of them stays inside the
@@ -787,12 +883,12 @@ export class BlockLadder {
     // reads past it. It used to slide: an axis with no ends, recentred round
     // the circle whenever the reader ran out of block, which read a new block
     // per stretch of drag and was the part of the circle a reader got lost in.
-    if (block === null || !covers(block, view)) return clip(pad(view, WIDEN_REACH), bound)
+    if (block === null || !covers(block, view)) return clip(padded(WIDEN_REACH), bound)
     const low = view[0] <= block[0] && block[0] > bound[0]
     const high = view[1] >= block[1] && block[1] < bound[1]
-    if (low && high) return clip(pad(view, WIDEN_REACH), bound)
+    if (low && high) return clip(padded(WIDEN_REACH), bound)
     if (low || high) return clip(recentre(block, view), bound)
-    return clip(pad(view, REFINE_PAD), bound)
+    return clip(padded(REFINE_PAD), bound)
   }
 
   /**
@@ -825,6 +921,11 @@ export class BlockLadder {
   ): boolean {
     if (!covers(block.rows, view.rows) || !covers(block.cols, view.cols)) return false
     if (this.edgeWanted(view, block, ahead)) return false
+    // **Back on the diagonal, a block of two stretches is not its picture.** It
+    // was read while the view was off the line and holds no square: the turn,
+    // which needs one, is greyed over it. The square around the view is read
+    // as soon as the diagonal is back in it.
+    if (this.squareSpan(view) !== null && !sameExtent(block.rows, block.cols)) return false
     // Where the zoom does not pick — a pick in the link, or *Refine on zoom*
     // off — the picked resolution is the picture (§3.4): a block finer than it
     // is not one, however good it looks.
@@ -1375,6 +1476,11 @@ export function clip(extent: Extent, bounds: Extent): Extent {
   return [lo, hi]
 }
 
+/** Whether two extents are the same stretch. */
+function sameExtent(a: Extent, b: Extent): boolean {
+  return a[0] === b[0] && a[1] === b[1]
+}
+
 function keyOf(rows: Extent, cols: Extent): string {
   return `${rows[0]}:${rows[1]}|${cols[0]}:${cols[1]}`
 }
@@ -1672,6 +1778,11 @@ export function attachRefine(options: {
    */
   second?: boolean
   /**
+   * One stretch against itself on both axes: read the square while the
+   * diagonal is in the view ({@link LadderOptions.square}).
+   */
+  square?: boolean
+  /**
    * The resolution the reader picked, asked live (§3.4): a rung the file stores
    * or one the reader added, read in place when the pick changes rather than by
    * rebuilding the view. `null` is no pick: the screen's resolution while the
@@ -1745,6 +1856,7 @@ export function attachRefine(options: {
   const target = (): PickedResolution => pick() ?? openPick(open)
   const ladder = new BlockLadder({
     ceiling: options.ceiling,
+    ...(options.square === true ? { square: true } : {}),
     floor: () => (refining() ? finest : target().binsize / open),
     view: () => options.panel.refineWindowNow?.() ?? null,
     screenSized: refining,

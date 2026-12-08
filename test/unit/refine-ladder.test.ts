@@ -83,6 +83,10 @@ function ladder(
     view?: () => ReturnType<typeof seen> | null
     /** What a read as memory allows comes back on, where the harness's own sum is not it. */
     memoryGrid?: (window: { rows: Extent; cols: Extent }) => number | undefined
+    /** One stretch against itself on both axes; see `LadderOptions.square`. */
+    square?: boolean
+    /** As memory allows, the most bins a read spans, where it is not one block's width at the floor. */
+    most?: number
   } = {},
 ) {
   const ceiling: Extent = options.ceiling ?? [0, 50_000]
@@ -134,8 +138,10 @@ function ladder(
     ...(options.floor === undefined ? {} : { floor: () => options.floor as number }),
     ...(options.screenSized === undefined ? {} : { screenSized: () => options.screenSized as boolean }),
     ...(options.view === undefined ? {} : { view: options.view }),
+    ...(options.square === undefined ? {} : { square: options.square }),
     // As memory allows: one block's width at the floor, around the view.
     reach: () => {
+      if (options.most !== undefined) return options.most
       const floor = options.floor ?? 1
       return (floor > 1 ? POOLED_CELL_CAP : denseCellCap(options.budget)) * floor
     },
@@ -572,6 +578,119 @@ describe('panning against the edge of the block in hand', () => {
       l.it.consider({ rows: [wall - 350, wall], cols: [wall - 350, wall] })
     }
     expect(l.asked).toHaveLength(asked)
+  })
+})
+
+describe('a map of one stretch against itself (§2)', () => {
+  /** chr4 at 10 kb: 190 Mb. */
+  const CHR: Extent = [0, 19_000]
+
+  it('reads each axis around its own stretch once the view is off the diagonal', async () => {
+    const l = ladder({ ceiling: CHR, square: true })
+    l.it.adopt(block(CHR, 32))
+    // Eight megabases ten megabases above the diagonal, which is not in the
+    // view: the rows' stretch and the columns' are a view apart.
+    const view = { rows: [17_000, 17_800] as Extent, cols: [18_000, 18_800] as Extent }
+    l.it.consider(view)
+    expect(l.asked).toHaveLength(1)
+    // Each padded by half a view, around itself — not the rows' square on both.
+    expect(l.asked[0].rows).toEqual([16_600, 18_200])
+    expect(l.asked[0].cols).toEqual([17_600, 19_000])
+    await l.land(block(l.asked[0].rows, 1, l.asked[0].cols))
+    l.it.consider(view)
+    expect(l.asked, 'and it is the picture: nothing more is read').toHaveLength(1)
+  })
+
+  it('reads one square for both axes while the diagonal crosses the view', () => {
+    const l = ladder({ ceiling: CHR, square: true })
+    l.it.adopt(block(CHR, 32))
+    // Two megabases off the line: the diagonal runs through the view.
+    l.it.consider({ rows: [10_000, 10_800], cols: [10_200, 11_000] })
+    // The two stretches padded as each would be, together on both axes, so the
+    // block has a diagonal to turn on.
+    expect(l.asked[0].rows).toEqual([9_600, 11_400])
+    expect(l.asked[0].cols).toEqual([9_600, 11_400])
+  })
+
+  it('reads two windows for the same view where the axes are not one stretch', () => {
+    const l = ladder({ ceiling: CHR })
+    l.it.adopt(block(CHR, 32))
+    l.it.consider({ rows: [10_000, 10_800], cols: [10_200, 11_000] })
+    expect(l.asked[0].rows).toEqual([9_600, 11_200])
+    expect(l.asked[0].cols).toEqual([9_800, 11_400])
+  })
+
+  it('reads the square again once the diagonal is back in the view', async () => {
+    const l = ladder({ ceiling: CHR, square: true })
+    l.it.adopt(block(CHR, 32))
+    l.it.consider({ rows: [17_000, 17_800], cols: [18_000, 18_800] })
+    await l.land(block(l.asked[0].rows, 1, l.asked[0].cols))
+    // Back on the line, inside that block of two stretches and well clear of its
+    // edges, at the grid the view wants: it covers the view, and holds no square.
+    l.it.consider({ rows: [17_750, 18_050], cols: [17_750, 18_050] })
+    l.pause()
+    expect(l.asked).toHaveLength(2)
+    expect(l.asked[1].rows).toEqual([17_600, 18_200])
+    expect(l.asked[1].cols).toEqual([17_600, 18_200])
+    await l.land(block(l.asked[1].rows, 1, l.asked[1].cols))
+    l.it.consider({ rows: [17_750, 18_050], cols: [17_750, 18_050] })
+    expect(l.asked).toHaveLength(2)
+  })
+
+  it('keeps the square’s width as the view travels along the line', async () => {
+    const l = ladder({ ceiling: CHR, square: true })
+    l.it.adopt(block(CHR, 32))
+    l.it.consider({ rows: [10_000, 10_800], cols: [10_200, 11_000] })
+    const first = l.asked[0]
+    await l.land(block(first.rows, 1, first.cols))
+    // Dragged down the line to the square's far edge, as far as the view can go.
+    l.it.consider({ rows: [10_400, 11_200], cols: [10_600, 11_400] })
+    expect(l.asked).toHaveLength(2)
+    const next = l.asked[1]
+    expect(next.rows).toEqual(next.cols)
+    // Each axis recentred on its own and put together would be the square
+    // grown by the view's offset from the line, at every landing of the pan.
+    expect(next.rows[1] - next.rows[0], 'one width, not grown by the offset').toBe(
+      first.rows[1] - first.rows[0],
+    )
+    expect(next.rows[1]).toBeGreaterThan(11_400)
+  })
+
+  it('as memory allows, cuts the square around the view, and reads two windows where no square holds it', () => {
+    const l = ladder({ ceiling: CHR, square: true, screenSized: false, most: 1_500 })
+    l.it.adopt(block(CHR, 32))
+    l.it.consider({ rows: [10_000, 10_800], cols: [10_200, 11_000] })
+    // The square of 1,800 bins, cut to the 1,500 a block at the pick holds,
+    // around the two stretches together.
+    expect(l.asked[0].rows).toEqual(l.asked[0].cols)
+    expect(l.asked[0].rows[1] - l.asked[0].rows[0]).toBe(1_500)
+    expect(covers(l.asked[0].rows, [10_000, 11_000])).toBe(true)
+    // Together 1,550 bins: no square at the pick holds both, so each axis is
+    // read around its own.
+    const wide = ladder({ ceiling: CHR, square: true, screenSized: false, most: 1_500 })
+    wide.it.adopt(block(CHR, 32))
+    wide.it.consider({ rows: [10_000, 10_800], cols: [10_750, 11_550] })
+    expect(wide.asked[0].rows).not.toEqual(wide.asked[0].cols)
+    expect(covers(wide.asked[0].rows, [10_000, 10_800])).toBe(true)
+    expect(covers(wide.asked[0].cols, [10_750, 11_550])).toBe(true)
+  })
+
+  it('is two windows on two ceilings, whatever it is told', () => {
+    const l = new BlockLadder({
+      ceiling: { rows: [0, 10_000], cols: [10_000, 20_000] },
+      square: true,
+      read: (rows, cols) => {
+        asked.push({ rows, cols })
+        return { promise: new Promise<MatrixResult>(() => {}), cancel: () => {} }
+      },
+      plan: () => ({ grid: 1 }),
+      onBlock: () => true,
+    })
+    const asked: Array<{ rows: Extent; cols: Extent }> = []
+    l.adopt(block([0, 10_000], 32, [10_000, 20_000]))
+    l.consider({ rows: [9_000, 9_800], cols: [10_000, 10_800] })
+    expect(asked).toHaveLength(1)
+    expect(asked[0].rows).not.toEqual(asked[0].cols)
   })
 })
 
