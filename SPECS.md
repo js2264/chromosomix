@@ -6188,6 +6188,22 @@ once, so a square window across the junction is up to **four** stored blocks, on
 of which is that far corner. `worker/wrap.ts` says which pieces and
 `worker/wrappedMatrix.ts` reads and assembles them.
 
+**It is carried onto a rung a lap at a time.** A view asks in the bins of the map
+it opened, and a read that names a sibling rung (§7.2) — any screen-sized read, a
+map's first among them, every refine of a zoom, every map of a deck — has its
+window carried onto that rung's bins by base pairs. Each end goes on the lap it is
+on: its place inside the stored sequence converted as any window's is, and its laps
+counted in the sequence's length at the rung (`crossWrapped`), so a frame that holds
+both sides of the origin at one rung holds them at every rung, and a window that
+does not leave the sequence is carried exactly as before. The conversion every
+other window takes holds an end past a sequence at that sequence's end, which is
+right for a window inside the file and was wrong here, where running past the end
+is the point: once a view's reads were screen-sized, a window across the origin
+read off another rung came back as the half before the junction — `ori` on a map
+opened at the root of its ladder framed half the circle, with the origin at its
+edge rather than in its middle, and a window typed across the origin drew the
+stretch before it alone.
+
 **Such a window is a frame, and a map does not slide round the circle.** The
 extent is the view's ceiling: a zoom inside it refines as it does anywhere (§2),
 every read stays inside it, and a pan stops at its edges. A window that does not

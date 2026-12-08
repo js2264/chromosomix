@@ -8,7 +8,14 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { needsWrapping, stitch, wrapPieces, wrapUnitStarts, type Sub } from '@/worker/wrap'
+import {
+  crossWrapped,
+  needsWrapping,
+  stitch,
+  wrapPieces,
+  wrapUnitStarts,
+  type Sub,
+} from '@/worker/wrap'
 
 /** A sequence of 1,000 bins starting at absolute bin 200 — an offset one, on purpose. */
 const WRAP: [number, number] = [200, 1200]
@@ -195,5 +202,96 @@ describe('wrapUnitStarts', () => {
     })
     // One stretch, opening 40 bins into the sequence.
     expect(CONTIG_START + 40 + 0 - starts[0]).toBe(40)
+  })
+})
+
+/**
+ * An unwrapped window, carried onto another resolution of the same file.
+ *
+ * The conversion stood in for is `crossResolution` on one sequence at a factor
+ * of four: bin `b` of the 1,000-bin sequence at [200, 1200) is bin
+ * `50 + (b − 200) / 4` of the 250-bin one at [50, 300), the start floored and
+ * the end ceiled — and an end past the sequence held at its end, which is the
+ * clamp that cut `ori`'s frame in half when it was handed a window across the
+ * origin (§8.15). `wrapped-rung.test.ts` holds the same thing against two real
+ * rungs of a real file.
+ */
+describe('crossWrapped', () => {
+  const ONTO: [number, number] = [50, 300]
+  const asked: [number, number][] = []
+  const cross = (inside: [number, number]): [number, number] => {
+    asked.push(inside)
+    // `crossResolution`'s clamps, on one sequence: a start at or before the
+    // sequence's is its start, and neither end leaves it.
+    const lo =
+      inside[0] <= WRAP[0] ? ONTO[0] : Math.min(ONTO[1] - 1, ONTO[0] + Math.floor((inside[0] - WRAP[0]) / 4))
+    const hi = Math.min(ONTO[1], ONTO[0] + Math.ceil((inside[1] - WRAP[0]) / 4))
+    return [Math.min(lo, hi - 1), Math.max(lo + 1, hi)]
+  }
+  const carry = (extent: [number, number]): [number, number] => crossWrapped(extent, WRAP, ONTO, cross)
+
+  it('carries a window inside the sequence as the plain conversion does', () => {
+    expect(carry([300, 500])).toEqual([75, 125])
+    expect(carry([300, 500])).toEqual(cross([300, 500]))
+  })
+
+  it('carries the frame across the origin whole, a lap on the far side', () => {
+    // Half a lap each side of the origin: the whole circle, the origin in the
+    // middle. The plain conversion stops at the junction — the half before it.
+    expect(cross([700, 1700])).toEqual([175, 300])
+    expect(carry([700, 1700])).toEqual([175, 425])
+    expect(needsWrapping(carry([700, 1700]), ONTO)).toBe(true)
+    // Rounded outward at both ends, as any window is.
+    expect(carry([701, 1699])).toEqual([175, 425])
+  })
+
+  it('carries a window on the next lap to the next lap', () => {
+    // Where the plain conversion would answer the sequence's last bin alone.
+    expect(cross([1300, 1500])).toEqual([299, 300])
+    expect(carry([1300, 1500])).toEqual([325, 375])
+  })
+
+  it('carries a window that opens before the sequence to the lap before', () => {
+    expect(carry([100, 300])).toEqual([25, 75])
+  })
+
+  it('keeps a window that ends at the junction on its own lap', () => {
+    // The exclusive end of [900, 1200) is on the next lap; its last bin is not.
+    expect(carry([900, 1200])).toEqual([225, 300])
+    expect(carry([1200, 1400])).toEqual([300, 350])
+  })
+
+  it('counts any number of laps', () => {
+    expect(carry([2700, 3700])).toEqual([675, 925])
+    expect(carry([-1300, -300])).toEqual([-325, -75])
+  })
+
+  it('asks the plain conversion about no bin outside the sequence', () => {
+    // Past a circle that is not the file's last sequence is the next one, and a
+    // conversion asked about it answers in that sequence's bins.
+    asked.length = 0
+    for (const extent of [
+      [300, 500],
+      [700, 1700],
+      [1300, 1500],
+      [100, 300],
+      [900, 1200],
+      [1200, 1400],
+      [2700, 3700],
+      [-1300, -300],
+    ] as [number, number][]) {
+      carry(extent)
+    }
+    expect(asked.length).toBeGreaterThan(0)
+    for (const inside of asked) {
+      expect(inside[0]).toBeGreaterThanOrEqual(WRAP[0])
+      expect(inside[1]).toBeLessThanOrEqual(WRAP[1])
+    }
+  })
+
+  it('is the identity between a resolution and itself', () => {
+    const same = (inside: [number, number]): [number, number] => [inside[0], inside[1]]
+    expect(crossWrapped([700, 1700], WRAP, WRAP, same)).toEqual([700, 1700])
+    expect(crossWrapped([100, 300], WRAP, WRAP, same)).toEqual([100, 300])
   })
 })
