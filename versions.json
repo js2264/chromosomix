@@ -268,5 +268,13 @@
       "tag": ""
     }
   ],
-  "pulls": []
+  "pulls": [
+    {
+      "number": 205,
+      "commit": "85c0584",
+      "title": "fix(browser): keep a group's name clear of the track names (§8.8)",
+      "branch": "js/relaxed-keller-oechfz",
+      "date": "2026-12-08T21:56:16Z"
+    }
+  ]
 }
