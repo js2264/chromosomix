@@ -15,6 +15,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resetDiagonalLock, setDiagonalLocked } from '@/ui/diagonalLock'
+import type { TurnPresentation } from '@/ui/MatrixPanel'
 import { RegionView } from '@/ui/RegionView'
 import { REFINE_DEFAULT, setRefineEnabled } from '@/ui/refine'
 import type { ReaderClient } from '@/worker/client'
@@ -76,8 +77,8 @@ function reader(asked: Asked[]): ReaderClient {
         values: new Float32Array(nrows * ncols),
         rowExtent: r,
         colExtent: c,
-        rowGroups: [{ label: 'chr4', start: 0, end: nrows, unitStart: 0, unitBin: 0 }],
-        colGroups: [{ label: 'chr4', start: 0, end: ncols, unitStart: 0, unitBin: 0 }],
+        rowGroups: [{ label: 'chr4', start: 0, end: nrows, unitStart: 0, unitBin: 0, unitLength: BINS * BIN }],
+        colGroups: [{ label: 'chr4', start: 0, end: ncols, unitStart: 0, unitBin: 0, unitLength: BINS * BIN }],
         level: 'bin',
         binsPerCell: 1,
         ...(rung === BIN ? {} : { binsize: rung, source: { rows, cols } }),
@@ -91,8 +92,21 @@ function reader(asked: Asked[]): ReaderClient {
   } as unknown as ReaderClient
 }
 
-function open(asked: Asked[]): RegionView {
+/** The turn as the session hands it over: a press writes `flip` and re-derives. */
+function turnFor(view: () => RegionView, presses: boolean[]): TurnPresentation {
+  const turn: TurnPresentation = {
+    on: false,
+    onChange: (on) => {
+      presses.push(on)
+      view().panel.rederive(undefined, undefined, { ...turn, on })
+    },
+  }
+  return turn
+}
+
+function open(asked: Asked[], turn?: TurnPresentation): RegionView {
   const view = new RegionView({
+    ...(turn === undefined ? {} : { turn }),
     client: reader(asked),
     binsize: BIN,
     rungs: RUNGS,
@@ -196,5 +210,137 @@ describe('a region view of one sequence, off its diagonal', () => {
     const at = shown(view)
     expect(at.cols[0]).toBeCloseTo(172, 0)
     expect(at.rows[0]).toBeCloseTo(170, 0)
+  })
+})
+
+/** The picture row's two toggles: the turn, and the diagonal lock beside it. */
+function toggles(view: RegionView): { turn: HTMLButtonElement; lock: HTMLButtonElement } {
+  const buttons = [...view.panel.controlsEl.querySelectorAll<HTMLButtonElement>('button')]
+  const turn = buttons.find((button) => (button.getAttribute('aria-label') ?? '').startsWith('Turn this map'))
+  const lock = buttons.find((button) => (button.title ?? '').startsWith('Lock the view on the diagonal'))
+  if (turn === undefined || lock === undefined) throw new Error('no turn or lock on the map')
+  return { turn, lock }
+}
+
+/** Whether a block's two axes meet, in megabases of the open map. */
+function meets(view: RegionView): boolean {
+  const block = view.panel.block
+  if (block === null) return false
+  const per = (block.binsize ?? BIN) / 1e6
+  const rows = [block.rowExtent[0] * per, block.rowExtent[1] * per]
+  const cols = [block.colExtent[0] * per, block.colExtent[1] * per]
+  return Math.max(rows[0], cols[0]) < Math.min(rows[1], cols[1])
+}
+
+/**
+ * Let the refine forget every block but the one on screen, as a long browse
+ * does once it has read more than it keeps: a press far off the diagonal then
+ * has to read its way back.
+ */
+function forgetAllButShown(view: RegionView): void {
+  const ladder = (view as unknown as { ladder: { held: Array<{ result: unknown }> } }).ladder
+  ladder.held = ladder.held.filter((held) => held.result === view.panel.block)
+}
+
+describe('far off the diagonal of one sequence (§8.9, §17.2)', () => {
+  it('offers the lock and the turn over a block with no diagonal in it', async () => {
+    const presses: boolean[] = []
+    let view: RegionView | null = null
+    view = open([], turnFor(() => view as RegionView, presses))
+    await settle()
+    // 120–128 Mb against 180–188 Mb: sixty megabases above the line, so far
+    // that no block read for the view comes near it.
+    show(view, [120, 128], [180, 188])
+    await settle()
+    expect(meets(view), 'the block is read for the view, off the line').toBe(false)
+    const { turn, lock } = toggles(view)
+    expect(lock.disabled).toBe(false)
+    expect(turn.disabled).toBe(false)
+    expect(view.panel.canCentreOnDiagonal).toBe(true)
+  })
+
+  it('takes the lock onto the foot of the view, on a block it already holds', async () => {
+    let view: RegionView | null = null
+    view = open([], turnFor(() => view as RegionView, []))
+    await settle()
+    show(view, [120, 128], [180, 188])
+    await settle()
+    // Space, or the button: the lock is every map's, and the press is the store's.
+    setDiagonalLocked(true)
+    // The first block, the whole of chr4, is still held: the view is on the
+    // line at once, on its cells.
+    expect(meets(view)).toBe(true)
+    await settle()
+    // The foot of the view's centre (124, 184) on the line is 154 Mb: the view
+    // goes there at the zoom it was at, eight megabases a side, and is held.
+    const at = shown(view)
+    expect((at.rows[0] + at.rows[1]) / 2).toBeCloseTo(154, 0)
+    expect((at.cols[0] + at.cols[1]) / 2).toBeCloseTo(154, 0)
+    expect(at.rows[1] - at.rows[0]).toBeCloseTo(8, 0)
+    expect(at.cols[1] - at.cols[0]).toBeCloseTo(8, 0)
+    expect(meets(view), 'a block with the diagonal in it').toBe(true)
+    expect(view.panel.block?.binsize ?? BIN, 'read again finer for the view').toBeLessThan(320_000)
+  })
+
+  it('takes the lock by reading the way back where nothing held reaches it', async () => {
+    const asked: Asked[] = []
+    let view: RegionView | null = null
+    view = open(asked, turnFor(() => view as RegionView, []))
+    await settle()
+    show(view, [120, 128], [180, 188])
+    await settle()
+    forgetAllButShown(view)
+    const before = asked.length
+    setDiagonalLocked(true)
+    // Nothing yet: the read is on its way, and the view waits where it was.
+    expect(shown(view).rows[0]).toBeCloseTo(120, 0)
+    await settle()
+    const at = shown(view)
+    expect((at.rows[0] + at.rows[1]) / 2).toBeCloseTo(154, 0)
+    expect((at.cols[0] + at.cols[1]) / 2).toBeCloseTo(154, 0)
+    expect(at.cols[1] - at.cols[0]).toBeCloseTo(8, 0)
+    // The read that brought it was one square on the line, round the foot.
+    const reach = asked.slice(before).find((request) => request.kind === 'matrix')
+    expect(reach?.cols).toEqual(reach?.rows)
+    const square = reach?.rows as [number, number]
+    expect(square[0]).toBeLessThanOrEqual(15_000)
+    expect(square[1]).toBeGreaterThanOrEqual(15_800)
+  })
+
+  it('turns by reading the square the columns cut from the sequence, then turning', async () => {
+    const presses: boolean[] = []
+    let view: RegionView | null = null
+    view = open([], turnFor(() => view as RegionView, presses))
+    await settle()
+    show(view, [120, 128], [180, 188])
+    await settle()
+    forgetAllButShown(view)
+    toggles(view).turn.click()
+    // Not turned on the press: the block in hand has no diagonal to turn on.
+    expect(presses).toEqual([])
+    await settle()
+    expect(presses).toEqual([true])
+    expect(view.panel.isTurned()).toBe(true)
+    // The stretch across the view is kept, as a turn always keeps it.
+    const at = shown(view)
+    expect(at.cols[0]).toBeCloseTo(180, 0)
+    expect(at.cols[1]).toBeCloseTo(188, 0)
+  })
+
+  it('turns nothing where the view is moved before the read lands', async () => {
+    const presses: boolean[] = []
+    let view: RegionView | null = null
+    view = open([], turnFor(() => view as RegionView, presses))
+    await settle()
+    show(view, [120, 128], [180, 188])
+    await settle()
+    forgetAllButShown(view)
+    toggles(view).turn.click()
+    // Moved on before the square lands: the press was for where the view was.
+    show(view, [121, 129], [180, 188])
+    await settle()
+    expect(presses).toEqual([])
+    expect(view.panel.isTurned()).toBe(false)
+    expect(shown(view).rows[0]).toBeCloseTo(121, 0)
   })
 })

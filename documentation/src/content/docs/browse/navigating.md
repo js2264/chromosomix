@@ -55,13 +55,14 @@ Every map opens held on its diagonal: every drag, scroll, arrow key and <kbd>⌥
 box runs along it. <kbd>Space</kbd>, or the diagonal button in the **picture** row, lets go, so a
 drag goes where your hand does; press again to slide the view back onto the diagonal and hold it
 there. The lock holds from one sequence to the next and on every map of a [deck](/browse/deck/); let
-go, it stays let go until you reload the page, and the app opens held again. It is greyed on a block
-the diagonal does not cross, and on a [turned map](/browse/turn/).
+go, it stays let go until you reload the page, and the app opens held again. It is greyed where the
+map has no diagonal, as on two different sequences, and on a [turned map](/browse/turn/).
 
 Let go, a drag takes the view as far from the diagonal as your hand goes, on a yeast genome or a
-human chromosome alike. A chromosome too long to read whole is read around the stretch you are
-looking at, so once you are well off the line the button greys, as the turn does: drag back across
-the diagonal and both are offered again.
+human chromosome alike. However far off you are, <kbd>Space</kbd> brings you back: the view goes to
+the nearest place on the diagonal, at the zoom it is at, and is held there. On a chromosome too long
+to read whole, the stretch there is read first, so the view moves a moment after the press; move
+before it does and the press is forgotten.
 
 Off the diagonal, contacts are orders of magnitude fainter than on it, so a map you drag away from
 the line has its automatic colour range measured on what is in view once you stop; back on the

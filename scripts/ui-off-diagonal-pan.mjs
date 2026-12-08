@@ -9,14 +9,17 @@
  * lock, and drags straight up the screen four times — the rows move, the
  * columns should not — printing the window the line under the title names
  * after each drag; then drags back down onto the diagonal, where the block is
- * the square round the view again and the turn is offered.
+ * the square round the view again. Then, far off the line again, Space takes
+ * the lock — reading its way back to the foot of the view on the diagonal —
+ * and, let go and far off once more, the turn turns the stretch across the
+ * view.
  *
  * Any map read as windows will do: a human chromosome at its own bins, or
  * yeast at 100 bp zoomed to a few hundred kilobases. The default is the yeast
  * micro-C ladder on the demo bucket.
  *
  *   npm run dev -- --host 127.0.0.1 --port 5173 &
- *   node scripts/ui-off-diagonal-pan.mjs [out-dir] [map address] [region] [notches]   # od01 … od06
+ *   node scripts/ui-off-diagonal-pan.mjs [out-dir] [map address] [region] [notches]   # od01 … od09
  *
  * On a human chromosome, for example:
  *
@@ -86,32 +89,53 @@ await shot('od01-zoomed-on-the-diagonal')
 // Four drags straight down the screen: the view goes up the rows, away from
 // the diagonal, and its columns stay where they are.
 const centre = { x: plot.x + plot.side / 2, y: plot.y + plot.side / 2 }
-for (let n = 1; n <= 4; n++) {
-  const from = { x: centre.x + plot.side * 0.2, y: plot.y + plot.side * 0.15 }
+/** One drag of three fifths of the plot, down the screen (`up` the rows) or back up it. */
+async function drag(way) {
+  const from = { x: centre.x + plot.side * 0.2, y: plot.y + plot.side * (way === 'up' ? 0.15 : 0.75) }
+  const by = way === 'up' ? plot.side * 0.6 : -plot.side * 0.6
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   for (let k = 1; k <= 16; k++) {
-    await page.mouse.move(from.x, from.y + (plot.side * 0.6 * k) / 16)
+    await page.mouse.move(from.x, from.y + (by * k) / 16)
     await sleep(30)
   }
   await page.mouse.up()
   await landed()
+}
+for (let n = 1; n <= 4; n++) {
+  await drag('up')
   console.log(`drag ${n} up       `, await state())
   await shot(`od0${n + 1}-dragged-up-${n}`)
 }
 
 // And back down onto the diagonal: the square round the view, and the turn.
-for (let n = 1; n <= 4; n++) {
-  const from = { x: centre.x + plot.side * 0.2, y: plot.y + plot.side * 0.75 }
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  for (let k = 1; k <= 16; k++) {
-    await page.mouse.move(from.x, from.y - (plot.side * 0.6 * k) / 16)
-    await sleep(30)
-  }
-  await page.mouse.up()
-  await landed()
-}
+for (let n = 1; n <= 4; n++) await drag('down')
 console.log('back down       ', await state())
 await shot('od06-back-on-the-diagonal')
+
+// Far off again, and Space: the lock reads its way back to the foot of the
+// view on the line, at the zoom it was at, and holds it there.
+for (let n = 1; n <= 4; n++) await drag('up')
+console.log('far off again   ', await state())
+await shot('od07-far-off-the-lock-and-turn-offered')
+// Off the plot, so the readout under the pointer is not left naming where the
+// view was before it moved.
+await page.mouse.move(plot.x + plot.side / 2, Math.max(1, plot.y - 60))
+await page.keyboard.press('Space')
+await landed()
+console.log('space far off   ', await state())
+await shot('od08-space-from-far-off')
+
+// Let go, far off once more, and the turn: the stretch across the view, as
+// the band of the square it cuts from its own sequence.
+await page.keyboard.press('Space')
+await sleep(600)
+for (let n = 1; n <= 4; n++) await drag('up')
+console.log('far off, again  ', await state())
+await page.evaluate(() =>
+  [...document.querySelectorAll('button')].find((b) => (b.title ?? '').startsWith('Turn this map'))?.click(),
+)
+await landed()
+console.log('turned far off  ', await state())
+await shot('od09-turned-from-far-off')
 await g.close()

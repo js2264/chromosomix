@@ -1730,6 +1730,12 @@ export interface RefinablePanel {
    * ({@link BlockLadder.reach}); `null` lets go. Optional.
    */
   setReachListener?(listener: ((view: RefineView) => void) | null): void
+  /**
+   * Say whether the diagonal is within the reach above: one sequence read
+   * against itself ({@link LadderOptions.square}), so a press of the lock or
+   * the turn far off the diagonal can read the way back. Optional.
+   */
+  setDiagonalReach?(on: boolean): void
 }
 
 /**
@@ -1933,6 +1939,11 @@ export function attachRefine(options: {
   // A deck's window past the block in hand is read rather than clamped to it
   // for good (SPECS §16.3).
   options.panel.setReachListener?.((view) => ladder.reach(view))
+  // Off the diagonal of one sequence against itself, the lock and the turn
+  // read their way back to it rather than greying (SPECS §8.9, §17.2).
+  options.panel.setDiagonalReach?.(
+    options.square === true && sameExtent(options.ceiling.rows, options.ceiling.cols),
+  )
   // The preference changes what the window on screen wants, so it is asked
   // again at once rather than at the reader's next gesture.
   const stopRefine = subscribeRefine(() => ladder.reconsider())

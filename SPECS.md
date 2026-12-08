@@ -152,7 +152,8 @@ show. The properties that keep this inside §2 rather than beside it:
   far the hand went. A map read whole — a yeast chromosome until it is zoomed to a few hundred
   kilobases — never showed it. The square costs less than three
   views a side, since the view it is read for crosses the line; with the memory cap of a map read
-  without the screen-sized plan (§7.2) a square that would pass the cap is read as two windows;
+  without the screen-sized plan (§7.2) a square that would pass the cap is read as two windows. A
+  press of the diagonal lock or the turn far off the line reads its way back to it (§8.9, §17.2);
 - **one block, never tiles.** The picture is always exactly one bounded read, drawn whole. Up to eight
   are *retained*, within 160 MB, so that zooming back out is a swap rather than a request, which is a
   small bounded cache of blocks and not a tile cache: nothing is evicted mid-picture and nothing is
@@ -5056,10 +5057,20 @@ the pointer; the arrow keys walk along it; a sideways scroll slides down it (§7
 Option-drag draws its box on the diagonal, as Option and Shift do. A second press lets go, and every
 gesture goes where the hand does again. It used to be **Recentre on the diagonal**, the slide alone,
 once: every gesture after it landed a little off the line again, so a reader reading along the
-diagonal pressed it after every drag. Greyed where the block has no diagonal — on a sequence too
-long to be read whole, a view dragged well off the line, whose block is read for its own two
-stretches (§2) — and while the map is turned, where the picture already is one — lit and greyed together on a block the diagonal does not
-cross, a lock waiting for the next one that it does. It is **every map's**: a deck's maps move as one
+diagonal pressed it after every drag. **Far off the line it reads its way back.** On a sequence
+too long to be read whole, a view dragged well off the diagonal is read for its own two stretches
+(§2), and its block has no diagonal in it; a press there — Space, the button or the palette — takes
+the lock as anywhere, and the window the view would slide to, the foot of its centre on the line at
+the zoom it is at, is read as a square on the diagonal (`MatrixPanel.reachDiagonal`, read as a
+deck's window past the block is, §16.3). The view goes there when that block lands — at once where a
+block held from before already holds it, the whole sequence's first read most often, and again
+exactly on the finer block read for it after — and is held; a reader who moves before it lands keeps
+their place, and the read is called off. It was greyed there, as on any block with no diagonal,
+and a reader who had dragged off the line of a human chromosome had to drag all the way back before
+the lock would take them. Greyed where the block has no diagonal and no read can bring one in — the
+trans corner of two sequences, a window against another — and while the map is turned, where the
+picture already is one — lit and greyed together on a block the diagonal does not cross, a lock
+waiting for the next one that it does. It is **every map's**: a deck's maps move as one
 (§16.2), and one held on its diagonal beside one that was not would be dragged off it by its own
 neighbour. It outlives a navigation, so a reader stepping along a genome on its diagonal stays on it
 at the next sequence, and it is not in the hash. **It is on whenever the app opens**: a contact map is
@@ -8884,9 +8895,14 @@ sequence, and it must be at bin level. Each is the same condition from a differe
 from the diagonal is the whole of the y axis, so a block without one has no picture to make, and
 "the distance across a boundary between two sequences" is not a distance. The toggle is **greyed
 rather than hidden** where this is false, so a reader looking at a whole metagenome can see that the
-control exists and find out what it wants of them. On a sequence too long to be read whole the block
-is a window around the view (§2), read as a square only while the diagonal crosses the view: dragged
-off the line, the toggle greys, and it is offered again once the view comes back across it.
+control exists and find out what it wants of them. **Off the diagonal of one sequence, a press reads
+the square first.** On a sequence too long to be read whole the block is a window around the view
+(§2), read as a square only while the diagonal crosses the view, so a view dragged well off the line
+holds a block of two stretches that cannot be turned. The toggle is offered there all the same: a
+press reads the square the stretch across the view cuts from its own sequence — the stretch a press
+keeps (below) — and turns once it is in, the band opening on that stretch; a view moved before it
+lands is left square. Greyed there, it asked a reader to drag back to the line before the turn would
+show them the band of what they were looking at.
 
 **And wherever it is offered it is off until it is asked for**, which is `flip` being absent meaning
 square and only an explicit `true` meaning turned (§11).
