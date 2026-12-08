@@ -19,6 +19,14 @@
  * size aimed at is the smaller of that and what the hand asks for, and on each
  * axis the tracks shrink by the least that reaches it.
  *
+ * **And a map made smaller gives it back.** The room it no longer uses is owed
+ * to the tracks it was taken from, so they are given it — every one the same
+ * share of what it gave up, as far as the map's new size leaves room, all of it
+ * once the map is back where it started ({@link giveBackShares}). It used to be
+ * kept: the tracks stayed as thin as the largest the map had ever been made, a
+ * map made smaller again sat in a column of paper, and the heights had to be
+ * put back by hand, a track at a time.
+ *
  * Pure arithmetic over two functions of a factor, so that the layout it stands
  * for — the stylesheet's budget, a deck's deepest stack, the names hanging past
  * the last lane — stays with the classes that own it (`ui/MapBox.ts`).
@@ -34,6 +42,16 @@ export interface SqueezeAxis {
    * Never larger for a larger factor.
    */
   room(factor: number): number
+}
+
+/**
+ * One axis of the map, as far as the tracks owed room are concerned: the room
+ * the map has along it with every track across it `share` of the way from the
+ * height it has back to the height it had before a map took it — `0` as they
+ * are, `1` all of the way. Never larger for a larger share.
+ */
+export interface GiveBackAxis {
+  room(share: number): number
 }
 
 /** The factor the tracks across each axis are scaled by: `1` leaves them as they are. */
@@ -56,6 +74,23 @@ export function squeezeFactors(asked: number, axes: Record<keyof SqueezeFactors,
   return {
     x: largestFactor((factor) => axes.x.room(factor) >= aim),
     y: largestFactor((factor) => axes.y.room(factor) >= aim),
+  }
+}
+
+/**
+ * How much of what each axis's tracks gave up they are given back, for a map
+ * made `asked` pixels on a side: `0` none of it, `1` all of it.
+ *
+ * {@link squeezeFactors} the other way. Each axis gives the largest share that
+ * still leaves the map the size asked for: a map made smaller by the height it
+ * took gives that height back, a map short of where it started from gives back
+ * everything — and an axis that was never the tight one gives back at the first
+ * pixel the map comes in by, as it took only what the other let the map use.
+ */
+export function giveBackShares(asked: number, axes: Record<keyof SqueezeFactors, GiveBackAxis>): SqueezeFactors {
+  return {
+    x: largestFactor((share) => axes.x.room(share) >= asked),
+    y: largestFactor((share) => axes.y.room(share) >= asked),
   }
 }
 
@@ -107,6 +142,41 @@ export function squeezedSizes(
     if (across.x.has(id)) factor = Math.min(factor, factors.x)
     if (across.y.has(id)) factor = Math.min(factor, factors.y)
     out.set(id, scaledSize(size, factor))
+  }
+  return out
+}
+
+/**
+ * A track's height `share` of the way from the height it has, `now`, back to
+ * `full`, the height it had before a map took it: in proportion to what it gave
+ * up, held to what a lane may be, and each end exactly — so a track given all
+ * of it back is the track it was, and one given none is left as it is.
+ */
+export function givenSize(now: number, full: number, share: number): number {
+  if (share <= 0 || full <= now) return now
+  return share >= 1 ? full : laneSize(now + (full - now) * share)
+}
+
+/**
+ * Every track's height for these shares, from the heights in `now` back towards
+ * those in `full` — a track with no height in `full` is owed nothing.
+ *
+ * A track on a stack of each axis takes the smaller share, as it takes the
+ * smaller factor in {@link squeezedSizes}: given back more than one axis can
+ * spare, it would take the map's room on that axis from under it.
+ */
+export function givenSizes(
+  now: ReadonlyMap<string, number>,
+  full: ReadonlyMap<string, number>,
+  across: Record<keyof SqueezeFactors, ReadonlySet<string>>,
+  shares: SqueezeFactors,
+): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const [id, size] of now) {
+    let share = 1
+    if (across.x.has(id)) share = Math.min(share, shares.x)
+    if (across.y.has(id)) share = Math.min(share, shares.y)
+    out.set(id, givenSize(size, full.get(id) ?? size, share))
   }
   return out
 }

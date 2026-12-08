@@ -2947,6 +2947,21 @@ down, so a hand that comes back gives them back — and Escape before letting go
 every track as they were, as it puts a band's box back (§17.2). A key press is a drag of one step. A
 turned map takes nothing from its tracks: its box is its own.
 
+**Made smaller again, the map gives the room back.** What a drag took is noted when it is let go —
+each track's height before the first map that took from it, and the height it was left at
+(`MapBox`'s `taken`) — and a map later made smaller than it is drawn, from a bar, the corner or a
+key, gives the room it leaves to the tracks it took it from: every one the same share of what it gave
+up, as far as the size asked for leaves room on that axis, and all of it once the map is back at the
+size it took it at (`giveBackShares`, `givenSize`). It used to be kept: a map made big and then small
+again sat in a column of paper over tracks as thin as the biggest it had been, and only a hand on
+each track could put them back. The same drag taken out past where it began takes again, from the
+heights the tracks have; a track a hand has resized since — its border, its box, a stretch — is the
+reader's, and is owed nothing from then on. A double click on a bar or the corner, or Home on a bar,
+gives every track its height back with the size the map opens at, so that size is the one the map
+opened with. What is owed is the session's tracks', not one map's — what one map of a deck took,
+another made smaller gives back — and is kept for as long as the page is open: it is not in a saved
+view, whose tracks are kept at the heights they are drawn at.
+
 The size is a preference about the window, like the band's (§17.2): kept in this browser's storage
 (`ui/mapSize.ts`) rather than in a link, shared by every map on screen, and fitted to each panel on the
 way out, so a size chosen beside a wide map is as much of it as fits beside a narrow one and comes

@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 /**
  * A square map asked to be bigger than its room takes the difference from its
- * tracks (§7.2).
+ * tracks (§7.2), and gives it back when it is made smaller again.
  *
  * The room is the window less the stacks above, under and beside the map, so a
  * map with tracks under it stopped growing where they began: the handle went on
  * with the hand and the map did not. Now the tracks give way, every one in
- * proportion, as far as it buys the map anything — and give it back while the
- * same drag comes back, and on Escape.
+ * proportion, as far as it buys the map anything — and get it back while the
+ * same drag comes back, on Escape, and from any later drag that makes the map
+ * smaller than it was drawn, a key or a double-click on a handle.
  *
  * jsdom has no layout, so what the stylesheet would work out is said outright:
  * the width the panel is given, and the height budget the map has with the
@@ -400,5 +401,174 @@ describe('a square map dragged past its room', () => {
     key(document.body, 'Escape')
     expect(getTurnBox()).toEqual(before)
     point(grip, 'pointerup', 700, 300)
+  })
+})
+
+/**
+ * The two tracks under the map squeezed by a drag of 100 to a map of 600 —
+ * 53 and 27, a stack of 88 — let go, and the budget the stylesheet then works
+ * out: the 688 the map and the stack share, less the stack.
+ */
+async function squeezed(map: Mounted, store: AnnotationStore, ids: string[]): Promise<void> {
+  const grip = map.handle('bottom')
+  point(grip, 'pointerdown', 300, 500)
+  point(grip, 'pointermove', 300, 600)
+  point(grip, 'pointerup', 300, 600)
+  expect(heights(store, ids)).toEqual([53, 27])
+  await frame()
+  map.budget(688 - 88)
+  map.panel.remeasure()
+  expect(map.side()).toBe(600)
+}
+
+describe('a square map made smaller after it took its tracks’ room', () => {
+  it('gives them back, each the same share of what it gave up, and all of it once the map is back where it was', async () => {
+    const { store, ids } = tracksOf(UNDER)
+    const map = await mount(store, { width: 900, budget: 500 })
+    await squeezed(map, store, ids)
+    const grip = map.handle('bottom')
+    point(grip, 'pointerdown', 300, 600)
+    // Fifty in: the map leaves 50 of the 100 it took, and each track gets back
+    // as near half of what it gave up as whole pixels allow without taking the
+    // map's — 86 and 43 of 120 and 60, from 53 and 27.
+    point(grip, 'pointermove', 300, 550)
+    expect(getMapSize()).toBe(550)
+    expect(heights(store, ids)).toEqual([86, 43])
+    // Back where it started from, or past it: everything, and no more.
+    point(grip, 'pointermove', 300, 500)
+    expect(heights(store, ids)).toEqual([120, 60])
+    point(grip, 'pointermove', 300, 450)
+    expect(heights(store, ids)).toEqual([120, 60])
+    expect(getMapSize()).toBe(450)
+    point(grip, 'pointerup', 300, 450)
+    expect(heights(store, ids)).toEqual([120, 60])
+  })
+
+  it('takes again from the heights it gave back, past where the drag began', async () => {
+    const { store, ids } = tracksOf(UNDER)
+    const map = await mount(store, { width: 900, budget: 500 })
+    await squeezed(map, store, ids)
+    const grip = map.handle('bottom')
+    point(grip, 'pointerdown', 300, 600)
+    point(grip, 'pointermove', 300, 550)
+    expect(heights(store, ids)).toEqual([86, 43])
+    // Out again past the start: the tracks give way from the heights the drag
+    // began with, as any drag out does — 650 leaves them 30 of track, the
+    // thinner at its floor and the other the 18 left.
+    point(grip, 'pointermove', 300, 650)
+    expect(heights(store, ids)).toEqual([30 - LANE_MIN_SIZE, LANE_MIN_SIZE])
+    point(grip, 'pointermove', 300, 600)
+    expect(heights(store, ids)).toEqual([53, 27])
+    point(grip, 'pointerup', 300, 600)
+  })
+
+  it('keeps what it is owed through a drag Escape undid', async () => {
+    const { store, ids } = tracksOf(UNDER)
+    const map = await mount(store, { width: 900, budget: 500 })
+    await squeezed(map, store, ids)
+    const grip = map.handle('bottom')
+    point(grip, 'pointerdown', 300, 600)
+    point(grip, 'pointermove', 300, 550)
+    key(document.body, 'Escape')
+    expect(heights(store, ids)).toEqual([53, 27])
+    expect(getMapSize()).toBe(600)
+    point(grip, 'pointerup', 300, 550)
+    point(grip, 'pointerdown', 300, 600)
+    point(grip, 'pointermove', 300, 500)
+    point(grip, 'pointerup', 300, 500)
+    expect(heights(store, ids)).toEqual([120, 60])
+  })
+
+  it('gives nothing back to a track resized since, and the rest what they are owed', async () => {
+    const { store, ids } = tracksOf(UNDER)
+    const map = await mount(store, { width: 900, budget: 500 })
+    await squeezed(map, store, ids)
+    // The first track set to 70 by hand: the stack is 105, the map 583.
+    store.restyle(ids[0], { size: 70 })
+    await frame()
+    map.budget(688 - 105)
+    map.panel.remeasure()
+    expect(map.side()).toBe(583)
+    const grip = map.handle('bottom')
+    point(grip, 'pointerdown', 300, 583)
+    point(grip, 'pointermove', 300, 533)
+    point(grip, 'pointerup', 300, 533)
+    expect(heights(store, ids)).toEqual([70, 60])
+    // …and for good: a track set by hand is the reader's, whatever it is set to after.
+    store.restyle(ids[0], { size: 53 })
+    await frame()
+    map.budget(688 - 121)
+    map.panel.remeasure()
+    point(grip, 'pointerdown', 300, 567)
+    point(grip, 'pointermove', 300, 400)
+    point(grip, 'pointerup', 300, 400)
+    expect(heights(store, ids)).toEqual([53, 60])
+  })
+
+  it('gives them back a step at a time from the keys', async () => {
+    const { store, ids } = tracksOf(UNDER)
+    const map = await mount(store, { width: 900, budget: 500 })
+    await squeezed(map, store, ids)
+    const grip = map.handle('bottom')
+    // A tenth of 600 in: 540 leaves 60 of the 100, three fifths of each loss.
+    key(grip, 'ArrowDown')
+    expect(getMapSize()).toBe(540)
+    expect(heights(store, ids)).toEqual([93, 47])
+    await frame()
+    map.budget(688 - 148)
+    map.panel.remeasure()
+    // A tenth of 540 more is past where the map began: the rest.
+    key(grip, 'ArrowDown')
+    expect(getMapSize()).toBe(486)
+    expect(heights(store, ids)).toEqual([120, 60])
+  })
+
+  it('puts every track back, and the size the map opens at, on a double-click of a handle', async () => {
+    const { store, ids } = tracksOf(UNDER)
+    const map = await mount(store, { width: 900, budget: 500 })
+    await squeezed(map, store, ids)
+    map.handle('corner').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    expect(heights(store, ids)).toEqual([120, 60])
+    expect(getMapSize()).toBeNull()
+    // …and Home on an edge, its keyboard twin.
+    await frame()
+    map.budget(500)
+    map.panel.remeasure()
+    await squeezed(map, store, ids)
+    key(map.handle('left'), 'Home')
+    expect(heights(store, ids)).toEqual([120, 60])
+    expect(getMapSize()).toBeNull()
+  })
+
+  it('gives back the tracks under one map of a deck from a drag on another', async () => {
+    const { store, ids } = tracksOf(UNDER)
+    const deck = document.createElement('div')
+    deck.className = 'deck-grid'
+    document.body.append(deck)
+    const first = await mount(store, { width: 900, budget: 500 }, { map: LEAD_MAP, into: deck })
+    const second = await mount(store, { width: 900, budget: 500 }, { map: 'p1', into: deck })
+    const floor = (bottom: number) => ({ top: 0, right: 0, bottom, left: 0 })
+    first.panel.setLaneFloor(floor(188))
+    second.panel.setLaneFloor(floor(188))
+    const corner = second.handle('corner')
+    point(corner, 'pointerdown', 400, 500)
+    point(corner, 'pointermove', 450, 600)
+    point(corner, 'pointerup', 450, 600)
+    expect(heights(store, ids)).toEqual([53, 27])
+    // What the deck and the stylesheet then make of it: 88 under both, 600 for both maps.
+    await frame()
+    for (const map of [first, second]) {
+      map.panel.setLaneFloor(floor(88))
+      map.budget(600)
+      map.panel.remeasure()
+    }
+    // Twenty-five left and fifty up is a side fifty shorter (`cornerGrowth`).
+    point(corner, 'pointerdown', 450, 600)
+    point(corner, 'pointermove', 425, 550)
+    expect(getMapSize()).toBe(550)
+    expect(heights(store, ids)).toEqual([86, 43])
+    point(corner, 'pointermove', 400, 500)
+    point(corner, 'pointerup', 400, 500)
+    expect(heights(store, ids)).toEqual([120, 60])
   })
 })

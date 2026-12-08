@@ -70,7 +70,7 @@ other maps a comparison such as Reproducibility reads.
   map is off the chain), the [45° turn](/browse/turn/) and the
   [size of the maps](/browse/navigating/#the-size-of-the-map): drag an edge or the lower-right corner
   of any map, and every map takes the size — dragged past the room, the tracks of every map make way
-  for it together.
+  for it together, and get it back together when the maps are made smaller again.
 - Each map's own, starting as the first map's: the score, O/E, smoothing, arms, transform, colours
   and clip.
 

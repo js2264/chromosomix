@@ -10,7 +10,8 @@
  * from, lays the handles along the picture on every frame, and turns a drag or
  * a key on one of them into a new size in the store — and, where a square map
  * is asked to be bigger than its room, into new heights for the tracks round it,
- * which is where the room went ({@link MapBox.askSquare}).
+ * which is where the room went, given back when the map is made smaller again
+ * ({@link MapBox.askSquare}).
  *
  * Out of `ui/MatrixPanel.ts` because it is layout and not data: it reads which
  * presentation is on screen, and two rectangles off the renderer, and nothing
@@ -25,7 +26,16 @@ import type { HeatmapView } from '../render/heatmap'
 import type { RotatedBlock } from '../render/rotate'
 import type { AnnotationLanes } from './AnnotationLanes'
 import { el } from './dom'
-import { scaledSize, squeezeFactors, squeezedSizes, type SqueezeAxis } from './laneSqueeze'
+import {
+  giveBackShares,
+  givenSize,
+  givenSizes,
+  scaledSize,
+  squeezeFactors,
+  squeezedSizes,
+  type GiveBackAxis,
+  type SqueezeAxis,
+} from './laneSqueeze'
 import { MIN_MAP_SIZE, fitMapSize, getMapSize, setMapSize, subscribeMapSize } from './mapSize'
 import type { MatrixPanel } from './MatrixPanel'
 import {
@@ -82,19 +92,42 @@ export const MAP_BUDGET_REM = { floor: 20, ceiling: 60 } as const
 const boxes = new Set<MapBox>()
 
 /**
+ * What a square map took from each track it was made bigger into, by store and
+ * id: the height the track had before, and the height the map left it at — what
+ * a map made smaller gives back (§7.2, {@link MapBox.askSquare}).
+ *
+ * Kept for as long as the page is open, and only while the track is still at
+ * the height the map left it: a track resized since, by its border, its box or
+ * a stretch, is the reader's, and nothing is given back to it. In a module
+ * rather than on a box, because the tracks are the session's and a deck's maps
+ * share them — what one map took, another made smaller gives back — and a
+ * change of resolution builds the panel again.
+ */
+const taken = new WeakMap<AnnotationStore, Map<string, { before: number; after: number }>>()
+
+/**
  * The tracks round the maps of one view as a drag found them, and the room a
  * square map would have on each axis with all of them scaled
- * (`ui/laneSqueeze.ts`).
+ * (`ui/laneSqueeze.ts`), or given back what a map took from them.
  */
 interface Squeeze {
   /** Every track's height when the drag began, by id. */
   from: ReadonlyMap<string, number>
+  /**
+   * The height each would be given back to, by id: the one it had before a map
+   * took its room ({@link taken}), or the one it has where it is owed nothing.
+   */
+  full: ReadonlyMap<string, number>
+  /** The side the map was drawn at when the drag began: bigger takes, smaller gives back. */
+  drawn: number
   /** The store each of them is in: a deck's maps share the session's, but nothing here needs them to. */
   stores: ReadonlyMap<string, AnnotationStore>
   /** The tracks beside the maps (`x`), and above or under them (`y`). */
   across: Record<'x' | 'y', ReadonlySet<string>>
   /** The room the map has on each axis at a factor of those heights. */
   axes: Record<'x' | 'y', SqueezeAxis>
+  /** The room it has on each axis with the tracks a share of the way back to `full`; `null` where none is owed any. */
+  back: Record<'x' | 'y', GiveBackAxis> | null
   /** The heights last written, so that a move that changes none writes nothing. */
   written: Map<string, number>
 }
@@ -310,7 +343,7 @@ export class MapBox {
       this.grips[edge].title =
         mode === 'square'
           ? `Drag to set how big this map is drawn — every edge sets the same size, because a ` +
-            `square block has no shape to choose. ${GIVE_WAY} ${same}`
+            `square block has no shape to choose. ${GIVE_WAY} ${REOPEN}`
           : edgeAxis(edge) === 'y'
             ? `Drag to set how tall this band is drawn. The distance from the diagonal it ` +
               `reaches follows from the zoom — the box keeps its shape and the picture fills ` +
@@ -371,7 +404,7 @@ export class MapBox {
           else this.setTurnBox({ height: value })
         },
         reset: () => {
-          if (this.turned === null) setMapSize(null)
+          if (this.turned === null) this.reopen()
           else if (axis === 'x') this.setTurnBox({ width: null })
           else this.setTurnBox({ height: null })
         },
@@ -498,7 +531,7 @@ export class MapBox {
     corner.addEventListener('pointerup', up)
     corner.addEventListener('pointercancel', up)
     // What a double-click on any edge does, for the same reason.
-    corner.addEventListener('dblclick', () => setMapSize(null))
+    corner.addEventListener('dblclick', () => this.reopen())
   }
 
   /**
@@ -651,14 +684,47 @@ export class MapBox {
    * move before, so that the drag is elastic until it is let go: a hand that
    * comes back gives the tracks back, and Escape puts them as they were. A key
    * press is a drag of one step.
+   *
+   * **And a later drag inwards gives it back.** What the map took is noted when
+   * the hand lets go ({@link taken}), and a map made smaller than it was drawn
+   * at gives the room it leaves to the tracks it was taken from, every one the
+   * same share of what it gave up, as far as the size asked for leaves room —
+   * all of it, and the map no smaller than asked, once it is back where it
+   * started from (`giveBackShares`). Kept, the room stayed the tracks' loss: a
+   * map made big and then small again sat in a column of paper over tracks still
+   * as thin as the biggest it had been, and only a hand on each could put them
+   * back. A drag that goes in and then out past where it began is elastic about
+   * that point as about any other: in, the tracks get back what they are owed;
+   * out, they give way from the heights they have.
    */
   private askSquare(value: number): void {
     const asked = Math.max(MIN_MAP_SIZE, value)
     const squeeze = this.gesture !== null ? this.gesture.squeeze : this.squeezeFrom()
     if (squeeze !== null) {
-      this.writeSizes(squeeze, squeezedSizes(squeeze.from, squeeze.across, squeezeFactors(asked, squeeze.axes)))
+      this.writeSizes(
+        squeeze,
+        asked < squeeze.drawn && squeeze.back !== null
+          ? givenSizes(squeeze.from, squeeze.full, squeeze.across, giveBackShares(asked, squeeze.back))
+          : squeezedSizes(squeeze.from, squeeze.across, squeezeFactors(asked, squeeze.axes)),
+      )
+      // A key press is over as soon as it is made.
+      if (this.gesture === null) this.remember(squeeze)
     }
     setMapSize(asked)
+  }
+
+  /**
+   * The size the map opens at, with every track it took room from given its
+   * height back: a double-click on a handle, or Home on one. The tracks first,
+   * so the map then fits the room they leave, which is the room it opened with.
+   */
+  private reopen(): void {
+    const squeeze = this.squeezeFrom()
+    if (squeeze !== null) {
+      this.writeSizes(squeeze, squeeze.full)
+      this.remember(squeeze)
+    }
+    setMapSize(null)
   }
 
   /**
@@ -692,10 +758,17 @@ export class MapBox {
     }
   }
 
-  /** The drag is over, kept as it stands. */
+  /**
+   * The drag is over, kept as it stands — and what it took from the tracks, or
+   * gave back, noted for the next ({@link remember}). After Escape that is
+   * nothing: every track is at the height it began at.
+   */
   private end(): void {
-    this.gesture?.stop()
+    const gesture = this.gesture
+    if (gesture === null) return
+    gesture.stop()
     this.gesture = null
+    if (gesture.squeeze !== null) this.remember(gesture.squeeze)
   }
 
   /**
@@ -709,18 +782,28 @@ export class MapBox {
    * — and a track has one height whichever map it stands by, so it is shrunk
    * once for all of them. `null` for a band, whose box is not this one number,
    * and where there is no track to take anything from.
+   *
+   * Each track with the height it would be given back to: the one a map took it
+   * from, while it is still at the height the map left it ({@link taken}). One
+   * resized since is forgotten here, once and for good.
    */
   private squeezeFrom(): Squeeze | null {
     if (this.turned !== null) return null
     const peers = this.peers()
     const from = new Map<string, number>()
+    const full = new Map<string, number>()
     const stores = new Map<string, AnnotationStore>()
     const across = { x: new Set<string>(), y: new Set<string>() }
     for (const peer of peers) {
       const store = peer.host.store()
+      const owed = taken.get(store)
       for (const edge of LANE_EDGES) {
         for (const entry of peer.lanes.stackedOn(edge)) {
-          from.set(entry.id, entry.style.size)
+          const size = entry.style.size
+          const was = owed?.get(entry.id)
+          if (was !== undefined && was.after !== size) owed?.delete(entry.id)
+          from.set(entry.id, size)
+          full.set(entry.id, was !== undefined && was.after === size ? Math.max(size, was.before) : size)
           stores.set(entry.id, store)
           across[edge === 'left' || edge === 'right' ? 'x' : 'y'].add(entry.id)
         }
@@ -731,12 +814,47 @@ export class MapBox {
       (factor: number) =>
       (entry: AnnotationEntry): number =>
         scaledSize(from.get(entry.id) ?? entry.style.size, factor)
+    const back =
+      (share: number) =>
+      (entry: AnnotationEntry): number => {
+        const now = from.get(entry.id) ?? entry.style.size
+        return givenSize(now, full.get(entry.id) ?? now, share)
+      }
+    const owing = [...full].some(([id, size]) => size > (from.get(id) ?? size))
     return {
       from,
+      full,
+      drawn: this.mapSize(),
       stores,
       across,
       axes: { x: this.widthAxis(peers, at), y: this.heightAxis(peers, at) },
+      back: owing ? { x: this.widthAxis(peers, back), y: this.heightAxis(peers, back) } : null,
       written: new Map(from),
+    }
+  }
+
+  /**
+   * Note what the heights now written took from each track or gave back
+   * ({@link taken}): a track made thinner keeps the height it had before the
+   * first map that took from it, and one given all of that back is owed nothing.
+   * A track this left as it was is left as it is noted.
+   */
+  private remember(squeeze: Squeeze): void {
+    for (const [id, size] of squeeze.written) {
+      const store = squeeze.stores.get(id)
+      const start = squeeze.from.get(id)
+      if (store === undefined || start === undefined || size === start) continue
+      const before = squeeze.full.get(id) ?? start
+      let owed = taken.get(store)
+      if (size >= before) {
+        owed?.delete(id)
+        continue
+      }
+      if (owed === undefined) {
+        owed = new Map()
+        taken.set(store, owed)
+      }
+      owed.set(id, { before, after: size })
     }
   }
 
@@ -760,7 +878,8 @@ export class MapBox {
 
   /**
    * The height a square map has with the stacks above and under the maps of its
-   * view at a factor of their tracks' heights.
+   * view at a factor of their tracks' heights — or a share of the way back to
+   * what they had, for whatever `at` makes of the number it is given.
    *
    * The stylesheet's own arithmetic run forward: `--map-budget` is the window
    * less its furniture less the two stacks, clamped to a floor and a ceiling
@@ -807,9 +926,10 @@ export class MapBox {
 
   /**
    * The width a square map has with the stacks beside the maps of its view at a
-   * factor of their tracks' heights: each map's room as {@link measureRoom}
-   * takes it, given back what its two stacks would give up, and the narrowest
-   * of them, since the size is all of theirs.
+   * factor of their tracks' heights, or a share of the way back, as for
+   * {@link heightAxis}: each map's room as {@link measureRoom} takes it, given
+   * back what its two stacks would give up — or less what they would take — and
+   * the narrowest of them, since the size is all of theirs.
    */
   private widthAxis(peers: MapBox[], at: (factor: number) => (entry: AnnotationEntry) => number): SqueezeAxis {
     const rooms = peers.map((peer) => {
@@ -817,7 +937,8 @@ export class MapBox {
         const sizeOf = at(factor)
         return peer.lanes.thicknessOf('left', sizeOf) + peer.lanes.thicknessOf('right', sizeOf)
       }
-      const now = beside(1)
+      // The stacks as they are, which the room was measured with.
+      const now = peer.lanes.thicknessOf('left') + peer.lanes.thicknessOf('right')
       const width = (peer === this ? peer.measureRoom() : peer.turnRoom()).width
       return (factor: number): number => width + now - beside(factor)
     })
@@ -925,8 +1046,11 @@ export function cornerGrowth(dx: number, dy: number): number {
  * is otherwise left to work out why.
  */
 const GIVE_WAY =
-  'Dragged past its room, the map takes it from the tracks round it, each in proportion; ' +
-  'Escape before letting go puts them back.'
+  'Dragged past its room, the map takes it from the tracks round it, each in proportion, and ' +
+  'gives it back when it is made smaller again; Escape before letting go puts them back.'
+
+/** What a double-click on a square map's handle does ({@link MapBox.reopen}). */
+const REOPEN = 'Double-click for the size it opens at, with every track it took from given its height back.'
 
 /** The square map's lower-right corner; see {@link MapBox.corner}. */
 function plotCorner(): HTMLElement {
@@ -934,7 +1058,7 @@ function plotCorner(): HTMLElement {
     class: 'plot-corner hidden',
     title:
       'Drag to set how big this map is drawn — the corner moves the bottom edge and both ' +
-      `ends together, so the map stays square. ${GIVE_WAY} Double-click for as much room as there is.`,
+      `ends together, so the map stays square. ${GIVE_WAY} ${REOPEN}`,
     // The edges carry the role and the keys; this is the same control again.
     attrs: { 'aria-hidden': 'true' },
   })

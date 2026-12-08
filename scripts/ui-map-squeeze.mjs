@@ -1,6 +1,6 @@
 /**
  * A square map dragged past its room taking the room from its tracks (§7.2),
- * on the yeast demos.
+ * and giving it back when it is made smaller again, on the yeast demos.
  *
  * The micro-C demo, four tracks under the map and four beside it — the GC
  * content and the genes on both edges — as it opens; the bottom edge dragged
@@ -16,13 +16,21 @@
  * The deck demo, two maps side by side with tracks under the first only: with
  * the side panels open the columns hold the maps, and a drag of the second
  * map's corner takes nothing from the tracks; with them folded, the same drag
- * makes both maps bigger and the first map's tracks make way.
+ * makes both maps bigger and the first map's tracks make way; and the second
+ * map's corner brought back in, let go, gives them back.
+ *
+ * Then the micro-C demo again, its corner dragged out past the room and let
+ * go, the tracks thinner: a later drag of the bottom edge back up, held — the
+ * map smaller and the tracks given back part of what they gave; up past where
+ * the map began, let go — every track at the height it opened at, the map
+ * smaller; and dragged out again and let go, then the corner double-clicked —
+ * the size the map opens at, every track at its height.
  *
  * The log prints, at each step, each map's side and the depth of each stack
  * round it.
  *
  *   npm run dev -- --host 127.0.0.1 --port 5173 &
- *   node scripts/ui-map-squeeze.mjs [out-dir]     # sq01 … sq10
+ *   node scripts/ui-map-squeeze.mjs [out-dir]     # sq01 … sq14
  */
 
 import { join } from 'node:path'
@@ -217,6 +225,63 @@ try {
   await state('deck, second corner out and let go')
   await foot()
   await shot('sq10-deck-tracks-make-way')
+  // The same corner brought back in by as much: the tracks under the first map back.
+  const second = await handle('.deck-grid .plot-corner', 1)
+  await page.mouse.move(second.x, second.y)
+  await sleep(300)
+  await page.mouse.down()
+  await glide(second, { x: second.x - 25, y: second.y - 80 })
+  await page.mouse.up()
+  await sleep(1500)
+  await page.mouse.move(5, 995)
+  await sleep(300)
+  await state('deck, second corner back in, let go')
+  await foot()
+  await shot('sq11-deck-tracks-given-back')
+
+  // ---- One map again: taken, then given back by a later drag.
+  page = await fresh()
+  await openMap('Yeast_microC.chromosomix.json')
+  await page.mouse.move(5, 995)
+  await state('as opened')
+  const start = await handle('.plot-corner')
+  await page.mouse.move(start.x, start.y)
+  await sleep(300)
+  await page.mouse.down()
+  await glide(start, { x: start.x + 40, y: start.y + 90 })
+  await page.mouse.up()
+  await sleep(1200)
+  await state('corner out by 40, 90 and let go')
+  const bar = await handle('.plot-grip-bottom')
+  await page.mouse.move(bar.x, bar.y)
+  await sleep(300)
+  await page.mouse.down()
+  const partWay = { x: bar.x, y: bar.y - 50 }
+  await glide(bar, partWay)
+  await state('a later drag up by 50, held')
+  await shot('sq12-later-drag-in-gives-back')
+  await glide(partWay, { x: bar.x, y: bar.y - 150 })
+  await page.mouse.up()
+  await sleep(1200)
+  await page.mouse.move(5, 995)
+  await sleep(500)
+  await state('up 150, let go')
+  await shot('sq13-past-the-start-all-back')
+  const again = await handle('.plot-corner')
+  await page.mouse.move(again.x, again.y)
+  await sleep(300)
+  await page.mouse.down()
+  await glide(again, { x: again.x + 60, y: again.y + 200 })
+  await page.mouse.up()
+  await sleep(1200)
+  await state('corner out again, let go')
+  const twice = await handle('.plot-corner')
+  await page.mouse.dblclick(twice.x, twice.y)
+  await sleep(1500)
+  await page.mouse.move(5, 995)
+  await sleep(500)
+  await state('the corner double-clicked')
+  await shot('sq14-double-click-the-size-it-opens-at')
 } catch (err) {
   console.error('FAILED', err)
   process.exitCode = 1

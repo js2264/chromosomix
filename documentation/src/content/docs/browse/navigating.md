@@ -28,8 +28,8 @@ change the range.
 A map opens square and as large as the window allows. Its lower-right corner carries two short
 strokes, as the corner of a text box you can resize does: drag it to make the map bigger or smaller.
 Point near any edge of the map for a bar that does the same. The map stays square either way;
-double-click the corner or a bar for the size it opens at. Make a track above or below the map taller
-and the square shrinks to fit.
+double-click the corner or a bar for the size it opens at, with every track it made shorter (below)
+back at its height. Make a track above or below the map taller and the square shrinks to fit.
 
 Drag the map bigger than the room its tracks leave it and the tracks make way: the ones above and
 under the map get shorter so that it can be taller, the ones beside it narrower so that it can be
@@ -38,6 +38,11 @@ They only shrink as far as the map can use: a map the window holds narrower take
 tracks under it. Drag back and the tracks come back, until you let go; press <kbd>Esc</kbd> before
 letting go to put the map and every track as they were. In a [deck](/browse/deck/) the tracks of
 every map make way together, whichever map you drag.
+
+Make the map smaller again later — a drag, the corner, or an arrow key on a bar — and the tracks it
+took the room from get it back: each the same share of what it gave up, as far as the map's new size
+leaves room, and all of it once the map is back at the size it took it at. A track you have resized
+yourself since is left at the height you gave it, and a reload forgets what the map took.
 
 This browser keeps the size for every tab and after a reload, and every map of a
 [deck](/browse/deck/) has the same one. A [turned map](/browse/turn/) has a size of its own.

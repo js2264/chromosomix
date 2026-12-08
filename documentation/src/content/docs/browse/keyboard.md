@@ -154,9 +154,9 @@ Only while a 3D model is enlarged; elsewhere these letters keep the meanings abo
 | <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> | Pan by a tenth of the view (half a view with Shift) |
 | <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | Zoom in and out about the centre |
 | <kbd>Home</kbd> | Fit the block to the canvas |
-| drag the map's lower-right corner, or the bar along an edge | Make the map bigger or smaller; it stays square, and past its room the tracks round it shrink, in proportion, to make it |
+| drag the map's lower-right corner, or the bar along an edge | Make the map bigger or smaller; it stays square, and past its room the tracks round it shrink, in proportion, to make it — and grow back when it is made smaller again |
 | <kbd>Esc</kbd> while dragging that corner or a bar | Put the map, and every track it shrank, back as they were |
-| double-click that corner or a bar | The size the map opens at |
+| double-click that corner or a bar | The size the map opens at, and every track it shrank back at its height |
 | drag a lane's lower edge, where the pill is (its right edge on a lane beside the map) | Resize that track: down or right makes it taller |
 | drag across a lane | Raise or lower that track's ceiling |
 | drag a lane's grip | Reorder it, or drop it round this map or another, on a + or an empty cell for a cell of its own, or on a tracks cell |

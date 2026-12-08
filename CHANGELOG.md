@@ -42,7 +42,10 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   shrinking by the same fraction, down to the smallest a track is drawn, and only as far as the map
   can use. From an edge, the corner or the arrow keys, and in a deck from any of its maps. Dragging
   back gives the tracks back until you let go, and Escape before letting go puts the map and every
-  track as they were — as it now puts back a turned map's box.
+  track as they were — as it now puts back a turned map's box. Made smaller again later, the map
+  gives the tracks back what it took — each the same share of what it gave up, all of it once the
+  map is back at the size it took it at — except a track you have resized since; a double click on
+  the corner or a bar puts every track back with the size the map opens at.
 - **Every track is resized by its lower edge, or its right one beside the map (§8.8).** Above a map
   and on its left, a track was resized by its far edge — its top, its left — dragged up or to the
   left, the other way round from a track under the map; and above the map that edge stayed where it
