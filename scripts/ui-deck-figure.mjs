@@ -1,27 +1,31 @@
 /**
- * A deck saved and copied as one figure with its maps lined up (§16.5, §16.8),
- * in headless Chromium on the yeast deck demo, with tracks on one map only: the
- * micro-C map with ATAC above it and the genes to its left, the Hi-C map beside
- * it and the micro-C map again under it, none of them with a track.
+ * A deck saved and copied as one figure with its maps lined up, and no looser
+ * than that takes (§16.5, §16.8), in headless Chromium on the yeast deck demo,
+ * with tracks on one map only: the micro-C map with ATAC above it and the genes
+ * to its left, the Hi-C map beside it and the micro-C map again under it, none
+ * of them with a track.
  *
  * On screen the deck reserves the deepest stack on each edge on every map, so
- * the three plots line up. The figure has to do the same in its own measure:
- * each cell is placed from its own top-left, and the map with the tracks used to
- * be drawn lower than the map beside it and further right than the one under
- * it, by exactly its tracks, in the PNG, the PDF and the copy alike.
+ * the three plots line up. The figure lines them up along each row and down
+ * each column instead: the map with the tracks used to be drawn lower than the
+ * map beside it and further right than the one under it, by exactly its
+ * tracks, in the PNG, the PDF and the copy alike; then every map left room for
+ * every track and every cell was the size of the largest, so the Hi-C map had
+ * the genes' width as air on its left and the map under it ATAC's height above
+ * it. Now each row is as tall as its tallest cell and each column as wide as
+ * its widest, and a map leaves room only for the tracks of its row and column.
  *
  * Each step keeps the files through a stand-in save dialog and clipboard and
  * writes them next to the shots: the bar's PNG at 300 dpi, the Export card's
  * PDF — rendered with `pdftoppm` (poppler) where it is installed — and the
  * bar's copy. For every PDF it prints where each map's plot stands on the page
  * (the left edge and the top of the frame its picture is clipped to, in CSS
- * pixels) and where each caption starts: along a row the tops must agree, and
- * down a column the left edges. Then the deck turned 45°, the tracks above the
- * bands, saved the same way; and, in a fresh window, the tracks moved under the
- * first map and to its right, where the plots already stood level and the
- * captions now do too. A caption starts where its map's data does, so under a
- * picture that stops short of its frame — a companion's band just after the
- * deck is turned, by under half a pixel — it starts that much further in.
+ * pixels), where each caption starts, and the page's size: along a row the
+ * tops must agree, and down a column the left edges. Then the deck turned 45°,
+ * live, the tracks above the bands, saved the same way — every band filling
+ * its frame, where the companions' used to stop under half a pixel short at
+ * either end until the deck was opened again (§17.3); and, in a fresh window,
+ * the tracks moved under the first map and to its right.
  *
  *   npm run dev -- --host 127.0.0.1 --port 5173 &
  *   node scripts/ui-deck-figure.mjs [out-dir]   # df01 … df03, df-*.png, df-*.pdf, df-*-page.png
@@ -174,6 +178,12 @@ function contentOf(path) {
   return { lines: content.split('\n'), height: (Number(box[2]) * 96) / 72 }
 }
 
+/** The page's size in CSS pixels. */
+function pageOf(path) {
+  const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(readFileSync(path).toString('latin1'))
+  return box === null ? { width: 0, height: 0 } : { width: (Number(box[1]) * 96) / 72, height: (Number(box[2]) * 96) / 72 }
+}
+
 /**
  * Where each map's plot stands on the page: the frame its picture is clipped
  * to, the path closed by the last `W n` before the image. The image itself can
@@ -229,6 +239,8 @@ async function saveAll(stem) {
   await sleep(300)
   await card.locator('.export-acts button').first().click()
   const pdf = await keep(saves + 2, `df-${stem}.pdf`)
+  const { height, width } = pageOf(pdf)
+  console.log(`  the PDF's page: ${width.toFixed(2)} × ${height.toFixed(2)} CSS px`)
   console.log(lined("the plots on the PDF's page", frames(pdf)))
   console.log(lined('their captions', captions(pdf)))
   try {

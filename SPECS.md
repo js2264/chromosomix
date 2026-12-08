@@ -8399,8 +8399,9 @@ The deck's figure is **one arrangement written two ways**: a PNG at a resolution
 dpi, or the Export card's — and a PDF that is a vector page, each cell drawn on it as its own PDF
 draws it: a map's cells the one image of that map, its axes, lanes, key and caption round them
 paths and text; the tracks, the browser as lead and a model paths and text throughout. One
-composition lays both out (`panels/deckFigure.ts`) — every cell the size of the largest, the same
-air between — so the two files cannot disagree about where a cell stands; the PNG rasterises each
+composition lays both out (`panels/deckFigure.ts`) — each column as wide as its widest cell and each
+row as tall as its tallest, the same air between — so the two files cannot disagree about where a
+cell stands; the PNG rasterises each
 cell and places it, the page places each cell's own drawing. **Each cell is cut at its own edge in
 both**: the PNG's cell is a canvas of the cell's size, and the page draws each cell under the clip of
 its rectangle. Without it a model zoomed past its cell was cut at the frame in the PNG and ran out of
@@ -8410,18 +8411,29 @@ frame, as on screen, and an empty cell stays empty. The PDF used to be the PNG o
 pixels in the one file meant to be a drawing. A PDF's file name carries no resolution; a PNG's
 does.
 
-**Its maps are lined up as the screen lines them up.** Each cell is placed from its own top-left, so
-the plots stand at one height along a row and at one place down a column only if every map's
-picture holds the same room round its plot. So every map's figure leaves room for the deepest stack
-on each edge, whichever map has it (§16.8), and pads out the difference between that and its own —
-the caption starting under that room, so the captions of a row are level too. The room is measured
-in the figure, over the maps it draws (`MapFigure.figureRoom`), and not taken from the screen's
-reservation, which counts the four pixels of air between a stack and its map that a figure does not
-draw, and a hidden first map that is not in the figure. Without it a deck lined up to the pixel on
-screen was saved and copied with its maps out of line: a map with tracks above it and to its left
-stood lower than the map beside it and further right than the one under it, by exactly those tracks,
-in the PNG, the PDF and the clipboard alike. A map's own figure — its Export card's, with nothing
-beside it — leaves no room but its own tracks'.
+**Its maps are lined up, and no looser than that takes.** A row's cells are placed from one top
+and a column's from one left edge, so the plots stand at one height along a row and at one place
+down a column only if the maps of a row hold the same room above and below their plots, and the
+maps of a column the same room to either side. So each map's figure leaves room, above and below,
+for the deepest stack any map **of its row** has there, and to its left and right for the deepest
+any map **of its column** has — padding out the difference between that and its own — the caption
+starting under that room, so the captions of a row are level too (`PanelDeck.deckFigures`). The
+room is measured in the figure, over the maps it draws (`MapFigure.figureRoom`), and not taken from
+the screen's reservation, which counts the four pixels of air between a stack and its map that a
+figure does not draw, and a hidden first map that is not in the figure. Without it a deck lined up
+to the pixel on screen was saved and copied with its maps out of line: a map with tracks above it
+and to its left stood lower than the map beside it and further right than the one under it, by
+exactly those tracks, in the PNG, the PDF and the clipboard alike.
+
+**Tighter than the screen**, and on purpose. On screen every map leaves room for the deepest stack
+on each edge of the whole deck (§16.8), in columns of one width; a figure is for a page, and the
+same rule, with every cell the size of the largest, gave the map beside one with tracks above it and
+to its left those tracks' width as air on its left, and the map under it their height as air above
+it. The map beside it shares its row and stands at its height; the map under it shares its column
+and stands under its plot; and neither leaves room for tracks it is not lined up with. An empty cell
+keeps its row's height and its column's width, and a row or column of nothing but empty cells the
+largest cell's, so the arrangement is still the one on screen. A map's own figure — its Export
+card's, with nothing beside it — leaves no room but its own tracks'.
 
 The Aesthetics column's **Export** card saves and copies that same figure whenever any cell beside
 the first map has a picture of its own — a map, a structure, a stack of tracks — and the first map's
@@ -8633,8 +8645,8 @@ strip above it stands lower than a map without one, and two pictures of one plac
 corrected for before they can be read against each other — which is the whole thing a deck is for.
 The figure is asked of every panel at the moment it is used rather than accumulated as the panels
 report: they announce their stacks in whatever order they finish reading, and a running maximum is a
-maximum over whoever has spoken so far. The deck's saved and copied figure keeps the same rule, in
-its own measure (§16.5).
+maximum over whoever has spoken so far. The deck's saved and copied figure keeps the rule along
+each row and down each column, in its own measure, rather than across the whole deck (§16.5).
 
 **The room under a map counts the tail of the stacks beside it.** A stack down a map's left or right
 edge runs on past the map's foot by the few pixels its handles hang in (§8.8,

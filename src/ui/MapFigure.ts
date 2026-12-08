@@ -449,12 +449,14 @@ export class MapFigure {
    * the matrix the one image, everything round it paths and text — from one
    * measurement of its box, which both drawings are made from.
    *
-   * **Round a plot that stands where every other map's does.** `room` is the
-   * deepest stack any map of the figure has on each edge ({@link figureRoom}),
-   * and this figure leaves that much round its plot, as the map leaves the
-   * deck's reserved room round it on screen (§16.8). Each cell is drawn from
-   * its own top-left, so without it a map with tracks above it and to its left
-   * was drawn lower and further right than the map beside it and the one under
+   * **Round a plot that stands where the other maps of its row and column
+   * do.** `room` is what the deck asks this figure to leave round its plot on
+   * each edge — above and below, the deepest stack any map of its row has
+   * there; to either side, the deepest any map of its column has
+   * ({@link figureRoom}, `PanelDeck.deckFigures`) — and it leaves that much, or
+   * its own stack where that is deeper. Each cell is drawn from its own
+   * top-left, so without it a map with tracks above it and to its left was
+   * drawn lower and further right than the map beside it and the one under
    * it: a deck lined up to the pixel on screen, saved or copied with its maps
    * out of line.
    */
@@ -478,7 +480,8 @@ export class MapFigure {
   /**
    * What this map's own tracks take round its plot in a figure, on each edge
    * ({@link laneStacks}): asked of every map a deck's figure draws, so that
-   * each can leave room for the deepest ({@link deckFigure}).
+   * each can leave room for the deepest of its row and its column
+   * ({@link deckFigure}).
    *
    * The figure's own measure rather than the screen's (`MatrixPanel.laneExtent`),
    * because the two differ — the screen's carries the four pixels of air

@@ -11,12 +11,16 @@
  * as large as the page is the old figure, and any image on a deck of a model
  * and no map is a raster that should not be there.
  *
- * And that its maps are lined up as they are on screen (§16.8): each leaves
- * room round its plot for the deepest stack of tracks any map of the figure
- * has on each edge, so a map with tracks above it and to its left stands at
- * the height of the map beside it and over the one under it. Each cell is
- * placed from its own top-left, and the first map's image used to stand lower
- * and further right than its neighbour's by exactly its tracks.
+ * And that its maps are lined up, and no looser than they need be (§16.5):
+ * each leaves room round its plot for the deepest stack of tracks along its
+ * own row (above and below) and down its own column (to either side), and each
+ * row is as tall as its tallest cell and each column as wide as its widest, so
+ * a map with tracks above it and to its left stands at the height of the map
+ * beside it and over the one under it, and neither of those is given air for
+ * tracks it does not have. Each cell is placed from its own top-left, and the
+ * first map's image used to stand lower and further right than its
+ * neighbour's by exactly its tracks; then every cell was the size of the
+ * largest, and every map left room for every track of the deck.
  *
  * The streams are read the way `vector.test.ts` reads them — inflated, and
  * asserted on coarsely: which images, where, and that paths and text are
@@ -35,7 +39,9 @@ import { PanelDeck } from '@/panels/PanelDeck'
 import type { DeckExport, MatrixPanel } from '@/ui/MatrixPanel'
 import { MatrixPanel as RealMatrixPanel } from '@/ui/MatrixPanel'
 import { ManualStore } from '@/annotations/manual'
+import { getExportPrefs, setExportPref } from '@/ui/exportPrefs'
 import { getPlotOptions, setPlotOptions } from '@/ui/plotOptions'
+import { remember } from '@/state/UiMemory'
 import type { VectorPage } from '@/ui/vector'
 import type { ViewState } from '@/types'
 import type { MatrixResult } from '@/worker/protocol'
@@ -274,16 +280,41 @@ function savePicker(): { names: string[]; blobs: Blob[] } {
 // ---------------------------------------------------------------------------
 
 describe('the deck’s layout', () => {
-  it('makes every cell the size of the largest, an empty one included, with air between', () => {
-    const layout = deckLayout([{ width: 100, height: 50 }, { width: 80, height: 60 }, null], 2)
-    expect(layout.cellWidth).toBe(100)
-    expect(layout.cellHeight).toBe(60)
+  it('makes each column as wide as its widest cell and each row as tall as its tallest, with air between', () => {
+    const layout = deckLayout(
+      [
+        { width: 100, height: 50 },
+        { width: 80, height: 60 },
+        { width: 90, height: 40 },
+        { width: 70, height: 30 },
+      ],
+      2,
+    )
+    expect(layout.columnWidths).toEqual([100, 80])
+    expect(layout.rowHeights).toEqual([60, 40])
+    // The air is the widest cell's share, between every two columns and rows.
     expect(layout.gap).toBeCloseTo(100 * DECK_FIGURE_GAP, 9)
     expect(layout.rows).toBe(2)
-    expect(layout.width).toBeCloseTo(2 * 100 + layout.gap, 9)
-    expect(layout.height).toBeCloseTo(2 * 60 + layout.gap, 9)
+    expect(layout.width).toBeCloseTo(100 + 80 + layout.gap, 9)
+    expect(layout.height).toBeCloseTo(60 + 40 + layout.gap, 9)
+    expect(layout.at(0)).toEqual({ x: 0, y: 0 })
     expect(layout.at(1)).toEqual({ x: 100 + layout.gap, y: 0 })
     expect(layout.at(2)).toEqual({ x: 0, y: 60 + layout.gap })
+    expect(layout.at(3)).toEqual({ x: 100 + layout.gap, y: 60 + layout.gap })
+  })
+
+  it('keeps an empty cell as a gap, the largest cell’s size where nothing else is in its row or column', () => {
+    // An empty card beside the first map, and a map under it.
+    const layout = deckLayout([{ width: 100, height: 50 }, null, { width: 80, height: 60 }], 2)
+    // The empty card's column holds nothing else: the largest cell's width.
+    expect(layout.columnWidths).toEqual([100, 100])
+    // Its row holds the first map, and is that map's height.
+    expect(layout.rowHeights).toEqual([50, 60])
+    expect(layout.width).toBeCloseTo(2 * 100 + layout.gap, 9)
+    expect(layout.height).toBeCloseTo(50 + 60 + layout.gap, 9)
+    expect(layout.at(2)).toEqual({ x: 0, y: 50 + layout.gap })
+    // A row of nothing but empty cells keeps the tallest cell's height.
+    expect(deckLayout([{ width: 100, height: 50 }, null, null], 1).rowHeights).toEqual([50, 50, 50])
   })
 
   it('places the PNG’s cells where the PDF’s go, at the resolution asked for', () => {
@@ -386,7 +417,8 @@ describe('the deck’s PDF', () => {
     expect(image).toBeDefined()
     expect(image.width).toBeLessThan(figure.width)
     expect(image.height).toBeLessThan(figure.height)
-    expect(image.width).toBeLessThan(size.width / 2)
+    // …and nothing like the page, which holds the cell beside it as well.
+    expect(image.width).toBeLessThan(size.width - 120)
 
     // Everything else is drawing: the caption and the cell beside it as text,
     // the frame and the cell's mark as paths.
@@ -688,12 +720,85 @@ describe('the maps of the deck’s figure', () => {
       // map beside it stood that much higher, at the top of its cell.
       expect(topOf(second, size.height)).toBeCloseTo(topOf(first, size.height), 1)
       expect(topOf(first, size.height)).toBeGreaterThan(room.top)
-      // And the second exactly one column across from the first — the cell
-      // and the air between — where it stood the first map's tracks further
-      // left.
-      const pitch = (size.width * (1 + DECK_FIGURE_GAP)) / (2 + DECK_FIGURE_GAP)
-      expect(second.x - first.x).toBeCloseTo(pitch, 1)
+      // And the second one plot and the air across from the first, the first
+      // column being the first map's tracks and its plot and the second the
+      // companion's plot alone: no air on its left for tracks it does not
+      // have, as every cell the size of the largest gave it.
+      const plot = companion.deckFigure(new Date()).width
+      const gap = (room.left + plot) * DECK_FIGURE_GAP
+      expect(second.x - first.x).toBeCloseTo(plot + gap, 1)
+      expect(size.width).toBeCloseTo(room.left + plot + gap + plot, 1)
     } finally {
+      deck.destroy()
+    }
+  })
+
+  /**
+   * Two across, three maps: the first with tracks above it and to its left, a
+   * companion beside it and another under it, neither with a track. The map
+   * beside it shares its row, so stands at its height, and leaves no room on
+   * its left; the map under it shares its column, so stands under it, and
+   * leaves no room above it. Every cell the size of the largest, and every
+   * map leaving room for every track of the deck, gave both of them the first
+   * map's tracks as air, across and down.
+   */
+  it('leave room only for the tracks along their own row and down their own column', async () => {
+    ;(globalThis as Record<string, unknown>).Worker = MapWorker
+    remember('deck-figure-tight', 'deck:columns', 2)
+    // No caption, so that a figure's height is its room and its plot.
+    const captioned = getExportPrefs().caption
+    setExportPref('caption', false)
+    const lead = mapWithTracks(['top', 'left'])
+    const room = lead.figureRoom()
+    const deck = new PanelDeck({
+      onMapsChange: () => {},
+      memoryKey: () => 'deck-figure-tight',
+      leadName: () => 'lead.cool',
+      leadLabel: () => 'lead.cool',
+    })
+    document.body.appendChild(deck.el)
+    const view = document.createElement('div')
+    view.appendChild(document.createElement('div')).className = 'view-head'
+    view.append(lead.el)
+    deck.frame(view)
+    const exports = vi.spyOn(lead, 'setDeckExport')
+    deck.setLead(lead)
+    deck.apply({ uri: 'lead.cool', view: 'region', region: 'chr1' } as unknown as ViewState)
+    deck.add({ kind: 'remote', uri: 'https://x.example.org/rep2.cool' })
+    deck.add({ kind: 'remote', uri: 'https://x.example.org/rep3.cool' })
+    await settled()
+    const companions = deck.analysable().map((entry) => entry.panel.map)
+    expect(companions).toHaveLength(2)
+    const beside = companions[0] ?? null
+    if (beside === null) throw new Error('the companion drew nothing')
+    const hook = exports.mock.calls.at(-1)?.[0] as DeckExport | null | undefined
+    if (hook == null) throw new Error('the deck took no export from its first map')
+
+    try {
+      const saved = savePicker()
+      expect(await hook.save('pdf', 300)).toBe(true)
+      const bytes = new Uint8Array(await saved.blobs[0].arrayBuffer())
+      const size = pageSize(bytes)
+      const images = placements(await contentOf(bytes))
+      expect(images).toHaveLength(3)
+      const [first, right, under] = images
+      // Lined up: along the first row at one height, down the first column at
+      // one place.
+      expect(topOf(right, size.height)).toBeCloseTo(topOf(first, size.height), 1)
+      expect(under.x).toBeCloseTo(first.x, 1)
+      // A companion's own figure, with no track and no caption, is its plot.
+      const plot = beside.deckFigure(new Date())
+      const gap = (room.left + plot.width) * DECK_FIGURE_GAP
+      // The map beside the first stands a plot and the air across from it,
+      // with nothing on its left; the map under it a plot and the air down,
+      // with nothing above it.
+      expect(right.x - first.x).toBeCloseTo(plot.width + gap, 1)
+      expect(topOf(under, size.height) - topOf(first, size.height)).toBeCloseTo(plot.height + gap, 1)
+      // So the page holds the first map's tracks once across and once down.
+      expect(size.width).toBeCloseTo(room.left + 2 * plot.width + gap, 1)
+      expect(size.height).toBeCloseTo(room.top + 2 * plot.height + gap, 1)
+    } finally {
+      setExportPref('caption', captioned)
       deck.destroy()
     }
   })

@@ -157,7 +157,8 @@ address: they are kept with the tab, in a saved workspace and in a link from
 The memory one map may use is shared between a deck's maps, a quarter each in a deck of four, so a
 window a map cannot afford is drawn in coarser cells. A deck holds at most 64 cells, eight by eight.
 
-The download and copy buttons in the deck's bar save the whole deck as one figure, laid out as on
-screen, the maps lined up whichever of them has tracks: a PNG, or a PDF whose axes, tracks and
-labels stay editable. <kbd>⌘ C</kbd> (<kbd>Ctrl C</kbd>) copies it
+The download and copy buttons in the deck's bar save the whole deck as one figure, its cells where
+they are on screen and the maps lined up whichever of them has tracks, but tighter: each map leaves
+room only for the tracks along its own row and down its own column. A PNG, or a PDF whose axes,
+tracks and labels stay editable; <kbd>⌘ C</kbd> (<kbd>Ctrl C</kbd>) copies it
 ([Figures and export](/browse/figures/)).
