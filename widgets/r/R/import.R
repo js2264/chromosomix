@@ -81,6 +81,7 @@ setMethod("import", c("ChromosomixView", "ANY", "ANY"),
     if (!file.exists(file)) {
         stop(file, " is not a file on this machine.", call. = FALSE)
     }
+    file <- .without_tilde(file)
     extension <- tolower(sub("^.*\\.", "", sub("\\.(gz|bgz)$", "", file)))
     switch(extension,
         cool = ,
@@ -93,6 +94,23 @@ setMethod("import", c("ChromosomixView", "ANY", "ANY"),
             "map HicproFile(matrix, bed = bins).", call. = FALSE),
         stop(basename(file), " is not a map HiCExperiment reads: a .cool, ",
             ".mcool, .hic or HiC-Pro matrix.", call. = FALSE))
+}
+
+# A path HiCExperiment reads as it is given. HiCExperiment takes every `~` in
+# a path for the home directory, not only a leading one, and Windows writes
+# one into each short name it gives a long one - the temporary directory is
+# `C:\Users\RUNNER~1\AppData\Local\Temp\...` on a runner - so such a path is
+# given in its long form; one that still holds a `~` is refused, said why,
+# rather than read as a file that is not there.
+.without_tilde <- function(file) {
+    if (!grepl("~", file, fixed = TRUE)) return(file)
+    file <- normalizePath(file, winslash = "/", mustWork = TRUE)
+    if (grepl("~", file, fixed = TRUE)) {
+        stop(file, " has a ~ in it, which HiCExperiment reads as the home ",
+            "directory wherever it is: import() reads the map from a path ",
+            "without one.", call. = FALSE)
+    }
+    file
 }
 
 # A resolution the file holds: the one asked for, or the coarsest of the

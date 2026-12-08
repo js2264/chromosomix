@@ -10,6 +10,16 @@ The deployed site at <https://chromosomix.app/> is built from `main` on every pu
 it can be ahead of the newest entry here. Its exact build is in **About → version**, and in the
 `/Producer` field of any PDF it exports.
 
+## [Unreleased]
+
+### Fixed
+
+- **The R package's `import()` of a view reads a map under a Windows short name (§21.5).** A path
+  such as `C:\Users\RUNNER~1\AppData\Local\Temp\...` — where R puts its temporary files on many
+  Windows machines — was said not to exist, as was `resolutions()` of its view, because
+  HiCExperiment reads every `~` in a path as the home directory. The path is now given in its long
+  form; one that still has a `~` in it is refused with a message that says why.
+
 ## [0.22.0] - 2026-12-06
 
 ### Breaking changes

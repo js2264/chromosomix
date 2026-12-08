@@ -85,8 +85,10 @@ test_that("a fetched build is put in place whole, or not at all", {
     # The digest npm gives, checked with the system's sha512sum.
     skip_if(!nzchar(Sys.which("sha512sum")), "no sha512sum")
     sha512sum <- function(file) {
-        hex <- strsplit(system2("sha512sum", shQuote(file), stdout = TRUE),
-            " ")[[1]][[1]]
+        # The digest alone: GNU's sha512sum starts the line with a backslash
+        # when the name holds one, as a Windows path does.
+        line <- system2("sha512sum", shQuote(file), stdout = TRUE)
+        hex <- regmatches(line, regexpr("[0-9a-f]{128}", line))[[1]]
         as.raw(strtoi(substring(hex, seq(1, 127, 2), seq(2, 128, 2)), 16L))
     }
     good <- paste0("sha512-", gsub("\n", "",
