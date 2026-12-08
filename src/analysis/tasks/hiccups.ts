@@ -322,7 +322,7 @@ function availability(context: AnalysisContext): TaskAvailability {
 export const HICCUPS_TASK: AnalysisTask = {
   id: 'loops',
   title: 'Loop calling',
-  blurb: 'Call loops as pixels enriched over their local background.',
+  blurb: 'Call loops as pixels enriched over their local background (HiCCUPS, cooltools dots).',
   keywords: ['loops', 'dots', 'call loops', 'hiccups', 'peaks', 'cooltools dots'],
   group: '2d',
   venue: 'analysis',

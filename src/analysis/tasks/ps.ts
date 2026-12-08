@@ -431,7 +431,7 @@ function matrixEstimate(context: AnalysisContext, params: Params): CostEstimate 
 export const EXPECTED_TASK: AnalysisTask = {
   id: 'expected',
   title: 'Contact probability P(s)',
-  blurb: 'How contact frequency falls with genomic separation.',
+  blurb: 'How contact frequency falls with genomic separation (cooltools).',
   keywords: ['P(s)', 'Ps', 'decay', 'distance', 'scaling', 'expected', 'slope'],
   group: '2d',
   venue: 'analysis',

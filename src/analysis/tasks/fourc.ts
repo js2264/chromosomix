@@ -317,7 +317,7 @@ function estimate(context: AnalysisContext, params: Params): CostEstimate {
 export const FOURC_TASK: AnalysisTask = {
   id: 'fourc',
   title: '4C profile from an anchor',
-  blurb: 'What one locus touches, as a track you can export.',
+  blurb: 'What one locus touches, as a track you can export (cooltools).',
   keywords: ['virtual 4C', 'v4C', 'viewpoint', 'anchor'],
   group: '2d',
   venue: 'analysis',

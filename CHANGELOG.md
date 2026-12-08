@@ -12,6 +12,17 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ## [Unreleased]
 
+### Changed
+
+- **Each analysis names the package it follows, on its row (§18.1).** A task that re-implements a
+  package's method says which in brackets at the end of its line in the Analysis panel, as *Peak
+  calling* named yapc: *Loop calling* (HiCCUPS, cooltools dots), *Pattern detection* (Chromosight),
+  *Diamond insulation* and the other five cooltools tasks (cooltools), *Directionality index*
+  (domaincaller), *Reproducibility* (HiCRep), *Model from the map* (ShRec3D or pastis-NB), *Aggregate
+  peak analysis* (coolpup.py), the metaplot and *Track correlation* (deepTools), and the motif,
+  restriction, composition, FRiP, group and overlap tasks theirs. The filter over the list finds a
+  task by that name too.
+
 ### Fixed
 
 - **The R package's `import()` of a view reads a map under a Windows short name (§21.5).** A path

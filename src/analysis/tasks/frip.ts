@@ -97,7 +97,7 @@ function estimate(context: AnalysisContext, params: Params): CostEstimate {
 export const FRIP_TASK: AnalysisTask = {
   id: 'frip',
   title: 'Fraction of signal in features',
-  blurb: 'How much of each track sits inside a feature set, against how much of the genome it is.',
+  blurb: 'How much of each track sits inside a feature set, against how much of the genome it is (ENCODE’s FRiP).',
   keywords: ['FRiP', 'reads in peaks', 'enrichment'],
   group: '1d',
   venue: 'annotations',

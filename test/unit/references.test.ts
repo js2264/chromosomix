@@ -64,3 +64,55 @@ describe('the references', () => {
     }
   })
 })
+
+/**
+ * The package each row's line names in brackets at its end, as Peak calling's
+ * names yapc: what a reader compares the result with, read without the `?`.
+ */
+const NAMED: Readonly<Record<string, readonly string[]>> = {
+  coverage: ['cooltools'],
+  cistrans: ['cooltools'],
+  expected: ['cooltools'],
+  fourc: ['cooltools'],
+  insulation: ['cooltools'],
+  compartments: ['cooltools'],
+  loops: ['HiCCUPS', 'cooltools dots'],
+  di: ['domaincaller'],
+  arrowhead: ['Arrowhead'],
+  chromosight: ['Chromosight'],
+  hicrep: ['HiCRep'],
+  apa: ['coolpup.py'],
+  pairsqc: ['pairtools'],
+  reconstruct3d: ['ShRec3D', 'pastis-NB'],
+  motif: ['seqkit'],
+  restriction: ['bioframe'],
+  peaks: ['yapc'],
+  composition: ['bioframe', 'Biopython'],
+  metaplot: ['deepTools'],
+  trackcorr: ['deepTools'],
+  frip: ['FRiP'],
+  groupsignal: ['SciPy'],
+  overlap: ['bedtools'],
+}
+
+/** A paper's method, with no package to name: the `?` cites it, and the line does not. */
+const PAPERS = ['cellqc', 'mapreport', 'scalogram', 'hicscore']
+
+describe('the row’s line', () => {
+  it('names the package a task with a reference follows', () => {
+    for (const task of TASKS) {
+      if (referenceOf(task.id) === null || PAPERS.includes(task.id)) continue
+      const names = NAMED[task.id]
+      expect(names, task.id).toBeDefined()
+      for (const name of names ?? []) expect(task.blurb, task.id).toContain(name)
+    }
+    expect(Object.keys(NAMED).length + PAPERS.length).toBe(Object.keys(TASK_REFERENCES).length)
+  })
+
+  it('names nothing for a paper’s method, nor for a task that follows none', () => {
+    for (const task of TASKS) {
+      if (referenceOf(task.id) !== null && !PAPERS.includes(task.id)) continue
+      expect(task.blurb, task.id).not.toMatch(/\([^)]*\)\.$/)
+    }
+  })
+})

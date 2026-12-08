@@ -9246,6 +9246,13 @@ the DOI; on a touch screen a tap shows it and a tap elsewhere puts it away. The 
 `src/analysis/references.ts`, and `test/unit/references.test.ts` holds each line to a task, each green
 one to a section of the validation's own table, and the tasks without one to having none.
 
+**The row's line of description names the package as well**, in brackets at its end — *Narrow peaks
+from a coverage track, where its smoothed signal curves down (yapc).*, *(cooltools)*, *(HiCCUPS,
+cooltools dots)*, *(ShRec3D or pastis-NB)* — so the tool a result is set beside is read on the row,
+without a hover. Where the method is a paper's rather than a package's — the scalogram, the HiC score,
+per-cell contact QC, the map report's resolution — the line names nothing and the `?` cites it; a task
+with no `?` names nothing either. The same test holds each line to the package it names.
+
 **Over the cards, a box narrows the list** — `filter 25 tasks…` — because thirty tasks in four cards
 is a list read top to bottom by somebody who already knows the one they want. It is a filter over the
 list rather than a control over any task: every word typed must be found in a task's title, its

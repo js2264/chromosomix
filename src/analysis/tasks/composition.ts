@@ -160,7 +160,7 @@ function estimate(context: Parameters<AnalysisTask['estimate']>[0], params: Para
 export const COMPOSITION_TASK: AnalysisTask = {
   id: 'composition',
   title: 'Base composition',
-  blurb: 'GC content, GC skew and AT skew per bin, as tracks.',
+  blurb: 'GC content, GC skew and AT skew per bin, as tracks (bioframe, Biopython).',
   keywords: ['GC', 'GC skew', 'AT skew'],
   group: '1d',
   // The residues are in the annotations worker and are never shipped out whole

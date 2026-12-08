@@ -100,7 +100,7 @@ function estimate(_context: AnalysisContext, params: Params): CostEstimate {
 export const OVERLAP_TASK: AnalysisTask = {
   id: 'overlap',
   title: 'Interval set overlap',
-  blurb: 'Jaccard, shared bases, how many features touch — and whether that is more than chance.',
+  blurb: 'Jaccard, shared bases, how many features touch — and whether that is more than chance (bedtools).',
   keywords: ['intersect', 'Jaccard', 'bedtools'],
   group: '1d',
   venue: 'annotations',

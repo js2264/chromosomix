@@ -885,7 +885,7 @@ function anchorCount(summary: string | undefined): number | null {
 export const APA_TASK: AnalysisTask = {
   id: 'apa',
   title: 'Aggregate peak analysis',
-  blurb: 'Pile up the matrix at a set of loops or features, against a control.',
+  blurb: 'Pile up the matrix at a set of loops or features, against a control (coolpup.py).',
   keywords: ['APA', 'pileup', 'aggregate', 'loops', 'coolpup'],
   group: '2d',
   venue: 'analysis',

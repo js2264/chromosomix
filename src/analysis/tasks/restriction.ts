@@ -204,7 +204,7 @@ function basesOf(contigs: readonly ContextContig[]): number {
 export const RESTRICTION_TASK: AnalysisTask = {
   id: 'restriction',
   title: 'Restriction sites',
-  blurb: 'Where an enzyme cuts the reference, as sites and as a density track.',
+  blurb: 'Where an enzyme cuts the reference, as sites and as a density track (bioframe).',
   keywords: ['enzyme', 'digest', 'fragments', 'cut sites', 'DpnII', 'MboI', 'HindIII', 'Arima'],
   group: '1d',
   // Beside the residues, for the motif search's reason (`tasks/motif.ts`).
