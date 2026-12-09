@@ -1,6 +1,13 @@
 {
-  "latest": "06c4e0a",
+  "latest": "4afd458",
   "versions": [
+    {
+      "commit": "4afd458",
+      "version": "0.22.0",
+      "date": "2026-12-09T11:01:12+01:00",
+      "subject": "fix(browser): keep a group's name clear of the track names (§8.8) (#205)",
+      "tag": ""
+    },
     {
       "commit": "06c4e0a",
       "version": "0.22.0",
@@ -135,13 +142,6 @@
       "tag": ""
     },
     {
-      "commit": "bd65339",
-      "version": "0.21.0",
-      "date": "2026-11-20T18:29:27+01:00",
-      "subject": "Keep a deck's maps on one place across the whole genome: count its sequences end to end (#183)",
-      "tag": ""
-    },
-    {
       "commit": "f2ac3bb",
       "version": "0.21.0",
       "date": "2026-11-05T22:54:58+01:00",
@@ -268,13 +268,5 @@
       "tag": ""
     }
   ],
-  "pulls": [
-    {
-      "number": 205,
-      "commit": "72290bf",
-      "title": "fix(browser): keep a group's name clear of the track names (§8.8)",
-      "branch": "js/relaxed-keller-oechfz",
-      "date": "2026-12-09T09:19:49Z"
-    }
-  ]
+  "pulls": []
 }
