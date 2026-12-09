@@ -1,6 +1,6 @@
 /**
  * The attribute strip (§8.24): what each track is, as a column of coloured
- * cells per drawn attribute, between the track names and the data.
+ * cells per drawn attribute, before the data.
  *
  * IGV's sample information drawn the way this app draws everything else: on
  * the canvas, so it is in the PNG and the PDF as it is on screen, and with a
@@ -8,11 +8,13 @@
  * cells on screen lies a layer of buttons — the tooltip, the click that ticks a
  * value's tracks, the press on a column's name that sorts the tracks by it and
  * the right-click that opens its menu — kept in step with the canvas each
- * frame, as the lanes' own controls are (`LaneControls.ts`).
+ * frame, as the lanes' own controls are (`LaneControls.ts`). They show, too,
+ * what a click would tick and what is ticked: the screen's alone.
  *
- * Drawn wherever the names stand in a column: the 1D browser's, and beside a
- * map the corner each stack's names stand in (§8.8, `AnnotationLanes.ts`) —
- * between the names and the data on both, the column's names written past the
+ * Drawn under a switch of its own, the *attribute strip*: in the 1D browser
+ * after the names' column, or alone before the handles where the names stand
+ * over the tracks; beside a map in the corner each stack's names stand in, or
+ * would (§8.8, `AnnotationLanes.ts`) — the columns' names written past the
  * stack's end that has room for them.
  */
 
@@ -30,16 +32,24 @@ import {
 import type { AnnotationStore } from '../annotations/store'
 import type { AnnotationEntry } from '../annotations/types'
 import { el } from './dom'
-import { scaleFont, scaleLength } from './textScale'
+import { getTextScale, scaleFont, scaleLength } from './textScale'
 
-/** A cell's width; a lane's height is its height. */
-export const STRIP_CELL = 12
+/**
+ * A cell's width; a lane's height is its height. Eight pixels, which was
+ * twelve: a mark of colour reads at that width, and the strip is room taken
+ * from the data, on every lane, all the way down.
+ */
+export const STRIP_CELL = 8
 /** The space between two columns of cells. */
-export const STRIP_GAP = 3
+export const STRIP_GAP = 2
 /** The space after the last column, before the handles' room. */
 export const STRIP_RIGHT = 7
-/** A column's name, written up it above the first lane. */
-const HEAD_FONT = '600 10px system-ui, sans-serif'
+/**
+ * A column's name, written up it above the first lane, at nine pixels: a pixel
+ * under the lanes' own writing, so that two names a column apart, ten pixels,
+ * do not touch.
+ */
+const HEAD_PX = 9
 /** Between the lanes and the start of a column's name. */
 const HEAD_GAP = 6
 /** The arrow after the name the tracks stand sorted by, on screen: its width, and the air before it. */
@@ -154,6 +164,8 @@ export interface StripPlacement {
 export interface StripCell {
   name: string
   value: string
+  /** The track it is drawn for, which the layer draws faint while others are ticked. */
+  id: string
   box: [number, number, number, number]
 }
 
@@ -169,15 +181,31 @@ export interface StripSorted {
   direction: SortDirection
 }
 
+/**
+ * How much the text scale in force grows the columns' names: as much as it
+ * grows the rest of the writing, up to their own size and never past it. The
+ * writing grows and the columns do not — they are the strip's geometry, and
+ * its width is taken from the data — so a name past nine pixels would run into
+ * its neighbour's, ten pixels away.
+ */
+function headScale(): number {
+  return Math.min(1, getTextScale())
+}
+
+/** The columns' names' font, at {@link headScale}. */
+export function headFont(): string {
+  return `600 ${Math.round(HEAD_PX * headScale() * 10) / 10}px system-ui, sans-serif`
+}
+
 /** How much room the longest of the columns' names takes out from a stack, the gap before it included. */
 export function headRoom(ctx: CanvasRenderingContext2D, plan: StripPlan, cap = HEAD_MAX): number {
   ctx.save()
-  ctx.font = scaleFont(HEAD_FONT)
+  ctx.font = headFont()
   const longest = Math.max(0, ...plan.columns.map((column) => ctx.measureText(column.name).width))
   ctx.restore()
   // The arrow's room too, so marking the sort does not cut the name it marks,
   // nor sorting move the map beside it.
-  return Math.ceil(HEAD_GAP + Math.min(scaleLength(cap), longest) + ARROW_GAP + ARROW + 2)
+  return Math.ceil(HEAD_GAP + Math.min(Math.round(cap * headScale()), longest) + ARROW_GAP + ARROW + 2)
 }
 
 /** A context to measure with off screen; asked again while none is to be had. */
@@ -191,8 +219,8 @@ let measuring: CanvasRenderingContext2D | null = null
 export function headRoomOf(plan: StripPlan, cap = HEAD_MAX): number {
   measuring ??= document.createElement('canvas').getContext('2d')
   if (measuring !== null) return headRoom(measuring, plan, cap)
-  const longest = Math.max(0, ...plan.columns.map((column) => column.name.length * scaleLength(6)))
-  return Math.ceil(HEAD_GAP + Math.min(scaleLength(cap), longest) + ARROW_GAP + ARROW + 2)
+  const longest = Math.max(0, ...plan.columns.map((column) => column.name.length * 6 * headScale()))
+  return Math.ceil(HEAD_GAP + Math.min(Math.round(cap * headScale()), longest) + ARROW_GAP + ARROW + 2)
 }
 
 /** How far a column's name may run in a band {@link headRoom} measured: the band, less the gap before it and a hair. */
@@ -244,12 +272,12 @@ export function paintStrip(
         const hit: [number, number, number, number] = horizontal
           ? [along, across, STRIP_CELL, share]
           : [across, along, share, STRIP_CELL]
-        cells.push({ name: column.name, value, box: hit })
+        cells.push({ name: column.name, value, id: entry.id, box: hit })
       })
     })
   }
   if (Number.isFinite(low)) {
-    ctx.font = scaleFont(HEAD_FONT)
+    ctx.font = headFont()
     ctx.textBaseline = 'middle'
     ctx.fillStyle = ink
     ctx.globalAlpha = 0.8
@@ -398,17 +426,62 @@ export interface StripControlsHost {
 }
 
 /**
+ * What the pointer is over in the strips of one store's tracks, and the strips
+ * that show it (§8.24).
+ *
+ * One for every strip of the store — a map's four stacks, the browser's one —
+ * because a click on a cell ticks its value's tracks wherever they are drawn,
+ * and the preview of that click is only true if every strip shows it.
+ */
+interface StripPointer {
+  /** The cell under the pointer, by what it says; `null` for none. */
+  over: { name: string; value: string } | null
+  /** That cell has been clicked since the pointer came to it: its outline is put away. */
+  pressed: boolean
+  readonly members: Set<StripControls>
+  /** Stop hearing the store's ticks. */
+  off(): void
+}
+
+const pointers = new WeakMap<AnnotationStore, StripPointer>()
+
+/**
  * The buttons over the strip: a cell's tooltip and its click, a column name's
  * sort and its menu. Rebuilt only when what is drawn changes, and moved every
  * frame, on `LaneControls`' rule.
+ *
+ * They are where the strip says what a click on it does, on screen and never in
+ * a figure. Under the pointer a cell and every cell of its value in the column
+ * are outlined with a hairline, and the column's other values drawn faint —
+ * the tracks a click ticks, and the ones it leaves. Clicked, the outlines go
+ * and the faintness stays: while any track is ticked, the cells of the tracks
+ * that are not are drawn faint, in every column, whoever ticked them.
  */
 export class StripControls {
   private signature = ''
+  /** What the last sync laid out: the cells, after as many heads. */
+  private cells: readonly StripCell[] = []
+  private heads = 0
+  private readonly pointer: StripPointer
 
   constructor(
     private readonly layer: HTMLElement,
     private readonly host: StripControlsHost,
-  ) {}
+  ) {
+    let pointer = pointers.get(host.store)
+    if (pointer === undefined) {
+      const made: StripPointer = { over: null, pressed: false, members: new Set(), off: () => {} }
+      // Ticks from anywhere — a cell, a pill, the Tracks card's own boxes —
+      // change which cells are drawn faint, and change no picture.
+      made.off = host.store.subscribeTicks(() => {
+        for (const member of made.members) member.paintState()
+      })
+      pointers.set(host.store, made)
+      pointer = made
+    }
+    pointer.members.add(this)
+    this.pointer = pointer
+  }
 
   /**
    * Lay the buttons over what the paint drew. `offset` converts the canvas's
@@ -449,6 +522,11 @@ export class StripControls {
         ...cells.map((cell) => this.cellButton(cell, countOf(cell))),
       )
     }
+    // Which track each cell is drawn for, as of this paint: the buttons are
+    // kept while their signature holds, and two tracks of one value can trade
+    // places under them.
+    this.cells = cells
+    this.heads = heads.length
     const nodes = this.layer.children
     const boxes = [...heads.map((head) => head.box), ...cells.map((cell) => cell.box)]
     boxes.forEach(([x, y, width, height], at) => {
@@ -459,12 +537,56 @@ export class StripControls {
       node.style.width = `${width}px`
       node.style.height = `${Math.max(2, height)}px`
     })
+    this.paintState()
   }
 
   clear(): void {
+    this.cells = []
+    this.heads = 0
     if (this.signature === '') return
     this.signature = ''
     this.layer.replaceChildren()
+  }
+
+  /** Stop showing the store's pointer and ticks: the view this layer is on has gone. */
+  destroy(): void {
+    this.pointer.members.delete(this)
+    if (this.pointer.members.size > 0) return
+    this.pointer.off()
+    if (pointers.get(this.host.store) === this.pointer) pointers.delete(this.host.store)
+  }
+
+  /**
+   * Show the pointer's cell and the ticks on the buttons ({@link StripControls}):
+   * a class each, which the stylesheet draws — `is-match` a hairline round the
+   * cell, `is-faint` the page laid over it.
+   */
+  private paintState(): void {
+    const { over, pressed } = this.pointer
+    const { store } = this.host
+    const ticked = store.ticked
+    // A tick of a track that has gone is no tick: until the Tracks card prunes
+    // it, it would have drawn every cell faint.
+    const ticking = ticked.size > 0 && store.entries.some((entry) => ticked.has(entry.id))
+    const nodes = this.layer.children
+    this.cells.forEach((cell, at) => {
+      const node = nodes[this.heads + at]
+      if (!(node instanceof HTMLElement)) return
+      // The preview, in the column under the pointer until it is clicked; the
+      // ticks everywhere else.
+      const previewing = over !== null && !pressed && attributeKey(over.name) === attributeKey(cell.name)
+      const match = previewing && over.value === cell.value
+      const faint = previewing ? !match : ticking && !ticked.has(cell.id)
+      node.classList.toggle('is-match', match)
+      node.classList.toggle('is-faint', faint)
+    })
+  }
+
+  /** Put the pointer on a cell, or on none, in every strip of the store. */
+  private point(over: { name: string; value: string } | null, pressed = false): void {
+    this.pointer.over = over
+    this.pointer.pressed = pressed
+    for (const member of this.pointer.members) member.paintState()
   }
 
   private headButton(head: StripHead, sorted: SortDirection | null): HTMLElement {
@@ -505,12 +627,24 @@ export class StripControls {
       type: 'button',
       title:
         `${cell.name}: ${cell.value} · ${tracksWord(count)}\n` +
-        `Click to tick its tracks on the Tracks card, ⇧-click to add them to what is ticked.`,
+        `Click to tick its tracks on the Tracks card, again to untick them; ⇧-click to add them to what is ticked.`,
       attrs: { 'aria-label': `${cell.name}: ${cell.value}. Tick its tracks` },
     })
+    const at = { name: cell.name, value: cell.value }
+    button.addEventListener('pointerenter', () => this.point(at))
+    button.addEventListener('pointerleave', () => this.point(null))
     button.addEventListener('click', (event) => {
       event.stopPropagation()
-      tickValue(this.host.store, cell.name, cell.value, event.shiftKey)
+      // The outlines put away before the ticks are, so the strips the tick
+      // repaints show the ticks and not the preview of them.
+      this.point(at, true)
+      const store = this.host.store
+      const ids = idsOfValue(store, cell.name, cell.value)
+      // A second click on what is ticked unticks it: the faint cells are the
+      // strip's to put away, not only the Tracks card's `clear`.
+      const again = !event.shiftKey && ids.length === store.ticked.size && ids.every((id) => store.ticked.has(id))
+      if (again) store.tick([])
+      else tickValue(store, cell.name, cell.value, event.shiftKey)
     })
     return button
   }

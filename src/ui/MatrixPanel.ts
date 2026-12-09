@@ -2024,6 +2024,16 @@ export class MatrixPanel {
                 // a reader who wants the names beside the tracks wants them
                 // there on both surfaces.
                 optionToggle('gutter'),
+                // The attribute strip's, after it, as in the browser's card:
+                // the strip stands before the data whether the names do or
+                // not, with the corners opened for it alone if need be (§8.24).
+                // The square's alone: the circle's rings and the two lines
+                // draw no strip, so it steps aside while either is drawn.
+                ((): HTMLElement => {
+                  const toggle = optionToggle('strip')
+                  if (this.options.round !== undefined) toggle.classList.add('square-only')
+                  return toggle
+                })(),
               ]),
           ),
         ),
@@ -3583,6 +3593,7 @@ export class MatrixPanel {
     // write by a panel that no longer exists.
     this.laneEditor?.close()
     for (const controls of this.laneControls.values()) controls.destroy()
+    for (const controls of this.stripControls.values()) controls.destroy()
     this.groupsCard?.destroy()
     this.attributesCard?.destroy()
     if (this.frame !== 0) cancelAnimationFrame(this.frame)

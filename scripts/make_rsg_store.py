@@ -783,8 +783,11 @@ PLOT_BROWSER = {**PLOT_MAP, "gutter": True, "dividers": False, "labels": False}
 
 def track(tid: str, kind: str, label: str, url: str, colour: str, size: int, *,
           card: str = "linear", bottom: bool = True, right: bool = False, top: bool = False, left: bool = False,
-          primary: bool = False, visible: bool = True, **style) -> dict:
-    """One `StoredEntry`, written in full: `readTab` fills nothing in for a track."""
+          primary: bool = False, visible: bool = True, attributes: dict | None = None, **style) -> dict:
+    """One `StoredEntry`, written in full: `readTab` fills nothing in for a track.
+
+    `attributes` is what the track is (§8.24), name → value, as a sample sheet would say it.
+    """
     base = {"colour": colour, "size": size, "mode": "line" if kind == "sequence" else "area",
             "limits": {"auto": kind != "sequence", "min": 0, "max": 1}, "group": "", "shape": "element",
             "radius": 7, "opacity": 0.9 if kind == "pairs" else 1, "flip": False}
@@ -794,6 +797,8 @@ def track(tid: str, kind: str, label: str, url: str, colour: str, size: int, *,
              "style": {**base, **style}}
     if primary:
         entry["primary"] = True
+    if attributes:
+        entry["attributes"] = attributes
     return entry
 
 
@@ -863,20 +868,35 @@ def yeast_microc() -> dict:
     return workspace(tab("Yeast micro-C", state, tracks, circular=["chrM"]))
 
 
+def landscape_attributes(layer: str, assay: str, kind: str) -> dict:
+    """What a landscape track is (§8.24): the layer of the cell it reads, the assay that made it, what it holds."""
+    return {"layer": layer, "assay": assay, "kind": kind}
+
+
 def yeast_landscape() -> dict:
+    # Described, so the card shows the attribute strip at work: three columns after the names, the
+    # chromatin pair and the three coverage tracks one colour each, sortable from the column's name.
     tracks = [
         track("yeast-sequence", "sequence", "sequence", FA, COLOURS["sequence"], 46,
-              translation={"frames": True, "code": 1}),
-        track("yeast-genes", "gtf", "genes", GTF, COLOURS["genes"], 92, primary=True),
-        track("yeast-rna", "barchart", "RNA-seq, CPM", RNA, "#56789a", 60, limits=limits(0, 400)),
-        track("yeast-atac", "track", "ATAC", ATAC, COLOURS["atac"], 70, group="chromatin"),
-        track("yeast-mnase", "track", "MNase", MNASE, COLOURS["mnase"], 70, group="chromatin"),
-        track("yeast-shotgun", "track", "shotgun", SHOTGUN, COLOURS["shotgun"], 46),
-        track("yeast-snps", "variants", "SNPs, 16 samples", SNPS, COLOURS["snps"], 60),
+              translation={"frames": True, "code": 1},
+              attributes=landscape_attributes("genome", "reference", "sequence")),
+        track("yeast-genes", "gtf", "genes", GTF, COLOURS["genes"], 92, primary=True,
+              attributes=landscape_attributes("genome", "annotation", "genes")),
+        track("yeast-rna", "barchart", "RNA-seq, CPM", RNA, "#56789a", 60, limits=limits(0, 400),
+              attributes=landscape_attributes("transcriptome", "RNA-seq", "counts")),
+        track("yeast-atac", "track", "ATAC", ATAC, COLOURS["atac"], 70, group="chromatin",
+              attributes=landscape_attributes("chromatin", "ATAC-seq", "coverage")),
+        track("yeast-mnase", "track", "MNase", MNASE, COLOURS["mnase"], 70, group="chromatin",
+              attributes=landscape_attributes("chromatin", "MNase-seq", "coverage")),
+        track("yeast-shotgun", "track", "shotgun", SHOTGUN, COLOURS["shotgun"], 46,
+              attributes=landscape_attributes("genome", "WGS", "coverage")),
+        track("yeast-snps", "variants", "SNPs, 16 samples", SNPS, COLOURS["snps"], 60,
+              attributes=landscape_attributes("genome", "WGS", "variants")),
     ]
     state = {"uri": FA, "view": "browser", "locus": YEAST_LOCUS}
     return workspace(tab("Yeast chromatin landscape", state, tracks, sequences=["XIV"], plot=PLOT_BROWSER,
-                         groups={"chromatin": "stacked"}, scaling={"chromatin": "each"}))
+                         groups={"chromatin": "stacked"}, scaling={"chromatin": "each"},
+                         attributes={"drawn": ["layer", "assay", "kind"]}))
 
 
 def yeast_deck() -> dict:

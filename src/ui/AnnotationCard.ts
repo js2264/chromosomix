@@ -467,9 +467,11 @@ export class AnnotationCard {
     this.pillsDrawn = pillsSaid(this.pills)
     // Rows that have gone take their tick with them, or a batch would act on
     // ids the store has never heard of.
+    const ticks = this.ticked.size
     for (const id of [...this.ticked]) {
       if (!entries.some((entry) => entry.id === id)) this.ticked.delete(id)
     }
+    if (this.ticked.size !== ticks) this.props.store.noteTicks()
     // **The bar goes above the rows.** Under them it was the last thing in a
     // column that already scrolled: with seven tracks loaded and two ticked at
     // the top of the list, the bar appeared off the bottom of the screen, so
@@ -778,6 +780,9 @@ export class AnnotationCard {
         if (input.checked) this.ticked.add(id)
         else this.ticked.delete(id)
       }
+      // …and said, to the attribute strip, which draws the tracks not ticked
+      // faint (§8.24).
+      this.props.store.noteTicks()
       // Only a click that was *not* a range moves the anchor. A shift-click that
       // moved it would walk the start of the span forward, so extending a
       // selection by one more row would shrink it to two.
@@ -856,6 +861,7 @@ export class AnnotationCard {
                 this.ticked.delete(entry.id)
                 this.props.store.remove(entry.id)
               }
+              this.props.store.noteTicks()
             },
             { class: 'btn btn-quiet ann-batch-remove', title: 'Remove them all' },
           ),
@@ -863,6 +869,7 @@ export class AnnotationCard {
             'clear',
             () => {
               this.ticked.clear()
+              this.props.store.noteTicks()
               this.render()
             },
             { class: 'btn btn-quiet', title: 'Untick them, changing nothing' },
@@ -884,6 +891,7 @@ export class AnnotationCard {
           // would silently act on. Clearing is exactly what `clear` does.
           onCoined: () => {
             this.ticked.clear()
+            this.props.store.noteTicks()
             this.render()
           },
         }),
@@ -940,6 +948,7 @@ export class AnnotationCard {
         // elements, only a value wherever both its operands have one.
       })
       this.ticked.clear()
+      this.props.store.noteTicks()
       this.render()
     })
     return select

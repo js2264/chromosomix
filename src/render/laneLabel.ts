@@ -834,11 +834,19 @@ export function drawLaneLabel(
     // number followed by two letters and could be a count, a unit or a name.
     // Cut in the middle instead, so what survives is a phrase; the count is on
     // the tooltip and on the card either way.
-    const room = stacked
-      ? Number.POSITIVE_INFINITY
-      : dir > 0
-        ? frame.alongTo - style.inset - along
-        : along - (frame.alongFrom + style.inset)
+    //
+    // In a column that holds the range beside its name (§8.8), what is left of
+    // the column and no more: past its end stand the attribute strip, the
+    // handle and the data, and the range written on past it was clipped there
+    // mid-word — `ATAC peaks 175 features in vie` in a corner beside a map.
+    const lane = dir > 0 ? frame.alongTo - style.inset - along : along - (frame.alongFrom + style.inset)
+    const held =
+      column !== null && column.besideToo === true
+        ? dir > 0
+          ? column.end - along
+          : along - column.start
+        : Number.POSITIVE_INFINITY
+    const room = stacked ? Number.POSITIVE_INFINITY : Math.min(lane, held)
     const text =
       spec.detail.text === '' || ctx.measureText(spec.detail.text).width <= room
         ? spec.detail.text

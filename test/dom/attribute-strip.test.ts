@@ -20,7 +20,11 @@
  *
  * And to the buttons laid over it on screen: a cell's says the attribute, the
  * value and how many tracks hold it, and a press ticks those tracks, ⇧ adding
- * them; a name's opens the attribute's menu.
+ * them, a second press unticking them; a name's opens the attribute's menu.
+ * Under the pointer a cell and every cell of its value in the column are
+ * outlined and the column's other values drawn faint, in every strip of the
+ * store; a click puts the outlines away and leaves the cells of the tracks not
+ * ticked faint, in every column, following the ticks wherever they are made.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,6 +36,7 @@ import {
   attributeHolders,
   columnOf,
   HEAD_MAX,
+  headFont,
   headRoom,
   layoutKey,
   paintKey,
@@ -344,7 +349,7 @@ describe('painting the strip', () => {
       expect(moved?.args).toEqual([100 + at * (STRIP_CELL + STRIP_GAP) + STRIP_CELL / 2, 94])
       expect(turned?.args).toEqual([-Math.PI / 2])
       expect(calls[text].fillStyle).toBe('#222222')
-      expect(calls[text].font).toBe('600 10px system-ui, sans-serif')
+      expect(calls[text].font).toBe('600 9px system-ui, sans-serif')
     }
     expect(heads).toEqual([
       { name: 'biosample', box: [100, 94 - 45, STRIP_CELL, 45] },
@@ -515,6 +520,31 @@ describe('painting the strip', () => {
     expect(headRoom(ctx, planOf(long, ['A']), 20)).toBe(6 + 20 + 4 + 7 + 2)
   })
 
+  it('writes the columns’ names smaller with smaller writing, and never past nine pixels', () => {
+    // The columns are ten pixels apart whatever the text scale, so a name the
+    // default scale, 135 %, grew to twelve pixels would run into the next.
+    const made = described(TRACKS)
+    const long = described([{ label: 'A', attributes: { 'a very long attribute name indeed': 'x' } }])
+    long.settings.setDrawn(['a very long attribute name indeed'])
+    const fonts = (): Set<string> => {
+      const { ctx, calls } = recording()
+      paintInBrowser(ctx, planOf(made), lanesOf(made, ['A', 'B'], 100))
+      return new Set(calls.filter((call) => call.op === 'fillText').map((call) => call.font))
+    }
+    const { ctx } = recording()
+    for (const larger of [1.15, 1.35, 1.6]) {
+      setTextScale(larger)
+      expect(headFont()).toBe('600 9px system-ui, sans-serif')
+      expect(fonts()).toEqual(new Set(['600 9px system-ui, sans-serif']))
+      // Nor does a long name run further out: it is written no larger.
+      expect(headRoom(ctx, planOf(long, ['A']))).toBe(6 + HEAD_MAX + 4 + 7 + 2)
+    }
+    setTextScale(0.8)
+    expect(headFont()).toBe('600 7.2px system-ui, sans-serif')
+    expect(fonts()).toEqual(new Set(['600 7.2px system-ui, sans-serif']))
+    expect(headRoom(ctx, planOf(long, ['A']))).toBe(6 + Math.round(HEAD_MAX * 0.8) + 4 + 7 + 2)
+  })
+
   it('draws nothing for no lanes', () => {
     const made = described(TRACKS)
     const { ctx, calls } = recording()
@@ -666,6 +696,17 @@ describe('the buttons over the strip', () => {
     return all<HTMLButtonElement>(layer, '.attribute-strip-cell')
   }
 
+  /** Each cell's state, in the order drawn: outlined, faint, or neither. */
+  function states(layer: HTMLElement): string[] {
+    return cellButtons(layer).map((button) =>
+      button.classList.contains('is-match') ? 'match' : button.classList.contains('is-faint') ? 'faint' : '-',
+    )
+  }
+
+  const enter = (button: HTMLElement): boolean => button.dispatchEvent(new Event('pointerenter'))
+  const leave = (button: HTMLElement): boolean => button.dispatchEvent(new Event('pointerleave'))
+  const NONE = ['-', '-', '-', '-', '-']
+
   it('lays a button over each name and each cell, where each was drawn', () => {
     const { layer } = lay()
     expect(all(layer, '.attribute-strip-head')).toHaveLength(2)
@@ -790,5 +831,111 @@ describe('the buttons over the strip', () => {
     const { layer, controls } = lay()
     controls.clear()
     expect(layer.children).toHaveLength(0)
+  })
+
+  // The cells, in the order drawn: A's K562 and CTCF, B's HepG2 and RAD21, C's K562.
+
+  it('outlines under the pointer every cell of its value in the column, and draws the column’s others faint', () => {
+    const { layer } = lay()
+    const [k562] = cellButtons(layer)
+    expect(states(layer)).toEqual(NONE)
+    enter(k562)
+    // A's and C's K562 outlined, B's HepG2 faint; the targets as they were.
+    expect(states(layer)).toEqual(['match', '-', 'faint', '-', 'match'])
+    leave(k562)
+    expect(states(layer)).toEqual(NONE)
+  })
+
+  it('puts the outlines away at a click, and keeps the tracks not ticked faint in every column', () => {
+    const { layer, made } = lay()
+    const [k562, , hepg2, rad21] = cellButtons(layer)
+    enter(k562)
+    k562.click()
+    // A and C ticked: B's two cells faint, nothing outlined, the pointer still there.
+    expect(states(layer)).toEqual(['-', '-', 'faint', 'faint', '-'])
+    leave(k562)
+    expect(states(layer)).toEqual(['-', '-', 'faint', 'faint', '-'])
+    // Another value previewed in its own column, the ticks still shown in the other.
+    enter(rad21)
+    expect(states(layer)).toEqual(['-', 'faint', 'faint', 'match', '-'])
+    leave(rad21)
+    // ⇧ adds: every track ticked, so none faint.
+    hepg2.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))
+    expect([...made.store.ticked].sort()).toEqual(['A', 'B', 'C'])
+    expect(states(layer)).toEqual(NONE)
+  })
+
+  it('unticks at a second press on a value whose tracks are what is ticked, though not with ⇧', () => {
+    const { layer, made } = lay()
+    const [k562] = cellButtons(layer)
+    k562.click()
+    expect([...made.store.ticked].sort()).toEqual(['A', 'C'])
+    k562.click()
+    expect(made.store.ticked.size).toBe(0)
+    expect(states(layer)).toEqual(NONE)
+    k562.click()
+    k562.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))
+    expect([...made.store.ticked].sort()).toEqual(['A', 'C'])
+  })
+
+  it('follows ticks made anywhere, the store’s or the Tracks card’s said with `noteTicks`, with no paint', () => {
+    const { layer, made } = lay()
+    made.store.tick(['B'])
+    expect(states(layer)).toEqual(['faint', 'faint', '-', '-', 'faint'])
+    made.store.ticked.add('C')
+    made.store.noteTicks()
+    expect(states(layer)).toEqual(['faint', 'faint', '-', '-', '-'])
+    made.store.ticked.clear()
+    made.store.noteTicks()
+    expect(states(layer)).toEqual(NONE)
+  })
+
+  it('takes the tick of a track that has gone for none', () => {
+    const { layer, made } = lay()
+    made.store.ticked.add('gone')
+    made.store.noteTicks()
+    expect(states(layer)).toEqual(NONE)
+  })
+
+  it('shows the value under the pointer in every strip of the store’s tracks, as a map’s four stacks are', () => {
+    const { layer, made } = lay()
+    const other = el('div', { class: 'attribute-strip-layer' })
+    document.body.append(other)
+    const second = new StripControls(other, { store: made.store, settings: made.settings, openMenu: () => {} })
+    const drawn = paintInBrowser(recording().ctx, planOf(made, ['C', 'B']), lanesOf(made, ['C', 'B'], 100))
+    second.sync(drawn.cells, drawn.heads)
+    enter(cellButtons(layer)[0])
+    // C's K562 outlined and B's HepG2 faint there too; B's RAD21 is another column.
+    expect(states(other)).toEqual(['match', 'faint', '-'])
+    leave(cellButtons(layer)[0])
+    expect(states(other)).toEqual(['-', '-', '-'])
+    second.destroy()
+  })
+
+  it('stops following the store once the view it lies on has gone', () => {
+    const { layer, made, controls } = lay()
+    controls.destroy()
+    made.store.tick(['B'])
+    expect(states(layer)).toEqual(NONE)
+    // A strip laid afterwards follows it afresh.
+    const again = lay()
+    again.made.store.tick(['B'])
+    expect(states(again.layer)).toEqual(['faint', 'faint', '-', '-', 'faint'])
+  })
+
+  it('draws faint the cells of the tracks as they stand now, two of a value trading places under kept buttons', () => {
+    const tracks: TrackSpec[] = [
+      { label: 'A', attributes: { biosample: 'K562' } },
+      { label: 'B', attributes: { biosample: 'K562' } },
+      { label: 'C', attributes: { biosample: 'HepG2' } },
+    ]
+    const { layer, controls, made } = lay(tracks, ['A', 'B'])
+    const before = cellButtons(layer)
+    made.store.tick(['A'])
+    expect(states(layer)).toEqual(['-', 'faint'])
+    const again = paintInBrowser(recording().ctx, planOf(made, ['B', 'A']), lanesOf(made, ['B', 'A'], 100))
+    controls.sync(again.cells, again.heads)
+    expect(cellButtons(layer).every((button, at) => before[at] === button)).toBe(true)
+    expect(states(layer)).toEqual(['faint', '-'])
   })
 })

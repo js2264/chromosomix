@@ -4798,8 +4798,12 @@ bars beyond a top one, and on the two vertical stacks, whose text reads up the p
 the right stack's handles and starting over the left stack's bars. A stack that draws an attribute
 strip (§8.24) has it there instead, between the block and the data, and the block ends against it:
 the corner is wider by the strip, and the stack keeps a band past its last lane for the attributes'
-names. The name is on the first line and the range on the next, in reading order on all four sides;
-on a lane too thin to stack them the range goes beside the name and inside the column all the same.
+names. With the names over the lanes the strip keeps its corner, which opens only as wide as the
+strip asks. The name is on the first line and the range on the next, in reading order on all four
+sides; on a lane too thin to stack them the range goes beside the name and inside the column all the
+same — a phrase such as `175 features in view` cut in the middle to what the column leaves after the
+name, or left out where that would hold no phrase, rather than run on past the column's end and be
+clipped there mid-word.
 A short name stands in the margin the heatmap's own labels leave; a longer one runs out over the
 corner, which opens as wide as the widest block wants past that margin — measured off the names the
 paint wrote and applied a frame later, as the browser's column is, which cannot oscillate because a
@@ -7242,22 +7246,38 @@ nothing. The columns hold their places while the table is open — a value taken
 or a column renamed, moves none of them under the cursor. A cell offers its column's values as it is
 typed in, so `K562` is not typed three ways. The table writes as it goes; there is nothing to save.
 
-**The strip.** In the 1D browser the drawn attributes stand in the name column, after the names and
-before the handles: a column of cells per attribute, one per lane, in the value's colour, under the
-attribute's name written up the column above the first lane. A lane holding several tracks (an
-overlaid group, §8.1) divides its cell between them. Beside a map they stand in its corners with the
-names (§8.8), between each stack's names and its data: a column of cells per attribute across a
+**The strip.** In the 1D browser the drawn attributes stand before the handles: a column of cells per
+attribute, one per lane, in the value's colour, under the attribute's name written up the column
+above the first lane — after the names where they stand in their column, at the plot's start, past
+the group bars, where they are written over the tracks. A lane holding several tracks (an overlaid
+group, §8.1) divides its cell between them. Beside a map they stand in its corners (§8.8), between
+the data and each stack's names where those stand there: a column of cells per attribute across a
 stack above or below the map, a row of them along a stack to its left or right, each attribute's
-name written past the stack's last lane, at its outer end, in a band the stack keeps for them. The
-strip is on screen and in every figure, PNG and PDF alike, where a figure also gains a key, a line
-per drawn attribute naming its values beside their colours — one key under a map's figure, however
-many of its stacks draw a strip. It is drawn only with the name column on, which beside a map puts
-the names in its corners: without one there is no room that is not on the data. In the browser its
-room is the column's, the names keeping theirs: where the column is held to its third of the view, a
-name too long for what is left is cut in the middle, on one line as on two, rather than written on
-under the strip. A cell's tooltip says the attribute, the value and how many tracks hold it; a click
-ticks those tracks on the Tracks card (§8.1), so the batch box sets them together, and ⇧ adds the
-value to what is ticked.
+name written past the stack's last lane, at its outer end, in a band the stack keeps for them. A
+cell is eight pixels across with two between, whatever the text size: the strip is room taken from
+the data on every lane, and a mark of colour reads at that width. The names are written at nine
+pixels, smaller with a smaller text size and never larger, since the columns do not grow with the
+writing and a larger name would run into its neighbour's. The strip is on screen and in every
+figure, PNG and PDF alike, where a figure also gains a key, a line per drawn attribute naming its
+values beside their colours — one key under a map's figure, however many of its stacks draw a
+strip. It has a switch of its own, *attribute strip*, beside the name column's at the end of the
+*all tracks* row of both Tracks cards, **on** to begin with: a strip is drawn only for an attribute
+the reader or the app chose to draw (below), and the switch is for the reader who wants the room
+back without forgetting which those are. In the browser, with the names in their column, its room is
+the column's, the names keeping theirs: where the column is held to its third of the view, a name
+too long for what is left is cut in the middle, on one line as on two, rather than written on under
+the strip.
+
+**A cell says what a click on it does before it is clicked.** Its tooltip says the attribute, the
+value and how many tracks hold it; a click ticks those tracks on the Tracks card (§8.1), so the
+batch box sets them together, ⇧ adds the value to what is ticked, and a second click on a value whose
+tracks are all that is ticked unticks them. Under the pointer the cell and every other cell of its
+value in the column are outlined with a hairline, and the column's other values are drawn faint: the
+tracks the click ticks and the ones it leaves. Clicked, the outlines go and the faintness stays —
+while any track is ticked, the cells of the tracks that are not are drawn faint, in every column,
+whether a cell, a pill, the card or a row's box ticked them. Every strip of one set of tracks shows
+the same, so a map's four stacks preview and keep one selection. All of it is the screen's: a figure
+draws every cell at full strength.
 
 **A press on an attribute's name sorts the tracks by it**, as the menu's *sort* below does; a second
 press sorts them the other way, the legend's order reversed; a third puts them back in the order

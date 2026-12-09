@@ -16,10 +16,15 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
-  ones as a strip of coloured cells between the names and the data, as a map does in its corners
-  with the names in them (§8.8), on screen and in every PNG and PDF, which also gain a key. A click
-  on an attribute's name over the strip sorts the tracks by it, a second the other way and a third
-  puts them back as they were, an arrow saying which way they stand; a right-click opens its menu.
+  ones as a strip of slim coloured cells before the data, after the names when they stand in their
+  column, as a map does in its corners (§8.8), on screen and in every PNG and PDF, which also gain a
+  key. The strip has a switch of its own, *attribute strip*, beside the name column's on both Tracks
+  cards, and is on to begin with. A cell pointed at outlines every cell of its value with a hairline
+  and fades the column's other values — the tracks a click on it ticks, and the ones it leaves — and
+  once clicked the tracks left unticked stay faint in every column; a second click unticks them. A
+  click on an attribute's name over the strip sorts the tracks by it, a second the other way and a
+  third puts them back as they were, an arrow saying which way they stand; a right-click opens its
+  menu. The *Linear tracks* example shows it: each track says its layer, its assay and what it holds.
   They come with the file where the app already knows them: a store row's fields and `attributes`
   (§24.1), a hub track's `metadata` and `subGroups` (§24.10). The rest are typed or pasted into one
   table of every track and map (*edit the table…*, where the arrows move between cells and Escape
@@ -99,6 +104,11 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A phrase beside a track's name in a map's corner is cut to the corner (§8.8).** On a lane too
+  thin to write it under the name, `175 features in view` ran on past the corner's end — under the
+  attribute strip and the handle — and was clipped there mid-word, `175 features in vie`. It is now
+  cut in the middle to what the corner leaves after the name, `175 feat… in view`, or left out where
+  that is too little; the count is on the tooltip either way.
 - **A group's name in the 1D browser no longer crosses the track names (§8.8).** With the names in
   a column, the name of a group of tracks was written over the swatch and first letters of the
   track name level with the middle of its run. It is now written in a band of its own beside the

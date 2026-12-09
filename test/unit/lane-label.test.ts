@@ -653,4 +653,37 @@ describe('a column beside a map', () => {
     const runs = loose.limits[1].box
     expect(runs[0] + runs[2]).toBeGreaterThan(30)
   })
+
+  it('cuts a phrase beside its name to what the column has left, or leaves it out', () => {
+    // Written whole, the phrase ran on past the column's end — under the
+    // attribute strip and the handle — and was clipped there mid-word.
+    const written = (orientation: LaneEdge, col: ReturnType<typeof column>): string[] => {
+      const texts: string[] = []
+      const ctx = stubContext()
+      ctx.fillText = (text: string) => void texts.push(text)
+      drawLaneLabel(ctx, frameOf(orientation, 20), {
+        names: [{ id: 'a', text: 'ATAC peaks', colour: '#f00' }],
+        detail: { kind: 'text', text: '175 features in view' },
+        labelAt: 'near',
+        column: col,
+        style: STYLE,
+        palette: PALETTE,
+      })
+      return texts.slice(1)
+    }
+    // Room for the name, its gap and a cut phrase: the phrase is cut in the
+    // middle to what is left, the name whole before it.
+    const [cut] = written('bottom', column({ start: -100, end: 30, besideToo: true }))
+    expect(cut).toContain('…')
+    expect(cut.length * CHAR).toBeLessThanOrEqual(130 - (STYLE.swatch + 4) - 10 * CHAR)
+    expect(cut.startsWith('175')).toBe(true)
+    // The same up a vertical stack, whose text reads up the page.
+    expect(written('right', column({ start: 410, end: 540, besideToo: true }))[0]).toContain('…')
+    // Room for the whole phrase: written whole.
+    expect(written('bottom', column({ start: -300, end: 30, besideToo: true }))).toEqual(['175 features in view'])
+    // Too little room for even a cut one: left out, the count still on the tooltip.
+    expect(written('bottom', column({ start: -70, end: 30, besideToo: true }))).toEqual([])
+    // The browser's column leaves the phrase as it was.
+    expect(written('bottom', column({ start: -100, end: 30 }))).toEqual(['175 features in view'])
+  })
 })

@@ -17,19 +17,28 @@
  * figure saved with its key, a sample sheet dropped on the table (one row
  * matching nothing, a colour from its `#colors`), and the dark theme. Then the
  * yeast deck's two maps described in the table, their pills on the Contact
- * maps card, and the deck sorted by an attribute. Last, the yeast Micro-C map
+ * maps card, and the deck sorted by an attribute. Then the yeast Micro-C map
  * with described tracks on its four edges and their names in its corners:
- * each stack's strip there, its names sorted round by clicks, a column's menu,
- * the figure with its key, and the dark theme. Prints what it found at each
- * step, so a step that did nothing is a line in the log as well as a picture.
+ * each stack's strip there, its names sorted round by clicks, the names put
+ * over the lanes with the strips alone in the corners, a value under the
+ * pointer previewed in all four stacks and clicked, a column's menu, the
+ * figure with its key, and the dark theme. Last, the landing page's *Linear
+ * tracks* example — the repository's copy of its workspace, by the address
+ * the button reads, its files on the lab's bucket — with its three attributes
+ * drawn. In the browser too: a value under the pointer, outlined with a
+ * hairline in its column and the column's other values faint, then clicked —
+ * the outlines gone, the tracks not ticked faint — and unticked by a second
+ * click; the names put over the tracks with the strip still before them, and
+ * the strip put away by its own switch. Prints what it found at each step, so
+ * a step that did nothing is a line in the log as well as a picture.
  *
  *   npm run dev -- --host 127.0.0.1 --port 5173 &
- *   node scripts/ui-attributes.mjs [out-dir]   # at01 … at28
+ *   node scripts/ui-attributes.mjs [out-dir]   # at01 … at31
  */
 
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const require = createRequire(import.meta.url)
@@ -230,6 +239,21 @@ const menu = () =>
   )
 const names = () =>
   page.evaluate(() => [...document.querySelectorAll('.annotation-card .ann-row input.ann-name')].map((e) => e.value))
+/** Each strip cell's state, in the order laid: `M` outlined, `f` faint, `.` neither. */
+const cellStates = () =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.attribute-strip-cell')]
+      .map((b) => (b.classList.contains('is-match') ? 'M' : b.classList.contains('is-faint') ? 'f' : '.'))
+      .join(''),
+  )
+/** The Tracks card's switch for one plot option, by its label: the one on screen. */
+const optionSwitch = (label) => page.locator(`button.btn-toggle[title^="${label} —"]:visible`).first()
+/** The browser's stage, from its left edge: the strip, the names and the start of the data. */
+const closeUp = async (name, width = 560) => {
+  const box = await page.locator('.browser-stage').first().boundingBox()
+  await page.screenshot({ path: `${OUT}/${name}.png`, clip: { x: box.x, y: box.y, width, height: Math.min(box.height, 620) } })
+  console.log('shot', name)
+}
 
 try {
   // The time course as it opens: tracks named by their files, nothing said about them.
@@ -363,6 +387,28 @@ try {
     await shot(step)
   }
 
+  // Under the pointer, a value's cells outlined with a hairline in its column
+  // and the column's other values faint: what a click on it ticks. Clicked,
+  // the outlines go and the tracks not ticked stay faint, in every column; a
+  // second click unticks them.
+  const compartments = page.locator('.attribute-strip-cell[aria-label^="kind: compartments"]').first()
+  await compartments.hover()
+  await sleep(400)
+  console.log('hovering kind: compartments:', await cellStates())
+  await closeUp('at10e-hover-preview')
+  await compartments.click()
+  await sleep(600)
+  console.log('clicked, the pointer still on it:', await cellStates())
+  await closeUp('at10f-clicked')
+  await page.mouse.move(5, 990)
+  await sleep(400)
+  console.log('the pointer gone:', await cellStates())
+  await compartments.click()
+  await sleep(600)
+  await page.mouse.move(5, 990)
+  await sleep(400)
+  console.log('clicked again, unticked:', await cellStates())
+
   // A cell's value ticked on the Tracks card.
   await fold('Show the Annotations panel')
   const cell = page.locator('.attribute-strip-cell').first()
@@ -375,6 +421,7 @@ try {
   await page.locator('.ann-batch-actions button', { hasText: /^clear$/ }).click()
   await sleep(400)
   console.log('ticked after clear:', await page.evaluate(() => document.querySelectorAll('.annotation-card .ann-row input[type=checkbox]:checked').length))
+  console.log('the strip after clear, none faint:', await cellStates())
 
   // A value's colour picked on the card, as the picker's dialog leaves it: the
   // colour set, `change`, and the focus still on the picker. The line says so at once.
@@ -465,6 +512,37 @@ try {
   await sleep(600)
   await shot('at16-phase-drawn')
 
+  // The names over the tracks, the name column off: the strip stays, before
+  // the handles, under a switch of its own beside the column's.
+  await optionSwitch('name column').click()
+  await page.mouse.move(5, 990)
+  await sleep(1500)
+  console.log(
+    'name column off · strip cells:',
+    await page.locator('.attribute-strip-cell').count(),
+    '· switches pressed:',
+    await optionSwitch('name column').getAttribute('aria-pressed'),
+    await optionSwitch('attribute strip').getAttribute('aria-pressed'),
+  )
+  await shot('at16b-names-over-the-tracks')
+  await closeUp('at16c-names-over-close')
+  const allTracks = page.locator('.field:visible', { has: page.locator('.field-label', { hasText: /^all tracks$/ }) }).first()
+  await optionSwitch('attribute strip').hover()
+  await sleep(300)
+  const row = await allTracks.boundingBox()
+  await page.screenshot({ path: `${OUT}/at16d-switches.png`, clip: { x: row.x - 8, y: row.y - 8, width: row.width + 16, height: row.height + 16 } })
+  console.log('shot at16d-switches · tooltip:', await optionSwitch('attribute strip').getAttribute('title'))
+  await optionSwitch('attribute strip').click()
+  await page.mouse.move(5, 990)
+  await sleep(1500)
+  console.log('strip off · strip cells:', await page.locator('.attribute-strip-cell').count())
+  await shot('at16e-strip-off')
+  await optionSwitch('attribute strip').click()
+  await optionSwitch('name column').click()
+  await page.mouse.move(5, 990)
+  await sleep(1500)
+  console.log('both back on · strip cells:', await page.locator('.attribute-strip-cell').count())
+
   // The dark theme.
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
   await page.mouse.move(5, 990)
@@ -535,10 +613,12 @@ try {
   await page.waitForSelector('.heatmap-canvas', { timeout: 120000 })
   await page.waitForFunction(() => document.querySelectorAll('.annotation-card .ann-row.ann-ready').length >= 8, null, { timeout: 240000 })
   await sleep(6000)
-  const grid = async (name) => {
+  const grid = async (name, still = false) => {
     const box = await page.locator('.panel-grid').first().boundingBox()
-    await page.mouse.move(5, 990)
-    await sleep(400)
+    if (!still) {
+      await page.mouse.move(5, 990)
+      await sleep(400)
+    }
     await page.screenshot({ path: `${OUT}/${name}.png`, clip: { x: box.x - 8, y: box.y - 8, width: box.width + 16, height: box.height + 16 } })
     console.log('shot', name)
   }
@@ -557,6 +637,30 @@ try {
     console.log(`${step}:`, JSON.stringify(await names()), '·', JSON.stringify((await stripHeads()).filter((label) => label?.startsWith('kind'))))
     await grid(step)
   }
+  // The names over the lanes: each strip alone in its corner, opened for it.
+  await optionSwitch('name column').click()
+  await page.mouse.move(5, 990)
+  await sleep(2500)
+  console.log('names over the lanes · strip cells:', await page.locator('.attribute-strip-cell').count())
+  await grid('at26b-map-names-over')
+  // A value under the pointer in one stack's strip, previewed in all four;
+  // clicked, the tracks not ticked faint in every stack.
+  const signal = page.locator('.attribute-strip-cell[aria-label^="kind: signal"]').nth(2)
+  await signal.hover()
+  await sleep(500)
+  console.log('hovering kind: signal below the map:', await cellStates())
+  await grid('at26c-map-hover', true)
+  await signal.click()
+  await sleep(800)
+  console.log('clicked:', await cellStates())
+  await grid('at26d-map-clicked', true)
+  await signal.click()
+  await sleep(600)
+  console.log('clicked again, unticked:', await cellStates())
+  await optionSwitch('name column').click()
+  await page.mouse.move(5, 990)
+  await sleep(2500)
+
   await page.locator('.attribute-strip-head[aria-label^="assay"]').nth(1).click({ button: 'right' })
   await sleep(500)
   console.log('menu on assay, beside the map:', await menu())
@@ -579,6 +683,37 @@ try {
   await sleep(1500)
   await shot('at28b-map-dark')
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+
+  // The landing page's Linear tracks example, as its button opens it: the
+  // workspace by the bucket's address — answered here with the repository's
+  // copy, which may be ahead of the bucket's — and its files from the bucket.
+  await context.close()
+  context = await newContext()
+  const landscape = readFileSync('demo/store/yeast/Yeast_landscape.chromosomix.json', 'utf8')
+  await context.route('https://rsglab-data.s3.eu-west-3.amazonaws.com/demo/store/yeast/Yeast_landscape.chromosomix.json', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: landscape, headers: { 'access-control-allow-origin': '*' } }),
+  )
+  page = listen(await context.newPage())
+  await page.goto(`${BASE}/`)
+  await page.locator('.picker-examples-list button', { hasText: 'Linear tracks' }).first().click()
+  await page.waitForFunction(() => document.querySelectorAll('.annotation-card .ann-row.ann-ready').length >= 7, null, { timeout: 240000 })
+  await sleep(6000)
+  await page.mouse.move(5, 990)
+  await sleep(600)
+  console.log('linear example · strip names:', JSON.stringify(await stripHeads()), '· cells:', await page.locator('.attribute-strip-cell').count())
+  await shot('at29-linear-example')
+  await closeUp('at29b-linear-close', 640)
+  const coverage = page.locator('.attribute-strip-cell[aria-label^="kind: coverage"]').first()
+  await coverage.hover()
+  await sleep(400)
+  console.log('hovering kind: coverage:', await cellStates())
+  await closeUp('at30-linear-hover', 640)
+  await coverage.click()
+  await sleep(600)
+  await page.mouse.move(5, 990)
+  await sleep(400)
+  console.log('clicked, the pointer gone:', await cellStates())
+  await closeUp('at31-linear-clicked', 640)
 
   console.log(errors.length === 0 ? 'no page errors' : `page errors:\n${errors.join('\n')}`)
 } finally {

@@ -6,10 +6,11 @@ description: "Say what each track and map is — biosample, target, stage — dr
 Twelve bigWigs from ENCODE open as `ENCFF979PWH` to `ENCFF529HLC`, and nothing on the picture says
 which is CTCF in K562 and which is H3K27me3 in HepG2. An **attribute** says it: a name and a value,
 `biosample: K562`, `target: CTCF`, `stage: 30m`, on a track or a map. The [genome
-browser](/browse/genome-browser/), and a contact map with its tracks' names in its corners, draw the
-ones you choose as a strip of coloured cells between the names and the data, and the tracks can then
-be sorted, coloured, grouped, ticked and named by them. This is IGV's *sample information*, with the
-table filled in for you wherever the app already knows it.
+browser](/browse/genome-browser/), and a contact map in its corners, draw the ones you choose as a
+strip of coloured cells before the data, and the tracks can then be sorted, coloured, grouped,
+ticked and named by them. This is IGV's *sample information*, with the table filled in for you
+wherever the app already knows it. To see it on real tracks, open the **Linear tracks** example: each
+of its tracks says its layer, its assay and what it holds.
 
 ![The 1D browser on nine Hi-C compartment and insulation tracks of a mitosis time course, with a strip of coloured cells for the stage and the kind of each track between the names and the data, and the Attributes card listing each value with its colour.](../../../assets/screens/browse/attributes-strip.webp)
 
@@ -100,14 +101,25 @@ one scheme at a time.
 
 The browser draws up to three attributes until you choose: those with two values or more that are
 not one per track. The **eye** beside an attribute on the Attributes card draws it or stops drawing
-it; **also held:** lists the others, each a press from being drawn. The strip needs the [name
-column](/browse/genome-browser/#lanes-and-tracks) (<kbd>u</kbd>). It takes its room beside the names,
-not from them: in a narrow window, where the column keeps to a third of the view, a name too long
-for it is cut in the middle (`G2_4DNFILLAMS…compartments`) rather than run under the strip.
+it; **also held:** lists the others, each a press from being drawn. The strip stands before the
+data: after the names when they are in their [name column](/browse/genome-browser/#lanes-and-tracks)
+(<kbd>u</kbd>), at the start of the plot when they are written over the tracks. It has a switch of its
+own, **attribute strip** (a box cut into columns), beside the name column's at the end of the *all
+tracks* row of the Tracks card; it is on to begin with, and turning it off gives the room back
+without forgetting which attributes are drawn. With the names in their column, the strip takes its
+room beside them, not from them: in a narrow window, where the column keeps to a third of the view, a
+name too long for it is cut in the middle (`G2_4DNFILLAMS…compartments`) rather than run under the
+strip.
 
-- **Point** at a cell for the attribute, the value and how many tracks hold it.
+![The Linear tracks example on yeast chromosome XIV, its seven tracks each with a cell for its layer, its assay and its kind between the names and the data, and the pointer on the kind of the ATAC track: the three coverage tracks' cells outlined with a hairline and the column's other kinds faint.](../../../assets/screens/browse/attributes-hover.webp)
+
+- **Point** at a cell for the attribute, the value and how many tracks hold it. The cell and every
+  other cell of its value in the column are outlined, and the column's other values fade: the
+  tracks a click ticks, and the ones it leaves.
 - **Click** a cell to tick that value's tracks on the Tracks card, so the batch box sets them
-  together; <kbd>⇧ Shift</kbd>-click adds them to what is ticked.
+  together; <kbd>⇧ Shift</kbd>-click adds them to what is ticked, and a second click on the same
+  value unticks them. While tracks are ticked, however they were, the cells of the others stay
+  faint in every column, so the strip shows what the batch box will set.
 - **Click** an attribute's name, over its column, to sort the tracks by it; click again to sort them
   the other way, and a third time to put them back in the order they had before. An arrow after the
   name says which way they stand: ▲ in the order of the attribute's values, ▼ the reverse. Sort by
@@ -119,16 +131,19 @@ The colours are the tracks' own where the tracks are coloured by that attribute,
 them; otherwise a softer palette, so one blue does not mean K562 in one column and CTCF in the next.
 Each value's swatch on the Attributes card is a colour picker; a colour picked is that value's
 alone, and the other values keep theirs. Saved figures, PNG and PDF, carry the strip and a key under
-the picture ([Figures and export](/browse/figures/)), without the arrow.
+the picture ([Figures and export](/browse/figures/)), without the arrow, the outlines or the faded
+cells.
 
 ### Beside a map
 
-With the names in a map's corners ([Tracks beside a map](/browse/genome-browser/#tracks-beside-a-map),
-the **name column** on), each stack of tracks draws its strip there too, between its names and its
-data: a column per attribute beside the tracks above and below the map, a row per attribute beside
-those to its left and right. The attributes' names are written past the stack's last track, away
-from the map, and are clicked and right-clicked as in the browser. A saved figure of the map has one
-key under it, for every stack's strip.
+Each stack of tracks beside a map draws its strip in the map's corner that follows it clockwise
+([Tracks beside a map](/browse/genome-browser/#tracks-beside-a-map)): between its names and its data
+with the **name column** on, and alone, in a corner just wide enough for it, with the names written
+over the tracks. It is a column per attribute beside the tracks above and below the map, a row per
+attribute beside those to its left and right. The attributes' names are written past the stack's
+last track, away from the map, and are pointed at, clicked and right-clicked as in the browser;
+pointing at a cell outlines its value's cells in all four stacks at once. A saved figure of the map
+has one key under it, for every stack's strip.
 
 ![A yeast Micro-C map with tracks on its four edges and their names in its corners, each stack's strip of assay and kind between its names and its data, the attributes' names written past the outer track of each stack, and the tracks sorted by kind — the peaks before the signals below the map and right of it — with ▲ after each kind.](../../../assets/screens/browse/attributes-map.webp)
 

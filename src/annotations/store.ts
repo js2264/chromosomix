@@ -173,11 +173,34 @@ export class AnnotationStore {
    */
   readonly ticked = new Set<string>()
 
+  /** Who hears {@link ticked} change: {@link subscribeTicks}. */
+  private readonly tickListeners = new Set<() => void>()
+
   /** Tick these rows, instead of what is ticked or, with `add`, as well. */
   tick(ids: Iterable<string>, add = false): void {
     if (!add) this.ticked.clear()
     for (const id of ids) if (this.byId(id) !== undefined) this.ticked.add(id)
     this.changed()
+    this.noteTicks()
+  }
+
+  /**
+   * Hear the ticks change, and nothing else: what shows them outside the
+   * Tracks card — the attribute strip, which draws the cells of the tracks not
+   * ticked faint (§8.24). Returns the unsubscribe.
+   */
+  subscribeTicks(listener: () => void): () => void {
+    this.tickListeners.add(listener)
+    return () => this.tickListeners.delete(listener)
+  }
+
+  /**
+   * Say that {@link ticked} changed, for whoever changes it in place: the
+   * Tracks card's own boxes, which tick a row with no change to the tracks and
+   * so neither write nor redraw anything.
+   */
+  noteTicks(): void {
+    for (const listener of this.tickListeners) listener()
   }
 
   /**

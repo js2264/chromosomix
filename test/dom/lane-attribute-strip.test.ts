@@ -1,20 +1,23 @@
 // @vitest-environment jsdom
 /**
- * The attribute strip beside a map (§8.24, §8.8): what each track is, between
- * a stack's names and its data, in the corner its names stand in.
+ * The attribute strip beside a map (§8.24, §8.8): what each track is, before a
+ * stack's data, in the corner its names stand in or would.
  *
  * Held to where it goes on each of the four sides — a column of cells to a
  * horizontal stack, a row of them across a vertical one, after the names and
  * before the handle or group bar they are clear of — to the room it takes: the
- * corner opens by the strip's width, and the stack keeps a band past its last
- * lane, its outer end, for the columns' names, which are written there; to
- * when it is drawn at all: with the names in the corners, the track text on, a
- * drawn attribute held by a track of the stack, on a surface that reads
- * attributes; and to the key a figure gains, every stack's columns named once
- * in the drawn order, a line each under the plot. The cells and the names are
- * measured off the paint the buttons over them are laid from (`stripDrawnOn`),
- * on a context that answers every call and draws nothing — the strip's own
- * drawing is held to its calls in `attribute-strip.test.ts`.
+ * corner opens by the strip's width, or for the strip alone where the names
+ * are written over the lanes, and the stack keeps a band past its last lane,
+ * its outer end, for the columns' names, which are written there; to when it
+ * is drawn at all: with the *attribute strip* on, whether the names stand in
+ * the corners or over the lanes and whether the track text is on or off, a
+ * drawn attribute held by a track of the stack, on a surface that mounts the
+ * corners and reads attributes; to its switch on the map's Tracks card, beside
+ * the name column's; and to the key a figure gains, every stack's columns
+ * named once in the drawn order, a line each under the plot. The cells and the
+ * names are measured off the paint the buttons over them are laid from
+ * (`stripDrawnOn`), on a context that answers every call and draws nothing —
+ * the strip's own drawing is held to its calls in `attribute-strip.test.ts`.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -34,7 +37,7 @@ import { AnnotationLanes, LANE_GAP, type LaneGeometry } from '@/ui/AnnotationLan
 import { STRIP_CELL, STRIP_GAP, STRIP_RIGHT } from '@/ui/AttributeStrip'
 import { resetExportPrefsForTests, setExportPref } from '@/ui/exportPrefs'
 import { MatrixPanel } from '@/ui/MatrixPanel'
-import { getPlotOptions, setPlotOptions } from '@/ui/plotOptions'
+import { getPlotOptions, PLOT_OPTION_LABELS, setPlotOption, setPlotOptions } from '@/ui/plotOptions'
 import { getTextScale, setTextScale } from '@/ui/textScale'
 import type { MatrixResult } from '@/worker/protocol'
 import { setUpDom, type DomTeardown } from '../support/dom'
@@ -42,6 +45,8 @@ import { setUpDom, type DomTeardown } from '../support/dom'
 const LENGTH = 400_000
 /** The gap a corner's names keep from the handle or bar beside them, and from the strip. */
 const CORNER_GAP = 4
+/** The air at a corner's outer edge (`AnnotationLanes.ts`). */
+const CORNER_PAD = 4
 /** Between a stack's data and its group bars (`AnnotationLanes.ts`). */
 const GROUP_GAP = 2
 /**
@@ -63,6 +68,7 @@ let teardown: DomTeardown
 let scaleBefore = 1
 let textBefore = true
 let gutterBefore = false
+let stripBefore = true
 let made = 0
 
 beforeEach(() => {
@@ -70,15 +76,17 @@ beforeEach(() => {
   scaleBefore = getTextScale()
   textBefore = getPlotOptions().text
   gutterBefore = getPlotOptions().gutter
+  stripBefore = getPlotOptions().strip
   setTextScale(1)
-  // The strip stands in the corners, which are the name column's.
-  setPlotOptions({ text: true, gutter: true })
+  // The names in the corners, for the strip to stand after: the measures
+  // below are taken from where they end.
+  setPlotOptions({ text: true, gutter: true, strip: true })
   sessionStorage.clear()
 })
 
 afterEach(() => {
   setTextScale(scaleBefore)
-  setPlotOptions({ text: textBefore, gutter: gutterBefore })
+  setPlotOptions({ text: textBefore, gutter: gutterBefore, strip: stripBefore })
   teardown()
   sessionStorage.clear()
 })
@@ -208,19 +216,27 @@ describe('when a stack draws a strip', () => {
     ])
   })
 
-  it('draws none with the names over the tracks, the track text off, or no corners mounted', () => {
-    setPlotOptions({ gutter: false })
+  it('draws none with the attribute strip off, or no corners mounted', () => {
+    setPlotOptions({ strip: false })
     const off = twoOn('bottom')
     settle(off.lanes)
     expect(off.lanes.stripDrawnOn('bottom')).toBeNull()
-    setPlotOptions({ gutter: true, text: false })
-    const bare = twoOn('bottom')
-    settle(bare.lanes)
-    expect(bare.lanes.stripDrawnOn('bottom')).toBeNull()
-    setPlotOptions({ text: true })
+    expect(off.lanes.keyPlan()).toBeNull()
+    setPlotOptions({ strip: true })
     const stage = twoOn('bottom', { corners: false })
     settle(stage.lanes)
     expect(stage.lanes.stripDrawnOn('bottom')).toBeNull()
+  })
+
+  it('draws one with the names over the tracks, and with the track text off', () => {
+    setPlotOptions({ gutter: false })
+    const over = twoOn('bottom')
+    settle(over.lanes)
+    expect(drawn(over.lanes, 'bottom').heads.map((head) => head.name)).toEqual(['assay', 'kind'])
+    setPlotOptions({ gutter: true, text: false })
+    const bare = twoOn('bottom')
+    settle(bare.lanes)
+    expect(drawn(bare.lanes, 'bottom').cells).toHaveLength(4)
   })
 
   it('draws none on a surface that reads no attributes, nor where no track of the stack holds one drawn', () => {
@@ -262,6 +278,35 @@ describe('where it stands', () => {
     const names = lanes.namesOn('bottom')
     expect(names).toHaveLength(2)
     for (const { hit } of names) expect(hit.box[0] + hit.box[2]).toBeLessThanOrEqual(from - CORNER_GAP + 0.5)
+  })
+
+  it('stands where it stood with the names over the lanes, alone in a corner opened for it', () => {
+    setPlotOptions({ gutter: false })
+    const { lanes } = twoOn('bottom')
+    settle(lanes)
+    const { cells } = drawn(lanes, 'bottom')
+    expect(cells[0].box[0]).toBe(HANDLE - WIDTH)
+    // The corner is the strip, the gap before it and the corner's own air.
+    expect(lanes.cornerOf('bottom')).toBe(CORNER_PAD + CORNER_GAP + WIDTH - HANDLE)
+    expect(cells[0].box[0] + lanes.cornerOf('bottom')).toBe(CORNER_PAD + CORNER_GAP)
+    expect(lanes.labelCanvases.bottom.classList.contains('hidden')).toBe(false)
+    // The names are on their lanes, after the data's start.
+    const names = lanes.namesOn('bottom')
+    expect(names).toHaveLength(2)
+    for (const { hit } of names) expect(hit.box[0]).toBeGreaterThanOrEqual(6)
+  })
+
+  it('shuts a corner it alone held open the moment it is put away', () => {
+    setPlotOptions({ gutter: false })
+    const { lanes, asked } = twoOn('bottom')
+    settle(lanes)
+    expect(lanes.cornerOf('bottom')).toBeGreaterThan(0)
+    setPlotOptions({ strip: false })
+    expect(lanes.cornerOf('bottom')).toBe(0)
+    const before = asked()
+    settle(lanes)
+    expect(lanes.labelCanvases.bottom.classList.contains('hidden')).toBe(true)
+    expect(asked()).toBeGreaterThan(before)
   })
 
   it('opens the corner by the strip’s width, and keeps a band past the last lane for the names', () => {
@@ -395,7 +440,10 @@ describe('what it is drawn from', () => {
     settings.setDrawn(['kind', 'assay'])
     settle(lanes)
     expect(lanes.keyPlan()?.columns.map((column) => column.name)).toEqual(['kind', 'assay'])
+    // The names over the lanes leave it as it is; the strip put away takes it.
     setPlotOptions({ gutter: false })
+    expect(lanes.keyPlan()?.columns.map((column) => column.name)).toEqual(['kind', 'assay'])
+    setPlotOptions({ strip: false })
     expect(lanes.keyPlan()).toBeNull()
   })
 })
@@ -479,6 +527,30 @@ describe('the buttons over it, beside a map', () => {
 
   it('is not laid on a file that can carry no tracks', () => {
     expect(panel(null).el.querySelectorAll('.attribute-strip-layer')).toHaveLength(0)
+  })
+
+  /** The map's Tracks card's switch for the strip, or none. */
+  const stripSwitch = (of: MatrixPanel): HTMLButtonElement | undefined =>
+    [...of.plotEl.querySelectorAll<HTMLButtonElement>('.btn-toggle')].find((node) =>
+      node.title.startsWith(PLOT_OPTION_LABELS.strip.label),
+    )
+
+  it('has a switch on the Tracks card, after the name column’s, on to begin with', () => {
+    const store = new AnnotationStore(`strip-panel-${Math.random()}.cool`, { persist: false })
+    const toggle = stripSwitch(panel(store))
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true')
+    // In the row of controls for every track, straight after the name column's.
+    const before = toggle?.previousElementSibling as HTMLButtonElement | null
+    expect(before?.title.startsWith(PLOT_OPTION_LABELS.gutter.label)).toBe(true)
+    expect(toggle?.closest('.field')?.querySelector('.field-label')?.textContent).toBe('all tracks')
+    toggle?.click()
+    expect(getPlotOptions().strip).toBe(false)
+    expect(toggle?.getAttribute('aria-pressed')).toBe('false')
+    setPlotOption('strip', true)
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true')
+    // The square's alone: a map that can be drawn round puts it away with the square's rows.
+    expect(toggle?.classList.contains('square-only')).toBe(false)
+    expect(stripSwitch(panel(null))).toBeUndefined()
   })
 
   it('gives a saved figure a key under the plot and its lanes: a line per column drawn', () => {

@@ -16420,12 +16420,30 @@ span.deck-name {
   cursor: pointer;
 }
 
-.attribute-strip-cell:hover,
+/* Square, as the cell under it is: a rounded button laid faint over a square
+   cell left its four corners at full strength. */
+.attribute-strip-cell {
+  border-radius: 0;
+}
+
+/* A hairline round the cell under the pointer and round every cell of its value
+   in the column — the tracks a click ticks (`AttributeStrip.ts`) — and round a
+   column's name. Half a pixel, which an engine draws as the screen's finest
+   line: two pixels round an eight-pixel cell was a frame thicker than what it
+   framed. */
+.attribute-strip-cell.is-match,
 .attribute-strip-cell:focus-visible,
 .attribute-strip-head:hover,
 .attribute-strip-head:focus-visible {
-  outline: 2px solid var(--text);
+  outline: 0.5px solid var(--text);
   outline-offset: 0;
+}
+
+/* …and the column's other values, and once a click has ticked them the cells of
+   the tracks not ticked, faint: the page laid over them at seven tenths, which
+   is the cell drawn at three. */
+.attribute-strip-cell.is-faint {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
 
 /* One line, not the panel's wrapping rows: a wrapping column's line is as wide

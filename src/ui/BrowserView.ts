@@ -1422,6 +1422,7 @@ export class BrowserView {
     this.featureDialog = null
     this.editor.close()
     this.controls.destroy()
+    this.stripControls.destroy()
     this.groupsCard.destroy()
     this.attributesCard.destroy()
     if (this.frameHandle !== 0) cancelAnimationFrame(this.frameHandle)
@@ -2696,10 +2697,13 @@ export class BrowserView {
     // track shown here is in a group — whether or not its run is tall enough to
     // hold the word, so that the axis does not move when a track is resized.
     //
-    // And the attribute strip (§8.24), inside the column after the names: only
-    // with a column, since without one there is no room that is not the data.
+    // And the attribute strip (§8.24), after the names' column where there is
+    // one and before the handles' room either way: its own switch, not the
+    // column's, so the names can stand over the tracks and the strip still
+    // before them. It takes room of its own (`stripMargins`) rather than any
+    // of the data's.
     const shown = this.stackEntries()
-    this.strip = this.nameColumn > 0 ? planStrip(this.props.store, this.attributes, shown) : null
+    this.strip = options.strip ? planStrip(this.props.store, this.attributes, shown) : null
     const margin = stripMargins({
       grouped: options.text && shown.some((entry) => entry.style.group !== ''),
       nameColumn: this.nameColumn,
@@ -4314,6 +4318,10 @@ export class BrowserView {
   private tracksCard(): HTMLElement {
     const gutter = this.optionToggle('gutter')
     gutter.classList.add('axis-only')
+    // The strip's switch beside the column's, and stepping aside with it: the
+    // ideogram has no strip, as it has no column.
+    const strip = this.optionToggle('strip')
+    strip.classList.add('axis-only')
     const ideogram = this.ideogramToggle === null ? null : this.ideogramRows()
     const picture =
       ideogram === null || this.ideogramToggle === null
@@ -4394,6 +4402,10 @@ export class BrowserView {
             // default column width, where one glyph alone reads as a different
             // kind of control.
             gutter,
+            // …and the attribute strip's after it (§8.24): the other thing that
+            // stands before the tracks, with a switch of its own, since the
+            // strip is drawn whether the names have a column or not.
+            strip,
           ),
         ),
         // Told what the lanes are, as the box beside a map is. Built without

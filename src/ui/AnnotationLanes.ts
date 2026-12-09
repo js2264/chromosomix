@@ -694,16 +694,17 @@ export class AnnotationLanes {
        * Let each stack's names stand beside the map, in the corner that
        * follows the stack clockwise, rather than over its data (§8.8) — on
        * {@link labelCanvases}, which the caller mounts in those corners —
-       * while the reader has the *name column* on ({@link inCorners}).
-       * Absent where nobody mounts them: the assembly editor's stage, whose
-       * stacks keep their names on their lanes.
+       * while the reader has the *name column* on ({@link inCorners}); and
+       * its attribute strip there too, names or not, while the *attribute
+       * strip* is on (§8.24). Absent where nobody mounts them: the assembly
+       * editor's stage, whose stacks keep their names on their lanes.
        */
       corners?: boolean
       /**
        * Where the tracks' attributes are read and drawn from, for the strip
-       * each stack draws between its names and its data while the names stand
-       * in the corners (§8.24) — the file's settings, the 1D browser's own.
-       * Absent where no strip is drawn: the assembly editor's stage.
+       * each stack draws before its data, in the corner that follows it
+       * (§8.24) — the file's settings, the 1D browser's own. Absent where no
+       * strip is drawn: the assembly editor's stage.
        */
       attributes?: AttributeSettings
       /** Ask for a repaint; the panel coalesces it into its own frame. */
@@ -1182,14 +1183,18 @@ export class AnnotationLanes {
   }
 
   /**
-   * The attribute strip a stack draws between its names and its data (§8.24),
-   * or `null`: with the names in its corner and the track text on — the
-   * browser's own rule, which draws its strip only in a name column — and a
-   * drawn attribute that a track of the stack holds.
+   * The attribute strip a stack draws before its data (§8.24), or `null`: on a
+   * surface that mounts the corners, with the *attribute strip* on — the
+   * browser's own switch, whose strip is drawn whether the names have a column
+   * or not — and a drawn attribute that a track of the stack holds. After the
+   * names where they stand in the corner; alone in it, the corner opened for
+   * it, where they are written over the lanes.
    */
   private stripOn(edge: LaneEdge, shown: readonly AnnotationEntry[] = this.stackedOn(edge)): StripBeside | null {
     const settings = this.options.attributes
-    if (settings === undefined || !this.inCorners || !getPlotOptions().text || shown.length === 0) return null
+    if (settings === undefined || this.options.corners !== true || !getPlotOptions().strip || shown.length === 0) {
+      return null
+    }
     // The store's list is a new array at every change to it, so it stands for
     // all of them here; the rest is what the store cannot say — which tracks
     // this stack shows, the reader's choices, the size of the writing. The
@@ -2360,7 +2365,9 @@ export class AnnotationLanes {
    * over the lanes, or are not written at all.
    */
   cornerOf(edge: LaneEdge): number {
-    return this.inCorners ? this.corners[edge] : 0
+    // Open for the names, or for the strip alone (§8.24); shut at once when
+    // neither is drawn, rather than a frame behind.
+    return this.inCorners || this.stripOn(edge) !== null ? this.corners[edge] : 0
   }
 
   /**
@@ -2484,7 +2491,11 @@ export class AnnotationLanes {
     for (const edge of EDGES) {
       const state = this.state[edge]
       this.paintCorner(edge, geometry, state)
-      const wanted = this.thicknessOf(edge) > 0 ? Math.min(state.wanted, cap) : 0
+      // The names' widest block, or — with the names over the lanes, or no
+      // text to write — a column with nothing in it but its pad, so that the
+      // corner is the strip's (§8.24) and the air before it.
+      const strip = this.stripOn(edge) === null ? 0 : scaleLength(CORNER_PAD)
+      const wanted = this.thicknessOf(edge) > 0 ? Math.min(Math.max(state.wanted, strip), cap) : 0
       next[edge] = wanted <= 0 ? 0 : Math.max(0, Math.ceil(wanted - this.columnInside(edge, geometry)))
     }
     if (EDGES.some((edge) => next[edge] !== this.corners[edge])) {

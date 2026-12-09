@@ -114,8 +114,8 @@ the app's version and commit, and the time. **copy provenance** under a finished
   from and when; a model's PDB has a TITLE saying the same.
 - A map's or the 1D browser's figure carries its caption, if you leave it on, and every PDF names the
   chromosomix version in its document properties. A figure drawing [track
-  attributes](/browse/track-attributes/) beside its names — the 1D browser's, or a map's with the
-  names in its corners — also carries their key: a line per attribute, each value beside its colour.
+  attributes](/browse/track-attributes/) beside its tracks — the 1D browser's, or a map's in its
+  corners — also carries their key: a line per attribute, each value beside its colour.
 
 Tracks, called sets, marks, the file's own columns and 3D models also leave as bigWig, bedGraph, BED,
 BEDPE, bed3d or PDB: [Annotations and bookmarks](/browse/annotations/) lists which, and where each

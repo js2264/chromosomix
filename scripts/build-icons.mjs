@@ -114,6 +114,9 @@ const LUCIDE = [
   'eye',
   'eye-off',
   'align-right',
+  // The attribute strip's switch (§8.24), beside the name column's: a box cut
+  // into columns, which is what the strip is — one column per attribute.
+  'columns-3',
   'grid-2x2',
   'separator-vertical',
   'tag',
