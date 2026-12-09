@@ -28,6 +28,10 @@
  * those members are public in the type and the session's own by convention.
  */
 
+import { attributePills, pillColumns } from '../ui/attributePills'
+import { attributeHolders } from '../ui/AttributeStrip'
+import { mergeAttributes, type Attributes } from '../annotations/attributes'
+import { attributeSettingsFor } from '../annotations/attributeSettings'
 import { AnnotationLoader, leadOf, pairIndexes } from '../annotations/loader'
 import { begin } from '../perf/rendered'
 import { devFeature } from '../state/devFeatures'
@@ -1679,6 +1683,8 @@ export class Session {
   }
 
   destroy(): void {
+    this.attributesOff?.()
+    this.attributesOff = null
     this.destroyed = true
     this.stopFolders()
     this.stopGrants()
@@ -3293,6 +3299,67 @@ export class Session {
    * label to until then. Compared on the address without its `#index=`
    * fragment, which is what the loader keeps.
    */
+  /**
+   * Lend the file's attribute settings this session's maps (§8.24), so the
+   * table lists them under the tracks, *sort the maps by* reorders the deck and
+   * *name the maps from attributes…* names them — each through the road the
+   * Contact maps card already takes.
+   */
+  private lendMaps(scope: string): void {
+    // The Contact maps card's pills say what each map is, so a change to the
+    // maps' attributes redraws it.
+    this.attributesOff?.()
+    this.attributesOff = attributeSettingsFor(scope).subscribe(() => this.compareCard?.sync())
+    attributeSettingsFor(scope).bindMaps({
+      list: () => this.attributeMaps().map(({ uri, label }) => ({ uri, label })),
+      reorder: (uris) => {
+        const ids = new Map<string, string>()
+        for (const row of this.attributeMaps()) if (row.id !== null) ids.set(splitUri(row.uri).path, row.id)
+        const order = uris.flatMap((uri) => {
+          const id = ids.get(splitUri(uri).path)
+          return id === undefined ? [] : [id]
+        })
+        for (let at = 1; at < order.length; at++) this.deck.grid?.moveMap(order[at], order[at - 1], true)
+      },
+      rename: (uri, name) => this.renameMap(uri, name),
+    })
+  }
+
+  /** Stops the Contact maps card hearing the attributes of the file before; see {@link lendMaps}. */
+  private attributesOff: (() => void) | null = null
+
+  /**
+   * The session's maps in the grid's order, as the Contact maps card lists
+   * them: the deck's, with this session's own where its cell stands and the
+   * compared map under it. `id` is what the deck moves a map by, `null` for the
+   * compared map, which has no cell of its own.
+   */
+  private attributeMaps(): Array<{ id: string | null; uri: string; label: string }> {
+    const rows: Array<{ id: string | null; uri: string; label: string }> = (
+      this.deck.grid?.companionMaps() ?? []
+    ).map((row) => ({ id: row.id, uri: row.uri, label: row.label }))
+    const file = this.file
+    if (file === null) return rows
+    const at = Math.min(rows.length, this.deck.grid?.leadMapIndex ?? 0)
+    rows.splice(at, 0, { id: LEAD_MAP, uri: file.uri, label: this.mapLabel(file.uri) })
+    const second = this.compare.second
+    if (second !== null) rows.splice(at + 1, 0, { id: null, uri: second.uri, label: this.mapLabel(second.uri) })
+    return rows
+  }
+
+  /** Give the rows of one remote file these attributes, over what they held (§8.24). */
+  private describeTrack(url: string, attributes: Attributes): void {
+    const held = this.annotations
+    if (held === null) return
+    const { address } = splitIndexFragment(url)
+    const changes = new Map<string, Attributes | undefined>()
+    for (const entry of held.store.entries) {
+      if (entry.source.kind !== 'remote' || entry.source.url !== address) continue
+      changes.set(entry.id, mergeAttributes(entry.attributes, attributes))
+    }
+    if (changes.size > 0) held.store.describe(changes)
+  }
+
   relabelTrack(url: string, label: string): void {
     const held = this.annotations
     if (held === null) return
@@ -3413,6 +3480,7 @@ export class Session {
       ideogram: new IdeogramSettings(scope),
       contigLength: (name) => lengths.get(name),
     }
+    this.lendMaps(scope)
 
     this.compareCard = this.newCompareCard(assembly.uri)
     // The marks card, in the place it holds beside a map: under the tracks it
@@ -4180,7 +4248,7 @@ export class Session {
       return
     }
     const name = picked.name !== undefined && picked.name.trim() !== '' ? picked.name : undefined
-    await this.addRemote(picked.uri, picked.source, placement, map, name)
+    await this.addRemote(picked.uri, picked.source, placement, map, name, picked.attributes)
     // A backend that addresses files by id rather than by name says what the
     // file is called (§24.9), and a store row says what a file *is* (§24.2);
     // a map is named with it the way a reader would name it by hand (§16.10),
@@ -4188,6 +4256,22 @@ export class Session {
     if (name !== undefined && routeOf(picked.uri) === 'map') {
       this.renameMap(picked.uri, name)
     }
+    // A map has no row to hold what it is, so the session's record does,
+    // beside its name and keyed the same way (§8.24, §16.10).
+    if (picked.attributes !== undefined && routeOf(picked.uri) === 'map') {
+      this.describeMap(picked.uri, picked.attributes)
+    }
+  }
+
+  /**
+   * Write what a map is into the session's record (§8.24), over what it held:
+   * a value of a name it has replaces it, its other attributes stay.
+   */
+  describeMap(uri: string, attributes: Attributes): void {
+    const key = this.sessionKey()
+    if (key === null) return
+    const settings = attributeSettingsFor(key)
+    settings.describeMaps(new Map([[uri, mergeAttributes(settings.mapAttributesOf(uri), attributes)]]))
   }
 
   /**
@@ -4221,6 +4305,8 @@ export class Session {
      * named here — {@link addPicked} renames one through the map's own road.
      */
     label?: string,
+    /** What the place it came from says the track is (§8.24); a map's go through {@link describeMap}. */
+    attributes?: Attributes,
   ): Promise<void> {
     const { path } = splitUri(uri)
     // A saved workspace names whole *tabs* rather than a file to put in one, so
@@ -4277,6 +4363,7 @@ export class Session {
         // URL by an earlier road is relabelled here, which is the one moment
         // both are known.
         if (label !== undefined) this.relabelTrack(path, label)
+        if (attributes !== undefined) this.describeTrack(path, attributes)
         if (label !== undefined && this.name === null) this.rename(label)
       }
       return
@@ -4288,7 +4375,7 @@ export class Session {
     // drop landed on — is the same, and is only reached when a drag said where.
     const held = this.annotations
     const before = new Set(held.store.entries.map((entry) => entry.id))
-    held.loader.addUrl(path, label, placement)
+    held.loader.addUrl(path, label, placement, attributes)
     if (map !== undefined && map !== LEAD_MAP) {
       for (const entry of held.store.entries) {
         if (before.has(entry.id)) continue
@@ -5052,6 +5139,17 @@ export class Session {
       leadAt: () => this.deck.grid?.leadMapIndex ?? 0,
       onReorderMap: (map, onto, after) =>
         this.deck.grid?.moveMap(map === LEAD_ROW ? LEAD_MAP : map, onto === LEAD_ROW ? LEAD_MAP : onto, after),
+      mapPills: (map) => {
+        const target = map === 1 ? this.file?.uri : map === 2 ? this.compare.second?.uri : map
+        const key = this.sessionKey()
+        const store = this.annotations?.store
+        if (target === undefined || key === null || store === undefined) return null
+        const settings = attributeSettingsFor(key)
+        return attributePills(
+          settings.mapAttributesOf(target),
+          pillColumns(settings, attributeHolders(store, settings), store),
+        )
+      },
     })
   }
 
@@ -5463,6 +5561,7 @@ export class Session {
         onChange: () => this.repaintMetadata(),
       }),
     }
+    this.lendMaps(scope)
     void this.listBinColumns(this.annotations)
     if (devFeature('dendrogram') && info.hasGenomes) void this.loadDendrograms(this.annotations)
 
@@ -7144,6 +7243,7 @@ export class Session {
     const next = withMapName(held, uri, name)
     if (mapNameIn(next, uri) === mapNameIn(held, uri)) return
     remember(key, MAP_NAMES_SCOPE, next)
+    attributeSettingsFor(key).touch()
     this.compareCard?.sync()
     this.deck.grid?.renamed()
     // The location rows name the maps too (§16.10: one name, everywhere).

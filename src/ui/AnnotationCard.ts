@@ -22,6 +22,10 @@
  * behind the chevron is what genuinely wants a form.
  */
 
+import { attributeSettingsFor } from '../annotations/attributeSettings'
+import { tickValue } from '../annotations/attributeVerbs'
+import { attributePills, pillColumns } from './attributePills'
+import { attributeHolders, type StripColumn } from './AttributeStrip'
 import {
   TRACK_OPS,
   TRACK_OP_LABELS,
@@ -175,6 +179,7 @@ export class AnnotationCard {
   private readonly list = el('div', { class: 'ann-list' })
   private readonly unsubscribe: () => void
   private readonly unsubscribeReveal: () => void
+  private readonly unsubscribeAttributes: () => void
   /** Rows the reader has opened, so a repaint does not fold them shut. */
   private readonly open = new Set<string>()
   /** A rebuild that arrived while a control was being edited. */
@@ -190,11 +195,19 @@ export class AnnotationCard {
    *
    * Putting six tracks in one group, or giving them one height, is six trips
    * through six rows otherwise — and the six are almost always chosen together
-   * because they are the same experiment. Held here rather than in the store: a
-   * selection is a gesture in progress, not a property of a track, and it should
-   * not survive a reload the way a colour does.
+   * because they are the same experiment. Held by the store and not remembered
+   * by it: a selection is a gesture in progress, not a property of a track, and
+   * it should not survive a reload the way a colour does — but a cell of the
+   * attribute strip or a pill ticks the tracks of a value too (§8.24), so the
+   * set is shared with them rather than kept here.
    */
-  private readonly ticked = new Set<string>()
+  private get ticked(): Set<string> {
+    return this.props.store.ticked
+  }
+  /** The drawn attributes and their colours, for the rows' pills (§8.24); set per render. */
+  private pills: StripColumn[] = []
+  /** What {@link pills} said when the rows were last drawn: see {@link pillsChanged}. */
+  private pillsDrawn = ''
   /**
    * The row a shift-click counts *from*, and the reason ten tracks are two
    * gestures rather than ten.
@@ -294,12 +307,34 @@ export class AnnotationCard {
     // and brings the row into view — a card scrolled somewhere else would
     // otherwise answer a click by changing something nobody can see.
     this.unsubscribeReveal = subscribeReveal((id) => this.reveal(id))
+    // The pills follow the reader's choices as well as the rows (§8.24): an
+    // attribute drawn or put away, a value's colour picked on the Attributes
+    // card, none of which changes a row.
+    this.unsubscribeAttributes = attributeSettingsFor(props.store.memoryKey).subscribe(() => {
+      if (this.pillsChanged()) this.render()
+    })
     this.render()
   }
 
   destroy(): void {
     this.unsubscribe()
     this.unsubscribeReveal()
+    this.unsubscribeAttributes()
+  }
+
+  /** The drawn attributes and their values' colours, as the pills would say them now. */
+  private pillColumnsNow(): StripColumn[] {
+    const settings = attributeSettingsFor(this.props.store.memoryKey)
+    return pillColumns(settings, attributeHolders(this.props.store, settings), this.props.store)
+  }
+
+  /**
+   * Whether the pills would be drawn otherwise now — a settings change the
+   * rows have not followed. A change of the reader's choices that leaves the
+   * pills as they are (the card's line, a map's attributes) redraws no row.
+   */
+  private pillsChanged(): boolean {
+    return pillsSaid(this.pillColumnsNow()) !== this.pillsDrawn
   }
 
   /**
@@ -428,11 +463,15 @@ export class AnnotationCard {
     this.pending = false
 
     const entries = this.trackRows()
+    this.pills = this.pillColumnsNow()
+    this.pillsDrawn = pillsSaid(this.pills)
     // Rows that have gone take their tick with them, or a batch would act on
     // ids the store has never heard of.
+    const ticks = this.ticked.size
     for (const id of [...this.ticked]) {
       if (!entries.some((entry) => entry.id === id)) this.ticked.delete(id)
     }
+    if (this.ticked.size !== ticks) this.props.store.noteTicks()
     // **The bar goes above the rows.** Under them it was the last thing in a
     // column that already scrolled: with seven tracks loaded and two ticked at
     // the top of the list, the bar appeared off the bottom of the screen, so
@@ -558,6 +597,11 @@ export class AnnotationCard {
         )
       }
     }
+    // What the track is, under its name (§8.24).
+    const pills = attributePills(entry.attributes, this.pills, (name, value, add) =>
+      tickValue(this.props.store, name, value, add),
+    )
+    if (pills !== null) row.appendChild(pills)
     row.appendChild(body)
     this.acceptDrops(row, index)
     return row
@@ -736,6 +780,9 @@ export class AnnotationCard {
         if (input.checked) this.ticked.add(id)
         else this.ticked.delete(id)
       }
+      // …and said, to the attribute strip, which draws the tracks not ticked
+      // faint (§8.24).
+      this.props.store.noteTicks()
       // Only a click that was *not* a range moves the anchor. A shift-click that
       // moved it would walk the start of the span forward, so extending a
       // selection by one more row would shrink it to two.
@@ -814,6 +861,7 @@ export class AnnotationCard {
                 this.ticked.delete(entry.id)
                 this.props.store.remove(entry.id)
               }
+              this.props.store.noteTicks()
             },
             { class: 'btn btn-quiet ann-batch-remove', title: 'Remove them all' },
           ),
@@ -821,6 +869,7 @@ export class AnnotationCard {
             'clear',
             () => {
               this.ticked.clear()
+              this.props.store.noteTicks()
               this.render()
             },
             { class: 'btn btn-quiet', title: 'Untick them, changing nothing' },
@@ -842,6 +891,7 @@ export class AnnotationCard {
           // would silently act on. Clearing is exactly what `clear` does.
           onCoined: () => {
             this.ticked.clear()
+            this.props.store.noteTicks()
             this.render()
           },
         }),
@@ -898,6 +948,7 @@ export class AnnotationCard {
         // elements, only a value wherever both its operands have one.
       })
       this.ticked.clear()
+      this.props.store.noteTicks()
       this.render()
     })
     return select
@@ -1782,4 +1833,11 @@ export function everyTrackOpacityField(store: AnnotationStore): HTMLElement {
     },
     subscribe: (onChange) => store.subscribe(onChange),
   })
+}
+
+/** What a card's pills say, as one string: each drawn attribute, its values and their colours. */
+function pillsSaid(columns: readonly StripColumn[]): string {
+  return columns
+    .map((column) => `${column.name}\u0000${[...column.colours].map(([value, colour]) => `${value}=${colour}`).join('\u0001')}`)
+    .join('\u0002')
 }

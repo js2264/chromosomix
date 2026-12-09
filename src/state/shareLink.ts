@@ -212,8 +212,9 @@ function sharedMapNames(names: MapNames): MapNames {
  * **`deck.looks`** is the one field that is neither kept nor dropped whole: a
  * look is keyed on the file it describes, so the ones naming local companions go
  * with `locals` and the ones naming remote companions travel. Same rule, applied
- * per member because the field has members of both kinds. **`mapNames`** and
- * **`lanes`** are keyed on a file the same way and are filtered the same way.
+ * per member because the field has members of both kinds. **`mapNames`**,
+ * **`mapAttributes`** and **`lanes`** are keyed on a file the same way and are
+ * filtered the same way.
  * `lanes` was the one that was missed: it is not named in the object below and
  * so rode through on the `...config` spread, which meant a link could strip the
  * companion and still spell its filename into the fragment — the sender's whole
@@ -260,6 +261,14 @@ export function forSharing(config: SessionConfig): SessionConfig {
   const names = sharedMapNames(config.mapNames ?? {})
   if (Object.keys(names).length === 0) delete shared.mapNames
   else shared.mapNames = names
+  // What the maps are (§8.24), keyed on the map's address as a name is, and
+  // held back on the same test: a local map's attributes would spell its
+  // filename into the link, and say what an unpublished sample is besides.
+  const attributes = Object.fromEntries(
+    Object.entries(config.mapAttributes ?? {}).filter(([path]) => openableElsewhere(path)),
+  )
+  if (Object.keys(attributes).length === 0) delete shared.mapAttributes
+  else shared.mapAttributes = attributes
   // The placements a recipient can act on, and only those. A lane is keyed on
   // the file the track was drawn over, so a track placed on a local companion
   // carries the same bare filename `locals`, `looks` and `mapNames` are stripped

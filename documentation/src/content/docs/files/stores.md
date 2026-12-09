@@ -63,6 +63,10 @@ ticking order; **add to this tab** adds each to the tab in front; **clear** unti
 folds the drawer away; adding keeps it up. A row never replaces what a tab holds. A map with tracks
 published beside it offers **load the N tracks published with this map** on the Tracks card.
 
+A file opened from a row keeps what the row says about it: each of its columns — biosample, assay,
+target — becomes one of its [attributes](/browse/track-attributes/), so twelve ENCODE files arrive
+saying which is which, ready to be drawn beside their names, sorted and coloured by.
+
 ## Connecting a UCSC hub
 
 Paste the address of a hub's `hub.txt` into the **Connect to a UCSC hub** tile and press **open**:

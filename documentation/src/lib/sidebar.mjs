@@ -42,6 +42,7 @@ export const GUIDES = [
       ['browse/comparing', 'Comparing two maps'],
       ['browse/turn', 'The 45° view'],
       ['browse/genome-browser', 'The genome browser'],
+      ['browse/track-attributes', 'Track attributes'],
       ['browse/deck', 'Maps side by side'],
       ['browse/structures', '3D models beside the map'],
       ['browse/annotations', 'Annotations and bookmarks'],

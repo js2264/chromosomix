@@ -213,7 +213,9 @@ const DEMO: Array<{
       'red — so an open reading frame reads as a run of grey between two red marks, and lines up with the ' +
       'gene above it. RNA-seq is one chart per gene, wild type against mutant on a 0–400 CPM axis; ATAC ' +
       'and MNase share a group and each keep their own axis, so the nucleosome-free promoter and the ' +
-      'array beside it are read together.',
+      'array beside it are read together. Every track says what it is — the layer it reads, its assay ' +
+      'and what it holds — in the attribute strip before the names: a column’s name sorts the tracks ' +
+      'by it, and a cell ticks every track of its value.',
     files: [
       'S288c.fa',
       'S288c.gtf',

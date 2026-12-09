@@ -51,7 +51,7 @@ import { storeMark } from './stores/marks'
 import { customStore, frontById, storeFronts, type StoreFront } from './stores/registry'
 import { storeTiles } from './stores/tiles'
 import { downloadBlob } from './export'
-import type { StoreFile } from '../state/store'
+import type { StoreColumn, StoreFile } from '../state/store'
 import type { StoreHost } from './stores/host'
 
 /**
@@ -345,6 +345,14 @@ export class StoreDrawer {
    */
   aim(id: string): void {
     if (frontById(id) !== null) this.lastOpened = id
+  }
+
+  /**
+   * The columns of the catalogue shown, so that a row opened from it can bring
+   * its fields under their names (§8.24); none before there is one.
+   */
+  columnsNow(): readonly StoreColumn[] {
+    return this.current?.page.fileNow()?.columns ?? []
   }
 
   close(): void {

@@ -17,6 +17,7 @@
  * or pretending the data is still loaded.
  */
 
+import type { Attributes } from './attributes'
 import { laneIsHorizontal, laneStartsFlipped } from '../render/lane'
 import {
   laneOf,
@@ -154,6 +155,72 @@ export class AnnotationStore {
 
   get entries(): readonly AnnotationEntry[] {
     return this.items
+  }
+
+  /** The key this store's file is remembered under, which its other settings share. */
+  get memoryKey(): string {
+    return this.uri
+  }
+
+  /**
+   * The rows ticked on the Tracks card (§8.1), for what applies to several at
+   * once.
+   *
+   * Here rather than on the card, because the card is no longer the only thing
+   * that ticks: a cell of the attribute strip, a pill and an attribute's menu
+   * tick the tracks of one value (§8.24), so that the batch box sets them
+   * together. Not remembered: a tick is a gesture in progress, not a setting.
+   */
+  readonly ticked = new Set<string>()
+
+  /** Who hears {@link ticked} change: {@link subscribeTicks}. */
+  private readonly tickListeners = new Set<() => void>()
+
+  /** Tick these rows, instead of what is ticked or, with `add`, as well. */
+  tick(ids: Iterable<string>, add = false): void {
+    if (!add) this.ticked.clear()
+    for (const id of ids) if (this.byId(id) !== undefined) this.ticked.add(id)
+    this.changed()
+    this.noteTicks()
+  }
+
+  /**
+   * Hear the ticks change, and nothing else: what shows them outside the
+   * Tracks card — the attribute strip, which draws the cells of the tracks not
+   * ticked faint (§8.24). Returns the unsubscribe.
+   */
+  subscribeTicks(listener: () => void): () => void {
+    this.tickListeners.add(listener)
+    return () => this.tickListeners.delete(listener)
+  }
+
+  /**
+   * Say that {@link ticked} changed, for whoever changes it in place: the
+   * Tracks card's own boxes, which tick a row with no change to the tracks and
+   * so neither write nor redraw anything.
+   */
+  noteTicks(): void {
+    for (const listener of this.tickListeners) listener()
+  }
+
+  /**
+   * Write several rows' attributes as one change (§8.24) — a sample sheet, a
+   * split, a paste: one picture redrawn and one write to storage, not one per
+   * row. `undefined` takes a row's attributes away.
+   */
+  describe(changes: ReadonlyMap<string, Attributes | undefined>): void {
+    let hit = false
+    this.items = this.items.map((entry) => {
+      if (!changes.has(entry.id)) return entry
+      hit = true
+      const attributes = changes.get(entry.id)
+      if (attributes === undefined) {
+        const { attributes: _gone, ...rest } = entry
+        return rest
+      }
+      return { ...entry, attributes }
+    })
+    if (hit) this.changed()
   }
 
   // -------------------------------------------------------------------------
@@ -684,6 +751,8 @@ export class AnnotationStore {
     lead?: StoredEntry['lead']
     /** The other row over the same file; see {@link AnnotationEntry.partner}. */
     partner?: string
+    /** What the track is (§8.24), brought by where it came from or kept from before. */
+    attributes?: Attributes
   }): AnnotationEntry {
     const placement =
       options.placement === undefined
@@ -726,6 +795,7 @@ export class AnnotationStore {
             : base
         })(),
       ...(options.partner === undefined ? {} : { partner: options.partner }),
+      ...(options.attributes === undefined ? {} : { attributes: options.attributes }),
     }
     // Only a *handed-in* id can already be here — a minted one is reserved past
     // everything this session has seen — and one that is, is this row arriving a
@@ -1011,6 +1081,41 @@ export class AnnotationStore {
       return { ...entry, style: { ...entry.style, ...change } }
     })
     if (hit) this.changed()
+  }
+
+  /**
+   * A patch into several rows, each its own, announced once (§8.24): what an
+   * attribute's verbs write — a name per track from a template, the tracks of
+   * one value shown or hidden — and what their *undo* puts back.
+   */
+  patchEach(ids: readonly string[], patch: (entry: AnnotationEntry) => Partial<AnnotationEntry>): void {
+    const wanted = new Set(ids)
+    let hit = false
+    this.items = this.items.map((entry) => {
+      if (!wanted.has(entry.id)) return entry
+      hit = true
+      return { ...entry, ...patch(entry) }
+    })
+    if (hit) this.changed()
+  }
+
+  /**
+   * Put these rows in this order, in the places they hold between them, and
+   * leave every other row where it is — *sort the tracks by* an attribute
+   * (§8.24), which orders the tracks holding it without moving the gene track
+   * above them. Ids that have gone are skipped; one announcement.
+   */
+  reorder(ids: readonly string[]): void {
+    const wanted = new Set(ids.filter((id) => this.byId(id) !== undefined))
+    if (wanted.size < 2) return
+    // Each row once, where it is first named: a row named twice would take two
+    // places and push another out of the list.
+    const queue = [...wanted].map((id) => this.byId(id) as AnnotationEntry)
+    let next = 0
+    const items = this.items.map((entry) => (wanted.has(entry.id) ? queue[next++] : entry))
+    if (items.every((entry, at) => entry === this.items[at])) return
+    this.items = items
+    this.changed()
   }
 
   /**
@@ -1509,6 +1614,7 @@ function toStored(entry: AnnotationEntry, lead: Lane | undefined): StoredEntry {
         : { lead: { placement: lead.placement, ...(lead.style === undefined ? {} : { style: lead.style }) } }),
     ...(entry.primary === true ? { primary: true } : {}),
     ...(entry.partner === undefined ? {} : { partner: entry.partner }),
+    ...(entry.attributes === undefined ? {} : { attributes: entry.attributes }),
   }
 }
 

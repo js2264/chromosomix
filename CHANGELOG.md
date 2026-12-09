@@ -14,6 +14,27 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
+- **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
+  attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
+  ones as a strip of slim coloured cells before the data, after the names when they stand in their
+  column, as a map does in its corners (§8.8), on screen and in every PNG and PDF, which also gain a
+  key. The strip has a switch of its own, *attribute strip*, beside the name column's on both Tracks
+  cards, and is on to begin with. A cell pointed at outlines every cell of its value with a hairline
+  and fades the column's other values — the tracks a click on it ticks, and the ones it leaves — and
+  once clicked the tracks left unticked stay faint in every column; a second click unticks them. A
+  click on an attribute's name over the strip sorts the tracks by it, a second the other way and a
+  third puts them back as they were, an arrow saying which way they stand; a right-click opens its
+  menu. The *Linear tracks* example shows it: each track says its layer, its assay and what it holds.
+  They come with the file where the app already knows them: a store row's fields and `attributes`
+  (§24.1), a hub track's `metadata` and `subGroups` (§24.10). The rest are typed or pasted into one
+  table of every track and map (*edit the table…*, where the arrows move between cells and Escape
+  puts a cell back or closes), loaded from a sample sheet — IGV's sample information file, or any
+  tab-, comma- or semicolon-separated table — or split from the names through a preview. From one
+  menu an attribute sorts, colours, groups, ticks, shows or hides the tracks, and names them from a
+  template such as `{biosample} {target}`; each change says what it did and can be undone. A new
+  Attributes card lists each attribute's values and colours, the Tracks card's and the Contact maps
+  card's rows carry them as pills, maps can be sorted and named by theirs, and the table saves as a
+  sample sheet IGV reads.
 - **Pills under the Analysis panel's box keep one card each (§18.1).** `1D`, `2D` and `3D` — and
   `meta`, the Metagenome card's, where there is one (a dev feature, §29) — sit under the box over the
   task list: one pressed shows only its card's tasks, several show theirs together, and a lit one
@@ -83,6 +104,19 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A phrase beside a track's name in a map's corner is cut to the corner (§8.8).** On a lane too
+  thin to write it under the name, `175 features in view` ran on past the corner's end — under the
+  attribute strip and the handle — and was clipped there mid-word, `175 features in vie`. It is now
+  cut in the middle to what the corner leaves after the name, `175 feat… in view`, or left out where
+  that is too little; the count is on the tooltip either way.
+- **A group's name in the 1D browser no longer crosses the track names (§8.8).** With the names in
+  a column, the name of a group of tracks was written over the swatch and first letters of the
+  track name level with the middle of its run. It is now written in a band of its own beside the
+  group's bar, which the browser keeps only while a track it shows is in a group.
+- **A name too long for the 1D browser's name column is cut on a short lane too (§8.8, §8.24).** On
+  a lane with no room for a second line, a name longer than the column — held to a third of the view
+  — was written whole past the column's end, over the handle and the data. It is cut in the middle,
+  as a name with two lines is, and the attribute strip beside it stays clear.
 - **A deck saved or copied as one figure has its maps lined up, and no air where no track is (§16.5,
   §16.8).** Where one map had tracks above it or to its left and the others did not, the PNG, the
   PDF and the copy drew that map lower than the map beside it and further right than the one under

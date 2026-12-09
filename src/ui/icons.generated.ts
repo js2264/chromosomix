@@ -492,6 +492,13 @@ export const GENERATED_ICONS = {
     ['path', {"d":"M21 19H7"}],
     ],
   },
+  'columns-3': {
+    shapes: [
+    ['rect', {"width":"18","height":"18","x":"3","y":"3","rx":"2"}],
+    ['path', {"d":"M9 3v18"}],
+    ['path', {"d":"M15 3v18"}],
+    ],
+  },
   'grid-2x2': {
     shapes: [
     ['path', {"d":"M12 3v18"}],

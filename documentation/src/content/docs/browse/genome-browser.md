@@ -109,10 +109,22 @@ style, scale, flip, limits, group, location — for every ticked track they appl
 where they differ. With two ticked, **combine…** makes a track of their **ratio** or **difference**,
 worked out on their own intervals.
 
+### What each track is
+
+A track can say what it is — `biosample: K562`, `target: CTCF` — and the browser draws the
+attributes you choose as a strip of coloured cells before the data, after the names when they are in
+a column, which a click on a cell ticks by value and a click on an attribute's name sorts the tracks
+by. The **attribute strip** switch, beside the name column's at the end of the *all tracks* row,
+shows or hides it; it is on to begin with. The **Attributes** card (**Aesthetics** panel), the pills
+under each row of the Tracks card and the table behind **edit the table…** are the rest of it:
+[Track attributes](/browse/track-attributes/).
+
 ## Groups
 
 A group is a set of tracks read on one scale, such as replicates. Tick their rows and choose a group
 in the box above the list, or set **group** in a track's settings, where **new group…** makes one.
+A bar in the group's colour joins its lanes at the left edge of the browser, with the group's name
+written beside it, before the track names.
 The **Groups** card (**Aesthetics** panel) switches each group between one lane and a lane each, and
 between one pair of limits, which makes the members comparable, and one each; two buttons give every
 member the tallest's or the shortest's height. A group's eye hides its members, and the **×** beside
@@ -173,8 +185,10 @@ right towards it. On a lane's right-click menu, **Grow away from the map** (or *
 map**) turns it over, and **Draw it** moves it to another edge. Pairs — a BEDPE, interact or
 longrange file — and called loops are drawn on the map as circles, or as arcs along an edge.
 
-**name column** (<kbd>u</kbd>) moves the tracks' names from over their lanes to beside them. In a
-[deck](/browse/deck/) each map has its own lanes.
+**name column** (<kbd>u</kbd>) moves the tracks' names from over their lanes to beside them, in the
+map's corners. The strip of the [attributes](/browse/track-attributes/#beside-a-map) you draw stands
+in those corners either way, under its own switch, **attribute strip**, beside the name column's. In
+a [deck](/browse/deck/) each map has its own lanes.
 
 A lane beside a map is resized as one in the 1D browser is, by its lower border — or its right
 border, on a lane down a side of the map — on all four edges: drag down or to the right to make it

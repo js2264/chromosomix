@@ -50,6 +50,11 @@ const KEY = 'chromosomix:overlays2'
  * the track it names, on a plate, where the eye already is. The 1D browser's
  * name column and the map's corners (§8.8) take room from the picture to give
  * the names a place of their own, which is the reader's call to make.
+ *
+ * `strip` is on, and is not `gutter`'s: the attribute strip (§8.24) stands
+ * before the data whether the names do or not, and is drawn only for the
+ * attributes the reader chose to draw — so on is a default that shows nothing
+ * until somebody has asked for something.
  */
 export const DEFAULT_UI_PLOT_OPTIONS: PlotOptions = {
   text: true,
@@ -57,6 +62,7 @@ export const DEFAULT_UI_PLOT_OPTIONS: PlotOptions = {
   baseline: true,
   outline: true,
   gutter: false,
+  strip: true,
   crosshair: true,
   tooltip: true,
   dividers: false,
@@ -171,6 +177,7 @@ export const PLOT_OPTION_ICONS: Record<PlotOptionKey, IconName> = {
   outline: 'chart-spline',
   baseline: 'align-end-horizontal',
   gutter: 'align-right',
+  strip: 'columns-3',
   crosshair: 'crosshair',
   tooltip: 'message-square-text',
   dividers: 'grid-2x2',
@@ -215,6 +222,11 @@ export const PLOT_OPTION_LABELS: Record<PlotOptionKey, { label: string; hint: st
     // Both surfaces in the one line, since the one switch moves both (§8.8):
     // off, which is the default, a name is written over the start of its track.
     hint: 'Track names beside the tracks rather than over them: in a column before them, or in the map’s corners.',
+  },
+  strip: {
+    label: 'attribute strip',
+    // One line, for the palette's sake, as the name column's is.
+    hint: 'A coloured cell per drawn attribute before every track, the names beside the tracks or over them.',
   },
   crosshair: { label: 'crosshair', hint: 'Guide lines through the cell under the pointer.' },
   tooltip: {
@@ -303,6 +315,7 @@ function read(): PlotOptions {
       outline: pick('outline'),
       baseline: pick('baseline'),
       gutter: pick('gutter'),
+      strip: pick('strip'),
       crosshair: pick('crosshair'),
       tooltip: pick('tooltip'),
       dividers: pick('dividers'),

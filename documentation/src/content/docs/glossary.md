@@ -28,6 +28,12 @@ terminus* task, splits it into two **arms** that meet at the **terminus**. See
 A genome's sequences and their lengths, read from a FASTA, a `.2bit`, a `chrom.sizes`, a cytoBand, a
 map, or the header of a bigWig, bigBed or BAM. See [Reference sequences](/files/sequences/).
 
+## Attribute
+
+What a track or a map is, as a name and a value: `biosample: K562`, `target: CTCF`. The 1D browser
+draws the ones you choose as a strip of coloured cells beside the names, and the tracks can be
+sorted, coloured, grouped, ticked and named by them. See [Track attributes](/browse/track-attributes/).
+
 ## Balancing
 
 Correcting a map for how visible each bin is (its total contacts), so its rows and columns compare.

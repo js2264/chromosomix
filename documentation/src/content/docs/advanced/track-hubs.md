@@ -47,6 +47,8 @@ A row per genome and per track that can be drawn, grouped by assembly, with the 
 
 **open with its tracks**, on an assembly's heading, opens the genome row with the tracks the hub asks to show. Each track also has its own row.
 
+**What a track is comes with it.** A track's `metadata` pairs and its `subGroups` become its [attributes](/browse/track-attributes/), each subgroup under the title its composite declares and with that subgroup's label: `subGroup1 cellType Cell_Type K562=K562` and `subGroups cellType=K562` make *Cell Type: K562*. A composite's own `metadata` is not handed down to its subtracks.
+
 ## Track types
 
 | Type | Opens as |

@@ -945,6 +945,17 @@ export interface PlotOptions {
    * options because it is one, and offered only where it applies (§8.4).
    */
   gutter: boolean
+  /**
+   * The attribute strip: a column of coloured cells per drawn attribute,
+   * between the tracks' names and their data (§8.24).
+   *
+   * Its own switch rather than a part of `gutter`'s: the names can stand over
+   * the tracks and the strip still before them, and a reader who wants the
+   * picture alone can put the strip away and keep the names where they are.
+   * The renderer draws no strip — the panels do — but it is one of the marks a
+   * figure is made of, stored and toggled beside the others, as `legend` is.
+   */
+  strip: boolean
   /** Contig and genome boundary hairlines. */
   dividers: boolean
   /**
@@ -1099,6 +1110,9 @@ export const DEFAULT_PLOT_OPTIONS: PlotOptions = {
   // Off in a figure: `metacooler show` draws no name column, and a lane drawn
   // beside a matrix cannot have one at all.
   gutter: false,
+  // On: a strip is drawn only for an attribute the reader chose to draw, and
+  // one that is drawn on screen is drawn in the figure.
+  strip: true,
   dividers: true,
   breaks: true,
   labels: true,

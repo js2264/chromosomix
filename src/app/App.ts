@@ -33,7 +33,7 @@ import { CONNECT_FOLDER_TITLE, CONNECT_PLACES, type ProviderId } from '../ui/con
 import { Modal } from '../ui/Modal'
 import { StoreDrawer } from '../ui/StoreDrawer'
 import { registerShelf } from '../ui/examples'
-import type { StoreEntry } from '../state/store'
+import { storeAttributes, type StoreEntry } from '../state/store'
 import { splitUri } from '../ui/labels'
 import { canonicalUrl } from '../sources/rewrite'
 import {
@@ -1355,10 +1355,15 @@ export class App implements SessionHost {
    * by a Drive folder takes.
    */
   private pickedFrom(entry: StoreEntry): PickedFile {
+    // …and what the row says the file is (§8.24), under the catalogue's own
+    // column names: the track or map it becomes is described before anyone
+    // types a word.
+    const attributes = storeAttributes(entry, this.storeDrawer?.columnsNow() ?? [])
     return {
       uri: entry.uri,
       source: { kind: 'remote', url: splitUri(entry.uri).path },
       name: entry.label,
+      ...(attributes === undefined ? {} : { attributes }),
     }
   }
 
