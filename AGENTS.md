@@ -116,5 +116,6 @@ fixture the suite reads and runs it with `--mode dev` on every push. The widgets
   rebuilt by them, not edited. Large data stays out of git (`data/`, the public bucket).
 - **Releasing:** `npm version minor`, then `git push --follow-tags` (`docs/deploy.md`, *Cutting a
   release*). The hooks write the changelog's heading, the Jupyter widget's version and `CITATION.cff`'s; the
-  tag builds the installers, publishes to npm and PyPI and pushes the image. Never tag by hand, and
-  never push to `main`, tag, or publish on someone's behalf without being asked.
+  tag builds the installers, publishes to npm and PyPI and pushes the image, and leaves the GitHub
+  release a draft until a person publishes it. Never tag by hand, and never push to `main`, tag, or
+  publish on someone's behalf without being asked.

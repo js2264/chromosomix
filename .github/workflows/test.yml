@@ -1,15 +1,17 @@
 name: Tests
 
-# Five jobs side by side on every push to `main` and every pull request, each
-# named for what it holds, and a fifth on `main`:
+# Six jobs side by side on every push to `main` and every pull request, each
+# named for what it holds, and a seventh on `main`:
 #
-#   build     the typecheck, the site's build and the desktop bundle
-#   node      the same build, and the command line run, on the oldest Node
-#             `engines` allows and on the newest
-#   test      every suite, over every fixture and oracle it reads
-#   widgets   the Jupyter and R widgets
-#   docs      the documentation site, every internal link checked
-#   coverage  on a push to `main`, the test job's coverage report published
+#   build            the typecheck, the site's build and the desktop bundle
+#   node             the same build, and the command line run, on the oldest
+#                    Node `engines` allows and on the newest
+#   test             every suite, over every fixture and oracle it reads
+#   widgets          the Jupyter and R widgets
+#   widgets-windows  the R widget's check again, on Windows
+#   docs             the documentation site, every internal link checked
+#   coverage         on a push to `main`, the test job's coverage report
+#                    published
 #
 # **Every fixture, on every run.** `test/fixtures/` is not committed: the test
 # job builds it with the Python packages the app is held to, every one from
@@ -229,6 +231,38 @@ jobs:
         run: |
           R CMD build widgets/r
           Rscript -e 'BiocCheck::BiocCheck(dir(pattern = "^chromosomix_.*[.]tar[.]gz$"), `new-package` = TRUE, `no-check-bioc-help` = TRUE, `quit-with-status` = TRUE)'
+
+  # The R widget's check once more, on Windows. R-universe builds and checks
+  # the package there, beside Linux and macOS, after every push to `main`
+  # (SPECS §21.5), and the job above is Linux alone: 0.22.0 went out with
+  # tests that failed on Windows only — a file under the runner's short name,
+  # `RUNNER~1`, whose `~` HiCExperiment read as the home directory — and the
+  # first to say so was R-universe, half an hour after the tag, as a red status
+  # on the release's commit. Here it is the pull request that fails.
+  #
+  # It fails on an ERROR, which is what turned R-universe's status red; the
+  # job above holds the package to its WARNINGs as well, and to BiocCheck.
+  # macOS, which R-universe also checks, is left to it: 0.22.0's failure was
+  # Windows' alone.
+  widgets-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: widgets/r
+          extra-packages: any::rcmdcheck
+          needs: check
+      - name: The R widget's check and tests, on Windows
+        uses: r-lib/actions/check-r-package@v2
+        with:
+          working-directory: widgets/r
+          args: 'c("--no-manual")'
+          error-on: '"error"'
 
   # The documentation site (SPECS §32): built as main's copy is, but at the root,
   # which is the one place its link checker runs — every internal link of every

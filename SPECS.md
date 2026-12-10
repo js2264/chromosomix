@@ -14045,7 +14045,8 @@ it, and where the viewer is under them, the controls following it. `scripts/ui-r
 the page with the data and the build from this disk, runs the app and a console session, and shoots
 each widget once its frame has reported what was asked of it. Both packages' tests run on every push,
 in the Tests workflow's `widgets` job: pytest for the Python one, `R CMD check` and BiocCheck for the
-R one.
+R one, whose `R CMD check` runs again on Windows in `widgets-windows`: R-universe checks it there
+too, and 0.22.0's tests failed there alone.
 
 **The Jupyter widget carries the app's version and leaves with its release.** `npm version` writes
 the number it bumps `package.json` to into `widgets/python/pyproject.toml` and the Python package's
