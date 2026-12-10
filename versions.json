@@ -1,6 +1,13 @@
 {
-  "latest": "4afd458",
+  "latest": "59077d4",
   "versions": [
+    {
+      "commit": "59077d4",
+      "version": "0.22.0",
+      "date": "2026-12-10T13:51:05+01:00",
+      "subject": "ci(release): leave a release a draft until a person publishes it, say so when one waits, and check the R widget on Windows (§21.5) (#206)",
+      "tag": ""
+    },
     {
       "commit": "4afd458",
       "version": "0.22.0",
@@ -135,13 +142,6 @@
       "tag": ""
     },
     {
-      "commit": "6fc09fc",
-      "version": "0.21.0",
-      "date": "2026-11-24T21:43:38+01:00",
-      "subject": "Add ideogram visualization of chromosomes (#181)",
-      "tag": ""
-    },
-    {
       "commit": "f2ac3bb",
       "version": "0.21.0",
       "date": "2026-11-05T22:54:58+01:00",
@@ -268,13 +268,5 @@
       "tag": ""
     }
   ],
-  "pulls": [
-    {
-      "number": 206,
-      "commit": "dbba1b7",
-      "title": "ci(release): leave a release a draft until a person publishes it, say so when one waits, and check the R widget on Windows (§21.5)",
-      "branch": "js/friendly-cerf-k0trke",
-      "date": "2026-12-10T11:57:32Z"
-    }
-  ]
+  "pulls": []
 }
