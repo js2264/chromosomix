@@ -582,28 +582,61 @@ jobs:
           NOTE
 
       - uses: softprops/action-gh-release@v3
+        id: release
         with:
           # Named explicitly so the manual re-run path attaches to the same
           # place, and so nothing here can create a second release by accident.
           tag_name: ${{ inputs.tag || github.ref_name }}
           files: artifacts/*
           fail_on_unmatched_files: true
-          # `'true'` on a tag push, `''` on a manual re-run — and the empty
-          # string is the whole point of writing it this way. The action reads
-          # `env.INPUT_DRAFT ? env.INPUT_DRAFT === 'true' : undefined`, so an
-          # empty value is *omitted* from the API call and GitHub leaves the
-          # release's state alone, while `'false'` would publish it.
+          # `true` on a manual re-run as on a tag push: nothing in this workflow
+          # publishes a release, a person does (docs/deploy.md).
           #
-          # Omitting it outright is what the previous version did, on the
-          # reasoning that "passing either would change the state of a release
-          # someone has already published". That had it backwards, and published
-          # v0.4.0: this action's own documentation says "when reusing an
-          # existing draft release, set this to `true` to keep it draft; omit it
-          # to publish after upload."
-          draft: ${{ github.event_name == 'push' || '' }}
-          # Same shape, same reason: the automatic path owns the body and sets
-          # it, and a re-run against a release whose text a human may have
-          # edited leaves it untouched. `body_path` rather than `append_body`,
-          # so running twice for one tag is idempotent instead of stacking a
-          # second copy of the changelog onto the first.
+          # The action creates or updates the release, uploads, and then
+          # finalises it, which publishes a release that is still a draft
+          # unless this is `true` (`finalizeRelease` in its source; "when
+          # reusing an existing draft release, set this to `true` to keep it
+          # draft; omit it to publish after upload", in its documentation).
+          # Omitting it is what published v0.4.0. A re-run used to pass `''`
+          # instead, as though an empty value left the release's state alone;
+          # but the action reads `''` as no value
+          # (`env.INPUT_DRAFT ? env.INPUT_DRAFT === 'true' : undefined`), so a
+          # re-run of a tag whose release nobody had published yet would have
+          # published it, from the workflow token: past the look a draft is
+          # for, and with no `release: published` for notebooks.yml, which
+          # GitHub does not deliver for that token.
+          #
+          # A release somebody has published stays published: the action
+          # updates an existing release with the draft state it already has,
+          # and `true` only keeps the finalising from publishing a draft.
+          draft: true
+          # The automatic path owns the body and sets it, and a re-run against
+          # a release whose text a human may have edited leaves it untouched:
+          # with no body given, the action keeps the release's own.
+          # `body_path` rather than `append_body`, so running twice for one tag
+          # is idempotent instead of stacking a second copy of the changelog
+          # onto the first.
           body_path: ${{ github.event_name == 'push' && 'notes.md' || '' }}
+
+      # A green run reads as a release that is out, and after a tag push it is
+      # not yet: its files are on a draft, which only a maintainer sees, until
+      # a person looks at it and presses *Publish release*. That press is what
+      # puts the version on the releases page and the README's badge, and the
+      # `release: published` that starts notebooks.yml. 0.22.0 sat as a draft
+      # for days after npm, PyPI and the image were out, behind a red status
+      # on its commit that was R-universe's and held none of them back
+      # (docs/deploy.md). So the run ends by saying where the release stands,
+      # with its address.
+      - name: Where the release stands
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.release.outputs.id }}
+          URL: ${{ steps.release.outputs.url }}
+        run: |
+          set -euo pipefail
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID" --jq .draft)" = true ]; then
+            echo "::notice title=$TAG is a draft::Its files are attached. Look at it and press Publish release: until then it is on no releases page, and the notebooks have not run. $URL"
+            printf '### %s is a draft\n\nIts files are attached. Look at it, then press **Publish release**: until then it is on no releases page, and the Notebooks workflow, which a published release starts, has not run.\n\n%s\n' "$TAG" "$URL" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '### %s is published\n\n%s\n' "$TAG" "$URL" >> "$GITHUB_STEP_SUMMARY"
+          fi

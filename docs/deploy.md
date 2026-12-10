@@ -795,6 +795,12 @@ npm version minor        # or patch, or major
 git push --follow-tags
 ```
 
+Then one press finishes it: the tag's workflow leaves the GitHub release as a **draft**, which only a
+maintainer sees, and it is on the releases page once somebody has looked at it and pressed
+**Publish release** ([below](#what-the-tag-sets-off-the-installers-the-single-page-and-the-npm-package)).
+npm, PyPI and the image do not wait for that press; the releases page, the README's badge and the
+notebooks do.
+
 `npm version` runs the typecheck and the fixture-free suite first (`preversion`), bumps
 `package.json`, then renames `## [Unreleased]` to `## [0.3.0] - <today>` and stages it (`version`,
 via `scripts/changelog-check.mjs`), writes the same number into the Jupyter widget and into
@@ -820,7 +826,8 @@ open and this one cannot, or a shared `#uri=…` link that no longer resolves to
 
 ### What the tag sets off: the installers, the single page and the npm package
 
-Pushing the tag is the release. `.github/workflows/release.yml` runs on every `v*` tag and
+Pushing the tag starts the release, and a person's press finishes it. `.github/workflows/release.yml`
+runs on every `v*` tag and
 
 1. **refuses a tag that is not `v` and the version `package.json` carries**, before anything is
    built or published (its `version` job, which every other job waits on). A tag `npm version` did
@@ -828,7 +835,11 @@ Pushing the tag is the release. `.github/workflows/release.yml` runs on every `v
    previous version;
 2. builds the macOS and Linux installers (the Windows leg is off for now) and the single-file page,
    and attaches them to a **draft** release for the tag whose body is that version's CHANGELOG
-   section — look at it, then press publish;
+   section — look at it, then press publish. Nothing in the workflow publishes it, so a green run
+   does not mean it is out: the run ends by saying whether the release is a draft, with its address,
+   in a notice and in its summary. Publishing it is what puts the version on the releases page and
+   starts the notebooks (`release: published`, which GitHub delivers for a person's press and not for
+   the workflow's own token). 0.22.0 stayed a draft for days after npm, PyPI and the image had it;
 3. publishes the package to npm (§22 of SPECS) by trusted publishing (below), unless the version is
    on the registry already or the run is not in the repository npm trusts;
 4. builds the Jupyter widget (`widgets/python`), refuses a wheel whose version is not the tag's,
@@ -899,8 +910,10 @@ failure there is a pull request's before it is R-universe's.
 
 Re-running a leg against an existing tag is `workflow_dispatch` with the tag as input, or *Re-run
 failed jobs* on the run itself — so a version whose upload failed goes up once the cause is fixed,
-and a version already on the registry is skipped rather than failed. Publishing a draft does not
-re-fire anything: nothing has changed to rebuild.
+and a version already on the registry is skipped rather than failed. A re-run leaves the release as
+it finds it: a draft stays a draft, for a person to publish, and a published release stays published.
+Publishing a draft does not run the release workflow again, since nothing has changed to rebuild; it
+starts the notebooks.
 
 The tag does one other thing, from the moment it is pushed rather than when a release is published:
 the deploy that publishes that commit records the tag in `versions.json`, keeps that build for ever,
