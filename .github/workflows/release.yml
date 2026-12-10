@@ -632,11 +632,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ID: ${{ steps.release.outputs.id }}
           URL: ${{ steps.release.outputs.url }}
+        # A question the API fails to answer is a warning, not a red run: the
+        # files are on the release by now, and a run that failed here would
+        # say the release had.
         run: |
           set -euo pipefail
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID" --jq .draft)" = true ]; then
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID" --jq .draft) || draft=unknown
+          if [ "$draft" = true ]; then
             echo "::notice title=$TAG is a draft::Its files are attached. Look at it and press Publish release: until then it is on no releases page, and the notebooks have not run. $URL"
             printf '### %s is a draft\n\nIts files are attached. Look at it, then press **Publish release**: until then it is on no releases page, and the Notebooks workflow, which a published release starts, has not run.\n\n%s\n' "$TAG" "$URL" >> "$GITHUB_STEP_SUMMARY"
-          else
+          elif [ "$draft" = false ]; then
             printf '### %s is published\n\n%s\n' "$TAG" "$URL" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=$TAG::Could not read whether the release is a draft. Look at it, and publish it if it is one: $URL"
           fi
