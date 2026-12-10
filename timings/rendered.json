@@ -1,0 +1,31 @@
+{
+  "page": "timing",
+  "published_at": "https://chromosomix.app/timings/",
+  "started": "2026-12-10T13:42:52+00:00",
+  "finished": "2026-12-10T15:01:18+00:00",
+  "seconds": 4706,
+  "chromosomix": {
+    "version": "0.22.0",
+    "commit": "1231f49a17649e579130685636a09e2fe649f42b",
+    "tag": "v0.22.0",
+    "source": "https://github.com/js2264/chromosomix"
+  },
+  "run": {
+    "url": "https://github.com/js2264/chromosomix/actions/runs/48546112157",
+    "number": "28",
+    "attempt": "1",
+    "workflow": "Notebooks",
+    "event": "release",
+    "actor": "js2264"
+  },
+  "machine": {
+    "system": "Linux 7.0.0-1018-aws",
+    "architecture": "x86_64",
+    "processor": "Intel(R) Xeon(R) 6975P-C",
+    "cores": 4,
+    "memory_gb": 15.3,
+    "python": "3.13.18",
+    "quarto": "1.10.19"
+  },
+  "summary": "chromosomix takes 4.3\u00d7 less CPU time than the references over 39 pairs (1.0\u00d7 to 108.7\u00d7), and 3.0\u00d7 less wall-clock time."
+}

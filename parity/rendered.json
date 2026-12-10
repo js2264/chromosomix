@@ -1,0 +1,31 @@
+{
+  "page": "parity",
+  "published_at": "https://chromosomix.app/parity/",
+  "started": "2026-12-10T12:37:40+00:00",
+  "finished": "2026-12-10T12:43:14+00:00",
+  "seconds": 334,
+  "chromosomix": {
+    "version": "0.22.0",
+    "commit": "1231f49a17649e579130685636a09e2fe649f42b",
+    "tag": "v0.22.0",
+    "source": "https://github.com/js2264/chromosomix"
+  },
+  "run": {
+    "url": "https://github.com/js2264/chromosomix/actions/runs/48546112157",
+    "number": "28",
+    "attempt": "1",
+    "workflow": "Notebooks",
+    "event": "release",
+    "actor": "js2264"
+  },
+  "machine": {
+    "system": "Linux 7.0.0-1020-azure",
+    "architecture": "x86_64",
+    "processor": "AMD EPYC 9V74 80-Core Processor",
+    "cores": 4,
+    "memory_gb": 15.6,
+    "python": "3.13.18",
+    "quarto": "1.10.19"
+  },
+  "summary": "Files identical between the app and the command line: in Chromium, 41 of 41; in Firefox, 36 of 41 (5 differing in their data, 0 written by one side alone); in WebKit, 36 of 41 (5 differing in their data, 0 written by one side alone)."
+}

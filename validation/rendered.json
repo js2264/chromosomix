@@ -1,0 +1,31 @@
+{
+  "page": "validation",
+  "published_at": "https://chromosomix.app/validation/",
+  "started": "2026-12-10T12:36:13+00:00",
+  "finished": "2026-12-10T13:42:38+00:00",
+  "seconds": 3985,
+  "chromosomix": {
+    "version": "0.22.0",
+    "commit": "1231f49a17649e579130685636a09e2fe649f42b",
+    "tag": "v0.22.0",
+    "source": "https://github.com/js2264/chromosomix"
+  },
+  "run": {
+    "url": "https://github.com/js2264/chromosomix/actions/runs/48546112157",
+    "number": "28",
+    "attempt": "1",
+    "workflow": "Notebooks",
+    "event": "release",
+    "actor": "js2264"
+  },
+  "machine": {
+    "system": "Linux 7.0.0-1018-aws",
+    "architecture": "x86_64",
+    "processor": "Intel(R) Xeon(R) 6975P-C",
+    "cores": 4,
+    "memory_gb": 15.3,
+    "python": "3.13.18",
+    "quarto": "1.10.19"
+  },
+  "summary": "26 of 29 analyses reproduce their reference to the float32 the app computes in, or to every digit written."
+}
