@@ -887,6 +887,16 @@ published GitHub release instead: a reader then gets the R package as that relea
 PyPI. Its version is its own, not the release's: a Bioconductor package's, 0.99.z until Bioconductor
 takes it.
 
+**R-universe's status on a commit is its own, and holds nothing back.** Each of its builds reports on
+the commit it built, as the status `r-universe/js2264/chromosomix/deploy`: green with a link to the
+package, red with a link to the run in r-universe/js2264. It comes from outside this repository,
+after the push — half an hour after it, for 0.22.0 — and nothing here waits on it: a red one says that
+R-universe's build or check of `widgets/r` failed on one of its platforms, and the release, npm, PyPI
+and the image go ahead regardless. 0.22.0's commit, and so its tag, carries a red one: the R
+package's tests failed on Windows alone, under the runner's short name `RUNNER~1`, which the next
+commit fixed. The Tests workflow now checks the package on Windows too (`widgets-windows`), so that a
+failure there is a pull request's before it is R-universe's.
+
 Re-running a leg against an existing tag is `workflow_dispatch` with the tag as input, or *Re-run
 failed jobs* on the run itself — so a version whose upload failed goes up once the cause is fixed,
 and a version already on the registry is skipped rather than failed. Publishing a draft does not
