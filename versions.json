@@ -268,5 +268,13 @@
       "tag": ""
     }
   ],
-  "pulls": []
+  "pulls": [
+    {
+      "number": 206,
+      "commit": "dbba1b7",
+      "title": "ci(release): leave a release a draft until a person publishes it, say so when one waits, and check the R widget on Windows (§21.5)",
+      "branch": "js/friendly-cerf-k0trke",
+      "date": "2026-12-10T11:57:32Z"
+    }
+  ]
 }
