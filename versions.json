@@ -268,5 +268,13 @@
       "tag": ""
     }
   ],
-  "pulls": []
+  "pulls": [
+    {
+      "number": 207,
+      "commit": "12d12d8",
+      "title": "feat(tracks): draw a loaded BED on the map, by its display or a drop on the map's face (§8.1, §18.7)",
+      "branch": "js/inspiring-euler-yvxrut",
+      "date": "2026-12-11T15:54:16Z"
+    }
+  ]
 }
