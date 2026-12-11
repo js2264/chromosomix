@@ -183,7 +183,8 @@ has two places for tracks, above its band and below it.
 Lanes above and below the map grow up the page; on the left they grow away from the map, on the
 right towards it. On a lane's right-click menu, **Grow away from the map** (or **Grow towards the
 map**) turns it over, and **Draw it** moves it to another edge. Pairs — a BEDPE, interact or
-longrange file — and called loops are drawn on the map as circles, or as arcs along an edge.
+longrange file — and called loops are drawn on the map as circles, or as arcs along an edge; a BED,
+or a set an analysis called, as points, markers or corners along the diagonal, or as a track.
 
 **name column** (<kbd>u</kbd>) moves the tracks' names from over their lanes to beside them, in the
 map's corners. The strip of the [attributes](/browse/track-attributes/#beside-a-map) you draw stands

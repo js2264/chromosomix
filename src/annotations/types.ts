@@ -935,7 +935,8 @@ export interface Limits {
 }
 
 /**
- * How a called set of segments is drawn on the map: its **look** (§18.7).
+ * How a set of segments is drawn on the map: its **look** (§18.7) — a called
+ * set's, or a loaded BED's put there by its display (§8.1).
  *
  * Two families, because the two things a task calls along the diagonal are not
  * the same kind of object. A **point** set — boundaries, borders, sites, peaks —
@@ -954,6 +955,14 @@ export type OverlayShape = 'point' | 'border' | 'corner'
 
 /** The looks a point set is offered on the map, in the order the dropdown lists them. */
 export const POINT_LOOKS: readonly OverlayShape[] = ['point', 'border']
+
+/**
+ * Every look, in the order the dropdown lists them: what a **loaded** set of
+ * intervals is offered on the map (§8.1). A task knows whether it called places
+ * or extents and offers the one family; a BED does not say, so the reader
+ * chooses from both.
+ */
+export const OVERLAY_LOOKS: readonly OverlayShape[] = ['point', 'border', 'corner']
 
 /**
  * A row's overlay look, read through what an older build may have stored.
@@ -1346,6 +1355,48 @@ export function defaultStyle(kind: AnnotationKind, colour: string): AnnotationSt
  */
 export function openingLimits(format: DetectedFormat): Limits | undefined {
   return format === 'bedmethyl' ? { auto: false, min: 0, max: 100 } : undefined
+}
+
+/**
+ * The look a loaded set of intervals is given on the map (§8.1), for the day it
+ * is put there: a **point** where the set is places, the **corner** of each
+ * one's square where it is extents. A task says which it called; a BED does
+ * not, so its intervals do, and the loader asks this when a fresh one lands.
+ *
+ * Told apart by how much of its own stretch a set covers. On each sequence
+ * holding two or more intervals, their widths are summed against the distance
+ * from the first start to the last end: a boundary, a peak or a site is narrow
+ * against the gap to the next, and a set of them covers a few percent of that
+ * stretch; domains and compartments tile it, and nested domains cover it more
+ * than once. Half is the line, and the scale it is drawn on does not matter —
+ * a set of 1 kb peaks and a set of 10 kb boundaries are both places. A set with
+ * no sequence holding two has no gap to measure, and keeps the corner a new row
+ * already has.
+ */
+export function openingLook(set: FeatureSet): OverlayShape {
+  const n = set.contigs.length
+  const count = new Int32Array(n)
+  const first = new Float64Array(n).fill(Number.POSITIVE_INFINITY)
+  const last = new Float64Array(n).fill(Number.NEGATIVE_INFINITY)
+  const widths = new Float64Array(n)
+  for (let i = 0; i < set.length; i++) {
+    const contig = set.contig[i]
+    const start = set.start[i]
+    const end = set.end[i]
+    count[contig]++
+    if (start < first[contig]) first[contig] = start
+    if (end > last[contig]) last[contig] = end
+    widths[contig] += Math.max(0, end - start)
+  }
+  let covered = 0
+  let stretch = 0
+  for (let contig = 0; contig < n; contig++) {
+    if (count[contig] < 2 || !(last[contig] > first[contig])) continue
+    covered += widths[contig]
+    stretch += last[contig] - first[contig]
+  }
+  if (stretch === 0) return 'corner'
+  return covered < stretch / 2 ? 'point' : 'corner'
 }
 
 // ---------------------------------------------------------------------------

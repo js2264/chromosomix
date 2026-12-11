@@ -131,7 +131,7 @@ as a track. To place it, drag it; the targets light up:
 | Drop it on | And it becomes |
 | --- | --- |
 | **above the map**, **below the map**, **left of the map** or **beside the map** | a track in that stack |
-| the middle of a map, **on this map** | an overlay on that map alone, or a track on its usual edge |
+| the middle of a map, **on this map** | an overlay on that map alone, a BED included, or a track on its usual edge |
 | the Tracks card | a track |
 | the Structures card | a 3D model |
 | the Contact maps card's **Load a map into the lower triangle** | the second map of one square ([Comparing two maps](/browse/comparing/)) |

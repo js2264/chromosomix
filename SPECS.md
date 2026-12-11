@@ -4300,7 +4300,8 @@ zone to choose. Its lanes are drawn *beside* the map, never on it: **gene models
 genePred — any number, since comparing two annotations of one genome is a thing people do; the star
 on a feature set's row says which one the feature search reads), **tracks** (bigWig, bedGraph, wig,
 bedMethyl and — for its coverage — BAM (§8.13), any number, drawn in one of six styles, §8.8), and
-**bed-like files** (any number, resolved as genomic segments), with a FASTA's sequence lane (§8.8)
+**bed-like files** (any number, resolved as genomic segments, and put on the map by their display
+— below), with a FASTA's sequence lane (§8.8)
 and the formats of §8.13–§8.23 beside them. Every synthetic row — what a task computed, a comparison
 of two tracks — is in the same list (§18.5), and so is every overlay (below). Each lane is placed on
 any of the map's four edges — above, below, or down either side — or on several at once; each
@@ -4347,13 +4348,28 @@ a card of their own: whether a file is a lane or an overlay is a fact about its 
 bytes settle (§8.3), and not a shelf the reader has to put it on. Pairs — a BEDPE, an interact or a
 longrange file (§8.18), a loop set a task called — mark off-diagonal pairs as circles; an interval
 set a task called (§18.5) marks places on the diagonal as points or short markers across it, and
-extents as the corners of the squares they claim (§18.7); a BED the reader loads is a lane. **A set of
+extents as the corners of the squares they claim (§18.7); a BED the reader loads opens as a lane. **A set of
 pairs opens on the map and offers the other display too**, as a called set does: *arcs (1D track)*
 draws every pair as an arc from one anchor to the other along an edge of the map — the 1D browser's
 own picture of a BEDPE, on any edge, rising the way a signal grows and hung from the other edge when
 flipped — and *map overlay* puts the rings back. The row's card holds the choice (`linear` for a
 loaded file's track), so a reload keeps it. A loaded set of pairs exports one file, its **anchors**:
 both ends of every pair as a BED, each exact place once however many pairs share it.
+**A BED offers the same display the other way round**: it opens as a lane, and *map overlay* draws
+it on the diagonal as a called interval set is drawn — so the boundaries or domains a run exported
+(§18.7) and the reader dropped back are drawn where the run drew them, after the run is gone. A
+BED or a bigBed only: a gene model, a variant set, a barChart or a sample's junctions is a track and
+offers no display. On the map its row offers **every look** — *point*, *short diagonal marker* and
+*corner* — since a BED does not say whether it holds places or extents, as a task does; it opens in
+the one its intervals suggest, settled once from the bytes when a fresh file lands
+(`annotations/types.ts`'s `openingLook`): a point where, on the sequences holding two or more, they
+cover less than half of the stretch from the first start to the last end — a boundary or a peak is
+narrow against the gap to the next, at any scale — and a corner where they cover more, as domains
+and compartments tiling a sequence do; a corner where no sequence holds two. The card holds the
+choice as it does a set of pairs', through a reload and a reattach, and the loader keeps a row's
+card only where the bytes agree with the row's kind (`annotations/loader.ts`'s `heldCard`): a
+placeholder's kind is guessed from the file's name, so a loop set saved as `loops.tsv` is guessed a
+BED and still opens as rings, and a bigWig behind a name that says nothing still opens as a lane.
 These answer a different question from a lane — not "what is on the sequence here" but "this pixel
 is a feature" — so every one is an outline, a rule or a glyph beside what it points at: an overlay
 must not hide the pixel it is about. A place's point is the one dot, and it sits on the diagonal, over
@@ -4380,7 +4396,9 @@ which a deck closed after *no map* leaves it, and then it is the one mark that p
 **It is dropped on a map as a track is dropped on an edge.** The middle of every map is a fifth
 rectangle, *on this map*, lit with the four strips at its edges while a file or a row is dragged —
 and **alone** while an overlay's row is, since the strips name stacks and an overlay has none. A
-file dropped there opens onto that map only, an overlay on its face and a track on its usual edge,
+file dropped there opens onto that map only, an overlay on its face, a BED on its face as well — the
+aim says which of its two displays (above), the row put on the map before a byte of it is read — and
+a track on its usual edge,
 where a file dropped in the middle of a companion used to land on the first map — and so does one
 let go anywhere else on a companion's cell, its strips aside (§16.9); a row of the Tracks
 card dropped there is drawn on that map **as well** as wherever it was, as the marks put it. An
@@ -10444,7 +10462,8 @@ already ask, so the row keeps its name, its colour, its slot, its eye and its ex
 it is on, a session remembers it with the row (§8.6), and a set run again keeps it. The row's settings
 open on the display, since it decides which of the controls under it the row has — a track's height,
 edges and colouring, or an overlay's look, opacity and maps — and the drawer's line for the output
-carries the same dropdown. It was **two rows**, an overlay and a lane linked as a BAM's depth and pile
+carries the same dropdown, as does the row of a BED the set was exported as and the reader dropped
+back (§8.1). It was **two rows**, an overlay and a lane linked as a BAM's depth and pile
 are (§8.13), each with a switch, and every set arrived with both switched on: one run of insulation
 listed its boundaries and its domains twice each — five rows for three results — and drew every
 boundary on the map and beside it at once. A session written then is folded into the one row on its way
@@ -15763,7 +15782,7 @@ was put together (it has since 2026-11-13, §24.10); the sequence is
   subcompartments of K562 (`ENCFF955KEB`), each row coloured by the cluster it names in the file's own
   itemRgb colours — numbered, not lettered, since the file says which cluster and not which label.
 - **On the map**, ENCODE's CTCF ChIA-PET loops of K562 (`ENCSR597AKG`), one ring a pair. The
-  boundaries stay a lane: a loaded BED is drawn beside the map, never on it (§8.1).
+  boundaries stay a lane, the display a loaded BED opens in (§8.1).
 - **Below**, ENCODE's 1D signal of K562, as **five lanes of two tracks**, each pair overlaid and each
   track on its own axis: CTCF with RAD21, H3K4me3 with H3K27ac, Pol II with H3K36me3, H3K27me3 with
   H3K9me3, ATAC with DNase. Ten lanes under a map hold it at its smallest on a laptop, and

@@ -24,7 +24,15 @@ and style, and can share an axis with others. A bedGraph or a wig is read whole.
 
 A **BED** of 3, 4, 5, 6, 9 or 12 columns, a **narrowPeak**, **broadPeak** or **gappedPeak**, or a
 headed table whose first three columns are a sequence, a start and an end opens as features beside
-the map, never on it. A BED12's blocks are drawn as exons, its thick span thicker.
+the map. A BED12's blocks are drawn as exons, its thick span thicker.
+
+Its row's **display** puts it on the map instead, as it does for a
+[set an analysis called](/browse/annotations/#a-called-set-has-two-displays): choose **map
+overlay**, or drop the file on the middle of the map, *on this map*. On the map, its **look** is a
+**point** on the diagonal, a **short diagonal marker** across it, or the **corner** of each
+interval's square. It opens as a point when its intervals are narrow and scattered, such as
+boundaries or peaks, and as corners when they tile a sequence, such as domains; change it there.
+The boundaries or domains a run saved as BED are drawn back where the run drew them.
 
 A **bigBed** is read whole, and cut off, with a note, past a million intervals. One whose schema
 says bigGenePred, bigBarChart, bigMethyl or bigInteract is read as that.
