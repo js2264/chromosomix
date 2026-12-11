@@ -1,6 +1,13 @@
 {
-  "latest": "59077d4",
+  "latest": "1dbc104",
   "versions": [
+    {
+      "commit": "1dbc104",
+      "version": "0.22.0",
+      "date": "2026-12-11T19:21:56+01:00",
+      "subject": "feat(tracks): draw a loaded BED on the map, by its display or a drop on the map's face (§8.1, §18.7) (#207)",
+      "tag": ""
+    },
     {
       "commit": "59077d4",
       "version": "0.22.0",
@@ -135,13 +142,6 @@
       "tag": ""
     },
     {
-      "commit": "de4357d",
-      "version": "0.21.0",
-      "date": "2026-11-24T22:17:38+01:00",
-      "subject": "Draw a metagenome's map as a circle or as two lines (#182)",
-      "tag": ""
-    },
-    {
       "commit": "f2ac3bb",
       "version": "0.21.0",
       "date": "2026-11-05T22:54:58+01:00",
@@ -268,13 +268,5 @@
       "tag": ""
     }
   ],
-  "pulls": [
-    {
-      "number": 207,
-      "commit": "12d12d8",
-      "title": "feat(tracks): draw a loaded BED on the map, by its display or a drop on the map's face (§8.1, §18.7)",
-      "branch": "js/inspiring-euler-yvxrut",
-      "date": "2026-12-11T15:54:16Z"
-    }
-  ]
+  "pulls": []
 }
