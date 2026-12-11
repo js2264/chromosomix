@@ -22,9 +22,10 @@
  * the squares it claims (`OverlayShape`).
  *
  * A loop set is its pairs on both: rings on the map, arcs as a 1D track — and a
- * loaded BEDPE, longrange or interact file takes the same two displays
- * ({@link offersDisplay}). It used to be its anchors as a track; a row stored
- * then still carries the pairs behind them, and goes back to them.
+ * loaded BEDPE, longrange or interact file takes the same two displays, as a
+ * loaded BED takes a called interval set's ({@link offersDisplay}). It used to
+ * be its anchors as a track; a row stored then still carries the pairs behind
+ * them, and goes back to them.
  *
  * Pure but for the store it is handed, so it is tested without a workspace.
  */
@@ -34,6 +35,7 @@ import { FIELD_NAME, MAX_LEVELS, defaultFeatureStyle, fieldLevels } from '../ann
 import { LEAD_MAP, type MapId } from '../annotations/placement'
 import type { AnnotationStore } from '../annotations/store'
 import {
+  OVERLAY_LOOKS,
   POINT_LOOKS,
   defaultStyle,
   overlayShapeOf,
@@ -68,13 +70,18 @@ export function isCalledSet(entry: Pick<AnnotationEntry, 'source' | 'kind' | 'ca
 }
 
 /**
- * Whether a row offers the display at all: a called set, and any loaded set of
- * **pairs** — a BEDPE, a longrange, an interact file — which is a loop set as
- * much as a called one is, and answers the same two questions: rings on the map,
- * or arcs along a track (§8.1).
+ * Whether a row offers the display at all: a called set, and the two loaded
+ * kinds that are one. A set of **pairs** — a BEDPE, a longrange, an interact
+ * file — is a loop set as much as a called one is: rings on the map, or arcs
+ * along a track. A set of **intervals** — a BED, a bigBed — is as often a called
+ * set written out, the boundaries or domains exported from a run and dropped
+ * back: segments along a track, or places and corners on the diagonal (§8.1).
+ * Not a gene model, a variant set or any other interval kind, whose rows are not
+ * features of the map.
  */
 export function offersDisplay(entry: Pick<AnnotationEntry, 'source' | 'kind' | 'card'>): boolean {
-  return isCalledSet(entry) || (entry.kind === 'pairs' && (entry.card === 'overlay' || entry.card === 'linear'))
+  if (isCalledSet(entry)) return true
+  return (entry.kind === 'pairs' || entry.kind === 'segments') && (entry.card === 'overlay' || entry.card === 'linear')
 }
 
 /** Which surface a called set is on now. */
@@ -83,13 +90,28 @@ export function displayOf(entry: Pick<AnnotationEntry, 'card'>): CalledDisplay {
 }
 
 /**
- * Whether a called set is a set of **places**, whose look on the map is the
- * reader's to choose: a point, or the short marker across the diagonal. A set
- * of extents has one look, the corner, and a set of pairs is a ring.
+ * The looks a set of intervals is offered on the map, in the dropdown's order —
+ * none where it has one look and the dropdown would be a choice of one.
+ *
+ * A called set of **places** has two, a point or the short marker across the
+ * diagonal; a called set of extents has one, the corner, since the task knows
+ * what it called. A **loaded** set has all three: a BED says nothing about
+ * whether its rows are places or extents, so the reader, who knows, chooses
+ * (§8.1). A set of pairs is a ring.
  */
-export function offersLook(entry: Pick<AnnotationEntry, 'kind' | 'style' | 'payload'>): boolean {
-  if (entry.kind === 'pairs' || entry.payload?.kind === 'pairs') return false
-  return POINT_LOOKS.includes(overlayShapeOf(entry.style))
+export function looksOf(
+  entry: Pick<AnnotationEntry, 'source' | 'kind' | 'card' | 'style' | 'payload'>,
+): readonly OverlayShape[] {
+  if (entry.kind === 'pairs' || entry.payload?.kind === 'pairs') return []
+  if (!isCalledSet(entry)) return entry.kind === 'segments' ? OVERLAY_LOOKS : []
+  return POINT_LOOKS.includes(overlayShapeOf(entry.style)) ? POINT_LOOKS : []
+}
+
+/** Whether a set's look on the map is the reader's to choose ({@link looksOf}). */
+export function offersLook(
+  entry: Pick<AnnotationEntry, 'source' | 'kind' | 'card' | 'style' | 'payload'>,
+): boolean {
+  return looksOf(entry).length > 0
 }
 
 /**
@@ -316,7 +338,8 @@ export function adoptCalledSet(store: AnnotationStore, set: CalledSet): string {
 
 /**
  * Put a called set on the other surface: a 1D track beside the map, or an
- * overlay on it.
+ * overlay on it — or a loaded set that offers both, a BEDPE or a BED, whose
+ * track is a loaded row's card.
  *
  * The row's `card` is the switch — the one field the stacks and the map's face
  * both ask — so everything about the row comes with it: its colour, its name,

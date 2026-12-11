@@ -78,6 +78,7 @@ node scripts/ui-called-sets.mjs gallery-called  # insulation's three rows (§18.
 node scripts/ui-deck-maps.mjs gallery        # eight maps dropped at once, maps named in a task's tabs and all-maps tables, ori and arms on every map, rows of the Contact maps card reordered: dm01 … dm10
 node scripts/ui-insulation-hicrep.mjs gallery  # the Analysis column with Reproducibility ready, then HiCRep's and insulation's forms and runs on the yeast deck: ih00 … ih10
 node scripts/ui-overlay-maps.mjs gallery     # a loop set's maps field on a deck of three, a row and a file dropped on a map's middle, the batch box: om01 … om19
+node scripts/ui-bed-overlay.mjs gallery      # a loaded BED on the map (§8.1): insulation's boundaries and domains saved as BED, dropped back on a fresh tab — on the map's middle as points, below it as a track put on the map as corners — each look, and the demo's peaks offered the display: bo01 … bo13
 node scripts/ui-deck-drops.mjs gallery       # the header's + before back (§5.5) on the landing page and on a dropped cooler, its dialog, a map and a bigWig added by URL; a Files row let go on the second map's lanes and on a tracks cell, each cell outlined in the air; a store's rows (gallery/_drops-store.json) dragged out of the drawer onto the same two cells, its workspace row not draggable: dd01 … dd11
 node scripts/ui-contacts.mjs gallery         # the breadcrumb's contacts box: 10M typed, the figure and a task on the drawn map, a deck's chevrons down and up, two files in one square, a Boost-HiC refusal and its two ways out: ct01 … ct18
 node scripts/ui-stranded.mjs gallery         # the four orientations' P(s), now Pairs QC's (§18.8): a .pairs binned on the fly, then a .pairs dropped on an .mcool's Pairs QC form, and an address; P(s)'s form with no orientation controls: st01 … st09
@@ -390,6 +391,18 @@ box's two fields with both rows ticked, and the Analysis column's *Compartments*
 *Reproducibility* rows. It prints the lit marks, the lit rectangles and the count at every step.
 Run it after any change to `ui/lanePlacement.ts`, to how `MatrixPanel` paints its overlays or takes
 a drop, or to `AnnotationStore.overlays`.
+
+`scripts/ui-bed-overlay.mjs` drives a **loaded BED on the map** (§8.1), the round trip a reader
+takes with a called set: on the micro-C demo's chromosome IV, diamond insulation is run and its
+boundaries and domains saved as BED from their rows (kept under `files/`); then, in a fresh tab of
+the same map, the boundaries' file is carried over the map — the five rectangles shot in the air —
+and let go on its middle, *on this map*, where it opens as points along the diagonal; its row's
+settings, the display first and the three looks; the short diagonal marker and the corner; the
+domains' file let go on the strip below the map, a track there, then put on the map by its display,
+as corners; the boundaries put back to a track; and the demo's ATAC peaks offered the same display,
+its genes none. It prints every row's display and look at each step. Run it after any change to
+`offersDisplay` or `looksOf` (`analysis/surfaces.ts`), `openingLook`, `heldCard`, or what a drop on
+a map's middle does with a file.
 
 `scripts/ui-contacts.mjs` drives the **contacts box** at the end of the breadcrumb (§6.5): the yeast
 micro-C as stored, its own total in grey; `10M` typed and the map redrawn from ten million contacts;

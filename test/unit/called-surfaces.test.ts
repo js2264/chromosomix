@@ -23,6 +23,7 @@ import {
   laneSetOf,
   laneStyleFor,
   legacyLaneIdOf,
+  looksOf,
   offersDisplay,
   offersLook,
   setDisplay,
@@ -31,12 +32,16 @@ import {
 } from '@/analysis/surfaces'
 import {
   emptyPlacement,
+  openingLook,
   overlayShapeOf,
   placementOn,
   type AnnotationPayload,
   type ComputedSource,
+  type FeatureSet,
   type StoredEntry,
 } from '@/annotations/types'
+import { heldCard } from '@/annotations/loader'
+import { LEAD_MAP } from '@/annotations/placement'
 
 const source: ComputedSource = {
   kind: 'computed',
@@ -289,6 +294,156 @@ describe('a loaded set of pairs (§8.1)', () => {
     const anchors = anchorsOf((loops() as { kind: 'pairs'; data: never }).data)
     const places = Array.from({ length: anchors.length }, (_, i) => `${anchors.contigs[anchors.contig[i]]}:${anchors.start[i]}`)
     expect(new Set(places).size).toBe(places.length)
+  })
+})
+
+describe('a loaded BED (§8.1)', () => {
+  /** A BED as the loader leaves it: a lane, its intervals on the row. */
+  function loadedBed(store: AnnotationStore, payload: AnnotationPayload = boundaries()): string {
+    const entry = store.begin({
+      card: 'linear',
+      kind: 'segments',
+      source: { kind: 'remote', url: 'https://x/boundaries.bed', name: 'boundaries.bed' },
+    })
+    store.update(entry.id, { status: 'ready', payload })
+    return entry.id
+  }
+
+  it('takes the same two displays as a called set, a loaded track’s card on the way to a lane', () => {
+    const store = fresh()
+    const id = loadedBed(store)
+    expect(offersDisplay(store.byId(id)!)).toBe(true)
+    expect(displayOf(store.byId(id)!)).toBe('lane')
+    expect(store.overlays()).toHaveLength(0)
+    setDisplay(store, id, 'overlay')
+    expect(store.byId(id)?.card).toBe('overlay')
+    expect(store.overlays().map((row) => row.id)).toEqual([id])
+    expect(store.drawnOn('bottom')).toHaveLength(0)
+    // The intervals are the file's, and stay the row's on either surface.
+    expect(store.byId(id)?.kind).toBe('segments')
+    expect(store.byId(id)?.payload?.kind).toBe('features')
+    setDisplay(store, id, 'lane')
+    expect(store.byId(id)?.card).toBe('linear')
+    expect(store.drawnOn('bottom').map((row) => row.id)).toEqual([id])
+  })
+
+  it('is offered every look, since a BED does not say whether it holds places or extents', () => {
+    const store = fresh()
+    const id = loadedBed(store)
+    setDisplay(store, id, 'overlay')
+    expect(looksOf(store.byId(id)!)).toEqual(['point', 'border', 'corner'])
+    setLook(store, id, 'corner')
+    expect(overlayShapeOf(store.byId(id)!.style)).toBe('corner')
+    // A called set keeps its one family.
+    const places = adoptCalledSet(store, called({ id: 'b', payload: boundaries(), display: 'overlay', look: 'point' }))
+    expect(looksOf(store.byId(places)!)).toEqual(['point', 'border'])
+  })
+
+  it('is the only loaded interval kind that is: a gene model or a variant set is a track', () => {
+    const store = fresh()
+    for (const kind of ['gtf', 'variants', 'barchart', 'junctions', 'track'] as const) {
+      const entry = store.begin({ card: 'linear', kind, source: { kind: 'remote', url: `https://x/${kind}`, name: kind } })
+      expect(offersDisplay(entry)).toBe(false)
+      setDisplay(store, entry.id, 'overlay')
+      expect(store.byId(entry.id)?.card).toBe('linear')
+    }
+  })
+
+  it('changes surface before its bytes land, as a drop on the map’s face asks', () => {
+    const store = fresh()
+    const entry = store.begin({
+      card: 'linear',
+      kind: 'segments',
+      source: { kind: 'remote', url: 'https://x/boundaries.bed', name: 'boundaries.bed' },
+    })
+    setDisplay(store, entry.id, 'overlay')
+    expect(store.byId(entry.id)?.card).toBe('overlay')
+    // Not drawn on the map until it has loaded, and not reserving a lane.
+    expect(store.overlays()).toHaveLength(0)
+    expect(store.drawnOrLoadingOn(LEAD_MAP, null)).toHaveLength(0)
+  })
+
+  it('remembers which surface it is on, across a reload', () => {
+    const uri = `surfaces-bed-${Math.random()}.cool`
+    const store = new AnnotationStore(uri)
+    store.clear()
+    const id = loadedBed(store)
+    setDisplay(store, id, 'overlay')
+    setLook(store, id, 'border')
+    const stored = AnnotationStore.stored(uri)
+    expect(stored[0]).toMatchObject({ id, card: 'overlay', kind: 'segments' })
+    expect(stored[0].style.shape).toBe('border')
+  })
+})
+
+describe('the look a loaded set opens in on the map', () => {
+  function set(rows: Array<[string, number, number]>): FeatureSet {
+    const build = new FeatureBuilder()
+    for (const [contig, start, end] of rows) build.add(contig, start, end, {})
+    return build.finish()
+  }
+
+  it('is a point for places: boundaries one bin wide, far apart', () => {
+    const rows: Array<[string, number, number]> = []
+    for (let i = 0; i < 20; i++) rows.push(['I', i * 300_000, i * 300_000 + 10_000])
+    expect(openingLook(set(rows))).toBe('point')
+  })
+
+  it('is a point for peaks, at a scale a thousand times finer', () => {
+    const rows: Array<[string, number, number]> = []
+    for (let i = 0; i < 20; i++) rows.push(['I', i * 300, i * 300 + 10])
+    expect(openingLook(set(rows))).toBe('point')
+  })
+
+  it('is a corner for extents: domains tiling a sequence, and nested ones', () => {
+    const tiling: Array<[string, number, number]> = []
+    for (let i = 0; i < 20; i++) tiling.push(['I', i * 300_000, (i + 1) * 300_000])
+    expect(openingLook(set(tiling))).toBe('corner')
+    expect(
+      openingLook(
+        set([
+          ['I', 0, 1_000_000],
+          ['I', 0, 400_000],
+          ['I', 400_000, 1_000_000],
+        ]),
+      ),
+    ).toBe('corner')
+  })
+
+  it('reads every sequence together, and a corner where no sequence holds two', () => {
+    expect(
+      openingLook(
+        set([
+          ['I', 0, 1000],
+          ['I', 100_000, 101_000],
+          ['II', 0, 1000],
+          ['II', 200_000, 201_000],
+        ]),
+      ),
+    ).toBe('point')
+    expect(openingLook(set([['I', 0, 1000], ['II', 0, 1000]]))).toBe('corner')
+    expect(openingLook(set([]))).toBe('corner')
+  })
+})
+
+describe('the card a loaded row lands on', () => {
+  it('is the format’s, unless the row holds the other display of a set that has two', () => {
+    expect(heldCard('linear', 'segments', undefined)).toBe('linear')
+    expect(heldCard('linear', 'segments', { card: 'linear', kind: 'segments' })).toBe('linear')
+    // A BED the reader put on the map, by its display or by the map's face.
+    expect(heldCard('linear', 'segments', { card: 'overlay', kind: 'segments' })).toBe('overlay')
+    // A BEDPE the reader made a track of.
+    expect(heldCard('overlay', 'pairs', { card: 'linear', kind: 'pairs' })).toBe('linear')
+    expect(heldCard('overlay', 'pairs', { card: 'overlay', kind: 'pairs' })).toBe('overlay')
+  })
+
+  it('is the format’s where the row’s kind was only guessed from its name', () => {
+    // A bigWig behind a name that read as a BED, dropped on the map's face.
+    expect(heldCard('linear', 'track', { card: 'overlay', kind: 'segments' })).toBe('linear')
+    // A loop set saved as `.tsv`: guessed a BED, a lane's card — and a set of
+    // pairs, which opens on the map.
+    expect(heldCard('overlay', 'pairs', { card: 'linear', kind: 'segments' })).toBe('overlay')
+    expect(heldCard(null, null, { card: 'linear', kind: 'segments' })).toBeNull()
   })
 })
 

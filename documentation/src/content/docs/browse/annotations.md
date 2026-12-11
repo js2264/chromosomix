@@ -102,7 +102,8 @@ pictures the map, such as domains or loops, opens on the map. In the 1D browser 
 track.
 
 Each called interval has a name in the BED's fourth column, such as `A` or `peak_12`, numbered in
-genomic order; a lane can be coloured by those names. A set of pairs, called or loaded, also
+genomic order; a lane can be coloured by those names. Saved as BED and dropped back, a set has the
+same **display**, and every look on the map ([Tracks and features](/files/tracks/#intervals-bed-and-bigbed)). A set of pairs, called or loaded, also
 offers **anchors**: both ends of every pair as a BED, each place once.
 
 ## The file's own columns

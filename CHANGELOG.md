@@ -55,6 +55,15 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   map — and slides along with the pointer; on that edge it turns blue, and it goes with the hand
   while the edge is dragged, the readout stepping aside until it is let go, as it already did in the
   genome browser. On every side of a map, in the genome browser and in a deck's tracks cells alike.
+- **A loaded BED can be drawn on the map (§8.1).** A BED's row now opens its settings on the same
+  **display** a called set has: *1D track*, where it opens, or *map overlay*, on the diagonal — so
+  boundaries or domains exported from a run and dropped back are drawn where the run drew them. On
+  the map it offers every **look**, *point*, *short diagonal marker* and *corner*, since a BED does
+  not say whether it holds places or extents, and opens in the one its intervals suggest: a point
+  for narrow, scattered ones such as boundaries or peaks, a corner for ones that tile a sequence such
+  as domains. A BED or a bigBed dropped on the middle of a map, *on this map*, now opens on the map
+  rather than on its usual edge; a gene model, a variant set and every other kind of track still
+  open beside it.
 
 ### Changed
 
@@ -104,6 +113,10 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A loop set saved as `.txt` or `.tsv` opens on the map (§8.1).** Its name read as a BED's, so
+  its row was begun as a track and kept that display when its columns turned out to be pairs: it
+  opened as arcs along an edge, where every other set of pairs opens as rings on the map. The
+  display a row holds is now kept only where the file is what the row was taken for.
 - **A phrase beside a track's name in a map's corner is cut to the corner (§8.8).** On a lane too
   thin to write it under the name, `175 features in view` ran on past the corner's end — under the
   attribute strip and the handle — and was clipped there mid-word, `175 features in vie`. It is now

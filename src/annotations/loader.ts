@@ -13,7 +13,7 @@ import type { NamedSequence } from '../genome/naming'
 import { guessOf } from './addressed'
 
 import type { AnnotationStore } from './store'
-import { defaultStyle, openingLimits } from './types'
+import { defaultStyle, openingLimits, openingLook } from './types'
 import type {
   AnnotationCard,
   AnnotationEntry,
@@ -680,11 +680,9 @@ export class AnnotationLoader {
           : already === 'reads' && result.format === 'bam'
             ? 'reads'
             : kindFor(fresh, result.format)
-      // A pair set the reader made a track of — arcs along an edge rather than
-      // rings on the map (§8.1) — keeps that display through a reload or a
-      // reattach: the row's card is where the choice is held.
-      const card =
-        fresh === 'overlay' && kind === 'pairs' && this.store.byId(id)?.card === 'linear' ? 'linear' : fresh
+      // A set the reader put on its other surface keeps it (§8.1): the row's
+      // card is where the choice is held.
+      const card = heldCard(fresh, kind, this.store.byId(id))
       if (card === null || kind === null) {
         this.store.update(id, { status: 'error', error: refusal(result.format), progress: undefined })
         this.client.drop(id)
@@ -709,6 +707,13 @@ export class AnnotationLoader {
       // the axis: the rest of the placeholder's style is the kind's own.
       const limits = guessed ? openingLimits(result.format) : undefined
       if (limits !== undefined && held !== undefined) style = { ...(style ?? held.style), limits }
+      // …and a BED's look on the map, for when it is put there (§8.1): a point
+      // where its intervals are places, a corner where they are extents. Read
+      // once, from the bytes, as the axis is; the reader's pick replaces it, and
+      // a lane never reads it.
+      if (guessed && kind === 'segments' && result.payload?.kind === 'features' && held !== undefined) {
+        style = { ...(style ?? held.style), shape: openingLook(result.payload.data) }
+      }
       this.store.update(id, {
         card,
         kind,
@@ -796,6 +801,30 @@ function toWire(source: AnnotationSource): WireSource {
  */
 function remoteIndexFor(source: { url: string; index?: string }): string | undefined {
   return source.index ?? guessedIndexUrl(source.url)
+}
+
+/**
+ * The card a row lands on once its bytes are read: the format's
+ * ({@link cardFor}), unless the row already holds the **other display** of a set
+ * that has two (§8.1) — a set of pairs the reader made a track of, arcs along an
+ * edge rather than rings on the map, or a BED put on the map rather than beside
+ * it, by its display or by being dropped on the map's face.
+ *
+ * One rule for a reload, a reattach and a fresh drop, since each arrives here
+ * holding a row whose card is the choice. Only where the row's kind is the one
+ * the bytes say: a placeholder's kind is guessed from a name, and a loop set
+ * saved as `loops.tsv` was guessed a BED, held a lane's card, and opened as arcs
+ * where a set of pairs opens as rings.
+ */
+export function heldCard(
+  fresh: AnnotationCard | null,
+  kind: AnnotationKind | null,
+  held: Pick<AnnotationEntry, 'card' | 'kind'> | undefined,
+): AnnotationCard | null {
+  if (held === undefined || kind === null || held.kind !== kind) return fresh
+  if (kind === 'pairs' && fresh === 'overlay' && held.card === 'linear') return 'linear'
+  if (kind === 'segments' && fresh === 'linear' && held.card === 'overlay') return 'overlay'
+  return fresh
 }
 
 /**

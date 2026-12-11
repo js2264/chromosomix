@@ -66,6 +66,7 @@ import { AnalysisClient } from '../analysis/worker/client'
 import type { CorrelationField } from '../analysis/compartments'
 import type { AnalysisFraming, TableOutput } from '../analysis/types'
 import type { CarriedResult } from '../analysis/workspace'
+import { displayOf, offersDisplay, setDisplay } from '../analysis/surfaces'
 import { UNBINNED_NAME } from '../constants'
 import { CircularStore } from '../state/circular'
 import { rememberPlans } from '../state/readPlans'
@@ -4230,25 +4231,25 @@ export class Session {
     })
   }
 
-  async addPicked(picked: PickedFile, placement?: Placement, map?: string): Promise<void> {
+  async addPicked(picked: PickedFile, placement?: Placement, map?: string, face = false): Promise<void> {
     if (picked.source.kind === 'local') {
       // The sidecar the folder found beside it travels with the file, on both
       // roads. Without it a `.bam` picked from a listing is refused for want of
       // an index that is one row down in the same listing (§8.13).
       const both =
         picked.index === undefined ? [picked.source.file] : [picked.source.file, picked.index]
-      // No placement means a drop with no aim behind it — the panel's arrow, or
-      // the content area — and that is exactly `dropFiles`'s case, including the
-      // empty seat it fills rather than adds to.
-      if (placement === undefined && map === undefined) {
+      // No placement, no map and not the face means a drop with no aim behind
+      // it — the panel's arrow, or the content area — and that is exactly
+      // `dropFiles`'s case, including the empty seat it fills rather than adds to.
+      if (placement === undefined && map === undefined && !face) {
         await this.dropFiles(both)
         return
       }
-      this.dropped(picked.source.file, placement, map, picked.index)
+      this.dropped(picked.source.file, placement, map, picked.index, face)
       return
     }
     const name = picked.name !== undefined && picked.name.trim() !== '' ? picked.name : undefined
-    await this.addRemote(picked.uri, picked.source, placement, map, name, picked.attributes)
+    await this.addRemote(picked.uri, picked.source, placement, map, name, picked.attributes, face)
     // A backend that addresses files by id rather than by name says what the
     // file is called (§24.9), and a store row says what a file *is* (§24.2);
     // a map is named with it the way a reader would name it by hand (§16.10),
@@ -4307,6 +4308,8 @@ export class Session {
     label?: string,
     /** What the place it came from says the track is (§8.24); a map's go through {@link describeMap}. */
     attributes?: Attributes,
+    /** Dropped on a map's face, *on this map*: see {@link aimed}. */
+    face = false,
   ): Promise<void> {
     const { path } = splitUri(uri)
     // A saved workspace names whole *tabs* rather than a file to put in one, so
@@ -4376,12 +4379,34 @@ export class Session {
     const held = this.annotations
     const before = new Set(held.store.entries.map((entry) => entry.id))
     held.loader.addUrl(path, label, placement, attributes)
-    if (map !== undefined && map !== LEAD_MAP) {
-      for (const entry of held.store.entries) {
-        if (before.has(entry.id)) continue
-        held.store.unplaceFrom(entry.id, LEAD_MAP)
-        held.store.placeOn(entry.id, map, entry.placement)
+    this.aimed(held.store, before, map, face)
+  }
+
+  /**
+   * What `begin` just made, put where the drop aimed it: on the map it landed
+   * on, and — let go on a map's face, *on this map* — **on its face** where the
+   * row is a set that can be drawn there (§8.1).
+   *
+   * The map first. An import is the session's, as it always was, and only its
+   * placement moves: the track is in the one list with every other and drawn
+   * somewhere other than cell 0.
+   *
+   * Then the face. A BEDPE is an overlay wherever it is dropped, and a bigWig
+   * or a gene model a track; a BED is either (§8.1), and the face is the reader
+   * saying which. So a row that offers the display and is guessed a track is put
+   * on the map, by the display's own switch, before a byte of it is read — and
+   * the loader keeps the card the row holds where the bytes agree it is a set of
+   * intervals (`annotations/loader.ts`'s `heldCard`), and gives a file that
+   * turns out to be a bigWig its lane.
+   */
+  private aimed(store: AnnotationStore, before: ReadonlySet<string>, map: string | undefined, face: boolean): void {
+    for (const entry of store.entries) {
+      if (before.has(entry.id)) continue
+      if (map !== undefined && map !== LEAD_MAP) {
+        store.unplaceFrom(entry.id, LEAD_MAP)
+        store.placeOn(entry.id, map, entry.placement)
       }
+      if (face && offersDisplay(entry) && displayOf(entry) === 'lane') setDisplay(store, entry.id, 'overlay')
     }
   }
 
@@ -4412,12 +4437,16 @@ export class Session {
    * it reaches the loader alone and is refused by name — which is more use than
    * silently doing nothing.
    */
-  private droppedAll(files: readonly File[], placement?: Placement, map?: string): void {
-    for (const { file, index } of pairIndexes(files)) this.dropped(file, placement, map, index)
+  private droppedAll(files: readonly File[], placement?: Placement, map?: string, face = false): void {
+    for (const { file, index } of pairIndexes(files)) this.dropped(file, placement, map, index, face)
   }
 
-  /** @internal SessionDeck routes a file dropped on a structure cell through it. */
-  dropped(file: File, placement?: Placement, map?: string, index?: File): void {
+  /**
+   * @internal SessionDeck routes a file dropped on a structure cell through it.
+   *
+   * @param face Dropped on a map's face, *on this map*: see {@link aimed}.
+   */
+  dropped(file: File, placement?: Placement, map?: string, index?: File, face = false): void {
     // A saved workspace, before anything else looks at it: it is not a track,
     // it is the window it was saved from.
     if (looksLikeConfig(file.name)) {
@@ -4452,17 +4481,9 @@ export class Session {
     // here without being asked *here* — see the hook's own comment for why it
     // is not a line at this call site.
     held.loader.addFiles(index === undefined ? [file] : [file, index], placement)
-    // Everything `begin` just created belongs to the map it was dropped on. The
-    // import itself is the session's, as it always was — only the placement
-    // moves, so the track is in the one list with every other and simply drawn
-    // somewhere other than cell 0.
-    if (map !== undefined && map !== LEAD_MAP) {
-      for (const entry of held.store.entries) {
-        if (before.has(entry.id)) continue
-        held.store.unplaceFrom(entry.id, LEAD_MAP)
-        held.store.placeOn(entry.id, map, entry.placement)
-      }
-    }
+    // Everything `begin` just created belongs to the map it was dropped on, and
+    // — dropped on its face — a set that can be is drawn on it.
+    this.aimed(held.store, before, map, face)
   }
 
   /**
@@ -7821,9 +7842,10 @@ export class Session {
           // is what importing has always meant and is right for every drop but
           // this one.
           // `null` is the middle of the map, *on this map* (§8.1): no edge is
-          // named, so a track takes its usual one and an overlay the map's face.
+          // named, so a track takes its usual one and an overlay the map's face
+          // — and a BED, which can be either, the face it was aimed at.
           loadOnEdge: (files, edge) => {
-            this.droppedAll(files, edge === null ? undefined : placementOn(edge), map)
+            this.droppedAll(files, edge === null ? undefined : placementOn(edge), map, edge === null)
           },
           // The same aim, at a row out of the Files panel. Resolved here rather
           // than in the panel that took the drop, because reading the file is a
@@ -7834,7 +7856,7 @@ export class Session {
           pickOnEdge: (event, edge) => {
             void readFileDrag(event).then((picked) => {
               if (picked === null || this.destroyed) return
-              void this.addPicked(picked, edge === null ? undefined : placementOn(edge), map)
+              void this.addPicked(picked, edge === null ? undefined : placementOn(edge), map, edge === null)
             })
           },
           // The ideogram's switch in the map's Tracks card (§5.11), as `z`: the

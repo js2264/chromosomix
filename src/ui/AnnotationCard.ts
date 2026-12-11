@@ -1235,7 +1235,8 @@ export class AnnotationCard {
    */
   private settings(entry: AnnotationEntry): HTMLElement[] {
     const out: HTMLElement[] = []
-    // A called set's display first (§18.7), because it decides which of the
+    // A called set's display first (§18.7) — and a loaded BED's or BEDPE's,
+    // which take the same two (§8.1) — because it decides which of the
     // controls below the row has: a 1D track's height, edges and colouring, or
     // an overlay's look, opacity and maps. Moving it rebuilds the row around the
     // dropdown — this card holds its rebuild while a select has the focus, so
