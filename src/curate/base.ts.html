@@ -1,0 +1,670 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for src/curate/base.ts</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../prettify.css" />
+    <link rel="stylesheet" href="../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../index.html">All files</a> / <a href="index.html">src/curate</a> base.ts</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">98.3% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>116/118</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">85.29% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>58/68</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>6/6</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">98.3% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>116/118</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line high'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a>
+<a name='L59'></a><a href='#L59'>59</a>
+<a name='L60'></a><a href='#L60'>60</a>
+<a name='L61'></a><a href='#L61'>61</a>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a>
+<a name='L85'></a><a href='#L85'>85</a>
+<a name='L86'></a><a href='#L86'>86</a>
+<a name='L87'></a><a href='#L87'>87</a>
+<a name='L88'></a><a href='#L88'>88</a>
+<a name='L89'></a><a href='#L89'>89</a>
+<a name='L90'></a><a href='#L90'>90</a>
+<a name='L91'></a><a href='#L91'>91</a>
+<a name='L92'></a><a href='#L92'>92</a>
+<a name='L93'></a><a href='#L93'>93</a>
+<a name='L94'></a><a href='#L94'>94</a>
+<a name='L95'></a><a href='#L95'>95</a>
+<a name='L96'></a><a href='#L96'>96</a>
+<a name='L97'></a><a href='#L97'>97</a>
+<a name='L98'></a><a href='#L98'>98</a>
+<a name='L99'></a><a href='#L99'>99</a>
+<a name='L100'></a><a href='#L100'>100</a>
+<a name='L101'></a><a href='#L101'>101</a>
+<a name='L102'></a><a href='#L102'>102</a>
+<a name='L103'></a><a href='#L103'>103</a>
+<a name='L104'></a><a href='#L104'>104</a>
+<a name='L105'></a><a href='#L105'>105</a>
+<a name='L106'></a><a href='#L106'>106</a>
+<a name='L107'></a><a href='#L107'>107</a>
+<a name='L108'></a><a href='#L108'>108</a>
+<a name='L109'></a><a href='#L109'>109</a>
+<a name='L110'></a><a href='#L110'>110</a>
+<a name='L111'></a><a href='#L111'>111</a>
+<a name='L112'></a><a href='#L112'>112</a>
+<a name='L113'></a><a href='#L113'>113</a>
+<a name='L114'></a><a href='#L114'>114</a>
+<a name='L115'></a><a href='#L115'>115</a>
+<a name='L116'></a><a href='#L116'>116</a>
+<a name='L117'></a><a href='#L117'>117</a>
+<a name='L118'></a><a href='#L118'>118</a>
+<a name='L119'></a><a href='#L119'>119</a>
+<a name='L120'></a><a href='#L120'>120</a>
+<a name='L121'></a><a href='#L121'>121</a>
+<a name='L122'></a><a href='#L122'>122</a>
+<a name='L123'></a><a href='#L123'>123</a>
+<a name='L124'></a><a href='#L124'>124</a>
+<a name='L125'></a><a href='#L125'>125</a>
+<a name='L126'></a><a href='#L126'>126</a>
+<a name='L127'></a><a href='#L127'>127</a>
+<a name='L128'></a><a href='#L128'>128</a>
+<a name='L129'></a><a href='#L129'>129</a>
+<a name='L130'></a><a href='#L130'>130</a>
+<a name='L131'></a><a href='#L131'>131</a>
+<a name='L132'></a><a href='#L132'>132</a>
+<a name='L133'></a><a href='#L133'>133</a>
+<a name='L134'></a><a href='#L134'>134</a>
+<a name='L135'></a><a href='#L135'>135</a>
+<a name='L136'></a><a href='#L136'>136</a>
+<a name='L137'></a><a href='#L137'>137</a>
+<a name='L138'></a><a href='#L138'>138</a>
+<a name='L139'></a><a href='#L139'>139</a>
+<a name='L140'></a><a href='#L140'>140</a>
+<a name='L141'></a><a href='#L141'>141</a>
+<a name='L142'></a><a href='#L142'>142</a>
+<a name='L143'></a><a href='#L143'>143</a>
+<a name='L144'></a><a href='#L144'>144</a>
+<a name='L145'></a><a href='#L145'>145</a>
+<a name='L146'></a><a href='#L146'>146</a>
+<a name='L147'></a><a href='#L147'>147</a>
+<a name='L148'></a><a href='#L148'>148</a>
+<a name='L149'></a><a href='#L149'>149</a>
+<a name='L150'></a><a href='#L150'>150</a>
+<a name='L151'></a><a href='#L151'>151</a>
+<a name='L152'></a><a href='#L152'>152</a>
+<a name='L153'></a><a href='#L153'>153</a>
+<a name='L154'></a><a href='#L154'>154</a>
+<a name='L155'></a><a href='#L155'>155</a>
+<a name='L156'></a><a href='#L156'>156</a>
+<a name='L157'></a><a href='#L157'>157</a>
+<a name='L158'></a><a href='#L158'>158</a>
+<a name='L159'></a><a href='#L159'>159</a>
+<a name='L160'></a><a href='#L160'>160</a>
+<a name='L161'></a><a href='#L161'>161</a>
+<a name='L162'></a><a href='#L162'>162</a>
+<a name='L163'></a><a href='#L163'>163</a>
+<a name='L164'></a><a href='#L164'>164</a>
+<a name='L165'></a><a href='#L165'>165</a>
+<a name='L166'></a><a href='#L166'>166</a>
+<a name='L167'></a><a href='#L167'>167</a>
+<a name='L168'></a><a href='#L168'>168</a>
+<a name='L169'></a><a href='#L169'>169</a>
+<a name='L170'></a><a href='#L170'>170</a>
+<a name='L171'></a><a href='#L171'>171</a>
+<a name='L172'></a><a href='#L172'>172</a>
+<a name='L173'></a><a href='#L173'>173</a>
+<a name='L174'></a><a href='#L174'>174</a>
+<a name='L175'></a><a href='#L175'>175</a>
+<a name='L176'></a><a href='#L176'>176</a>
+<a name='L177'></a><a href='#L177'>177</a>
+<a name='L178'></a><a href='#L178'>178</a>
+<a name='L179'></a><a href='#L179'>179</a>
+<a name='L180'></a><a href='#L180'>180</a>
+<a name='L181'></a><a href='#L181'>181</a>
+<a name='L182'></a><a href='#L182'>182</a>
+<a name='L183'></a><a href='#L183'>183</a>
+<a name='L184'></a><a href='#L184'>184</a>
+<a name='L185'></a><a href='#L185'>185</a>
+<a name='L186'></a><a href='#L186'>186</a>
+<a name='L187'></a><a href='#L187'>187</a>
+<a name='L188'></a><a href='#L188'>188</a>
+<a name='L189'></a><a href='#L189'>189</a>
+<a name='L190'></a><a href='#L190'>190</a>
+<a name='L191'></a><a href='#L191'>191</a>
+<a name='L192'></a><a href='#L192'>192</a>
+<a name='L193'></a><a href='#L193'>193</a>
+<a name='L194'></a><a href='#L194'>194</a>
+<a name='L195'></a><a href='#L195'>195</a>
+<a name='L196'></a><a href='#L196'>196</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1374x</span>
+<span class="cline-any cline-yes">1374x</span>
+<span class="cline-any cline-yes">1374x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">23x</span>
+<span class="cline-any cline-yes">23x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">23x</span>
+<span class="cline-any cline-yes">23x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">517x</span>
+<span class="cline-any cline-yes">496x</span>
+<span class="cline-any cline-yes">496x</span>
+<span class="cline-any cline-yes">517x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">198x</span>
+<span class="cline-any cline-yes">198x</span>
+<span class="cline-any cline-yes">198x</span>
+<span class="cline-any cline-yes">198x</span>
+<span class="cline-any cline-yes">198x</span>
+<span class="cline-any cline-yes">198x</span>
+<span class="cline-any cline-yes">198x</span>
+<span class="cline-any cline-yes">198x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">371x</span>
+<span class="cline-any cline-yes">371x</span>
+<span class="cline-any cline-yes">371x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">21x</span>
+<span class="cline-any cline-yes">9x</span>
+<span class="cline-any cline-yes">9x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">9x</span>
+<span class="cline-any cline-yes">9x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
+ * The file's binning as the curation starts from it (SPECS §33.2), read from the
+ * file itself — never from tables a curation's lens already answers.
+ *
+ * - The **genomes** are `/genomes` but the pool, `__unbinned__`, which is matched
+ *   by name and never by index (§7.4).
+ * - Where `/genomes` has an `mge` column, it says which genomes are
+ *   **elements** — `True` — and nothing else does: it is what `metator mge
+ *   --reassign` writes and what a curation's `genomes` table sets after a
+ *   `metacooler reassign`, which carries metaTOR's clustering rounds unchanged.
+ *   Read from the rounds too, a reassigned map would bring back elements the
+ *   curation had merged away.
+ * - Without the column, an element is a genome named after a cluster of
+ *   metaTOR's round `mge`, and the round's clusters are elements **even where
+ *   the file did not make them genomes**: their contigs are the element's, out
+ *   of whatever genome holds them, as `metator host` counts them — so the
+ *   binning is exclusive from the first step.
+ * - The **host links** are every MAG's `mges` column where `/genomes` has one —
+ *   metaTOR writes it with the round's hosts, and a curation's table sets it —
+ *   else round `mge`'s `hosts`.
+ * - With them, what the stage draws and weighs per contig: its GC content, where
+ *   the map has one, and its marker genes under each set `metator markers`
+ *   stored, with the sets' markers and weights from the map's metadata.
+ */
+&nbsp;
+import type { MetaCooler } from '../metacooler/MetaCooler'
+import { readClusters, roundClusters } from '../metacooler/clusters'
+import { UNBINNED, fileBinning, type BaseBinning, type FileBinning, type GenomeKind } from '../genome/curation'
+import { fileScaffolds, type FileScaffolds } from '../annotations/scaffolds'
+import { markerTable, type ContigMarkers, type MarkerSet } from './quality'
+&nbsp;
+/** The round metaTOR keeps its mobile elements in. */
+export const MGE_ROUND = 'mge'
+&nbsp;
+/** Everything the curation reads of the file, once. */
+export interface FileBinningRead {
+  base: BaseBinning
+  file: FileBinning
+  /** Where the elements came from: none, genomes flagged or named after round `mge`, or that round alone. */
+  elements: { count: number; fromRoundOnly: number }
+  /** Each contig's GC content, in percent; `null` where the map has none. */
+  gc: Float64Array | null
+  /** metaTOR's scaffolds of the contigs (§8.12), which *map by scaffolds* lays the genomes out by; `null` where the map has none. */
+  scaffolds: FileScaffolds | null
+  /** One table per marker set the map holds, bacteria first as metaTOR stores them. */
+  markers: ContigMarkers[]
+}
+&nbsp;
+/** The text of a column at a row, `''` where it is missing. */
+function textAt(value: string | number | undefined): string {
+  return value === undefined || value === <span class="branch-0 cbranch-no" title="branch not covered" >null ? '' : S</span>tring(value)
+}
+&nbsp;
+/**
+ * What each map's binning was read as. A map's file does not change under it,
+ * and two readers of one map — the open that draws it through a curation
+ * (§33.4) and the stage's first request — then read it once between them.
+ */
+const reads = new WeakMap&lt;MetaCooler, FileBinningRead&gt;()
+&nbsp;
+/** Read the file's binning from the map as it is: pass `mc.unlensed ?? mc`. Read once per map. */
+export function readFileBinning(mc: MetaCooler): FileBinningRead {
+  let read = reads.get(mc)
+  if (read === undefined) {
+    read = readBinning(mc)
+    reads.set(mc, read)
+  }
+  return read
+}
+&nbsp;
+function readBinning(mc: MetaCooler): FileBinningRead {
+  const names = [...mc.chromnames]
+  const lengths = mc.contigs.numbers('length')
+  const fileIds = mc.contigGenomeIds
+  const genomeNames = mc.genomeNames
+  const full = mc.fullGenomes()
+  const flagged = new Set&lt;string&gt;()
+  // The column, where there is one, is the whole word on which genome is an element.
+  const flags = full !== null &amp;&amp; full.columns.includes('mge')
+  if (flags) {
+    for (let r = 0; r &lt; full.length; r++) if (textAt(full.get('mge', r)).toLowerCase() === 'true') flagged.add(textAt(full.get('name', r)))
+  }
+  const clusters = readClusters(mc.handle, names.length)
+  const mgeRound = clusters === null ? [] : roundClusters(clusters, MGE_ROUND)
+  const roundNames = flags ? new Set&lt;string&gt;() : new Set(mgeRound.map((cluster) =&gt; cluster.name))
+&nbsp;
+  // The file's genomes, but the pool.
+  const genomes: Array&lt;{ name: string; kind: GenomeKind }&gt; = []
+  const indexOf = new Map&lt;string, number&gt;()
+  const fileToBase = new Int32Array(genomeNames.length).fill(-1)
+  genomeNames.forEach((name, g) =&gt; {
+    if (name === UNBINNED) return
+    fileToBase[g] = genomes.length
+    indexOf.set(name, genomes.length)
+    genomes.push({ name, kind: flagged.has(name) || roundNames.has(name) ? 'element' : 'mag' })
+  })
+  const genomeOf = new Int32Array(names.length)
+  for (let c = 0; c &lt; names.length; c++) genomeOf[c] = fileIds[c] &gt;= 0 ? fileToBase[fileIds[c]<span class="branch-0 cbranch-no" title="branch not covered" >] : -1</span>
+&nbsp;
+  // Round mge's clusters the file did not make genomes: elements all the same —
+  // but only where the genomes do not flag their elements themselves.
+  let fromRoundOnly = 0
+  for (const cluster of flags ? [] : mgeRound) {
+    let g = indexOf.get(cluster.name)
+    if (g === undefined) {
+      g = genomes.length
+      indexOf.set(cluster.name, g)
+      genomes.push({ name: cluster.name, kind: 'element' })
+      fromRoundOnly++
+    }
+    for (const c of cluster.contigs) genomeOf[c] = g
+  }
+&nbsp;
+  // The links: round mge's hosts, else the MAGs' own lists.
+  const links: Array&lt;{ element: string; mag: string }&gt; = []
+  const seen = new Set&lt;string&gt;()
+  const addLink = (element: string, mag: string): void =&gt; {
+    const e = indexOf.get(element)
+    const m = indexOf.get(mag)
+    if (e === undefined || m === undefined || genomes[e].kind !== 'element' || genomes[m].kind !== 'mag') <span class="branch-0 cbranch-no" title="branch not covered" >return</span>
+    const key = `${element}\t${mag}`
+    if (seen.has(key)) <span class="branch-0 cbranch-no" title="branch not covered" >return</span>
+    seen.add(key)
+    links.push({ element, mag })
+  }
+  if (full !== null &amp;&amp; full.columns.includes('mges')) {
+    for (let r = 0; r &lt; full.length; r++) {
+      const mag = textAt(full.get('name', r))
+      for (const element of textAt(full.get('mges', r)).split(',')) if (element.trim() !== '') addLink(element.trim(), mag)
+    }
+  } else if (clusters !== null &amp;&amp; clusters.table.columns.includes('hosts')) {
+    for (const cluster of mgeRound) for (const host of textAt(clusters.table.get('hosts', cluster.row)).split(',')) if (host.trim() !== '') addLink(cluster.name, host.trim())
+  }
+&nbsp;
+  const base: BaseBinning = { names, lengths, genomeOf, genomes, links }
+  const contigsTable = mc.fullContigs()
+  let gc: Float64Array | null = null
+  const gcColumn = contigsTable.columns.find((column) =&gt; /^gc(_content|-content|content)?$/i.test(column))
+  if (gcColumn !== undefined) {
+    const values = contigsTable.numbers(gcColumn)
+    const percent = values.some((v) =&gt; v &gt; 1)
+    gc = Float64Array.from(values, (v) =&gt; (Number.isFinite(v) ? (percent ? v : v * <span class="branch-0 cbranch-no" title="branch not covered" >100) : Number.NaN))</span>
+  }
+  return {
+    base,
+    file: fileBinning(base),
+    elements: { count: genomes.filter((genome) =&gt; genome.kind === 'element').length, fromRoundOnly },
+    gc,
+    scaffolds: fileScaffolds(contigsTable.columns, (column) =&gt; contigsTable.numbers(column)),
+    markers: readMarkers(mc, contigsTable),
+  }
+}
+&nbsp;
+/**
+ * The marker sets `metator markers` stored: each set's markers and weights
+ * from the map's metadata (`metator.markers.sets`), each contig's from its
+ * column `markers_&lt;set&gt;`. None where either half is missing or malformed.
+ */
+function readMarkers(mc: MetaCooler, contigs: ReturnType&lt;MetaCooler['fullContigs']&gt;): ContigMarkers[] {
+  const metator = (mc.metadata as Record&lt;string, unknown&gt;)['metator']
+  const entry = metator !== null &amp;&amp; typeof metator === 'object' ? (metator as Record&lt;string, unknown&gt;)['markers'] : undefined
+  const sets = entry !== null &amp;&amp; typeof entry === 'object' ? (entry as Record&lt;string, unknown&gt;)['sets'] : undefined
+  if (sets === null || typeof sets !== 'object') return []
+  const out: ContigMarkers[] = []
+  for (const [name, value] of Object.entries(sets as Record&lt;string, unknown&gt;)) {
+    if (value === null || typeof value !== 'object') <span class="branch-0 cbranch-no" title="branch not covered" >continue</span>
+    const { markers, weights } = value as Record&lt;string, unknown&gt;
+    if (!Array.isArray(markers) || !Array.isArray(weights) || markers.length !== weights.length) <span class="branch-0 cbranch-no" title="branch not covered" >continue</span>
+    if (!markers.every((m) =&gt; typeof m === 'string') || !weights.every((w) =&gt; typeof w === 'number' &amp;&amp; Number.isFinite(w))) <span class="branch-0 cbranch-no" title="branch not covered" >continue</span>
+    // The column the entry names, else the one `metator markers` writes.
+    const named = (value as Record&lt;string, unknown&gt;)['column']
+    const column = typeof named === 'string' &amp;&amp; named !== '' ? named : `markers_${name}`
+    if (!contigs.columns.includes(column)) <span class="branch-0 cbranch-no" title="branch not covered" >continue</span>
+    const set: MarkerSet = { name, markers: markers as string[], weights: weights as number[] }
+    out.push(markerTable(set, markerTexts(contigs, column)))
+  }
+  return out
+}
+&nbsp;
+/**
+ * A marker column's texts. A set with no marker on any contig is stored by
+ * metacooler as a number column, every value missing: no contig has a marker.
+ */
+function markerTexts(contigs: ReturnType&lt;MetaCooler['fullContigs']&gt;, column: string): string[] {
+  try {
+    return contigs.strings(column)
+  } catch (error) {
+    // Not text: a number column with nothing in it is a set no contig has; any
+    // other is not a marker column at all.
+    const values = contigs.numbers(column)
+    if (values.every((v) =&gt; !Number.isFinite(v))) return new Array&lt;string&gt;(contigs.length).fill(''<span class="branch-0 cbranch-no" title="branch not covered" >)</span>
+<span class="cstat-no" title="statement not covered" >    throw error</span>
+<span class="cstat-no" title="statement not covered" >  }</span>
+}
+&nbsp;
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-12-11T18:31:33.538Z
+            </div>
+        <script src="../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../sorter.js"></script>
+        <script src="../../block-navigation.js"></script>
+    </body>
+</html>
+    

@@ -1,0 +1,1453 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for src/annotations/attributes.ts</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../prettify.css" />
+    <link rel="stylesheet" href="../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../index.html">All files</a> / <a href="index.html">src/annotations</a> attributes.ts</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>264/264</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">97.31% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>181/186</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>25/25</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>264/264</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line high'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a>
+<a name='L59'></a><a href='#L59'>59</a>
+<a name='L60'></a><a href='#L60'>60</a>
+<a name='L61'></a><a href='#L61'>61</a>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a>
+<a name='L85'></a><a href='#L85'>85</a>
+<a name='L86'></a><a href='#L86'>86</a>
+<a name='L87'></a><a href='#L87'>87</a>
+<a name='L88'></a><a href='#L88'>88</a>
+<a name='L89'></a><a href='#L89'>89</a>
+<a name='L90'></a><a href='#L90'>90</a>
+<a name='L91'></a><a href='#L91'>91</a>
+<a name='L92'></a><a href='#L92'>92</a>
+<a name='L93'></a><a href='#L93'>93</a>
+<a name='L94'></a><a href='#L94'>94</a>
+<a name='L95'></a><a href='#L95'>95</a>
+<a name='L96'></a><a href='#L96'>96</a>
+<a name='L97'></a><a href='#L97'>97</a>
+<a name='L98'></a><a href='#L98'>98</a>
+<a name='L99'></a><a href='#L99'>99</a>
+<a name='L100'></a><a href='#L100'>100</a>
+<a name='L101'></a><a href='#L101'>101</a>
+<a name='L102'></a><a href='#L102'>102</a>
+<a name='L103'></a><a href='#L103'>103</a>
+<a name='L104'></a><a href='#L104'>104</a>
+<a name='L105'></a><a href='#L105'>105</a>
+<a name='L106'></a><a href='#L106'>106</a>
+<a name='L107'></a><a href='#L107'>107</a>
+<a name='L108'></a><a href='#L108'>108</a>
+<a name='L109'></a><a href='#L109'>109</a>
+<a name='L110'></a><a href='#L110'>110</a>
+<a name='L111'></a><a href='#L111'>111</a>
+<a name='L112'></a><a href='#L112'>112</a>
+<a name='L113'></a><a href='#L113'>113</a>
+<a name='L114'></a><a href='#L114'>114</a>
+<a name='L115'></a><a href='#L115'>115</a>
+<a name='L116'></a><a href='#L116'>116</a>
+<a name='L117'></a><a href='#L117'>117</a>
+<a name='L118'></a><a href='#L118'>118</a>
+<a name='L119'></a><a href='#L119'>119</a>
+<a name='L120'></a><a href='#L120'>120</a>
+<a name='L121'></a><a href='#L121'>121</a>
+<a name='L122'></a><a href='#L122'>122</a>
+<a name='L123'></a><a href='#L123'>123</a>
+<a name='L124'></a><a href='#L124'>124</a>
+<a name='L125'></a><a href='#L125'>125</a>
+<a name='L126'></a><a href='#L126'>126</a>
+<a name='L127'></a><a href='#L127'>127</a>
+<a name='L128'></a><a href='#L128'>128</a>
+<a name='L129'></a><a href='#L129'>129</a>
+<a name='L130'></a><a href='#L130'>130</a>
+<a name='L131'></a><a href='#L131'>131</a>
+<a name='L132'></a><a href='#L132'>132</a>
+<a name='L133'></a><a href='#L133'>133</a>
+<a name='L134'></a><a href='#L134'>134</a>
+<a name='L135'></a><a href='#L135'>135</a>
+<a name='L136'></a><a href='#L136'>136</a>
+<a name='L137'></a><a href='#L137'>137</a>
+<a name='L138'></a><a href='#L138'>138</a>
+<a name='L139'></a><a href='#L139'>139</a>
+<a name='L140'></a><a href='#L140'>140</a>
+<a name='L141'></a><a href='#L141'>141</a>
+<a name='L142'></a><a href='#L142'>142</a>
+<a name='L143'></a><a href='#L143'>143</a>
+<a name='L144'></a><a href='#L144'>144</a>
+<a name='L145'></a><a href='#L145'>145</a>
+<a name='L146'></a><a href='#L146'>146</a>
+<a name='L147'></a><a href='#L147'>147</a>
+<a name='L148'></a><a href='#L148'>148</a>
+<a name='L149'></a><a href='#L149'>149</a>
+<a name='L150'></a><a href='#L150'>150</a>
+<a name='L151'></a><a href='#L151'>151</a>
+<a name='L152'></a><a href='#L152'>152</a>
+<a name='L153'></a><a href='#L153'>153</a>
+<a name='L154'></a><a href='#L154'>154</a>
+<a name='L155'></a><a href='#L155'>155</a>
+<a name='L156'></a><a href='#L156'>156</a>
+<a name='L157'></a><a href='#L157'>157</a>
+<a name='L158'></a><a href='#L158'>158</a>
+<a name='L159'></a><a href='#L159'>159</a>
+<a name='L160'></a><a href='#L160'>160</a>
+<a name='L161'></a><a href='#L161'>161</a>
+<a name='L162'></a><a href='#L162'>162</a>
+<a name='L163'></a><a href='#L163'>163</a>
+<a name='L164'></a><a href='#L164'>164</a>
+<a name='L165'></a><a href='#L165'>165</a>
+<a name='L166'></a><a href='#L166'>166</a>
+<a name='L167'></a><a href='#L167'>167</a>
+<a name='L168'></a><a href='#L168'>168</a>
+<a name='L169'></a><a href='#L169'>169</a>
+<a name='L170'></a><a href='#L170'>170</a>
+<a name='L171'></a><a href='#L171'>171</a>
+<a name='L172'></a><a href='#L172'>172</a>
+<a name='L173'></a><a href='#L173'>173</a>
+<a name='L174'></a><a href='#L174'>174</a>
+<a name='L175'></a><a href='#L175'>175</a>
+<a name='L176'></a><a href='#L176'>176</a>
+<a name='L177'></a><a href='#L177'>177</a>
+<a name='L178'></a><a href='#L178'>178</a>
+<a name='L179'></a><a href='#L179'>179</a>
+<a name='L180'></a><a href='#L180'>180</a>
+<a name='L181'></a><a href='#L181'>181</a>
+<a name='L182'></a><a href='#L182'>182</a>
+<a name='L183'></a><a href='#L183'>183</a>
+<a name='L184'></a><a href='#L184'>184</a>
+<a name='L185'></a><a href='#L185'>185</a>
+<a name='L186'></a><a href='#L186'>186</a>
+<a name='L187'></a><a href='#L187'>187</a>
+<a name='L188'></a><a href='#L188'>188</a>
+<a name='L189'></a><a href='#L189'>189</a>
+<a name='L190'></a><a href='#L190'>190</a>
+<a name='L191'></a><a href='#L191'>191</a>
+<a name='L192'></a><a href='#L192'>192</a>
+<a name='L193'></a><a href='#L193'>193</a>
+<a name='L194'></a><a href='#L194'>194</a>
+<a name='L195'></a><a href='#L195'>195</a>
+<a name='L196'></a><a href='#L196'>196</a>
+<a name='L197'></a><a href='#L197'>197</a>
+<a name='L198'></a><a href='#L198'>198</a>
+<a name='L199'></a><a href='#L199'>199</a>
+<a name='L200'></a><a href='#L200'>200</a>
+<a name='L201'></a><a href='#L201'>201</a>
+<a name='L202'></a><a href='#L202'>202</a>
+<a name='L203'></a><a href='#L203'>203</a>
+<a name='L204'></a><a href='#L204'>204</a>
+<a name='L205'></a><a href='#L205'>205</a>
+<a name='L206'></a><a href='#L206'>206</a>
+<a name='L207'></a><a href='#L207'>207</a>
+<a name='L208'></a><a href='#L208'>208</a>
+<a name='L209'></a><a href='#L209'>209</a>
+<a name='L210'></a><a href='#L210'>210</a>
+<a name='L211'></a><a href='#L211'>211</a>
+<a name='L212'></a><a href='#L212'>212</a>
+<a name='L213'></a><a href='#L213'>213</a>
+<a name='L214'></a><a href='#L214'>214</a>
+<a name='L215'></a><a href='#L215'>215</a>
+<a name='L216'></a><a href='#L216'>216</a>
+<a name='L217'></a><a href='#L217'>217</a>
+<a name='L218'></a><a href='#L218'>218</a>
+<a name='L219'></a><a href='#L219'>219</a>
+<a name='L220'></a><a href='#L220'>220</a>
+<a name='L221'></a><a href='#L221'>221</a>
+<a name='L222'></a><a href='#L222'>222</a>
+<a name='L223'></a><a href='#L223'>223</a>
+<a name='L224'></a><a href='#L224'>224</a>
+<a name='L225'></a><a href='#L225'>225</a>
+<a name='L226'></a><a href='#L226'>226</a>
+<a name='L227'></a><a href='#L227'>227</a>
+<a name='L228'></a><a href='#L228'>228</a>
+<a name='L229'></a><a href='#L229'>229</a>
+<a name='L230'></a><a href='#L230'>230</a>
+<a name='L231'></a><a href='#L231'>231</a>
+<a name='L232'></a><a href='#L232'>232</a>
+<a name='L233'></a><a href='#L233'>233</a>
+<a name='L234'></a><a href='#L234'>234</a>
+<a name='L235'></a><a href='#L235'>235</a>
+<a name='L236'></a><a href='#L236'>236</a>
+<a name='L237'></a><a href='#L237'>237</a>
+<a name='L238'></a><a href='#L238'>238</a>
+<a name='L239'></a><a href='#L239'>239</a>
+<a name='L240'></a><a href='#L240'>240</a>
+<a name='L241'></a><a href='#L241'>241</a>
+<a name='L242'></a><a href='#L242'>242</a>
+<a name='L243'></a><a href='#L243'>243</a>
+<a name='L244'></a><a href='#L244'>244</a>
+<a name='L245'></a><a href='#L245'>245</a>
+<a name='L246'></a><a href='#L246'>246</a>
+<a name='L247'></a><a href='#L247'>247</a>
+<a name='L248'></a><a href='#L248'>248</a>
+<a name='L249'></a><a href='#L249'>249</a>
+<a name='L250'></a><a href='#L250'>250</a>
+<a name='L251'></a><a href='#L251'>251</a>
+<a name='L252'></a><a href='#L252'>252</a>
+<a name='L253'></a><a href='#L253'>253</a>
+<a name='L254'></a><a href='#L254'>254</a>
+<a name='L255'></a><a href='#L255'>255</a>
+<a name='L256'></a><a href='#L256'>256</a>
+<a name='L257'></a><a href='#L257'>257</a>
+<a name='L258'></a><a href='#L258'>258</a>
+<a name='L259'></a><a href='#L259'>259</a>
+<a name='L260'></a><a href='#L260'>260</a>
+<a name='L261'></a><a href='#L261'>261</a>
+<a name='L262'></a><a href='#L262'>262</a>
+<a name='L263'></a><a href='#L263'>263</a>
+<a name='L264'></a><a href='#L264'>264</a>
+<a name='L265'></a><a href='#L265'>265</a>
+<a name='L266'></a><a href='#L266'>266</a>
+<a name='L267'></a><a href='#L267'>267</a>
+<a name='L268'></a><a href='#L268'>268</a>
+<a name='L269'></a><a href='#L269'>269</a>
+<a name='L270'></a><a href='#L270'>270</a>
+<a name='L271'></a><a href='#L271'>271</a>
+<a name='L272'></a><a href='#L272'>272</a>
+<a name='L273'></a><a href='#L273'>273</a>
+<a name='L274'></a><a href='#L274'>274</a>
+<a name='L275'></a><a href='#L275'>275</a>
+<a name='L276'></a><a href='#L276'>276</a>
+<a name='L277'></a><a href='#L277'>277</a>
+<a name='L278'></a><a href='#L278'>278</a>
+<a name='L279'></a><a href='#L279'>279</a>
+<a name='L280'></a><a href='#L280'>280</a>
+<a name='L281'></a><a href='#L281'>281</a>
+<a name='L282'></a><a href='#L282'>282</a>
+<a name='L283'></a><a href='#L283'>283</a>
+<a name='L284'></a><a href='#L284'>284</a>
+<a name='L285'></a><a href='#L285'>285</a>
+<a name='L286'></a><a href='#L286'>286</a>
+<a name='L287'></a><a href='#L287'>287</a>
+<a name='L288'></a><a href='#L288'>288</a>
+<a name='L289'></a><a href='#L289'>289</a>
+<a name='L290'></a><a href='#L290'>290</a>
+<a name='L291'></a><a href='#L291'>291</a>
+<a name='L292'></a><a href='#L292'>292</a>
+<a name='L293'></a><a href='#L293'>293</a>
+<a name='L294'></a><a href='#L294'>294</a>
+<a name='L295'></a><a href='#L295'>295</a>
+<a name='L296'></a><a href='#L296'>296</a>
+<a name='L297'></a><a href='#L297'>297</a>
+<a name='L298'></a><a href='#L298'>298</a>
+<a name='L299'></a><a href='#L299'>299</a>
+<a name='L300'></a><a href='#L300'>300</a>
+<a name='L301'></a><a href='#L301'>301</a>
+<a name='L302'></a><a href='#L302'>302</a>
+<a name='L303'></a><a href='#L303'>303</a>
+<a name='L304'></a><a href='#L304'>304</a>
+<a name='L305'></a><a href='#L305'>305</a>
+<a name='L306'></a><a href='#L306'>306</a>
+<a name='L307'></a><a href='#L307'>307</a>
+<a name='L308'></a><a href='#L308'>308</a>
+<a name='L309'></a><a href='#L309'>309</a>
+<a name='L310'></a><a href='#L310'>310</a>
+<a name='L311'></a><a href='#L311'>311</a>
+<a name='L312'></a><a href='#L312'>312</a>
+<a name='L313'></a><a href='#L313'>313</a>
+<a name='L314'></a><a href='#L314'>314</a>
+<a name='L315'></a><a href='#L315'>315</a>
+<a name='L316'></a><a href='#L316'>316</a>
+<a name='L317'></a><a href='#L317'>317</a>
+<a name='L318'></a><a href='#L318'>318</a>
+<a name='L319'></a><a href='#L319'>319</a>
+<a name='L320'></a><a href='#L320'>320</a>
+<a name='L321'></a><a href='#L321'>321</a>
+<a name='L322'></a><a href='#L322'>322</a>
+<a name='L323'></a><a href='#L323'>323</a>
+<a name='L324'></a><a href='#L324'>324</a>
+<a name='L325'></a><a href='#L325'>325</a>
+<a name='L326'></a><a href='#L326'>326</a>
+<a name='L327'></a><a href='#L327'>327</a>
+<a name='L328'></a><a href='#L328'>328</a>
+<a name='L329'></a><a href='#L329'>329</a>
+<a name='L330'></a><a href='#L330'>330</a>
+<a name='L331'></a><a href='#L331'>331</a>
+<a name='L332'></a><a href='#L332'>332</a>
+<a name='L333'></a><a href='#L333'>333</a>
+<a name='L334'></a><a href='#L334'>334</a>
+<a name='L335'></a><a href='#L335'>335</a>
+<a name='L336'></a><a href='#L336'>336</a>
+<a name='L337'></a><a href='#L337'>337</a>
+<a name='L338'></a><a href='#L338'>338</a>
+<a name='L339'></a><a href='#L339'>339</a>
+<a name='L340'></a><a href='#L340'>340</a>
+<a name='L341'></a><a href='#L341'>341</a>
+<a name='L342'></a><a href='#L342'>342</a>
+<a name='L343'></a><a href='#L343'>343</a>
+<a name='L344'></a><a href='#L344'>344</a>
+<a name='L345'></a><a href='#L345'>345</a>
+<a name='L346'></a><a href='#L346'>346</a>
+<a name='L347'></a><a href='#L347'>347</a>
+<a name='L348'></a><a href='#L348'>348</a>
+<a name='L349'></a><a href='#L349'>349</a>
+<a name='L350'></a><a href='#L350'>350</a>
+<a name='L351'></a><a href='#L351'>351</a>
+<a name='L352'></a><a href='#L352'>352</a>
+<a name='L353'></a><a href='#L353'>353</a>
+<a name='L354'></a><a href='#L354'>354</a>
+<a name='L355'></a><a href='#L355'>355</a>
+<a name='L356'></a><a href='#L356'>356</a>
+<a name='L357'></a><a href='#L357'>357</a>
+<a name='L358'></a><a href='#L358'>358</a>
+<a name='L359'></a><a href='#L359'>359</a>
+<a name='L360'></a><a href='#L360'>360</a>
+<a name='L361'></a><a href='#L361'>361</a>
+<a name='L362'></a><a href='#L362'>362</a>
+<a name='L363'></a><a href='#L363'>363</a>
+<a name='L364'></a><a href='#L364'>364</a>
+<a name='L365'></a><a href='#L365'>365</a>
+<a name='L366'></a><a href='#L366'>366</a>
+<a name='L367'></a><a href='#L367'>367</a>
+<a name='L368'></a><a href='#L368'>368</a>
+<a name='L369'></a><a href='#L369'>369</a>
+<a name='L370'></a><a href='#L370'>370</a>
+<a name='L371'></a><a href='#L371'>371</a>
+<a name='L372'></a><a href='#L372'>372</a>
+<a name='L373'></a><a href='#L373'>373</a>
+<a name='L374'></a><a href='#L374'>374</a>
+<a name='L375'></a><a href='#L375'>375</a>
+<a name='L376'></a><a href='#L376'>376</a>
+<a name='L377'></a><a href='#L377'>377</a>
+<a name='L378'></a><a href='#L378'>378</a>
+<a name='L379'></a><a href='#L379'>379</a>
+<a name='L380'></a><a href='#L380'>380</a>
+<a name='L381'></a><a href='#L381'>381</a>
+<a name='L382'></a><a href='#L382'>382</a>
+<a name='L383'></a><a href='#L383'>383</a>
+<a name='L384'></a><a href='#L384'>384</a>
+<a name='L385'></a><a href='#L385'>385</a>
+<a name='L386'></a><a href='#L386'>386</a>
+<a name='L387'></a><a href='#L387'>387</a>
+<a name='L388'></a><a href='#L388'>388</a>
+<a name='L389'></a><a href='#L389'>389</a>
+<a name='L390'></a><a href='#L390'>390</a>
+<a name='L391'></a><a href='#L391'>391</a>
+<a name='L392'></a><a href='#L392'>392</a>
+<a name='L393'></a><a href='#L393'>393</a>
+<a name='L394'></a><a href='#L394'>394</a>
+<a name='L395'></a><a href='#L395'>395</a>
+<a name='L396'></a><a href='#L396'>396</a>
+<a name='L397'></a><a href='#L397'>397</a>
+<a name='L398'></a><a href='#L398'>398</a>
+<a name='L399'></a><a href='#L399'>399</a>
+<a name='L400'></a><a href='#L400'>400</a>
+<a name='L401'></a><a href='#L401'>401</a>
+<a name='L402'></a><a href='#L402'>402</a>
+<a name='L403'></a><a href='#L403'>403</a>
+<a name='L404'></a><a href='#L404'>404</a>
+<a name='L405'></a><a href='#L405'>405</a>
+<a name='L406'></a><a href='#L406'>406</a>
+<a name='L407'></a><a href='#L407'>407</a>
+<a name='L408'></a><a href='#L408'>408</a>
+<a name='L409'></a><a href='#L409'>409</a>
+<a name='L410'></a><a href='#L410'>410</a>
+<a name='L411'></a><a href='#L411'>411</a>
+<a name='L412'></a><a href='#L412'>412</a>
+<a name='L413'></a><a href='#L413'>413</a>
+<a name='L414'></a><a href='#L414'>414</a>
+<a name='L415'></a><a href='#L415'>415</a>
+<a name='L416'></a><a href='#L416'>416</a>
+<a name='L417'></a><a href='#L417'>417</a>
+<a name='L418'></a><a href='#L418'>418</a>
+<a name='L419'></a><a href='#L419'>419</a>
+<a name='L420'></a><a href='#L420'>420</a>
+<a name='L421'></a><a href='#L421'>421</a>
+<a name='L422'></a><a href='#L422'>422</a>
+<a name='L423'></a><a href='#L423'>423</a>
+<a name='L424'></a><a href='#L424'>424</a>
+<a name='L425'></a><a href='#L425'>425</a>
+<a name='L426'></a><a href='#L426'>426</a>
+<a name='L427'></a><a href='#L427'>427</a>
+<a name='L428'></a><a href='#L428'>428</a>
+<a name='L429'></a><a href='#L429'>429</a>
+<a name='L430'></a><a href='#L430'>430</a>
+<a name='L431'></a><a href='#L431'>431</a>
+<a name='L432'></a><a href='#L432'>432</a>
+<a name='L433'></a><a href='#L433'>433</a>
+<a name='L434'></a><a href='#L434'>434</a>
+<a name='L435'></a><a href='#L435'>435</a>
+<a name='L436'></a><a href='#L436'>436</a>
+<a name='L437'></a><a href='#L437'>437</a>
+<a name='L438'></a><a href='#L438'>438</a>
+<a name='L439'></a><a href='#L439'>439</a>
+<a name='L440'></a><a href='#L440'>440</a>
+<a name='L441'></a><a href='#L441'>441</a>
+<a name='L442'></a><a href='#L442'>442</a>
+<a name='L443'></a><a href='#L443'>443</a>
+<a name='L444'></a><a href='#L444'>444</a>
+<a name='L445'></a><a href='#L445'>445</a>
+<a name='L446'></a><a href='#L446'>446</a>
+<a name='L447'></a><a href='#L447'>447</a>
+<a name='L448'></a><a href='#L448'>448</a>
+<a name='L449'></a><a href='#L449'>449</a>
+<a name='L450'></a><a href='#L450'>450</a>
+<a name='L451'></a><a href='#L451'>451</a>
+<a name='L452'></a><a href='#L452'>452</a>
+<a name='L453'></a><a href='#L453'>453</a>
+<a name='L454'></a><a href='#L454'>454</a>
+<a name='L455'></a><a href='#L455'>455</a>
+<a name='L456'></a><a href='#L456'>456</a>
+<a name='L457'></a><a href='#L457'>457</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">19946x</span>
+<span class="cline-any cline-yes">19946x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1397x</span>
+<span class="cline-any cline-yes">1397x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2052x</span>
+<span class="cline-any cline-yes">2052x</span>
+<span class="cline-any cline-yes">2002x</span>
+<span class="cline-any cline-yes">50x</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">42x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">38x</span>
+<span class="cline-any cline-yes">2052x</span>
+<span class="cline-any cline-yes">2052x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">806x</span>
+<span class="cline-any cline-yes">645x</span>
+<span class="cline-any cline-yes">645x</span>
+<span class="cline-any cline-yes">680x</span>
+<span class="cline-any cline-yes">882x</span>
+<span class="cline-any cline-yes">880x</span>
+<span class="cline-any cline-yes">880x</span>
+<span class="cline-any cline-yes">882x</span>
+<span class="cline-any cline-yes">858x</span>
+<span class="cline-any cline-yes">858x</span>
+<span class="cline-any cline-yes">854x</span>
+<span class="cline-any cline-yes">854x</span>
+<span class="cline-any cline-yes">854x</span>
+<span class="cline-any cline-yes">806x</span>
+<span class="cline-any cline-yes">806x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">3397x</span>
+<span class="cline-any cline-yes">3397x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">15802x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">15802x</span>
+<span class="cline-any cline-yes">1300x</span>
+<span class="cline-any cline-yes">14993x</span>
+<span class="cline-any cline-yes">2164x</span>
+<span class="cline-any cline-yes">2164x</span>
+<span class="cline-any cline-yes">1255x</span>
+<span class="cline-any cline-yes">1255x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">129x</span>
+<span class="cline-any cline-yes">129x</span>
+<span class="cline-any cline-yes">129x</span>
+<span class="cline-any cline-yes">129x</span>
+<span class="cline-any cline-yes">129x</span>
+<span class="cline-any cline-yes">129x</span>
+<span class="cline-any cline-yes">128x</span>
+<span class="cline-any cline-yes">128x</span>
+<span class="cline-any cline-yes">128x</span>
+<span class="cline-any cline-yes">128x</span>
+<span class="cline-any cline-yes">129x</span>
+<span class="cline-any cline-yes">359x</span>
+<span class="cline-any cline-yes">65x</span>
+<span class="cline-any cline-yes">65x</span>
+<span class="cline-any cline-yes">65x</span>
+<span class="cline-any cline-yes">65x</span>
+<span class="cline-any cline-yes">294x</span>
+<span class="cline-any cline-yes">294x</span>
+<span class="cline-any cline-yes">129x</span>
+<span class="cline-any cline-yes">129x</span>
+<span class="cline-any cline-yes">129x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">31x</span>
+<span class="cline-any cline-yes">31x</span>
+<span class="cline-any cline-yes">31x</span>
+<span class="cline-any cline-yes">31x</span>
+<span class="cline-any cline-yes">31x</span>
+<span class="cline-any cline-yes">31x</span>
+<span class="cline-any cline-yes">31x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">27x</span>
+<span class="cline-any cline-yes">27x</span>
+<span class="cline-any cline-yes">27x</span>
+<span class="cline-any cline-yes">27x</span>
+<span class="cline-any cline-yes">27x</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-yes">27x</span>
+<span class="cline-any cline-yes">27x</span>
+<span class="cline-any cline-yes">27x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">27x</span>
+<span class="cline-any cline-yes">27x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1673x</span>
+<span class="cline-any cline-yes">1673x</span>
+<span class="cline-any cline-yes">1673x</span>
+<span class="cline-any cline-yes">4079x</span>
+<span class="cline-any cline-yes">6197x</span>
+<span class="cline-any cline-yes">6197x</span>
+<span class="cline-any cline-yes">2125x</span>
+<span class="cline-any cline-yes">2125x</span>
+<span class="cline-any cline-yes">2125x</span>
+<span class="cline-any cline-yes">4079x</span>
+<span class="cline-any cline-yes">1673x</span>
+<span class="cline-any cline-yes">1673x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1174x</span>
+<span class="cline-any cline-yes">1174x</span>
+<span class="cline-any cline-yes">4107x</span>
+<span class="cline-any cline-yes">4107x</span>
+<span class="cline-any cline-yes">4107x</span>
+<span class="cline-any cline-yes">1174x</span>
+<span class="cline-any cline-yes">1174x</span>
+<span class="cline-any cline-yes">1174x</span>
+<span class="cline-any cline-yes">1174x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1938x</span>
+<span class="cline-any cline-yes">1938x</span>
+<span class="cline-any cline-yes">1938x</span>
+<span class="cline-any cline-yes">1938x</span>
+<span class="cline-any cline-yes">1938x</span>
+<span class="cline-any cline-yes">1920x</span>
+<span class="cline-any cline-yes">1920x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3876x</span>
+<span class="cline-any cline-yes">3876x</span>
+<span class="cline-any cline-yes">3876x</span>
+<span class="cline-any cline-yes">3876x</span>
+<span class="cline-any cline-yes">3876x</span>
+<span class="cline-any cline-yes">3876x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">532x</span>
+<span class="cline-any cline-yes">532x</span>
+<span class="cline-any cline-yes">532x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">838x</span>
+<span class="cline-any cline-yes">838x</span>
+<span class="cline-any cline-yes">561x</span>
+<span class="cline-any cline-yes">541x</span>
+<span class="cline-any cline-yes">561x</span>
+<span class="cline-any cline-yes">561x</span>
+<span class="cline-any cline-yes">838x</span>
+<span class="cline-any cline-yes">838x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-yes">1103x</span>
+<span class="cline-any cline-yes">1020x</span>
+<span class="cline-any cline-yes">1103x</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-yes">1103x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">44x</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-yes">514x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">410x</span>
+<span class="cline-any cline-yes">410x</span>
+<span class="cline-any cline-yes">410x</span>
+<span class="cline-any cline-yes">410x</span>
+<span class="cline-any cline-yes">410x</span>
+<span class="cline-any cline-yes">699x</span>
+<span class="cline-any cline-yes">699x</span>
+<span class="cline-any cline-yes">699x</span>
+<span class="cline-any cline-yes">699x</span>
+<span class="cline-any cline-yes">410x</span>
+<span class="cline-any cline-yes">410x</span>
+<span class="cline-any cline-yes">410x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">782x</span>
+<span class="cline-any cline-yes">782x</span>
+<span class="cline-any cline-yes">782x</span>
+<span class="cline-any cline-yes">501x</span>
+<span class="cline-any cline-yes">782x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-yes">495x</span>
+<span class="cline-any cline-yes">347x</span>
+<span class="cline-any cline-yes">347x</span>
+<span class="cline-any cline-yes">347x</span>
+<span class="cline-any cline-yes">495x</span>
+<span class="cline-any cline-yes">443x</span>
+<span class="cline-any cline-yes">13x</span>
+<span class="cline-any cline-yes">443x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">9x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">430x</span>
+<span class="cline-any cline-yes">419x</span>
+<span class="cline-any cline-yes">419x</span>
+<span class="cline-any cline-yes">443x</span>
+<span class="cline-any cline-yes">148x</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">328x</span>
+<span class="cline-any cline-yes">328x</span>
+<span class="cline-any cline-yes">328x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">204x</span>
+<span class="cline-any cline-yes">204x</span>
+<span class="cline-any cline-yes">204x</span>
+<span class="cline-any cline-yes">204x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">204x</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-yes">356x</span>
+<span class="cline-any cline-yes">356x</span>
+<span class="cline-any cline-yes">9x</span>
+<span class="cline-any cline-yes">9x</span>
+<span class="cline-any cline-yes">9x</span>
+<span class="cline-any cline-yes">356x</span>
+<span class="cline-any cline-yes">356x</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-yes">212x</span>
+<span class="cline-any cline-yes">212x</span>
+<span class="cline-any cline-yes">212x</span>
+<span class="cline-any cline-yes">356x</span>
+<span class="cline-any cline-yes">356x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">246x</span>
+<span class="cline-any cline-yes">356x</span>
+<span class="cline-any cline-yes">246x</span>
+<span class="cline-any cline-yes">246x</span>
+<span class="cline-any cline-yes">212x</span>
+<span class="cline-any cline-yes">163x</span>
+<span class="cline-any cline-yes">212x</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-yes">203x</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
+ * Track attributes (§8.24): what a track or a map *is*, as names and values.
+ *
+ * `biosample: K562`, `target: CTCF`, `stage: 30m`. Text on both sides and
+ * nothing more — no types, no units, no hierarchy — because everything a reader
+ * does with one (sees it, sorts by it, colours, groups or ticks by it) needs
+ * only that two values are the same or are not.
+ *
+ * Pure: the rules every surface shares — how a raw value is cleaned, how two
+ * spellings of a name are one name, what order values are listed in, which
+ * attributes are drawn until the reader says, what colour a value is drawn in,
+ * and how a name is made from a template. The settings that remember the
+ * reader's choices are `attributeSettings.ts`; the sample sheet is
+ * `sampleSheet.ts`; splitting names into pieces is `splitNames.ts`.
+ */
+&nbsp;
+/** A track's or a map's attributes: each name, as first spelled, to its value. */
+export type Attributes = Readonly&lt;Record&lt;string, string&gt;&gt;
+&nbsp;
+/** The longest name kept; longer is cut (§8.24). */
+export const ATTRIBUTE_NAME_MAX = 64
+/** The longest value kept; longer is cut. */
+export const ATTRIBUTE_VALUE_MAX = 200
+/** How many attributes one track or map holds; past it, the rest are not kept. */
+export const ATTRIBUTES_MAX = 64
+&nbsp;
+/**
+ * The softer palette every attribute but the one the tracks are coloured by
+ * draws its values in: ColorBrewer's *Set2*, light enough to read as a label's
+ * colour and not a track's, so one blue does not mean GM12878 in one column and
+ * CTCF in the next.
+ */
+export const SOFT_PALETTE = [
+  '#66c2a5',
+  '#fc8d62',
+  '#8da0cb',
+  '#e78ac3',
+  '#a6d854',
+  '#ffd92f',
+  '#e5c494',
+  '#b3b3b3',
+] as const
+&nbsp;
+/**
+ * The form two spellings of one name share.
+ *
+ * `Biosample` and `biosample` are one attribute: a sample sheet written by one
+ * person and a store's column written by another agree on what they mean long
+ * before they agree on a capital letter.
+ */
+export function attributeKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+&nbsp;
+/** A name as kept: one line, trimmed, cut to {@link ATTRIBUTE_NAME_MAX}. */
+export function cleanAttributeName(raw: string): string {
+  return raw.replace(/\s+/g, ' ').trim().slice(0, ATTRIBUTE_NAME_MAX).trim()
+}
+&nbsp;
+/**
+ * A value as kept: one line, trimmed, cut to {@link ATTRIBUTE_VALUE_MAX}.
+ *
+ * One line because a value is written into a cell and into a tab-separated
+ * file, where a tab or a newline inside it would be a second cell or a second
+ * row. Numbers and booleans are written as text, since a store's JSON may carry
+ * a replicate as `1`; anything else is no value.
+ */
+export function cleanAttributeValue(raw: unknown): string {
+  const text =
+    typeof raw === 'string'
+      ? raw
+      : typeof raw === 'number' &amp;&amp; Number.isFinite(raw)
+        ? String(raw)
+        : typeof raw === 'boolean'
+          ? String(raw)
+          : ''
+  return text.replace(/[\t\r\n]+/g, ' ').trim().slice(0, ATTRIBUTE_VALUE_MAX).trim()
+}
+&nbsp;
+/**
+ * Attributes out of anything: a workspace, a store row, a hub — every one a file
+ * a stranger can write.
+ *
+ * Empty names and empty values are dropped (an empty value is no value), a
+ * second spelling of a name already held is dropped, and past
+ * {@link ATTRIBUTES_MAX} the rest are. `undefined` when nothing is left, so a
+ * row that holds none has no field at all rather than an empty one.
+ */
+export function cleanAttributes(raw: unknown): Attributes | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined
+  const out: Record&lt;string, string&gt; = {}
+  const seen = new Set&lt;string&gt;()
+  for (const [rawName, rawValue] of Object.entries(raw as Record&lt;string, unknown&gt;)) {
+    if (seen.size &gt;= ATTRIBUTES_MAX) break
+    const name = cleanAttributeName(rawName)
+    const value = cleanAttributeValue(rawValue)
+    if (name === '' || value === '') continue
+    const key = attributeKey(name)
+    if (seen.has(key)) continue
+    seen.add(key)
+    put(out, name, value)
+  }
+  return seen.size === 0 ? undefined : out
+}
+&nbsp;
+/**
+ * `out[name] = value`, as an own property whatever the name.
+ *
+ * A name is text a sheet or a workspace can hold, `__proto__` included; assigned
+ * with `=` that one name sets the object's prototype and is not kept.
+ */
+export function put&lt;T&gt;(out: Record&lt;string, T&gt;, name: string, value: T): void {
+  Object.defineProperty(out, name, { value, enumerable: true, writable: true, configurable: true })
+}
+&nbsp;
+/** The value of `name` on these attributes, whatever its spelling there. */
+export function attributeOf(attributes: Attributes | undefined, name: string): string | undefined {
+  if (attributes === undefined) return undefined
+  // Its own properties only: `toString` is on every object, and an attribute
+  // called that is a name a reader can type.
+  if (Object.prototype.hasOwnProperty.call(attributes, name)) return attributes[name]
+  const key = attributeKey(name)
+  for (const [own, value] of Object.entries(attributes)) {
+    if (attributeKey(own) === key) return value
+  }
+  return undefined
+}
+&nbsp;
+/**
+ * These attributes with `name` set to `value`, or taken away by an empty one.
+ *
+ * A name already held keeps the spelling it had — a column of the table is one
+ * attribute however each cell's writer capitalised it.
+ */
+export function withAttribute(
+  attributes: Attributes | undefined,
+  name: string,
+  value: string,
+): Attributes | undefined {
+  const clean = cleanAttributeName(name)
+  if (clean === '') return attributes
+  const key = attributeKey(clean)
+  const kept = cleanAttributeValue(value)
+  const out: Record&lt;string, string&gt; = {}
+  let placed = false
+  for (const [own, held] of Object.entries(attributes ?? {})) {
+    if (attributeKey(own) === key) {
+      placed = true
+      if (kept !== '') put(out, own, kept)
+      continue
+    }
+    put(out, own, held)
+  }
+  if (!placed &amp;&amp; kept !== '' &amp;&amp; Object.keys(out).length &lt; ATTRIBUTES_MAX) put(out, clean, kept)
+  return Object.keys(out).length === 0 ? undefined : out
+}
+&nbsp;
+/**
+ * `over`'s values written onto `base`: a value of a name `base` holds replaces
+ * it, and `base`'s other attributes stay — what a sample sheet does to a track.
+ */
+export function mergeAttributes(
+  base: Attributes | undefined,
+  over: Attributes | undefined,
+): Attributes | undefined {
+  let out = base
+  for (const [name, value] of Object.entries(over ?? {})) out = withAttribute(out, name, value)
+  return out
+}
+&nbsp;
+/**
+ * These attributes with `name` renamed to `to`, or merged into `to` if held.
+ *
+ * Renamed where it stands: the table lists its columns in the order the tracks
+ * hold them, and a column renamed is the same column, not a new one at the end.
+ * Merged, the value `to` held already stays.
+ */
+export function renameAttribute(
+  attributes: Attributes | undefined,
+  name: string,
+  to: string,
+): Attributes | undefined {
+  if (attributeOf(attributes, name) === undefined) return attributes
+  const key = attributeKey(name)
+  const target = cleanAttributeName(to)
+  const targetKey = attributeKey(target)
+  const merged = targetKey !== key &amp;&amp; Object.keys(<span class="branch-0 cbranch-no" title="branch not covered" >attributes ?? {})</span>.some((own) =&gt; attributeKey(own) === targetKey)
+  const out: Record&lt;string, string&gt; = {}
+  for (const [own, held] of Object.entries(<span class="branch-0 cbranch-no" title="branch not covered" >attributes ?? {})</span>) {
+    if (attributeKey(own) !== key) put(out, own, held)
+    else if (!merged &amp;&amp; target !== '') put(out, target, held)
+  }
+  return Object.keys(out).length === <span class="branch-0 cbranch-no" title="branch not covered" >0 ? undefined : o</span>ut
+}
+&nbsp;
+/**
+ * Every attribute name held, once each, spelled and ordered as first met.
+ *
+ * The table's columns and the card's list: first met means in the Tracks
+ * card's order, then each track's own order, which is the order its source gave
+ * them — a store's columns as the store lists them, a sheet's as its header.
+ */
+export function attributeNames(holders: ReadonlyArray&lt;Attributes | undefined&gt;): string[] {
+  const names: string[] = []
+  const seen = new Set&lt;string&gt;()
+  for (const attributes of holders) {
+    for (const name of Object.keys(attributes ?? {})) {
+      const key = attributeKey(name)
+      if (seen.has(key)) continue
+      seen.add(key)
+      names.push(name)
+    }
+  }
+  return names
+}
+&nbsp;
+/** One value of an attribute, and how many hold it. */
+export interface AttributeValue {
+  value: string
+  count: number
+}
+&nbsp;
+/** The values `name` takes over these holders, in the legend's order, with their counts. */
+export function valuesOf(holders: ReadonlyArray&lt;Attributes | undefined&gt;, name: string): AttributeValue[] {
+  const counts = new Map&lt;string, number&gt;()
+  for (const attributes of holders) {
+    const value = attributeOf(attributes, name)
+    if (value !== undefined) counts.set(value, (counts.get(value) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([value, count]) =&gt; ({ value, count }))
+    .sort((a, b) =&gt; naturalCompare(a.value, b.value))
+}
+&nbsp;
+const COLLATOR = new Intl.Collator('en', { numeric: true, sensitivity: 'variant' })
+&nbsp;
+/**
+ * The legend's order: numbers by value, text in order with the numbers inside it
+ * read as numbers — `5m` before `10m`, `rep2` before `rep10` — and numbers
+ * before text.
+ *
+ * A sort by character would list a time course `0m, 10m, 120m, 15m, 5m`, which
+ * is the order nobody means.
+ */
+export function naturalCompare(a: string, b: string): number {
+  const x = numberOf(a)
+  const y = numberOf(b)
+  if (x !== null &amp;&amp; y !== null) return x - y || COLLATOR.compare(a, b)
+  if (x !== null) return -1
+  if (y !== null) return 1
+  return COLLATOR.compare(a, b)
+}
+&nbsp;
+function numberOf(text: string): number | null {
+  const trimmed = text.trim()
+  if (trimmed === '') <span class="branch-0 cbranch-no" title="branch not covered" >return null</span>
+  const value = Number(trimmed)
+  return Number.isFinite(value) ? value : null
+}
+&nbsp;
+/**
+ * Whether these values name each holder rather than describe it: nine in ten
+ * different, over five holders or more — §8.12's rule for a metadata column.
+ *
+ * An accession or a replicate's file name is information, and drawn as a strip
+ * it is twelve colours saying twelve things are twelve things.
+ */
+export function isIdentifier(values: readonly AttributeValue[]): boolean {
+  const held = values.reduce((sum, each) =&gt; sum + each.count, 0)
+  return held &gt;= 5 &amp;&amp; values.length &gt;= held * 0.9
+}
+&nbsp;
+/** How many attributes are drawn until the reader chooses. */
+export const DEFAULT_DRAWN = 3
+&nbsp;
+/**
+ * The attributes drawn until the reader chooses (§8.24): those with two values
+ * or more that are not an identifier, at most {@link DEFAULT_DRAWN}, in the
+ * table's order.
+ *
+ * One value everywhere says nothing a column could; an identifier says nothing
+ * a name does not.
+ */
+export function defaultDrawn(holders: ReadonlyArray&lt;Attributes | undefined&gt;): string[] {
+  const drawn: string[] = []
+  for (const name of attributeNames(holders)) {
+    if (drawn.length &gt;= DEFAULT_DRAWN) break
+    const values = valuesOf(holders, name)
+    if (values.length &gt;= 2 &amp;&amp; !isIdentifier(values)) drawn.push(name)
+  }
+  return drawn
+}
+&nbsp;
+/**
+ * Every value's colour, for one attribute.
+ *
+ * A pinned colour is the value's own — picked on the card, or given when the
+ * tracks were coloured by it. Every other value takes the palette's colour at
+ * its place in the legend's order, so a colour picked for one value changes no
+ * other: the fourth value is the palette's fourth colour whatever the first was
+ * given. One whose place falls on a colour pinned to another value takes the
+ * first colour no value holds, so a picked blue does not reappear on the value
+ * whose blue it was. The attribute the tracks are coloured by draws from the
+ * tracks' own palette (§8.1), every other from {@link SOFT_PALETTE}: the
+ * caller says which, since the tracks' palette is the store's.
+ */
+export function valueColours(
+  values: readonly string[],
+  pinned: Readonly&lt;Record&lt;string, string&gt;&gt;,
+  palette: readonly string[],
+): Map&lt;string, string&gt; {
+  const taken = new Set(Object.values(pinned).map((colour) =&gt; colour.toLowerCase()))
+  const colours: Array&lt;string | null&gt; = values.map((value, at) =&gt; {
+    if (Object.prototype.hasOwnProperty.call(pinned, value)) return pinned[value]
+    const own = palette[at % palette.length]
+    return taken.has(own.toLowerCase()) ? null : own
+  })
+  // The values whose place fell on a pinned colour, each given the first
+  // colour no value holds yet — or, the palette spent, its place's own.
+  colours.forEach((colour, at) =&gt; {
+    if (colour !== null) return
+    const held = new Set(colours.flatMap((each) =&gt; (each === null ? [] : [each.toLowerCase()])))
+    colours[at] = palette.find((each) =&gt; !held.has(each.toLowerCase())) ?? palette[at % palette.length]
+  })
+  return new Map(values.map((value, at) =&gt; [value, colours[at] as string]))
+}
+&nbsp;
+/** The pieces of a template: text, and `{attribute}` placeholders. */
+type Piece = { kind: 'text'; text: string } | { kind: 'field'; name: string }
+&nbsp;
+function piecesOf(template: string): Piece[] {
+  const pieces: Piece[] = []
+  const pattern = /\{([^{}]+)\}/g
+  let at = 0
+  for (let match = pattern.exec(template); match !== null; match = pattern.exec(template)) {
+    if (match.index &gt; at) pieces.push({ kind: 'text', text: template.slice(at, match.index) })
+    pieces.push({ kind: 'field', name: match[1].trim() })
+    at = match.index + match[0].length
+  }
+  if (at &lt; template.length) pieces.push({ kind: 'text', text: template.slice(at) })
+  return pieces
+}
+&nbsp;
+/** The attribute names a template asks for, other than `{name}` and `{file}`. */
+export function templateFields(template: string): string[] {
+  return piecesOf(template)
+    .filter((piece): piece is { kind: 'field'; name: string } =&gt; piece.kind === 'field')
+    .map((piece) =&gt; piece.name)
+    .filter((name) =&gt; name !== 'name' &amp;&amp; name !== 'file')
+}
+&nbsp;
+/** A template read as a tree: its text, its fields, and the brackets that hold fields. */
+type TemplateNode =
+  | { kind: 'text'; text: string }
+  | { kind: 'field'; name: string }
+  | { kind: 'group'; open: string; close: string; nodes: TemplateNode[] }
+&nbsp;
+/** The brackets a template's text can hold a field in, each to the one that closes it. */
+const BRACKETS = new Map([
+  ['(', ')'],
+  ['[', ']'],
+])
+&nbsp;
+/** `node` added to `nodes`, a text beside a text joined to it. */
+function add(nodes: TemplateNode[], node: TemplateNode): void {
+  const last = nodes[nodes.length - 1]
+  if (node.kind === 'text' &amp;&amp; last?.kind === 'text') nodes[nodes.length - 1] = { kind: 'text', text: last.text + node.text }
+  else nodes.push(node)
+}
+&nbsp;
+/**
+ * The template's tree: a bracket opened in its text and closed later holds what
+ * is between, if a field is among it. Brackets around text alone are text, and
+ * so is a bracket never closed or one that closes nothing.
+ */
+function treeOf(template: string): TemplateNode[] {
+  const stack: Array&lt;{ open: string; nodes: TemplateNode[] }&gt; = [{ open: '', nodes: [] }]
+  const top = (): { open: string; nodes: TemplateNode[] } =&gt; stack[stack.length - 1]
+  for (const piece of piecesOf(template)) {
+    if (piece.kind === 'field') {
+      add(top().nodes, piece)
+      continue
+    }
+    for (const char of piece.text) {
+      if (BRACKETS.has(char)) {
+        stack.push({ open: char, nodes: [] })
+      } else if (stack.length &gt; 1 &amp;&amp; BRACKETS.get(top().open) === char) {
+        const group = stack.pop() as { open: string; nodes: TemplateNode[] }
+        if (group.nodes.some((node) =&gt; node.kind !== 'text')) {
+          add(top().nodes, { kind: 'group', open: group.open, close: char, nodes: group.nodes })
+        } else {
+          add(top().nodes, { kind: 'text', text: group.open + textOf(group.nodes) + char })
+        }
+      } else {
+        add(top().nodes, { kind: 'text', text: char })
+      }
+    }
+  }
+  while (stack.length &gt; 1) {
+    const group = stack.pop() as { open: string; nodes: TemplateNode[] }
+    add(top().nodes, { kind: 'text', text: group.open })
+    for (const node of group.nodes) add(top().nodes, node)
+  }
+  return stack[0].nodes
+}
+&nbsp;
+/** The text of these nodes alone, their fields left out. */
+function textOf(nodes: readonly TemplateNode[]): string {
+  return nodes.map((node) =&gt; (node.kind === 'text' ? node.text : '')).join('')
+}
+&nbsp;
+/**
+ * A name made from a template (§8.24): `{target} · {biosample}` on a track
+ * holding both is `CTCF · K562`.
+ *
+ * `{name}` is the name the track has and `{file}` its file's; any other
+ * `{…}` is an attribute, whatever its spelling. An attribute the track does not
+ * hold is an empty piece, and the separator beside it goes with it — `CTCF`,
+ * not `CTCF · ` — so one template names a set of tracks that do not all hold
+ * the same attributes. Brackets around pieces go with them when every piece
+ * inside is empty: `{target} ({biosample})` is `CTCF` on a track holding no
+ * biosample, not `CTCF)`, and `(K562)` on one holding no target. The empty
+ * string when nothing is left; the caller keeps the name the track had.
+ */
+export function renderTemplate(
+  template: string,
+  attributes: Attributes | undefined,
+  own: { name: string; file: string },
+): string {
+  // A template of text alone is a name like any other.
+  if (!piecesOf(template).some((piece) =&gt; piece.kind === 'field')) return template.replace(/\s+/g, ' ').trim()
+  const valueOf = (node: TemplateNode): string =&gt; {
+    if (node.kind === 'text') <span class="branch-0 cbranch-no" title="branch not covered" >return ''</span>
+    if (node.kind === 'group') {
+      const inner = said(node.nodes)
+      return inner === '' ? '' : node.open + inner + node.close
+    }
+    return node.name === 'name' ? own.name : node.name === 'file' ? own.file : (attributeOf(attributes, node.name) ?? '')
+  }
+  const said = (nodes: readonly TemplateNode[]): string =&gt; {
+    const pieces = nodes.flatMap((node, at) =&gt; (node.kind === 'text' ? [] : [at]))
+    let out = ''
+    for (const at of pieces) {
+      const value = valueOf(nodes[at])
+      if (value === '') continue
+      // The separator is the text just before this piece, and only between two
+      // pieces that both say something: an empty piece takes its own with it.
+      const before = nodes[at - 1]
+      if (out !== '' &amp;&amp; before !== undefined &amp;&amp; before.kind === 'text') out += before.text
+      out += value
+    }
+    if (out === '') return ''
+    return textOf(nodes.slice(0, pieces[0])) + out + textOf(nodes.slice(pieces[pieces.length - 1] + 1))
+  }
+  return said(treeOf(template)).replace(/\s+/g, ' ').trim()
+}
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-12-11T18:31:33.538Z
+            </div>
+        <script src="../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../sorter.js"></script>
+        <script src="../../block-navigation.js"></script>
+    </body>
+</html>
+    
