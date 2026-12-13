@@ -113,6 +113,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **On a turned deck, pointing at one map marks the same contact on the others (§16.3, §17).** A
+  pointer on a track was echoed on every map, but a pointer on a turned map left no mark on any
+  other map and no tick in their tracks, since the deck could not find a contact on a turned map
+  at all; a square deck was unaffected. The other maps now draw a small × at the contact — the
+  shape of the X under the pointer — and a tick in their tracks at each of its two ends; a split
+  map turned into two bands puts it in the band of the file pointed at.
 - **A loop set saved as `.txt` or `.tsv` opens on the map (§8.1).** Its name read as a BED's, so
   its row was begun as a track and kept that display when its columns turned out to be pairs: it
   opened as arcs along an edge, where every other set of pairs opens as rings on the map. The

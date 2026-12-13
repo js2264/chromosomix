@@ -445,6 +445,79 @@ describe('a place pointed at from a track beside another map', () => {
 })
 
 /**
+ * The mark another map's pointer leaves on this one — §16.3's cell echo — on a
+ * turned map.
+ *
+ * The pointer it echoes draws an X there, the contact's two 45° rays, so the
+ * mark is the small form of that X: an upright cross on a band points along a
+ * separation and a midpoint, neither of which is a direction the contact is
+ * read along. Centred where the X under a real pointer would cross, which is
+ * the contact itself rather than the half-bin column the cell is.
+ */
+describe('a contact pointed at on another map', () => {
+  it('is a small × on a turned map, crossing where the crosshair would', () => {
+    const fit = harness()
+    const row = 3
+    const column = 40
+    fit.heatmap.setEchoCell({ row, col: column })
+    const drawn = fit.guide()
+    expect(drawn).toHaveLength(2)
+    expect(drawn.every(diagonal)).toBe(true)
+    // Short: the size of a cursor, not rules across the band.
+    for (const segment of drawn) {
+      expect(Math.abs(segment.to[0] - segment.from[0])).toBeLessThan(20)
+    }
+    // Both arms cross at the contact's own centre: between the two columns it
+    // fills, half way down its row.
+    const plot = fit.heatmap.plotRect
+    const separation = SEPARATION - row
+    const lattice = (column + separation) % 2 === 0 ? column : column - 1
+    const want: [number, number] = [
+      plot.x + fit.heatmap.scaleX.toPixel(lattice + 1),
+      plot.y + fit.heatmap.scaleY.toPixel(row + 0.5),
+    ]
+    for (const segment of drawn) {
+      const mid = [(segment.from[0] + segment.to[0]) / 2, (segment.from[1] + segment.to[1]) / 2]
+      expect(mid[0]).toBeCloseTo(want[0], 6)
+      expect(mid[1]).toBeCloseTo(want[1], 6)
+    }
+  })
+
+  it('is the same contact from either of the two columns it fills', () => {
+    const fit = harness()
+    fit.heatmap.setEchoCell({ row: 3, col: 40 })
+    const left = fit.guide()
+    fit.heatmap.setEchoCell({ row: 3, col: 41 })
+    expect(fit.guide()).toEqual(left)
+  })
+
+  it('stays an upright cross on a square map, whose axes are its two places', () => {
+    const fit = harness()
+    fit.heatmap.setTurn(null)
+    fit.heatmap.setSpanGestures(false)
+    fit.heatmap.setFitAxis('both')
+    fit.heatmap.setAnchor('middle')
+    fit.heatmap.setMatrix(square(), { rows: [], cols: [] })
+    fit.heatmap.setEchoCell({ row: 12, col: 20 })
+    const drawn = fit.guide()
+    expect(drawn).toHaveLength(2)
+    expect(drawn.filter(vertical)).toHaveLength(1)
+    expect(drawn.some(diagonal)).toBe(false)
+  })
+
+  it('goes with the crosshair, and with the pointer it echoes', () => {
+    const fit = harness()
+    fit.heatmap.setEchoCell({ row: 3, col: 40 })
+    expect(fit.guide()).toHaveLength(2)
+    fit.heatmap.setPlotOptions({ crosshair: false })
+    expect(fit.guide()).toHaveLength(0)
+    fit.heatmap.setPlotOptions({ crosshair: true })
+    fit.heatmap.setEchoCell(null)
+    expect(fit.guide()).toHaveLength(0)
+  })
+})
+
+/**
  * A bead of the structure cell, echoed on a turned map (§25.4).
  *
  * It was a dashed line straight up the band, which on a turned map runs through

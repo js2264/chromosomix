@@ -277,6 +277,45 @@ export function cellAt(
 }
 
 /**
+ * The turned cell a cell of the square is drawn in, or `null` where the band
+ * does not reach it. {@link cellAt}'s inverse.
+ *
+ * For a pointer carried in from **another** map of a deck (§16.3): it arrives
+ * as a contact, the contact is found in the square this band was turned out of,
+ * and this puts it back on the band, so the mark lands on the cell the reader
+ * would have to point at here to name the same pair of places.
+ *
+ * Either triangle of the square names the contact, and a single band draws the
+ * upper one, so a cell below the diagonal is answered by its mirror image. A
+ * mirrored pair is the exception, and the reason the triangle is asked at all:
+ * there the cells below the diagonal are the *second* file, drawn in the band
+ * beneath the fold, and a pointer over the lower triangle of a split square
+ * means the lower file. The column is the lattice point, `i + j` — the left of
+ * the two columns the contact fills, which {@link cellAt} reads back to the same
+ * pair as the right one.
+ *
+ * Off the band where the two places are further apart than the band reaches,
+ * and there it says so: a mark clamped to the top row would claim a contact
+ * this picture does not show.
+ */
+export function turnedCell(
+  rotated: Pick<RotatedBlock, 'nrows' | 'ncols' | 'maxSeparation' | 'direction' | 'fold'>,
+  cell: { row: number; col: number },
+): { row: number; col: number } | null {
+  const i = Math.min(cell.row, cell.col)
+  const j = Math.max(cell.row, cell.col)
+  const separation = j - i
+  if (!Number.isInteger(i) || !Number.isInteger(j) || i < 0 || separation > rotated.maxSeparation) return null
+  const row =
+    rotated.fold !== undefined && cell.row > cell.col
+      ? rotated.fold + separation
+      : rowForSeparation(rotated, separation)
+  const col = i + j
+  if (row < 0 || row >= rotated.nrows || col >= rotated.ncols) return null
+  return { row, col }
+}
+
+/**
  * The two loci a cell names, whichever way the block it is in is drawn.
  *
  * The pointer's counterpart of {@link turnedPlace}, and the piece that was

@@ -44,6 +44,7 @@ import {
   separationBp,
   separationCoords,
   turnDepthFor,
+  turnedCell,
   turnedCentre,
   type RotatableBlock,
 } from '@/render/rotate'
@@ -179,6 +180,82 @@ describe('reading a position back out', () => {
     )
     expect(shifted.originBin).toBe(1000)
     expect(positionAt(shifted, 0)).toBeCloseTo(1000.25, 10)
+  })
+})
+
+/**
+ * The other way: a cell of the square put back on the band (`turnedCell`).
+ *
+ * What a deck needs to carry a pointer onto a turned map (§16.3). The pointer
+ * arrives as a contact, which is found in the square the band was turned out
+ * of — and until there was a way back from there, every turned map in a deck
+ * answered *nowhere* and drew no mark at all.
+ */
+describe('putting a cell of the square back on the band', () => {
+  /** Every pair of bins on a block of `n`, each way round. */
+  function everyPair(n: number): Array<{ row: number; col: number }> {
+    const out: Array<{ row: number; col: number }> = []
+    for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) out.push({ row, col })
+    return out
+  }
+
+  it('lands on a cell that names the same pair, either way up', () => {
+    const n = 9
+    // Held to the band's own contents rather than to `cellAt`: the value under
+    // the cell it answers is the pair coded into the square.
+    const coded = block(n, (r, c) => Math.min(r, c) * 100 + Math.max(r, c))
+    for (const direction of ['up', 'down'] as const) {
+      const turned = rotateBlock(coded, { maxSeparation: 4, direction })
+      for (const pair of everyPair(n)) {
+        const cell = turnedCell(turned, pair)
+        if (Math.abs(pair.row - pair.col) > 4) {
+          expect(cell).toBeNull()
+          continue
+        }
+        expect(cell).not.toBeNull()
+        const value = turned.values[cell!.row * turned.ncols + cell!.col]
+        expect(value).toBe(Math.min(pair.row, pair.col) * 100 + Math.max(pair.row, pair.col))
+        expect(separationAt(turned, cell!.row)).toBe(Math.abs(pair.row - pair.col))
+      }
+    }
+  })
+
+  it('is undone by cellAt, which reads the band back to the upper triangle', () => {
+    const turned = rotateBlock(separationMatrix(8), { maxSeparation: 3 })
+    for (const pair of everyPair(8)) {
+      const cell = turnedCell(turned, pair)
+      if (cell === null) continue
+      const back = cellAt(turned, cell.row, cell.col)
+      expect(back?.row).toBe(Math.min(pair.row, pair.col))
+      expect(back?.col).toBe(Math.max(pair.row, pair.col))
+    }
+  })
+
+  it('answers a cell below the diagonal with its mirror image on a single band', () => {
+    const turned = rotateBlock(separationMatrix(8), { maxSeparation: 3 })
+    expect(turnedCell(turned, { row: 5, col: 3 })).toEqual(turnedCell(turned, { row: 3, col: 5 }))
+  })
+
+  it('puts the lower triangle in the band beneath the fold of a mirrored pair', () => {
+    // The same two-sided matrix the mirrored pair is tested on: positive above
+    // the diagonal, negative below. A pointer over either triangle of a split
+    // square must land in the band that draws that triangle's file.
+    const twoSided = block(8, (r, c) => (r > c ? -(r - c) : c - r))
+    const turned = rotateBlock(twoSided, { maxSeparation: 3, mirror: true })
+    const upper = turnedCell(turned, { row: 2, col: 5 })
+    const lower = turnedCell(turned, { row: 5, col: 2 })
+    expect(bandAt(turned, upper!.row)).toBe(0)
+    expect(bandAt(turned, lower!.row)).toBe(1)
+    expect(turned.values[upper!.row * turned.ncols + upper!.col]).toBe(3)
+    expect(turned.values[lower!.row * turned.ncols + lower!.col]).toBe(-3)
+    expect(upper!.col).toBe(lower!.col)
+  })
+
+  it('refuses what is off the band rather than clamping it onto the top row', () => {
+    const turned = rotateBlock(separationMatrix(8), { maxSeparation: 3 })
+    expect(turnedCell(turned, { row: 0, col: 4 })).toBeNull()
+    expect(turnedCell(turned, { row: -1, col: 1 })).toBeNull()
+    expect(turnedCell(turned, { row: 7, col: 8 })).toBeNull()
   })
 })
 
