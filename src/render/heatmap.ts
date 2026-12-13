@@ -5005,6 +5005,14 @@ export class HeatmapView {
    * reader who has turned the crosshair off has said they do not want a mark
    * following their pointer, and one that appears only on the maps they are
    * *not* pointing at is that answered backwards.
+   *
+   * **Turned, the cross is an ×**, for the reason the crosshair it echoes is an
+   * X there ({@link guideFor}): the two directions a contact is read along on
+   * a turned map are its two 45° rays, one per anchor, and the picture's own
+   * axes are a separation and a midpoint. Upright arms would point along
+   * neither. Centred on the contact itself — the line between the two columns
+   * it fills ({@link turnedCentre}) — rather than on the cell, and not snapped:
+   * a 45° stroke cannot be put on the device grid.
    */
   private drawEcho(): void {
     const cell = this.echoCell
@@ -5012,8 +5020,16 @@ export class HeatmapView {
     const plot = this.dataRect
     if (plot.width <= 0 || plot.height <= 0) return
     const origin = this.plotRect
-    const x = this.snap(origin.x + this.colScale.toPixel(cell.col + 0.5))
-    const y = this.snap(origin.y + this.rowScale.toPixel(cell.row + 0.5))
+    const turn = this.turn
+    const centre = turn === null ? null : turnedCentre(turn, cell.row, cell.col)
+    const x =
+      centre === null
+        ? this.snap(origin.x + this.colScale.toPixel(cell.col + 0.5))
+        : origin.x + this.colScale.toPixel(centre.col)
+    const y =
+      centre === null
+        ? this.snap(origin.y + this.rowScale.toPixel(cell.row + 0.5))
+        : origin.y + this.rowScale.toPixel(centre.row)
     if (x < plot.x || x > plot.x + plot.width || y < plot.y || y > plot.y + plot.height) return
     const ctx = this.ctx
     ctx.save()
@@ -5023,10 +5039,17 @@ export class HeatmapView {
     ctx.strokeStyle = this.opts.crosshairColor
     ctx.lineWidth = Math.max(1 / this.dpr, 0.75)
     ctx.beginPath()
-    ctx.moveTo(x - ECHO_ARM, y)
-    ctx.lineTo(x + ECHO_ARM, y)
-    ctx.moveTo(x, y - ECHO_ARM)
-    ctx.lineTo(x, y + ECHO_ARM)
+    if (centre === null) {
+      ctx.moveTo(x - ECHO_ARM, y)
+      ctx.lineTo(x + ECHO_ARM, y)
+      ctx.moveTo(x, y - ECHO_ARM)
+      ctx.lineTo(x, y + ECHO_ARM)
+    } else {
+      ctx.moveTo(x - ECHO_ARM, y - ECHO_ARM)
+      ctx.lineTo(x + ECHO_ARM, y + ECHO_ARM)
+      ctx.moveTo(x - ECHO_ARM, y + ECHO_ARM)
+      ctx.lineTo(x + ECHO_ARM, y - ECHO_ARM)
+    }
     ctx.stroke()
     ctx.restore()
   }

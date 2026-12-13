@@ -132,6 +132,7 @@ import {
   separationForRows,
   turnDepthFor,
   turnedAxis,
+  turnedCell,
   type RotateDirection,
   type RotatedBlock,
 } from '../render/rotate'
@@ -7791,22 +7792,60 @@ export class MatrixPanel {
    * place** (§16.3) — a companion reading a window of its own — where the cell
    * arithmetic the lock uses would put the mark as far off as the two blocks'
    * starts are apart.
+   *
+   * On a turned map the contact is read through the square, as everything a
+   * turned cell names is ({@link locusOf}), and the band of a mirrored pair
+   * says which triangle of that square it was: the band beneath the fold is
+   * the second file, the square's lower triangle, so its contact comes back
+   * with its two places that way round — and a split square beside it marks
+   * the lower file, as the hand on this one is reading it.
    */
   contactAt(cell: { row: number; col: number }): { rows: ManualPoint; cols: ManualPoint } | null {
-    return this.data === null ? null : this.locusOf(cell)
+    const at = this.data === null ? null : this.locusOf(cell)
+    if (at === null || this.turned === null || bandAt(this.turned, cell.row) === 0) return at
+    return { rows: at.cols, cols: at.rows }
   }
 
   /**
    * The cell of this block a contact falls in, or `null` where it falls in none
-   * — {@link contactAt}'s other half. Not on a turned map, whose rows are
-   * separation rather than a position a locus can land on.
+   * — {@link contactAt}'s other half.
+   *
+   * On a turned map, the band cell: the contact is found in the square the band
+   * was turned out of and put back on the band ({@link turnedCell}), which is
+   * where the reader would have to point here to name the same two places. It
+   * answered `null` on every turned map, on the grounds that a band's rows are
+   * separation rather than a position a locus can land on — true of a row, and
+   * no reason to refuse a contact, which is a pair of positions and lands on a
+   * row by their distance. Since the turn is the deck's (§16.2) and every
+   * pointer carried at bin level comes through here (§16.3), a turned deck
+   * echoed a pointer on a map to none of the others, while a pointer on a track
+   * reached them all.
    */
   cellOfContact(contact: { rows: ManualPoint; cols: ManualPoint }): { row: number; col: number } | null {
-    if (this.data === null || this.turned !== null) return null
-    const rows = this.locusAxes.rows?.locusToUnits(contact.rows.contig, contact.rows.bp) ?? []
-    const cols = this.locusAxes.cols?.locusToUnits(contact.cols.contig, contact.cols.bp) ?? []
+    if (this.data === null) return null
+    const axes = this.turned === null ? this.locusAxes : this.squareAxes
+    const rows = axes.rows?.locusToUnits(contact.rows.contig, contact.rows.bp) ?? []
+    const cols = axes.cols?.locusToUnits(contact.cols.contig, contact.cols.bp) ?? []
     if (rows.length === 0 || cols.length === 0) return null
-    return { row: Math.floor(rows[0]), col: Math.floor(cols[0]) }
+    const turned = this.turned
+    if (turned === null) return { row: Math.floor(rows[0]), col: Math.floor(cols[0]) }
+    // A block read round a circle carries its sequence twice (§8.15), so a
+    // place can be on the square's axis twice, and the first answer on each
+    // axis can be a lap apart. The pair the band draws is the nearest one.
+    let best: { row: number; col: number } | null = null
+    let nearest = Number.POSITIVE_INFINITY
+    for (const row of rows) {
+      for (const col of cols) {
+        const square = { row: Math.floor(row), col: Math.floor(col) }
+        const apart = Math.abs(square.row - square.col)
+        if (apart >= nearest) continue
+        const cell = turnedCell(turned, square)
+        if (cell === null) continue
+        best = cell
+        nearest = apart
+      }
+    }
+    return best
   }
 
   /**

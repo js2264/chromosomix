@@ -8506,6 +8506,13 @@ contact it is over, found again in the other block (`contactAt`, `cellOfContact`
 index counts from where each block begins, and two maps of one place whose zooms read different
 windows begin their blocks at two places: the raw index it used to carry marked another place on the
 other map. Above bin level a cell is a sequence in both, and its index is what is carried.
+**A turned map is found the same way** (§17): the contact is looked up in the square its band was
+turned out of and put back on the band (`turnedCell`), the band beneath the fold of a mirrored pair
+being the square's lower triangle, and a contact further apart than the band reaches marks nothing.
+The mark there is a small **×** at the contact, the turned crosshair's own shape — upright arms on a
+band point along a separation and a midpoint — with a tick in the stacks at each of its two ends.
+`cellOfContact` used to refuse every turned map, and the turn is the deck's (§16.2), so on a turned
+deck a pointer on a map was echoed nowhere while a pointer on a track reached every map.
 
 ### 16.4 The compatibility gate, and why it is weaker
 

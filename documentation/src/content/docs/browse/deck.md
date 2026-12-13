@@ -33,7 +33,9 @@ A pan, a zoom, a typed locus or a step to another sequence on any map moves them
 heading above the grid steers every map. That includes going past the region the deck opened on: a
 zoom out, a pan beyond its edge, or **Undo every pan and zoom** (<kbd>0</kbd>) back to the whole
 chromosome, and every map reads the rest of its sequence to follow. Pointing at one map marks the
-same place on the others.
+same place on the others — a small cross, an × on a [turned](/browse/turn/) deck — with a tick in
+their tracks at each end of the contact; pointing at a track marks the place on every map and in
+their tracks.
 Maps stay together in base pairs, the coarser rounding outward. On the whole genome and on a
 selection of several sequences they stay together across the sequences' ends, however fast you zoom
 or pan: the deck counts the sequences end to end, each its own length. A window that runs off the end
