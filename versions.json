@@ -268,5 +268,13 @@
       "tag": ""
     }
   ],
-  "pulls": []
+  "pulls": [
+    {
+      "number": 209,
+      "commit": "f970a7e",
+      "title": "fix(deck): mark a pointer on a turned map on every other map of the deck (§16.3, §17)",
+      "branch": "js/zen-dirac-3igm05",
+      "date": "2026-12-13T18:38:37Z"
+    }
+  ]
 }
