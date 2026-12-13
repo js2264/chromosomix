@@ -1,6 +1,13 @@
 {
-  "latest": "1dbc104",
+  "latest": "ec8c61f",
   "versions": [
+    {
+      "commit": "ec8c61f",
+      "version": "0.22.0",
+      "date": "2026-12-13T21:12:04+01:00",
+      "subject": "fix(deck): mark a pointer on a turned map on every other map of the deck (§16.3, §17) (#209)",
+      "tag": ""
+    },
     {
       "commit": "1dbc104",
       "version": "0.22.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-11-25T19:30:59+01:00",
       "subject": "Reorder tabs by dragging them along the strip (#186)",
-      "tag": ""
-    },
-    {
-      "commit": "fc671ed",
-      "version": "0.21.0",
-      "date": "2026-11-25T18:27:58+01:00",
-      "subject": "Support metaTOR's metacools: balance by any weight column, and fix the metagenome tasks, captions and refusals (#185)",
       "tag": ""
     },
     {
