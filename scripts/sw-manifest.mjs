@@ -1,5 +1,6 @@
 /**
- * Which built files the service worker precaches.
+ * Which built files the service worker precaches, and the one script the site's
+ * page loads beside the app's own.
  *
  * Shared by `vite.config.ts`, which calls it at the end of a build, and by
  * `test/unit/precache.test.ts`, which is the only way to check the answer
@@ -48,6 +49,16 @@ export const SHELL_PUBLIC_FILES = [
   'apple-touch-icon.png',
 ]
 
+/**
+ * The page's guard (`src/boot.js`), which the site build writes at the root
+ * under this name and puts into the page ahead of the entry module.
+ *
+ * A name with no hash in it, on purpose: a page the browser kept from an
+ * earlier build asks for it after a deploy has taken that build's hashed files
+ * away, and finds the current one (§11).
+ */
+export const BOOT_GUARD = 'boot.js'
+
 /** Extensions the app is *made of*, as opposed to ones it reads. */
 const SHELL_EXTENSIONS = ['.js', '.css', '.html', '.woff2']
 
@@ -77,4 +88,34 @@ export function precacheUrls(fileNames, base = '/') {
     .filter((url) => url !== `${prefix}index.html`)
   const shell = SHELL_PUBLIC_FILES.map((name) => `${prefix}${name}`)
   return [prefix, ...assets, ...shell]
+}
+
+/**
+ * The built page, with the guard's `<script>` just ahead of the entry module.
+ *
+ * A classic script with neither `defer` nor `async`, so the parser runs it
+ * where it stands, before the module and the stylesheet after it can fail.
+ * Throws when the page has no module script, which is a page this build did
+ * not write.
+ */
+export function withBootGuard(html, base = '/') {
+  const prefix = base.endsWith('/') ? base : `${base}/`
+  const entry = html.search(/<script\b[^>]*\stype=["']?module\b/i)
+  if (entry < 0) throw new Error('the page has no module script to put the boot guard ahead of')
+  const indent = /[ \t]*$/.exec(html.slice(0, entry))[0]
+  return `${html.slice(0, entry)}<script src="${prefix}${BOOT_GUARD}"></script>\n${indent}${html.slice(entry)}`
+}
+
+/**
+ * The same-origin scripts a built page loads, as the paths `src/sw.js` reads
+ * from it when it installs.
+ *
+ * Every one of them must be in the precache list, or the worker refuses the
+ * page and every install fails: no offline, and the worker in place forever.
+ * The site build checks its page against its list with this.
+ */
+export function pageScripts(html) {
+  return [...html.matchAll(/<script\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/gi)]
+    .map((match) => match[1])
+    .filter((src) => src.startsWith('/') && !src.startsWith('//'))
 }
