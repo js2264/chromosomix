@@ -268,5 +268,13 @@
       "tag": ""
     }
   ],
-  "pulls": []
+  "pulls": [
+    {
+      "number": 210,
+      "commit": "eba29d5",
+      "title": "fix(worker): draw a balanced map from a finer rung where no coarser one has weights (§2)",
+      "branch": "js/nice-rubin-hc2grb",
+      "date": "2026-12-14T17:11:51Z"
+    }
+  ]
 }
