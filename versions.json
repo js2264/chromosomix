@@ -270,6 +270,13 @@
   ],
   "pulls": [
     {
+      "number": 211,
+      "commit": "28c896c",
+      "title": "fix(pwa): reload a page whose build has left the site, as Firefox restores one (§11)",
+      "branch": "js/lucid-maxwell-zcy1ih",
+      "date": "2026-12-14T17:40:47Z"
+    },
+    {
       "number": 210,
       "commit": "eba29d5",
       "title": "fix(worker): draw a balanced map from a finer rung where no coarser one has weights (§2)",
