@@ -165,7 +165,13 @@ and the key in the map's corner names the same resolution under its title.
 As you pan, the stretch ahead of the edge of what was read is read before you reach it. With
 **balanced** counts, the zoom stops at the finest resolution the file has weights for: a file whose
 finest resolution was never balanced, such as an `.mcool` stored down to 10 bp and balanced from
-100 bp, comes to rest at 100 bp; on **counts** it goes on to 10 bp.
+100 bp, comes to rest at 100 bp; on **counts** it goes on to 10 bp. A file balanced the other way
+round, at the fine end of its ladder only — 10, 20 and 50 bp of one stored up to 1 kb, opened at
+50 bp — has no balanced resolution above a chromosome's first picture: that picture, and a
+resolution you pick with no weights, are summed from the nearest finer one that has them, never
+finer than the one the file was opened at. Its whole genome is then read at the resolution the file
+was opened at, which on a large file waits for **compute whole genome**, with a line saying why and
+**view raw counts** beside it, which draws the counts from the coarse resolutions at once.
 
 Untick it to pick the resolution yourself — a slot, the box, <kbd>-</kbd> or <kbd>+</kbd> — and the
 map is drawn at it wherever you zoom; unticking keeps the resolution on screen as your pick, so

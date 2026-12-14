@@ -64,7 +64,7 @@ import {
   type PickedResolution,
   type ReadPlan,
 } from './refine'
-import { scoreChoices, scoreFor, type ScoreChoice } from './scores'
+import { COUNT_SCORE, scoreChoices, scoreFor, type ScoreChoice } from './scores'
 import { SearchBox, featureSuggestions, locusPlaceholder } from './SearchBox'
 
 export interface WholeViewProps {
@@ -353,6 +353,19 @@ export class WholeView {
    * never another pass over every pixel.
    */
   private ladder: BlockLadder | null = null
+  /**
+   * Stored rungs a balanced read of this view found to carry no weights (§2),
+   * by entry name: off the ladder this view plans on from then on. On a file
+   * balanced only at the fine end of its ladder that is every rung coarser than
+   * the open map, and the plain whole-genome picture is then the open map's —
+   * gated as the open map's is (§7.3) — rather than an error page.
+   */
+  private readonly unweighted = new Set<string>()
+  /**
+   * Whether the gate is up because the rungs that would have drawn the picture
+   * cheaply carry no weights — what it then says about raw counts.
+   */
+  private gatedForWeights = false
   /**
    * Whether the axis on screen is divided and labelled by **genome** — and so
    * whether an axis label is a genome name or a contig one.
@@ -693,7 +706,7 @@ export class WholeView {
     if (this.props.wholeFileLevel !== undefined || this.props.compare !== undefined) return null
     const span = this.props.displayExtent[1] - this.props.displayExtent[0]
     return readPlan({
-      rungs: rungsOf(this.props.rungs ?? []),
+      rungs: this.storedRungs(),
       binsize: this.props.binsize,
       view: span,
       read: span,
@@ -706,8 +719,30 @@ export class WholeView {
   /** Whether a plan reads a stored rung coarser than the open one. */
   private coarserThanOpen(plan: ReadPlan): boolean {
     if (plan.rung === undefined) return false
-    const rung = rungsOf(this.props.rungs ?? []).find((each) => each.name === plan.rung)
+    const rung = this.storedRungs().find((each) => each.name === plan.rung)
     return rung !== undefined && rung.binsize > this.props.binsize
+  }
+
+  /**
+   * The file's stored rungs this view reads from: every one, less any a
+   * balanced read found to carry no weights ({@link unweighted}).
+   */
+  private storedRungs(): Array<{ name: string; binsize: number }> {
+    return rungsOf(this.props.rungs ?? []).filter((rung) => !this.unweighted.has(rung.name))
+  }
+
+  /**
+   * Take the rungs a balanced read was refused for off this view's ladder
+   * (`worker/weighed.ts`, `detail.unweighted`); `true` where that changed the
+   * ladder, so planning again reads something else.
+   */
+  private learnUnweighted(err: unknown): boolean {
+    if (!(err instanceof ViewerError) || !this.props.balance) return false
+    const names = err.detail['unweighted']
+    if (!Array.isArray(names)) return false
+    const fresh = names.filter((name): name is string => typeof name === 'string' && !this.unweighted.has(name))
+    for (const name of fresh) this.unweighted.add(name)
+    return fresh.length > 0
   }
 
   /**
@@ -742,7 +777,7 @@ export class WholeView {
 
   private cheaperRung(): { name: string; binsize: number } | null {
     const cell = this.props.binsize * this.plan.binsPerCell
-    const fits = rungsOf(this.props.rungs ?? []).filter(
+    const fits = this.storedRungs().filter(
       (rung) => rung.binsize > this.props.binsize && rung.binsize <= cell,
     )
     return fits.length === 0 ? null : fits[fits.length - 1]
@@ -807,6 +842,21 @@ export class WholeView {
         }),
       )
     }
+    // Why a file with a ladder asks at all: the rungs that would have drawn the
+    // picture from few pixels cannot draw it balanced (§2).
+    const counts = this.gatedForWeights ? scoreChoices(this.props).find((choice) => choice.id === COUNT_SCORE) : undefined
+    if (counts !== undefined) {
+      const open = resolutionLabel(this.props.binsize)
+      lines.push(
+        el('p', {
+          class: 'hint',
+          text:
+            `None of the file’s resolutions coarser than ${open} carries weights, so balanced counts ` +
+            `can only be summed from its ${open} bins. Raw counts are drawn from its coarser rungs ` +
+            'without this pass.',
+        }),
+      )
+    }
     if (rung !== null) {
       lines.push(
         el(
@@ -832,6 +882,9 @@ export class WholeView {
                 class: 'btn btn-primary',
               }),
             ]),
+        ...(counts === undefined
+          ? []
+          : [button('view raw counts', () => this.props.onScoreChange(counts), { class: 'btn' })]),
         button(`compute ${this.wholeName().toLowerCase()}`, () => this.compute(), { class: 'btn' }),
       ),
     )
@@ -961,6 +1014,12 @@ export class WholeView {
         : fromRung === null
           ? this.wire()
           : { rung: fromRung.name, ...(fromRung.binsPerCell > 1 ? { binsPerCell: fromRung.binsPerCell } : {}) }
+    // A coarser rung is read ungated because it is a fraction of the open
+    // map's pixels (`gated`), so where it carries no weights the read may not
+    // go down to the open map for them: that is the pass the gate prices. It
+    // is refused instead, and the rungs it names are taken off this view's
+    // ladder below — the gate decides again without them.
+    const finer: { finer?: 'coarser' } = 'rung' in plan && plan.rung !== undefined ? { finer: 'coarser' } : {}
     const task: Cancellable<MatrixResult> =
       selection !== undefined && this.level === 'bin'
         ? client.cancellable<'selection'>(
@@ -982,6 +1041,7 @@ export class WholeView {
               ...plan,
               ...budget,
               ...genomes,
+              ...finer,
             },
             onProgress,
           )
@@ -1014,6 +1074,7 @@ export class WholeView {
               ...plan,
               ...budget,
               ...genomes,
+              ...finer,
             })
           : other.request<'aggregate'>({
               kind: 'aggregate',
@@ -1025,6 +1086,7 @@ export class WholeView {
             }),
       )
       if (this.disposed || this.running !== task) return
+      for (const name of result.unweighted ?? []) this.unweighted.add(name)
       // The reader may have planned a coarser grid than the file's bins — a
       // whole chromosome at 10 kb is more cells than any picture holds — and
       // every coordinate on screen is the bin size times a cell offset, so the
@@ -1042,6 +1104,20 @@ export class WholeView {
       // A cancel is an answer, not a failure: `cancel` has already put the gate
       // back, so there is nothing to say here.
       if (isCancellation(err)) return
+      // The rung read for the picture, and every one it could have gone to
+      // instead, carry no weights: off the ladder with them, and the picture is
+      // planned again on the rungs that do — which is the open map, behind its
+      // gate where its pixels are many (§2, §7.3).
+      if (this.learnUnweighted(err)) {
+        this.running = null
+        this.progressBox.classList.add('hidden')
+        if (this.gated()) {
+          this.gatedForWeights = true
+          this.panel.setBusy(false)
+          this.renderGate()
+        } else void this.load(budgetBytes)
+        return
+      }
       // Too big is a fact about this machine, not a broken file: say it here,
       // above a level control that offers the version which does fit, rather
       // than on an error screen that offers a way back to the file picker.
@@ -1100,7 +1176,7 @@ export class WholeView {
       panel: this.panel,
       ceiling: { rows: ceiling, cols: ceiling },
       binsize: this.props.binsize,
-      rungs: rungsOf(this.props.rungs ?? []),
+      rungs: this.storedRungs(),
       second: this.props.compare !== undefined,
       ...(this.props.picked === undefined ? {} : { picked: this.props.picked }),
       ...(this.props.onZoomTarget === undefined ? {} : { onTarget: this.props.onZoomTarget }),

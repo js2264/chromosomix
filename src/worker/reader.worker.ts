@@ -44,6 +44,7 @@ import {
 import { overviewUnitCap, poolUnits, TriangleAccumulator, type UnitPooling } from './overview'
 import { crossWrapped, needsWrapping } from './wrap'
 import { readWrapped, type WrapEnv } from './wrappedMatrix'
+import { unweightedRefusal, weighedRung, type LadderRung } from './weighed'
 import { denseCellCap, deviceDenseBudgetBytes } from '../metacooler/matrix'
 import {
   serialiseError,
@@ -141,6 +142,14 @@ interface Session {
   rungs: Map<string, MetaCooler>
   /** Rung names, most recently used first — the eviction order. */
   recent: string[]
+  /**
+   * Sibling rungs a balanced read has found to carry no weights (§2), by entry
+   * name, each with its bin size, so the next view's first read steps round
+   * them without opening them again: a walk down a ladder balanced only at its
+   * fine end opens a rung a step, and {@link MAX_RUNGS} lets most of them go
+   * before the next view asks.
+   */
+  unweighted?: Map<string, number>
   /**
    * The imported `.pairs` this session was built from, when it was one.
    *
@@ -357,6 +366,7 @@ function releaseRungs(active: Session | null): void {
   for (const held of active.rungs.values()) held.close()
   active.rungs.clear()
   active.recent = []
+  active.unweighted?.clear()
 }
 
 /**
@@ -1380,62 +1390,74 @@ async function handleMatrix(
 async function readMatrix(
   request: Extract<WorkerRequest, { kind: 'matrix' }>,
 ): Promise<MatrixResult> {
-  const swap = request.balance === true ? await weighedRung(request) : null
+  const swap = request.balance === true ? await weighedRequest(request) : null
   if (swap === null) return readMatrixAt(request)
+  if (swap.request === null) throw unweightedRefusal(swap.skipped)
   const result = await readMatrixAt(swap.request)
   return { ...result, unweighted: swap.skipped }
 }
 
 /**
  * A balanced read of a sibling rung that carries no weights, asked again of
- * the nearest coarser one that does — or `null` to read it as asked (§2, §3.4).
- *
- * A ladder need not be balanced at every rung: the E. coli micro-C `.mcool`
- * the lab shares stores 10 bp beside 100 bp … 10 kb and balanced every rung but
- * the 10 bp one. A zoom with balanced counts on came down to that rung and was
- * refused — the read reached `applyWeights` and threw, and the refusal took the
- * place of a map that had been fine a notch before. Balanced counts at 10 bp do
- * not exist in that file; the nearest picture that does is the 100 bp one, so
- * that is what answers, and the block says which rungs it went round
- * (`MatrixResult.unweighted`) so the zoom stops asking for them
- * (`ui/refine.ts`). The pooling asked for is carried onto the coarser rung's
- * bins, so the cell is no finer than the one planned.
+ * the rung that answers it (`worker/weighed.ts`, §2, §3.4) — or `null` to read
+ * it as asked, which is every read of a rung that has them and every read of
+ * the open map.
  *
  * The open map itself is never stepped round: a file whose open map is not
- * balanced does not offer balanced counts at all (`OpenResult.hasWeights`).
- * Where no coarser rung carries weights either, the read goes ahead as asked
- * and refuses as it always did.
+ * balanced does not offer balanced counts at all (`OpenResult.hasWeights`), and
+ * a balanced view is balanced there — which is why a read allowed down to it is
+ * always answered. `request: null` is a read whose reach has no rung with
+ * weights in it, refused before a pixel is read.
  */
-async function weighedRung(
+async function weighedRequest(
   request: Extract<WorkerRequest, { kind: 'matrix' }>,
-): Promise<{ request: Extract<WorkerRequest, { kind: 'matrix' }>; skipped: string[] } | null> {
+): Promise<{ request: Extract<WorkerRequest, { kind: 'matrix' }> | null; skipped: string[] } | null> {
   const asked = request.rung
   if (asked === undefined || asked === '') return null
-  const open = requireSession().mc
-  const mc = await mapFor(asked)
-  if (mc === open || mc.hasWeights) return null
-  const from = mc.binsize ?? 0
-  if (!(from > 0)) return null
-  const skipped = [asked]
-  const coarser = open.entries
-    .filter((name) => /^\d+$/.test(name) && Number(name) > from)
-    .sort((a, b) => Number(a) - Number(b))
-  for (const name of coarser) {
-    const isOpen = open.binsize !== null && Number(name) === open.binsize
-    const each = isOpen ? open : await mapFor(name)
-    if (!each.hasWeights) {
-      skipped.push(name)
-      continue
-    }
-    const to = each.binsize ?? Number(name)
-    const k = Math.max(1, Math.round((Math.max(1, request.binsPerCell ?? 1) * from) / to))
-    const { rung: _rung, binsPerCell: _pooling, ...rest } = request
-    return {
-      request: { ...rest, ...(isOpen ? {} : { rung: name }), ...(k > 1 ? { binsPerCell: k } : {}) },
-      skipped,
-    }
+  const active = requireSession()
+  const open = active.mc
+  const known = (active.unweighted ??= new Map<string, number>())
+  let from = known.get(asked)
+  if (from === undefined) {
+    const mc = await mapFor(asked)
+    if (mc === open || mc.hasWeights) return null
+    from = mc.binsize ?? 0
+    known.set(asked, from)
   }
-  return null
+  if (!(from > 0) || open.binsize === null) return null
+  const openSize = open.binsize
+  const ladder: LadderRung[] = open.entries
+    .filter((name) => /^\d+$/.test(name))
+    .map((name) => ({ name, binsize: Number(name) }))
+  const answer = await weighedRung({
+    asked: { name: asked, binsize: from },
+    ...(request.binsPerCell === undefined ? {} : { binsPerCell: request.binsPerCell }),
+    ladder,
+    open: openSize,
+    // A stand-in is worth reading only while it is cheap: it never goes down.
+    reach: request.preview === true ? 'none' : (request.finer ?? 'open'),
+    weighted: async (rung) => {
+      if (rung.binsize === openSize) return open.hasWeights
+      if (known.has(rung.name)) return false
+      const mc = await mapFor(rung.name)
+      // A rung that will not open is answered by the open map (`mapFor`), at
+      // the open map's bins rather than this rung's: not a rung to read at.
+      if (mc === open) return false
+      if (!mc.hasWeights) known.set(rung.name, mc.binsize ?? rung.binsize)
+      return mc.hasWeights
+    },
+  })
+  if (answer.rung === null) return { request: null, skipped: answer.skipped }
+  const isOpen = answer.rung.binsize === openSize
+  const { rung: _rung, binsPerCell: _pooling, finer: _finer, ...rest } = request
+  return {
+    request: {
+      ...rest,
+      ...(isOpen ? {} : { rung: answer.rung.name }),
+      ...(answer.binsPerCell > 1 ? { binsPerCell: answer.binsPerCell } : {}),
+    },
+    skipped: answer.skipped,
+  }
 }
 
 async function readMatrixAt(

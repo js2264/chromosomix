@@ -113,6 +113,15 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A map balanced only at the fine end of its ladder opens, balanced (§2).** An `.mcool` laddered
+  10 bp to 1 kb, as this app writes one from a `.pairs`, with `cooler balance` run at 10, 20 and
+  50 bp only, opens at 50 bp with balanced counts on, and every chromosome's first picture — read at
+  its 1 kb rung — was the error page, *no /bins/weight column*: a balanced read of a rung with no
+  weights was answered only by a coarser rung that had them, and none did. It is now answered by the
+  nearest finer rung that has them, its bins summed to the cell asked, down to the open map; a
+  resolution picked at such a rung is drawn the same way. The whole-genome picture, which reads a
+  coarse rung so as not to ask first, reads the open map instead, asking first where its pixels are
+  many — saying why, and offering the raw counts the coarse rungs draw at once.
 - **On a turned deck, pointing at one map marks the same contact on the others (§16.3, §17).** A
   pointer on a track was echoed on every map, but a pointer on a turned map left no mark on any
   other map and no tick in their tracks, since the deck could not find a contact on a turned map
