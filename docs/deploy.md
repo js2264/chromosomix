@@ -780,10 +780,20 @@ and are easy to lose:
   a worker that took it from the HTTP cache kept the build before's page: a blank page on every
   ordinary reload, and the app only on a hard reload. A worker still in that state is the one
   exception to waiting, since its page cannot show the bar: the new worker takes over and reloads
-  its tabs (`test/unit/sw-install.test.ts`).
+  its tabs (`test/unit/sw-install.test.ts`);
+- a tab Firefox reopens after quitting with an update waiting comes from the HTTP cache with *no*
+  worker: as it quits, Firefox deletes the old worker's script and never records the new one, so the
+  registration it starts with cannot run. The page it restores can be a build whose hashed files
+  have left the site, white if its entry script is no longer in the cache. The page's guard,
+  `boot.js` (`src/boot.js`, written into the page and the precache by the same plugin, with no hash
+  in its name), reloads it once when one of its build's files fails while it loads, and `pwa.ts`
+  reloads a page with no worker that a worker of another build takes over
+  (`test/dom/boot-guard.test.ts`, `test/dom/pwa-controllerchange.test.ts`).
 
 To verify a change to any of this, build, `npm run preview`, then in devtools → Application →
-Service Workers: tick "Offline" and reload. The page must come back and open a local file.
+Service Workers: tick "Offline" and reload. The page must come back and open a local file. The
+restore takes Firefox with *Open previous windows and tabs* on: let an update wait, quit, deploy
+again, and start it — the tab must come back as the app, if need be after one reload.
 
 ## Cutting a release
 

@@ -7761,6 +7761,38 @@ for**: its copy of the page loads a script its cache does not hold. The new work
 once and reloads the app's pages it took over; a worker whose page can start is still waited for.
 Held by `test/unit/sw-install.test.ts`.
 
+**A page the browser shows from its own cache reloads when its build has left the site.** Firefox
+reopens the tabs of its last session from its HTTP cache, as it loads a page reached with *back*, and
+asks the server only for what that cache no longer holds. The worker would answer with a whole build,
+but it is not always there to: when Firefox quits with an update waiting, it starts handing the scope
+to the new worker as the last tab closes, deletes the old worker's script and stops before it records
+the change, so on the next start the registration names a script that is gone and no worker answers
+the tab. The cache then serves a page of whatever build it kept, which the site may have replaced
+since, taking that build's hashed files away. Its entry script, dropped from the cache, came back from
+the server as a 404, and **the tab stayed white** until it was reloaded by hand; with the entry still
+cached, the app started under the newest worker, which took the tab over a moment later, and the
+first chunk it asked for failed. Two things put it right:
+
+- **The page carries a guard**, `src/boot.js`, which the site build writes at the root as `boot.js`
+  — a name with no hash, so that a page of any build finds one — and puts into the page as a classic
+  script just ahead of the entry module, and into the worker's list. When a script or a stylesheet of
+  the build's own, under `assets/`, fails to load while the page is loading, it reloads the page, at
+  most once a minute in a tab; when the reload fails too, or the tab has no storage to remember
+  trying, it puts a line above the app instead, *chromosomix did not load completely*, with a
+  **reload** button. A file that fails after the page has loaded is the app's to report. The build
+  refuses a page that loads a script of the site's own the worker does not keep, since the worker
+  would refuse that page and every install would fail. No other build has the guard: no other
+  build's files leave the host that serves them.
+- **A page loaded with no worker is reloaded when the worker that takes it over keeps another
+  build**, read from the entry script of the worker's copy of the page against the page's own, and
+  so is a page loaded by *back* or *forward* that a worker took over before its script ran. A page
+  the network served a moment ago is the build its new worker has just stored, so a first install
+  still reloads nothing.
+
+Held by `test/dom/boot-guard.test.ts` and `test/dom/pwa-controllerchange.test.ts`, and checked by
+driving Firefox 136 through an update left waiting, a quit, a deploy and the restore, with the entry
+script taken out of its HTTP cache: a white tab before, the current build after one reload.
+
 **The page is written for a search engine too, which reads it after the app has run.** Its title,
 *chromosomix – genome browser for Hi-C, tracks and 3D models*, and its description name what the
 app is searched by — Hi-C and Micro-C, a genome browser, `.cool`, `.mcool` and `.hic` — inside the

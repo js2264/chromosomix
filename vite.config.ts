@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 
 import { cspMeta } from './scripts/csp.mjs'
-import { precacheUrls } from './scripts/sw-manifest.mjs'
+import { BOOT_GUARD, pageScripts, precacheUrls, withBootGuard } from './scripts/sw-manifest.mjs'
 import { thirdPartyCollector, thirdPartyNotices } from './scripts/third-party-notices.mjs'
 import { llms } from './scripts/llms.mjs'
 
@@ -48,6 +48,11 @@ const COMMIT = git(['rev-parse', '--short', 'HEAD'])
  * this config, because it is the part someone will need to read when the cache
  * misbehaves. Only two placeholders are substituted.
  *
+ * The page's guard, `src/boot.js`, comes with it, emitted as it is under a name
+ * with no hash and written into the page ahead of the entry module: what
+ * reloads a page whose own files the site no longer has. It is the site's, as
+ * the worker is, and so is in no other build.
+ *
  * Dev is deliberately untouched: `vite dev` serves modules unbundled, so there
  * is nothing coherent to precache, and a worker holding yesterday's chunks is
  * the classic reason "my change does not show up".
@@ -86,12 +91,38 @@ function serviceWorker(base: string): Plugin {
   return {
     name: 'chromosomix-service-worker',
     apply: 'build',
+    // The page's guard (`src/boot.js`): the one file that can put a page right
+    // when the browser shows a copy whose hashed files the site no longer has.
+    // Emitted as it is, under a name with no hash, and at the start, so that it
+    // is in the bundle the list below is read from: the worker keeps it.
+    buildStart() {
+      this.emitFile({
+        type: 'asset',
+        fileName: BOOT_GUARD,
+        source: readFileSync(new URL('./src/boot.js', import.meta.url), 'utf8'),
+      })
+    },
+    // Ahead of the entry module, which Vite has written into the page by the
+    // time a hook with no `order` runs.
+    transformIndexHtml(html) {
+      return withBootGuard(html, base)
+    },
     generateBundle(_options, bundle) {
       const source = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8')
       // `index.html` is emitted by Vite's html plugin and is in the bundle by
       // the time this runs; the public/ directory is copied separately and is
       // therefore absent, which is exactly the line the precache wants drawn.
       const urls = precacheUrls(Object.keys(bundle), base)
+      // The worker refuses a page that loads a script of the site's own that is
+      // not in its list, so a page that did would fail every install: no
+      // offline, and whatever worker came before kept for good. Refused here.
+      const page = bundle['index.html']
+      if (page?.type === 'asset') {
+        const missing = pageScripts(String(page.source)).filter((path) => !urls.includes(path))
+        if (missing.length > 0) {
+          this.error(`index.html loads ${missing.join(', ')}, which the service worker does not keep`)
+        }
+      }
       const cacheName = ['chromosomix', VERSION, COMMIT].filter(Boolean).join('-')
       // Each placeholder must appear exactly once. It is a text substitution,
       // so a second mention — in a comment, say — silently takes the value and

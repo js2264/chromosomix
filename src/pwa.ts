@@ -90,10 +90,10 @@ export function registerServiceWorker(): void {
   // second `controllerchange` would cause.
   //
   // **The first install is not that case, and must not reload.** A page with no
-  // controller was served by the network a moment ago and is therefore already
-  // the newest build; there is nothing to swap. `clients.claim()` in `sw.js`'s
-  // activate fires `controllerchange` at it all the same, and a reload there
-  // throws away whatever the first load was in the middle of.
+  // controller usually came from the network a moment ago and is the build the
+  // new worker has just stored; there is nothing to swap. `clients.claim()` in
+  // `sw.js`'s activate fires `controllerchange` at it all the same, and a reload
+  // there throws away whatever the first load was in the middle of.
   //
   // Which was not theoretical. A shared session is decoded and then *taken out
   // of the address bar* before the tab it describes has finished opening
@@ -102,13 +102,74 @@ export function registerServiceWorker(): void {
   // visit in a profile — every reload, every second tab, every ordinary visit
   // already has a controller and behaves — which is why it read as a link that
   // did not work rather than as a worker that should not have reloaded.
+  //
+  // **Usually, and not always: so such a page is asked which build it is.** A
+  // tab Firefox restores after it quit with an update waiting is loaded from
+  // the HTTP cache, outside any worker (`src/boot.js` says why), and can be a
+  // build or two old; the worker that takes it over a moment later is the
+  // newest. The page then runs old code whose chunks the worker does not keep
+  // and the site no longer has, and the first one it asks for fails. So a page
+  // with no controller is reloaded when its new worker's copy of the app loads
+  // another entry script than this page, and only then.
   const hadController = navigator.serviceWorker.controller !== null
   let reloading = false
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return
+  const reload = (): void => {
+    if (reloading) return
     reloading = true
     window.location.reload()
+  }
+  const reloadIfAnotherBuild = (): void => {
+    void servesAnotherBuild().then((another) => {
+      if (another) reload()
+    })
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) reload()
+    else reloadIfAnotherBuild()
   })
+  // The same restored tab, with the worker quicker than the page: it took the
+  // tab over before this script ran, so the tab already has a controller and no
+  // `controllerchange` is coming. A load by *back* or *forward* is how Firefox
+  // restores a tab, and the one kind of load the HTTP cache answers without
+  // asking the server whether what it holds is still current.
+  if (hadController && loadedFromHistory()) reloadIfAnotherBuild()
+}
+
+/** Whether this page was loaded by going back or forward, as a restored tab is. */
+function loadedFromHistory(): boolean {
+  const entry = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined
+  return entry?.type === 'back_forward'
+}
+
+/**
+ * Whether the worker in charge of this page would serve another build of the
+ * app than the one on screen.
+ *
+ * Read from the one thing a build is known by, its entry script, in this page
+ * and in the worker's copy of it. That copy is the first file the worker keeps
+ * and the worker answers a request for it from its cache, so asking costs no
+ * network. A page without an entry module of its own, a worker whose copy
+ * cannot be read and a request that fails all answer no: a reload that nothing
+ * shows is needed is the very thing the first-install rule above refuses.
+ */
+async function servesAnotherBuild(): Promise<boolean> {
+  const mine = entryScript(document, document.baseURI)
+  if (mine === null) return false
+  try {
+    const response = await fetch(import.meta.env.BASE_URL, { cache: 'no-cache' })
+    if (!response.ok) return false
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html')
+    const theirs = entryScript(page, response.url || document.baseURI)
+    return theirs !== null && theirs !== mine
+  } catch {
+    return false
+  }
+}
+
+/** A page's entry module, as an absolute URL. */
+function entryScript(page: Document, base: string): string | null {
+  const src = page.querySelector('script[type="module"][src]')?.getAttribute('src')
+  return src ? new URL(src, base).href : null
 }
 
 /**

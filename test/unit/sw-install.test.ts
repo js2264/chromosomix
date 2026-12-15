@@ -24,18 +24,26 @@ import { describe, expect, it } from 'vitest'
 const SCOPE = 'https://chromosomix.app/'
 const CACHE = 'chromosomix-0.22.0-new'
 
-/** A page as the build writes it: the entry module and its stylesheet. */
+/** A page as the build writes it: the guard, the entry module and its stylesheet. */
 function page(entry: string, css = 'index-Cy5f_JUV.css', base = '/'): string {
   return `<!doctype html><html><head><meta charset="utf-8" />
     <title>chromosomix</title>
     <link rel="manifest" href="${base}manifest.webmanifest" />
+    <script src="${base}boot.js"></script>
     <script type="module" crossorigin src="${base}assets/${entry}"></script>
     <link rel="stylesheet" crossorigin href="${base}assets/${css}">
   </head><body><noscript><p>It needs JavaScript.</p></noscript><div id="app"></div></body></html>`
 }
 
 /** This build: its page leads the list, as `precacheUrls` writes it. */
-const PRECACHE = ['/', '/assets/index-NEW.js', '/assets/index-Cy5f_JUV.css', '/assets/reader.worker-R.js', '/icon-192.png']
+const PRECACHE = [
+  '/',
+  '/assets/index-NEW.js',
+  '/assets/index-Cy5f_JUV.css',
+  '/assets/reader.worker-R.js',
+  '/boot.js',
+  '/icon-192.png',
+]
 
 /** What the server answers, path by path: this build, unless a test says otherwise. */
 function site(overrides: Record<string, string | number> = {}): Record<string, string | number> {
@@ -44,6 +52,7 @@ function site(overrides: Record<string, string | number> = {}): Record<string, s
     '/assets/index-NEW.js': 'console.log("new")',
     '/assets/index-Cy5f_JUV.css': 'body{}',
     '/assets/reader.worker-R.js': 'self.onmessage=()=>{}',
+    '/boot.js': '(() => {})()',
     '/icon-192.png': 'png',
     ...overrides,
   }
@@ -165,7 +174,7 @@ describe('installing', () => {
   it('refuses the build before’s page and stores nothing', async () => {
     const storage = new FakeStorage()
     const sw = worker(site({ '/': page('index-OLD.js') }), storage)
-    await expect(sw.install()).rejects.toThrow(/not this build's: it loads \/assets\/index-OLD\.js/)
+    await expect(sw.install()).rejects.toThrow(/not this build's: it loads .*\/assets\/index-OLD\.js/)
     expect(await storage.keys()).toEqual([])
   })
 
@@ -209,6 +218,21 @@ describe('taking over', () => {
     const storage = new FakeStorage()
     await storage.seed('chromosomix-0.21.0-old', {
       '/': page('index-OLD.js'),
+      '/assets/index-OLD.js': 'console.log("old")',
+      '/assets/index-Cy5f_JUV.css': 'body{}',
+      '/boot.js': '(() => {})()',
+    })
+    const sw = worker(site(), storage)
+    await sw.install()
+    expect(sw.skipped()).toBe(0)
+  })
+
+  it('waits for a worker from before the page had its guard, whose page loads the entry alone', async () => {
+    // Every worker in a browser today: its page and its cache know nothing of
+    // `boot.js`, and its page can start.
+    const storage = new FakeStorage()
+    await storage.seed('chromosomix-0.21.0-old', {
+      '/': page('index-OLD.js').replace(/\s*<script src="\/boot\.js"><\/script>/, ''),
       '/assets/index-OLD.js': 'console.log("old")',
       '/assets/index-Cy5f_JUV.css': 'body{}',
     })
@@ -258,6 +282,7 @@ describe('activating', () => {
     await storage.seed('chromosomix-0.21.0-old', {
       '/': page('index-OLD.js'),
       '/assets/index-OLD.js': 'console.log("old")',
+      '/boot.js': '(() => {})()',
     })
     const app: Window = { url: SCOPE, navigated: [] }
     const sw = worker(site(), storage, [app])
@@ -274,6 +299,8 @@ describe('the page the build writes', () => {
     // build's list. Vite turns this one into a hashed chunk, which always is; a
     // second `<script src>` here — a file from `public/`, say — would not be,
     // and every install would be refused: no offline, and nothing on screen.
+    // The guard is the one other script of the built page, and the build puts
+    // it there and into the list together (`vite.config.ts`, which checks it).
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
     const scripts = [...html.matchAll(/<script\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/gi)].map((match) => match[1])
     expect(scripts).toEqual(['/src/main.ts'])

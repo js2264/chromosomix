@@ -32,7 +32,10 @@ serves the newest build, which can be ahead of the latest release: *About this v
 After one visit it works offline, through a reload too; only remote files, the data stores and the
 example sessions need a connection. A new version waits in a bar, *A new version of the viewer is
 ready*, until you press **reload**. If the copy your browser kept cannot start, the new version
-replaces it without asking and reloads the page.
+replaces it without asking and reloads the page. A tab your browser reopens with its last session
+can come back as a version the site has replaced since: if that version's files are gone, the page
+reloads itself once into the current one, and if that reload does not bring it back either, it says
+*chromosomix did not load completely* and offers a **reload** button.
 
 ### Install it as an app
 
