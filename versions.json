@@ -1,6 +1,13 @@
 {
-  "latest": "ec8c61f",
+  "latest": "67c1517",
   "versions": [
+    {
+      "commit": "67c1517",
+      "version": "0.22.0",
+      "date": "2026-12-15T10:46:48+01:00",
+      "subject": "fix(pwa): reload a page whose build has left the site, as Firefox restores one (§11) (#211)",
+      "tag": ""
+    },
     {
       "commit": "ec8c61f",
       "version": "0.22.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-11-25T21:20:27+01:00",
       "subject": "Draw one saddle over every sequence under cis only (#187)",
-      "tag": ""
-    },
-    {
-      "commit": "4647580",
-      "version": "0.21.0",
-      "date": "2026-11-25T19:30:59+01:00",
-      "subject": "Reorder tabs by dragging them along the strip (#186)",
       "tag": ""
     },
     {
