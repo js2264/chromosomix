@@ -55,6 +55,7 @@ import { getH5, isNodeRuntime, type H5wasmGroup } from '../h5/bootstrap'
 import type { BinnedPixels } from './bin'
 import type { PairsHeader } from './format'
 import { formatBp, type PairsImport } from './import'
+import { pairtoolsSampleCommand } from './sample'
 import { VERSION } from '../version'
 
 /** Pixels converted and written at a time. */
@@ -370,6 +371,19 @@ function provenance(imported: PairsImport, table: BinnedPixels): Record<string, 
     ...(table.contigsWithoutCisContacts.length === 0
       ? {}
       : { 'sequences-without-cis-contacts': table.contigsWithoutCisContacts }),
+    // A file of a sample is a file of a tenth of a library, and outlives the
+    // window that knew it: said, with the command that keeps the same records.
+    ...(table.sampled == null
+      ? {}
+      : {
+          'records-sampled': {
+            fraction: table.sampled.fraction,
+            seed: table.sampled.seed,
+            'records-read': table.sampled.read,
+            'records-kept': table.sampled.kept,
+            'same-records-as': pairtoolsSampleCommand(table.sampled),
+          },
+        }),
     balanced: false,
     note: 'Raw counts, unbalanced. Run `cooler balance` to add a bins/weight column.',
   }

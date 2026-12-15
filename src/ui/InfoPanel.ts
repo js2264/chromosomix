@@ -67,6 +67,7 @@
 import type { OpenResult } from '../worker/protocol'
 import type { UnassignedStats } from '../metacooler/MetaCooler'
 import { convergenceOf, libraryComplexity, writePairtoolsStats, type PairStats } from '../pairs/stats'
+import { pairtoolsSampleCommand, percentText, sampleSuffix, samplePhrase, type PairsSample } from '../pairs/sample'
 import { devFeature } from '../state/devFeatures'
 import { button, el, fmt } from './dom'
 import { downloadBlob } from './export'
@@ -500,6 +501,24 @@ export class InfoPanel {
             : fmt.int(Number(info.info['nnz'])),
       ],
       ['sum', info.info['sum'] === null || info.info['sum'] === undefined ? '—' : fmt.int(Number(info.info['sum']))],
+      // A map binned from a sample of a `.pairs` file's records (§3.7), under its
+      // sum: the row that says why the sum is a tenth of the file's. Its share
+      // and its seed, which are the draw, short enough to read whole at the
+      // column's own width; how many it kept of how many, and the command that
+      // keeps them, under the pointer.
+      ...(info.pairs?.sampled == null
+        ? []
+        : ((): Array<[string, string, string]> => {
+            const sampled = info.pairs.sampled
+            return [
+              [
+                'sample',
+                `${percentText(sampled.fraction)} · seed ${sampled.seed}`,
+                `Binned from the records ${pairtoolsSampleCommand(sampled)} keeps: ` +
+                  `${fmt.int(sampled.kept)} of the file’s ${fmt.int(sampled.read)}.`,
+              ],
+            ]
+          })()),
     ]
     // One line a row, scrolled sideways rather than wrapped: a URI broken over
     // eight lines, and `storage mode` over two, made the card three times as
@@ -539,8 +558,9 @@ export class InfoPanel {
     // three, of the mapped for the duplicates, and of the unique mapped — the
     // `total_nodups` every `frac_cis` is over — for the rest. Said on the key,
     // so the value stays a count and a percentage a narrow column can hold.
+    const sampled = this.props.info.pairs?.sampled ?? null
     const rows: Array<[string, string, string]> = [
-      ['records', fmt.int(stats.total), 'Every record in the file.'],
+      ['records', fmt.int(stats.total), sampled === null ? 'Every record in the file.' : 'Every record the sample kept.'],
       ['mapped', share(stats.totalMapped, stats.total), 'Both sides mapped, of every record.'],
       ['one side', share(stats.totalSingleSidedMapped, stats.total), 'One side mapped, of every record.'],
       ['unmapped', share(stats.totalUnmapped, stats.total), 'Neither side mapped, of every record.'],
@@ -562,7 +582,11 @@ export class InfoPanel {
     // reader looks for — the file MultiQC and `pairtools stats --merge` read.
     const save = button(
       'save .stats',
-      () => void downloadBlob(new Blob([writePairtoolsStats(stats)], { type: 'text/plain' }), statsName(this.props.info.uri)),
+      () =>
+        void downloadBlob(
+          new Blob([writePairtoolsStats(stats)], { type: 'text/plain' }),
+          statsName(this.props.info.uri, this.props.info.pairs?.sampled ?? null),
+        ),
       {
         class: 'btn btn-small pairs-stats-save',
         title: 'Save every count as pairtools writes them: a .stats file MultiQC and `pairtools stats --merge` read.',
@@ -595,6 +619,16 @@ export class InfoPanel {
       ...(stats.scoped
         ? [el('p', { class: 'hint', text: 'Counted over the sequences the index let the import read, not the whole file.' })]
         : []),
+      // Of a sample, as `pairtools stats` counts the file `pairtools sample`
+      // writes (§3.7): every share here is of the records it kept.
+      ...(sampled === null
+        ? []
+        : [
+            el('p', {
+              class: 'hint pairs-stats-sampled',
+              text: `Counted over ${samplePhrase(sampled)}: the ${fmt.int(sampled.kept)} it kept of the file’s ${fmt.int(sampled.read)}.`,
+            }),
+          ]),
       ...(stats.pairTypeColumn
         ? []
         : [el('p', { class: 'hint', text: 'This file has no pair_type column, so no record is counted as a duplicate.' })]),
@@ -758,10 +792,14 @@ function convergenceTitle(stats: PairStats): string {
   )
 }
 
-/** `sample.pairs.gz` → `sample.stats`, as pairtools names its own. */
-function statsName(uri: string): string {
+/**
+ * `sample.pairs.gz` → `sample.stats`, as pairtools names its own — and
+ * `sample.sample-0.1.stats` for the counts of a sample of its records (§3.7),
+ * since a `.stats` carries no line but its counts to say so.
+ */
+function statsName(uri: string, sampled: PairsSample | null): string {
   const name = uri.split('::')[0].split(/[?#]/)[0].split('/').pop() ?? 'pairs'
-  return `${name.replace(/\.pairs(am)?(\.b?gz)?$/i, '') || 'pairs'}.stats`
+  return `${name.replace(/\.pairs(am)?(\.b?gz)?$/i, '') || 'pairs'}${sampled === null ? '' : sampleSuffix(sampled)}.stats`
 }
 
 function keyValue(key: string, value: string, title: string = value): HTMLElement[] {

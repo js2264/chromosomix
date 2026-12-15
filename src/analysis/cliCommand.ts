@@ -71,6 +71,7 @@ import type { AnnotationEntry } from '../annotations/types'
 import type { Extent } from '../types'
 import { defaultParams, paramDerived } from './types'
 import { formatLocus } from '../genome/assembly'
+import { sampleFlags } from '../pairs/sample'
 
 /** The command the drawer copies. */
 export interface CliCommand {
@@ -156,6 +157,9 @@ export function cliCommandFor(input: CliCommandInput): CliCommand {
     // size the run was framed at is that answer.
     if (isPairsFile(framing.uri) && framing.binsize > 0) {
       args.push('--bin-size', String(framing.binsize))
+      // …and the share of its records the import kept, where it drew a sample:
+      // the same fraction and seed keep the same records in a shell.
+      if (framing.sample !== undefined) args.push(...sampleFlags(framing.sample))
     }
   }
 

@@ -38,6 +38,7 @@ import { binPairs, type BinnedPixels } from './bin'
 import { binCountFor, readPairsHeader, type PairsHeader } from './format'
 import { aggregatePixels, ladderSizes } from './ladder'
 import { loadPx2, spansFor, splitKey, type Px2Index } from './px2'
+import type { PairsSample } from './sample'
 import { parseUri } from '../uri'
 
 /** Bytes a stored pixel occupies in the imported table: three int32s. */
@@ -67,6 +68,12 @@ export interface ImportOptions {
   oneBased?: boolean
   /** Pixel-table budget; `deviceDenseBudgetBytes()` when absent. */
   maxPixelBytes?: number
+  /**
+   * Keep a random share of the records, as `pairtools sample` keeps them
+   * (`pairs/sample.ts`): drawn in the pass, so every rung, every count and the
+   * written `.mcool` are of the records kept. Every record when absent.
+   */
+  sample?: PairsSample
   onProgress?: (done: number, total: number, note?: string) => void
   cancelled?: () => boolean
 }
@@ -223,6 +230,7 @@ export async function importPairs(
   if (spans !== undefined) binOptions.spans = spans
   if (probe.records !== null) binOptions.expectedRecords = probe.records
   if (options.cancelled !== undefined) binOptions.cancelled = options.cancelled
+  if (options.sample !== undefined) binOptions.sample = options.sample
 
   const base = await binPairs(source, binOptions)
   if (base === null) return null

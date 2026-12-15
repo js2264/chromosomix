@@ -43,6 +43,7 @@ import {
 } from '../../genome/restriction'
 import { binPairs, type RecordObserver } from '../../pairs/bin'
 import { readPairsHeader, type PairsContig } from '../../pairs/format'
+import type { PairsSample } from '../../pairs/sample'
 import {
   convergenceOf,
   pairtoolsStatsEntries,
@@ -87,7 +88,11 @@ export const runPairsQc: TaskRunner = async (job) => {
           : null
     if (source !== null) {
       try {
-        const read = await readRecords(job, where, source, cuts)
+        // The map's own records drawn by the sample its import drew (§3.7), so
+        // the fragments are counted over the records the map and its counts are
+        // of; a file named on the form is read whole, as it was given.
+        const sample = named === '' ? job.inputs.mapSample : undefined
+        const read = await readRecords(job, where, source, cuts, sample)
         if (read !== null) {
           // The import's counts where it made them, which are the same records
           // counted the same way; the pass's where it did not.
@@ -234,6 +239,7 @@ async function readRecords(
   where: string,
   source: ByteSource,
   cuts: Map<string, CutSites> | null,
+  sample?: PairsSample,
 ): Promise<{
   stats: PairStats | null
   orientation: OrientationCounts | null
@@ -275,6 +281,7 @@ async function readRecords(
     onProgress: (done, total) => job.progress(done, total, 'reading records'),
     cancelled: () => job.cancelled(),
     ...(onRecord === undefined ? {} : { onRecord }),
+    ...(sample === undefined ? {} : { sample }),
   })
   job.throwIfCancelled()
   if (binned === null) return null

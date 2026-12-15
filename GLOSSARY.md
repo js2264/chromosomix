@@ -760,6 +760,12 @@ view, in both workers and in the shell (`--contacts`). Every picture and every t
 map and says which it is; with two maps or more, two chevrons type the shallowest's total or the
 deepest's. Empty, the box shows the map's own total in grey and every file is read as stored.
 
+A **sample of the records** is not this: it is drawn of a `.pairs` file's records as they are
+imported (§3.7, `src/pairs/sample.ts`) — the records `pairtools sample FRACTION --seed SEED` keeps,
+by a port of CPython's generator — so the number kept is about, never exactly, the share, and every
+rung, every count about records and the written `.mcool` are of the one set kept. *Subsampled* is
+the box's word, of a map; *sampled* the import's, of records.
+
 ### the turn
 
 The map rotated 45°: position along the bottom, distance from the diagonal up the side (§17,

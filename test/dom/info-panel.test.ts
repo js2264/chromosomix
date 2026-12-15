@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { resetDevFeatures } from '@/state/devFeatures'
 
 import { distEdges, type PairStats } from '@/pairs/stats'
+import type { SampleOutcome } from '@/pairs/sample'
 import { InfoPanel } from '@/ui/InfoPanel'
 import type { OpenResult } from '@/worker/protocol'
 import { all, setUpDom, textsOf, type DomTeardown } from '../support/dom'
@@ -434,7 +435,7 @@ describe('the pairs statistics (§3.7)', () => {
     }
   }
 
-  function pairsResult(stats: PairStats | null): OpenResult {
+  function pairsResult(stats: PairStats | null, sampled: SampleOutcome | null = null): OpenResult {
     return openResult({
       uri: 'https://example.org/HCT116.pairs.gz',
       layout: { kind: 'cool', group: '/' },
@@ -454,7 +455,12 @@ describe('the pairs statistics (§3.7)', () => {
         download: false,
         orientation: null,
         stats,
-        binning: { base: 1000, rungs: 1 },
+        sampled,
+        binning: {
+          base: 1000,
+          rungs: 1,
+          ...(sampled === null ? {} : { sample: { fraction: sampled.fraction, seed: sampled.seed } }),
+        },
       },
     })
   }
@@ -503,6 +509,25 @@ describe('the pairs statistics (§3.7)', () => {
     expect(view.el.querySelector('.pairs-stats')?.textContent).toContain('not the whole file')
   })
 
+  it('says a map binned from a sample of the records is of them, on both cards', () => {
+    const sampled: SampleOutcome = { fraction: 0.1, seed: 1, read: 10_000, kept: 1_000 }
+    const view = panel(pairsResult(counted(), sampled))
+    // Under the sum it explains, with the command that keeps the same records.
+    const file = table(view)
+    expect(file['sample']).toBe('10% · seed 1')
+    const row = all(view.el, '.file-host .kv .k').find((key) => key.textContent === 'sample')
+    expect(row?.nextElementSibling?.getAttribute('title')).toBe(
+      'Binned from the records pairtools sample 0.1 --seed 1 keeps: 1,000 of the file’s 10,000.',
+    )
+    expect(view.el.querySelector('.pairs-stats-sampled')?.textContent).toBe(
+      'Counted over a 10% sample of the records (pairtools sample 0.1 --seed 1): the 1,000 it kept of the file’s 10,000.',
+    )
+    // A map binned whole says neither.
+    const whole = panel(pairsResult(counted()))
+    expect(table(whole)['sample']).toBeUndefined()
+    expect(whole.el.querySelector('.pairs-stats-sampled')).toBeNull()
+  })
+
   it('saves the counts as pairtools writes them, under pairtools’ name', async () => {
     const written: Array<{ name: string; text: string }> = []
     ;(window as unknown as { showSaveFilePicker: unknown }).showSaveFilePicker = async (options: { suggestedName: string }) => ({
@@ -525,6 +550,12 @@ describe('the pairs statistics (§3.7)', () => {
       await new Promise((settled) => setTimeout(settled, 0))
       await new Promise((settled) => setTimeout(settled, 0))
       expect(written.map((file) => file.name)).toEqual(['HCT116.stats'])
+      // The counts of a sample are named for it, having no line but their counts to say so.
+      const sampled = panel(pairsResult(counted(), { fraction: 0.1, seed: 1, read: 10_000, kept: 1_000 }))
+      ;(sampled.el.querySelector('.pairs-stats-save') as HTMLButtonElement).click()
+      await new Promise((settled) => setTimeout(settled, 0))
+      await new Promise((settled) => setTimeout(settled, 0))
+      expect(written.map((file) => file.name)).toEqual(['HCT116.stats', 'HCT116.sample-0.1.stats'])
       expect(written[0].text.split('\n').slice(0, 3)).toEqual(['total\t1000', 'total_unmapped\t50', 'total_single_sided_mapped\t50'])
       expect(written[0].text).toContain('pair_types/DD\t90')
       expect(written[0].text).toContain('chromsizes/chrI\t230218')

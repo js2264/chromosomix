@@ -34,6 +34,7 @@ import type { S3Credential } from '../s3/sigv4'
 import type { ReadPlan } from '../sources/RemoteRangeSource'
 import type { Column, Extent, Info, Layout, ParsedRange, SourceStats, Table } from '../types'
 import type { Census, ResampleMode } from '../metacooler/resample'
+import type { SampleOutcome, PairsSample } from '../pairs/sample'
 import type { PairStats } from '../pairs/stats'
 import type { CurationRequest, CurationResults } from './curateProtocol'
 import type { FinerReach } from './weighed'
@@ -147,6 +148,13 @@ export interface PairsBinning {
   oneBased?: boolean
   /** Hand the written `.mcool` to the browser as soon as it is built. */
   download?: boolean
+  /**
+   * Keep a random share of the records, as `pairtools sample FRACTION --seed
+   * SEED` keeps them (`pairs/sample.ts`); every record when absent. Part of the
+   * binning because it is part of what the map *is*: a second mount draws the
+   * same records only by being handed the same fraction and seed.
+   */
+  sample?: PairsSample
 }
 
 /** What a probe of a `.pairs` learned, for the dialog that picks a resolution. */
@@ -325,6 +333,12 @@ export interface PairsImportSummary {
    * gone once the pass ends, and every one of these numbers is about records.
    */
   stats: PairStats | null
+  /**
+   * The sample the records were drawn by, where the binning asked for one: its
+   * fraction and seed, the lines it drew on and the lines it kept — what the
+   * File card and the Pairs statistics card say the map is of.
+   */
+  sampled: SampleOutcome | null
   /** The binning that produced this map, so a second mount can reproduce it. */
   binning: PairsBinning
 }

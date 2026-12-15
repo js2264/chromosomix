@@ -469,6 +469,7 @@ async function openPairs(
     base: binning.base,
     rungs: binning.rungs,
     oneBased: binning.oneBased ?? true,
+    ...(binning.sample === undefined ? {} : { sample: binning.sample }),
     ...scanHooks(request.id),
   })
 }
@@ -487,6 +488,7 @@ function summarise(pairs: PairsImport, download: boolean, binning: PairsBinning)
         ? null
         : { edges: orientation.edges, counts: orientation.counts, total: orientation.total },
     stats: base.stats ?? null,
+    sampled: base.sampled ?? null,
     base: pairs.rungs[0],
     rungs: pairs.rungs,
     records: base.sum,
@@ -523,7 +525,8 @@ async function handleExportMcool(id: number): Promise<McoolExport> {
   }
   const bytes = await writeMcool(active.pairs, scanHooks(id))
   if (bytes === null) throw abortError()
-  return { bytes, filename: mcoolNameFor(active.mc.uri), rungs: active.pairs.rungs }
+  const sampled = active.pairs.tables.get(active.pairs.rungs[0])?.sampled ?? null
+  return { bytes, filename: mcoolNameFor(active.mc.uri, sampled), rungs: active.pairs.rungs }
 }
 
 /** The most pixels a lifted `.mcool` gathers across its rungs: a rung that would pass it is left out, finest first. */

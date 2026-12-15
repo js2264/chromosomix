@@ -172,6 +172,15 @@ import type { PeerMap, TaskInputs } from '../analysis/worker/protocol'
 import type { OrientationSummary, SourceSpec } from '../worker/protocol'
 import { importPairs, probePairs } from '../pairs/import'
 import { binPairs } from '../pairs/bin'
+import {
+  checkSample,
+  DEFAULT_SAMPLE_SEED,
+  parseFraction,
+  samplePhrase,
+  sampleSuffix,
+  type PairsSample,
+  type SampleOutcome,
+} from '../pairs/sample'
 import { isPairsFile, readPairsHeader } from '../pairs/format'
 import { writePairtoolsStats, type PairStats } from '../pairs/stats'
 import { ViewerError } from '../errors'
@@ -447,9 +456,17 @@ const all = (args: Args, key: string): string[] => args.flags.get(key) ?? []
  * the name — track correlation's window — as `--window` is apa's.
  */
 function pairsBinningOf(args: Args, task?: AnalysisTask): PairsBinning | undefined {
+  const sample = sampleOf(args)
   const claimed = task?.params.some((param) => param.key === 'binsize') === true
   const named = one(args, 'bin-size') ?? (claimed ? undefined : one(args, 'binsize'))
-  if (named === undefined) return undefined
+  if (named === undefined) {
+    // A sample is of a `.pairs` file's records, and a `.pairs` is not read
+    // without a bin size: said now, rather than once per file.
+    if (sample !== undefined) {
+      throw new UsageError('--sample draws the records of a .pairs as it is binned, and needs --bin-size to bin them at.')
+    }
+    return undefined
+  }
   const base = numberValue('bin-size', named)
   if (!Number.isInteger(base) || base < 1) {
     throw new UsageError(`--bin-size is a whole number of base pairs, 1 or more; got “${named}”.`)
@@ -459,7 +476,44 @@ function pairsBinningOf(args: Args, task?: AnalysisTask): PairsBinning | undefin
   if (!Number.isInteger(rungs) || rungs < 1) {
     throw new UsageError(`--rungs is how many resolutions to build, 1 or more; got “${asked}”.`)
   }
-  return { base, rungs }
+  return { base, rungs, ...(sample === undefined ? {} : { sample }) }
+}
+
+/**
+ * `--sample` and `--sample-seed`: the share of a `.pairs` file's records to read,
+ * kept as `pairtools sample FRACTION --seed SEED` keeps them (§3.7), or
+ * `undefined` for every record.
+ *
+ * The share is pairtools' fraction, `0.1`, or a percentage, `10%`; a share of 1
+ * keeps every record and is no sample. The seed is the app's unless named, so a
+ * line the console wrote keeps the records the session's import kept. Refused
+ * before any file is opened when it is no share, and when a seed is named with
+ * no share to draw it for.
+ */
+function sampleOf(args: Args): PairsSample | undefined {
+  const asked = one(args, 'sample')
+  const seeded = one(args, 'sample-seed')
+  if (asked === undefined) {
+    if (seeded !== undefined) {
+      throw new UsageError('--sample-seed is the seed of the --sample draw, and there is no --sample to draw.')
+    }
+    return undefined
+  }
+  const fraction = parseFraction(asked)
+  if (fraction === null || typeof fraction === 'object') {
+    throw new UsageError(
+      `--sample is a share of the records, above 0 and at most 1: 0.1, or 10%. ` +
+        `${fraction === null ? 'It was given nothing.' : fraction.refused}`,
+    )
+  }
+  let seed = DEFAULT_SAMPLE_SEED
+  if (seeded !== undefined) {
+    seed = Number(seeded.trim())
+    if (!/^\d+$/.test(seeded.trim()) || !Number.isSafeInteger(seed)) {
+      throw new UsageError(`--sample-seed is a whole number, 0 or more; got “${seeded}”.`)
+    }
+  }
+  return checkSample({ fraction, seed }) ?? undefined
 }
 /**
  * `--value`, `--circular` and `--cell`: the framing a session sets from the
@@ -838,6 +892,11 @@ const RESERVED = new Set([
   'bin-size',
   'binsize',
   'rungs',
+  // A share of its records to bin, as `pairtools sample` keeps them, and the
+  // seed of that draw (§3.7): properties of the input too, since every task then
+  // reads the map of the records kept.
+  'sample',
+  'sample-seed',
   // The total the map is drawn to before any task reads it (§6.5): a subsample
   // below the file's own, an oversample through Boost-HiC above it. A property
   // of the input, like the binning, so every task reads the drawn map.
@@ -978,12 +1037,16 @@ interface Opened {
   stats?: PairStats | null
   /** Whether the map was binned from a `.pairs` here, rather than opened. */
   binned?: boolean
+  /** The share of its records the map was binned from, where a sample was drawn (§3.7). */
+  sampled?: SampleOutcome | null
 }
 
-/** `--bin-size` and `--rungs`, the CLI's answer to the browser's dialog. */
+/** `--bin-size`, `--rungs` and `--sample`, the CLI's answer to the browser's dialog. */
 interface PairsBinning {
   base: number
   rungs: number
+  /** The share of the records kept, and the seed of the draw (§3.7). */
+  sample?: PairsSample
 }
 
 /**
@@ -1012,7 +1075,17 @@ async function openForTask(
 ): Promise<Opened> {
   const named = parseUri(uri).path
   try {
-    return { mc: await MetaCooler.open(uri, source), source, orientation: null }
+    const mc = await MetaCooler.open(uri, source)
+    // A sample is drawn from records, and this file is a map already binned:
+    // binned whole and called a tenth of itself would be the one wrong answer.
+    if (options.binning?.sample !== undefined) {
+      mc.close()
+      throw new Error(
+        `${fileNameOf(named)} is a binned map, and --sample draws the records of a .pairs before they ` +
+          'are binned: draw a map to a total with --contacts instead.',
+      )
+    }
+    return { mc, source, orientation: null }
   } catch (error) {
     if (!(error instanceof ViewerError) || error.code !== 'pairs-binning-needed') throw error
     const binning = options.binning
@@ -1027,11 +1100,13 @@ async function openForTask(
     const probe = await probePairs(source, () => openPairsIndex(path, options.downloads))
     if (!options.quiet) {
       const known = probe.records === null ? 'an unindexed file' : `${probe.records.toLocaleString()} records`
-      process.stderr.write(`  binning ${known} at ${binning.base} bp\n`)
+      const sampled = binning.sample === undefined ? '' : `, ${samplePhrase(binning.sample)}`
+      process.stderr.write(`  binning ${known} at ${binning.base} bp${sampled}\n`)
     }
     const imported = await importPairs(source, probe, {
       base: binning.base,
       rungs: binning.rungs,
+      ...(binning.sample === undefined ? {} : { sample: binning.sample }),
       ...(options.quiet
         ? {}
         : {
@@ -1044,6 +1119,11 @@ async function openForTask(
     })
     if (imported === null) throw new Error('the pairs import was interrupted')
     const pixels = imported.tables.get(imported.rungs[0])!
+    if (!options.quiet && pixels.sampled != null) {
+      process.stderr.write(
+        `  kept ${pixels.sampled.kept.toLocaleString('en-US')} of ${pixels.sampled.read.toLocaleString('en-US')} records\n`,
+      )
+    }
     // The curves the pass just counted, as `worker/reader.worker.ts` hands them
     // to the session: the records are gone once the table exists, and the task
     // that draws them (`expected --stranded`) runs on the table.
@@ -1053,6 +1133,7 @@ async function openForTask(
       // same way (`TaskInputs.pairsStats`).
       stats: pixels.stats ?? null,
       binned: true,
+      sampled: pixels.sampled ?? null,
       mc: MetaCooler.fromPairs({
         uri: named,
         header: imported.header,
@@ -1269,7 +1350,9 @@ async function runOne(options: RunOptions): Promise<TaskResult & { contigs: BedG
         `${options.circular.length === 0 ? '' : `, circular ${options.circular.join(',')}`}` +
         `${Object.keys(options.origins).length === 0 ? '' : `, origin ${originLabel(options.origins)}`}` +
         `${options.cells.length === 0 ? '' : `, ${options.cells.length} cells`}` +
+        `${opened.sampled == null ? '' : `, ${samplePhrase(opened.sampled)}`}` +
         `${depth === null || depth.mode === 'none' ? '' : `, ${depthPhrase(depth)}`}`,
+      ...(opened.sampled == null ? {} : { sample: { fraction: opened.sampled.fraction, seed: opened.sampled.seed } }),
       ...(options.circular.length === 0 ? {} : { circular: [...options.circular] }),
       ...(Object.keys(options.origins).length === 0 ? {} : { origins: { ...options.origins } }),
       ...(options.contacts === undefined ? {} : { contacts: options.contacts }),
@@ -1319,6 +1402,11 @@ async function runOne(options: RunOptions): Promise<TaskResult & { contigs: BedG
       // `file:` URL, and opened by `openSource` below.
       ...(opened.stats === undefined || opened.stats === null ? {} : { pairsStats: opened.stats }),
       ...(opened.binned === true ? { mapSource: specOf(path) } : {}),
+      // …drawn by the sample it was binned from, so a task that reads the
+      // records again reads the ones the map is of (§3.7).
+      ...(opened.binned === true && opened.sampled != null
+        ? { mapSample: { fraction: opened.sampled.fraction, seed: opened.sampled.seed } }
+        : {}),
       // The map itself, by address, for the report that reads its finest rung:
       // a path, or an address, with the group it was opened at.
       ...(opened.binned === true ? {} : { self: { label: fileNameOf(path), uri: path, source: specOf(path) } }),
@@ -2347,6 +2435,13 @@ export const USAGE = `chromosomix — the Analysis panel, from a shell
                            resolution of its own; ignored for every other format
       --rungs <n>          how many ladder resolutions to build from it
                            (1-2-5 series from the base). Default 1
+      --sample <share>     bin a random share of a .pairs file's records: the
+                           ones \`pairtools sample <share> --seed 1\` keeps, so
+                           every rung, the record counts and Pairs QC are of
+                           the same records. 0.1 or 10%. Not for a map already
+                           binned, which --contacts draws to a total
+      --sample-seed <n>    the seed of that draw, as pairtools sample's --seed.
+                           Default 1, the app's
       --threads <n>        threads for a task that shares its work —
                            pastis-NB's MDS start and likelihood in
                            reconstruct3d. Default 1, so a time is one core's;
@@ -2396,6 +2491,10 @@ export const USAGE = `chromosomix — the Analysis panel, from a shell
       library's size. One <name>.stats per file into --out, in pairtools' own
       format, which MultiQC and \`pairtools stats --merge\` read; to stdout
       without --out.
+      --sample <share>     count a random share of the records, as
+                           \`pairtools sample <share> --seed 1 | pairtools stats\`
+                           does: 0.1 or 10%, into <name>.sample-0.1.stats.
+                           --sample-seed names another seed
 
   chromosomix replay <workspace.chromosomix.json> --over <file> [...]
       Re-run every analysis recorded in a saved workspace, with the parameters
@@ -2943,6 +3042,15 @@ async function statsCommand(args: Args, downloads: Downloads): Promise<number> {
   }
   const directory = one(args, 'out') ?? one(args, 'o')
   const quiet = flag(args, 'quiet')
+  // The counts of a sample of the records, as `pairtools sample | pairtools
+  // stats` makes them (§3.7): refused now, before any file, when it is no share.
+  let sample: PairsSample | undefined
+  try {
+    sample = sampleOf(args)
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+    return 2
+  }
   const stems = stemsOf(args.positional)
   let failures = 0
   for (const [index, path] of args.positional.entries()) {
@@ -2963,6 +3071,7 @@ async function statsCommand(args: Args, downloads: Downloads): Promise<number> {
         binSize: widest,
         contigs: header.contigs,
         columns: header.columns,
+        ...(sample === undefined ? {} : { sample }),
         ...(quiet
           ? {}
           : {
@@ -2981,9 +3090,17 @@ async function statsCommand(args: Args, downloads: Downloads): Promise<number> {
         process.stdout.write(text)
       } else {
         await mkdir(directory, { recursive: true })
-        const at = join(directory, `${stems[index]}.stats`)
+        // A sample's counts named for it, as its `.mcool` is: the file has no
+        // line but its counts, so its name is where it says so (§3.7).
+        const at = join(directory, `${stems[index]}${sample === undefined ? '' : sampleSuffix(sample)}.stats`)
         await writeFile(at, text)
         if (!quiet) process.stderr.write(`  wrote ${at}\n`)
+      }
+      if (!quiet && binned.sampled != null) {
+        process.stderr.write(
+          `  ${samplePhrase(binned.sampled)}: kept ${binned.sampled.kept.toLocaleString('en-US')} of ` +
+            `${binned.sampled.read.toLocaleString('en-US')}\n`,
+        )
       }
       if (!quiet) process.stderr.write(`  ${statsLine(binned.stats)}\n`)
     } catch (error) {

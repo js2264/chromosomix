@@ -81,11 +81,19 @@ The `.biases` file is not read.
 A 4DN `.pairs` file, plain, gzipped or bgzipped, has no bin size: the first open asks how to bin it,
 in the **Bin** dialog.
 
-![The Bin dialog for an E. coli .pairs.gz with no .px2 index: a base resolution of 2000 bp, five ladder rungs from 2 kb to 40 kb, the cost line of 2,321 bins and at most 2,694,681 stored pixels, the download box ticked and build the map.](../../../assets/screens/files/pairs-bin.webp)
+![The Bin dialog for a yeast sample.pairs.gz with no .px2 index: a base resolution of 100000 bp, five ladder rungs from 100 kb to 2 Mb, Bin a random 10% of the records, seed 1 ticked with the line naming pairtools sample 0.1 --seed 1, the cost line of 128 bins and at most 8,256 stored pixels, the download box ticked and build the map.](../../../assets/screens/files/pairs-bin.webp)
 
 - **Base resolution (bp)** opens on a value suggested from the file, and snaps to a 1-2-5 series.
 - **Ladder rungs** is how many resolutions to build, the base among them: five at first, up to
   thirteen. The lines under it price them, and warn when most bins would hold a single contact.
+- **Bin a random … % of the records, seed …**, off at first, keeps a random share of the records and
+  bins only them: exactly the records `pairtools sample <share> --seed <seed>` keeps, so the sample
+  can be made again with pairtools. Ticked, the line under it says the command and about how many
+  records it keeps, and the lines below price those records. Every resolution, the **Pairs
+  statistics** and the downloaded `.mcool` are of the sample, and are named for it:
+  `sample.sample-0.1.mcool`, and `sample.sample-0.1.stats` from **save .stats**. The **File** card's
+  **sample** row gives the share and the seed, with how many records it kept of how many under the
+  pointer.
 - **Download the .mcool when it is ready**, ticked at first, saves the result to open next time.
 - **build the map** reads the file in one pass, with a progress bar and a cancel.
 
@@ -97,6 +105,11 @@ The first analysis you run reads the records once more.
   the specification's order. Positions are 1-based.
 - **Nothing is filtered**: duplicates (`DD`) are counted as such and still binned, and mapping
   quality is not read. Filter with `pairtools select` or `pairtools dedup` and import the result.
+- **A sample keeps each record on its own draw**, as pairtools does, so a 10 % sample holds about,
+  not exactly, a tenth of the records. To compare maps at one exact number of contacts, draw them
+  to it with the **contacts** box ([Drawing maps to one total](/browse/contact-maps/#drawing-maps-to-one-total)),
+  which also works on a map binned from a sample. That box draws each resolution of a binned map on
+  its own; a sample made here is one set of records behind every resolution and every count.
 - **An incomplete file**, bgzipped and cut off part-way, is drawn from the records that arrived and
   flagged **Incomplete file**, naming the sequences with nothing on their diagonal.
 - **A slow import** can be a `.pairs.gz` written in very small blocks, which inflates several times

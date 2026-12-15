@@ -202,7 +202,7 @@ import { StructureCard } from '../ui/StructureCard'
 import { Breadcrumb } from '../ui/Breadcrumb'
 import { resolutionLabel } from '../units'
 import { ContactsBox, type MapTotal } from '../ui/ContactsBox'
-import type { DrawnDepth } from '../contacts'
+import { contactsText, type DrawnDepth } from '../contacts'
 import type { Census } from '../metacooler/resample'
 import type { ResampleTarget } from '../analysis/worker/protocol'
 import { BrowserView } from '../ui/BrowserView'
@@ -210,6 +210,7 @@ import { CompareCard, LEAD_ROW } from '../ui/CompareCard'
 import { ManualCard, type MapPicker } from '../ui/ManualCard'
 import { chooseSaveTarget, downloadBlob, exportBaseName, fileStamp } from '../ui/export'
 import { mcoolNameFor } from '../pairs/mcoolName'
+import { samplePhrase } from '../pairs/sample'
 import { MetadataCard } from '../ui/MetadataCard'
 import { metadataIndexFrom, type MetadataIndex } from '../annotations/metaIndex'
 import { summaryOf, type MetaLevel } from '../annotations/metadata'
@@ -2653,6 +2654,13 @@ export class Session {
           ...(binning === undefined
             ? []
             : [`# binned at: ${binning.base} bp, ${binning.rungs} rung${binning.rungs === 1 ? '' : 's'}`]),
+          // The records it was binned from, where the import drew a sample (§3.7).
+          ...(info.pairs?.sampled == null
+            ? []
+            : [
+                `# sampled: ${samplePhrase(info.pairs.sampled)}, ` +
+                  `${contactsText(info.pairs.sampled.kept)} of ${contactsText(info.pairs.sampled.read)} kept`,
+              ]),
         ],
         where: fileLabel(uri),
       })
@@ -3011,7 +3019,7 @@ export class Session {
     // press is over (`ui/export.ts`), and a reader who cancels here has not
     // waited for a file nobody wanted.
     const target = await chooseSaveTarget(
-      mcoolNameFor(splitUri(this.file?.uri ?? 'pairs').path),
+      mcoolNameFor(splitUri(this.file?.uri ?? 'pairs').path, this.file?.info.pairs?.sampled ?? null),
       'application/x-hdf5',
     )
     if (target === null) return
@@ -9148,6 +9156,8 @@ export class Session {
       // Asked when the figure is drawn, since the reader's answer lands after
       // the view is built (§6.5).
       depth: () => this.depthOf(this.reader),
+      // The share of the records a `.pairs` import kept, where it drew one (§3.7).
+      sample: () => this.file?.info.pairs?.binning.sample ?? null,
     }
   }
 

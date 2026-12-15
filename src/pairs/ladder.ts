@@ -187,6 +187,9 @@ export async function aggregatePixels(
     wasUnsorted: base.wasUnsorted,
     truncated: base.truncated,
     contigsWithoutCisContacts: [...base.contigsWithoutCisContacts],
+    // Every rung is summed from the records the sample kept, so it is as much a
+    // sample as the base is, and says so wherever it is opened (§3.7).
+    ...(base.sampled == null ? {} : { sampled: { ...base.sampled } }),
   }
 }
 

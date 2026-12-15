@@ -749,7 +749,8 @@ describe('every task in the registry', () => {
    */
   const RESERVED = new Set([
     'out', 'o', 'window', 'no-balance', 'features', 'pairs', 'over', 'quiet', 'help',
-    'bin-size', 'binsize', 'rungs', 'sequence', 'track', 'against', 'value', 'circular', 'cell',
+    'bin-size', 'binsize', 'rungs', 'sample', 'sample-seed', 'sequence', 'track', 'against', 'value',
+    'circular', 'cell',
   ])
 
   for (const task of TASKS) {
@@ -889,6 +890,32 @@ describe('the framing a session sets from the picture', () => {
       context: context(),
     })
     expect(commandOf(cooler.text)).not.toContain('--bin-size')
+  })
+
+  it('writes the share of the records an imported .pairs was binned from, and its seed where it is not the default', () => {
+    // The sample is part of what the map is (§3.7): the line keeps the records
+    // the session's import kept, or it measures another library.
+    const sampled = cliCommandFor({
+      task: insulation,
+      provenance: provenance('insulation', defaultsOf(insulation), {
+        uri: 'data/Hum53.pairs.gz',
+        binsize: 5000,
+        sample: { fraction: 0.1, seed: 1 },
+      }),
+      context: context(),
+    })
+    expect(commandOf(sampled.text)).toContain('data/Hum53.pairs.gz --bin-size 5000 --sample 0.1')
+    expect(commandOf(sampled.text)).not.toContain('--sample-seed')
+    const seeded = cliCommandFor({
+      task: insulation,
+      provenance: provenance('insulation', defaultsOf(insulation), {
+        uri: 'data/Hum53.pairs.gz',
+        binsize: 5000,
+        sample: { fraction: 0.0558, seed: 7 },
+      }),
+      context: context(),
+    })
+    expect(commandOf(seeded.text)).toContain('--sample 0.0558 --sample-seed 7')
   })
 })
 

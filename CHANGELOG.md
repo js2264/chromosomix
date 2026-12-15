@@ -64,6 +64,18 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   as domains. A BED or a bigBed dropped on the middle of a map, *on this map*, now opens on the map
   rather than on its usual edge; a gene model, a variant set and every other kind of track still
   open beside it.
+- **A `.pairs` can be sampled as it is imported (§3.7).** The Bin dialog has a new line, *Bin a
+  random __ % of the records, seed __*: off at first; ticked, the import keeps the records
+  `pairtools sample FRACTION --seed SEED` keeps — the same records, line for line, from a port of
+  Python's own generator — and reads nothing else. Every resolution of the ladder is summed from that
+  one sample, where the **contacts** box draws each resolution of a binned map on its own (§6.5), and
+  the Pairs statistics, the orientation curves, Pairs QC's fragments and the `.mcool` the import
+  writes are all of the records kept; the `.mcool` and the saved `.stats` are named for the sample
+  (`sample.sample-0.1.mcool`, `sample.sample-0.1.stats`). The dialog prices the records
+  the sample is expected to keep, the File card's *sample* row says its share and seed, and a task's
+  framing, a figure's caption and the console say *a 10% sample of the records (pairtools sample 0.1
+  --seed 1)*. On the command line, `--sample 0.1` (or `10%`) and `--sample-seed`, for a task over a
+  `.pairs` and for `chromosomix stats`.
 
 ### Changed
 

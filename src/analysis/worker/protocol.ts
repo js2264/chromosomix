@@ -40,6 +40,7 @@ import type {
 } from '../../worker/protocol'
 import type { CorrelationField } from '../compartments'
 import type { PairStats } from '../../pairs/stats'
+import type { PairsSample } from '../../pairs/sample'
 import type { Census } from '../../metacooler/resample'
 import type { SmoothedField } from '../../render/derive'
 import type { Smoothing } from '../../render/smooth'
@@ -195,6 +196,12 @@ export interface TaskInputs {
    * opened rather than binned.
    */
   mapSource?: SourceSpec
+  /**
+   * The sample {@link mapSource}'s records were drawn by, where the import drew
+   * one (§3.7): the records read again are the records the map was binned from
+   * only when they are drawn again by the same fraction and seed.
+   */
+  mapSample?: PairsSample
   /**
    * Files handed to the task's `file` parameters, by parameter key (§18.8).
    *
