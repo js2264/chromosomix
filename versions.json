@@ -268,5 +268,13 @@
       "tag": ""
     }
   ],
-  "pulls": []
+  "pulls": [
+    {
+      "number": 212,
+      "commit": "69200b8",
+      "title": "feat(pairs): sample a .pairs file's records as it is imported, as pairtools sample keeps them (§3.7)",
+      "branch": "js/nifty-gauss-hvytoa",
+      "date": "2026-12-15T17:02:25Z"
+    }
+  ]
 }
