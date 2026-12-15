@@ -36,6 +36,7 @@ import type { Column, Extent, Info, Layout, ParsedRange, SourceStats, Table } fr
 import type { Census, ResampleMode } from '../metacooler/resample'
 import type { PairStats } from '../pairs/stats'
 import type { CurationRequest, CurationResults } from './curateProtocol'
+import type { FinerReach } from './weighed'
 
 // ---------------------------------------------------------------------------
 // Byte sources
@@ -744,10 +745,12 @@ export interface MatrixResult {
   source?: { rows: Extent; cols: Extent }
   /**
    * Sibling rungs a **balanced** read went round because they carry no
-   * weights, as `OpenResult.entries` names them: the rung asked for, and any
-   * coarser one stepped over on the way to the one that answered (§2). Absent
-   * for every read that came from where it was asked. The zoom reads it to
-   * stop asking those rungs for balanced counts (`ui/refine.ts`).
+   * weights, as `OpenResult.entries` names them: the rung asked for, and every
+   * one stepped over on the way to the one that answered — each coarser rung,
+   * and the finer ones above the rung that did where none coarser had weights
+   * (§2, `worker/weighed.ts`). Absent for every read that came from where it
+   * was asked. The zoom reads it to stop asking those rungs for balanced
+   * counts (`ui/refine.ts`).
    */
   unweighted?: string[]
   /**
@@ -1158,9 +1161,23 @@ export type WorkerRequest =
       /**
        * A coarse stand-in for the read after it (§7.2): what the reader writes
        * down of a first view's walk (`readPlan`) goes on past it, to the block
-       * it stands in for.
+       * it stands in for. Never answered by a finer rung for want of weights
+       * (`finer`), since its worth is that it is cheaper than that block.
        */
       preview?: boolean
+      /**
+       * How far **down** the ladder a balanced read of a rung with no weights
+       * may go for one that has them, where no rung above it does (§2,
+       * `worker/weighed.ts`): down to the open map when absent, which a
+       * balanced view is always balanced at, so the read is answered; only to
+       * rungs coarser than the open map with `'coarser'` — the whole-genome
+       * picture's first read, which goes ungated because it reads a coarser
+       * rung and must not become the pass its gate prices (§7.3); not at all
+       * with `'none'`. A read with no rung in its reach that has weights is
+       * refused, `unsupported`, its `detail.unweighted` naming the rungs it
+       * went round.
+       */
+      finer?: FinerReach
     }
   | {
       id: number

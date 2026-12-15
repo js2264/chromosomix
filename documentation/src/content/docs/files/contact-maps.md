@@ -141,7 +141,7 @@ cooler does. A file opens balanced only by its `weight` column.
 | File | Its weights |
 | --- | --- |
 | `.cool` | the `weight` column `cooler balance` writes into its bins table, and every other decimal column of it by name |
-| `.mcool` | each rung's own; `cooler zoomify --balance` balances every rung |
+| `.mcool` | each rung's own; `cooler zoomify --balance` balances every rung, and a rung without weights is drawn balanced from the nearest rung above it that has them, else the nearest below, summed to its resolution |
 | `.hic` | the best normalisation vector at the open resolution — `SCALE`, then `KR` with its `INTER_KR` and `GW_KR` variants, then the coverage ones — named on the **normalisation** row of the General panel's File card, or *none at this resolution* |
 | `.scool` | the one weight column all its cells share, if any, applied to their sum |
 | HiC-Pro | none: open the `iced/` matrix for normalised counts |

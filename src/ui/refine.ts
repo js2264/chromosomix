@@ -1846,15 +1846,21 @@ export function attachRefine(options: {
   // A pick on a rung with no weights is drawn from the nearest one above it
   // that has them, as the reader answers it: planned there, so the ladder
   // expects the grid the block comes back on rather than asking again for one
-  // it will never get.
+  // it will never get. Where nothing above has them, the reader sums a rung
+  // below (`worker/weighed.ts`), and so does the pick: the resolution picked,
+  // from the coarsest rung that divides it, down to the open map — which a
+  // balanced view is balanced at.
   const pick = (): PickedResolution | null => {
     const asked = options.picked?.() ?? null
     if (asked === null || !unweighted.has(asked.rung.name)) return asked
     const above = rungs.filter((rung) => rung.binsize > asked.rung.binsize)
     const next = above.length === 0 ? null : above.reduce((a, b) => (b.binsize < a.binsize ? b : a))
-    return next === null
-      ? openPick(open)
-      : { binsize: next.binsize, rung: next, factor: 1 }
+    if (next !== null) return { binsize: next.binsize, rung: next, factor: 1 }
+    const below = coarsenTo(asked.binsize, [
+      { name: String(open), binsize: open },
+      ...rungs.filter((rung) => rung.binsize > open),
+    ])
+    return below === null ? openPick(open) : { binsize: asked.binsize, rung: below.from, factor: below.factor }
   }
   // The zoom picks while the preference is ticked and nothing is picked: a pick
   // in the link wins (§3.4).

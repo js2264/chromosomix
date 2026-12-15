@@ -113,6 +113,15 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A map balanced only at the fine end of its ladder opens, balanced (§2).** An `.mcool` laddered
+  10 bp to 1 kb, as this app writes one from a `.pairs`, with `cooler balance` run at 10, 20 and
+  50 bp only, opens at 50 bp with balanced counts on, and every chromosome's first picture — read at
+  its 1 kb rung — was the error page, *no /bins/weight column*: a balanced read of a rung with no
+  weights was answered only by a coarser rung that had them, and none did. It is now answered by the
+  nearest finer rung that has them, its bins summed to the cell asked, down to the open map; a
+  resolution picked at such a rung is drawn the same way. The whole-genome picture, which reads a
+  coarse rung so as not to ask first, reads the open map instead, asking first where its pixels are
+  many — saying why, and offering the raw counts the coarse rungs draw at once.
 - **A tab Firefox reopens is no longer a white page after the site has been updated (§11).** When
   Firefox quit with a new version of the app waiting, it reopened the tab from its own cache rather
   than through the app's service worker, and could show a version the site had since replaced: if

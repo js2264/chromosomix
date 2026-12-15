@@ -1711,3 +1711,85 @@ describe('a ladder whose finest rung carries no weights', () => {
     }
   })
 })
+
+describe('a ladder balanced only at its fine end', () => {
+  // A micro-C ladder of 10 bp to 1 kb as this app writes one from a `.pairs`,
+  // balanced at 10, 20 and 50 bp and opened at 50 bp (§2): chromosome II,
+  // 813 kb, asked at 1 kb and answered from the 50 bp rung twenty bins a cell,
+  // the four rungs above it named as having no weights.
+  function micro(picked: number) {
+    let listener: ((view: RefineView) => void) | null = null
+    const reads: Array<{ rung: string | undefined; binsPerCell: number | undefined }> = []
+    const ladder = attachRefine({
+      panel: {
+        setRefineListener: (fn) => {
+          listener = fn
+        },
+        regrid: () => true,
+        setWaiting: () => {},
+      },
+      read: (_rows, _cols, rung, binsPerCell) => {
+        reads.push({ rung, binsPerCell })
+        return { promise: new Promise(() => {}), cancel: () => {} }
+      },
+      ceiling: { rows: [0, 16_264], cols: [0, 16_264] },
+      binsize: 50,
+      rungs: rungsOf(['10', '20', '50', '100', '200', '500', '1000']),
+      picked: () => ({ binsize: picked, rung: { name: String(picked), binsize: picked }, factor: 1 }),
+    })
+    // The first 200 kb, so a window past it has to be read.
+    ladder.adopt({ ...block([0, 4_000], 20), unweighted: ['1000', '500', '200', '100'] })
+    return { ladder, reads, look: (view: RefineView) => listener?.(view) }
+  }
+
+  it('draws a resolution picked there summed from the open map, at the resolution picked', () => {
+    const was = refineEnabled()
+    setRefineEnabled(false)
+    try {
+      const { ladder, reads, look } = micro(1000)
+      look(seen([10_000, 12_000], { screen: 700, fit: 300 }))
+      // Twenty 50 bp bins a cell, as the reader answers a read of the 1 kb
+      // rung — not the open map bin for bin, which drew 50 bp under a 1 kb pick.
+      expect(reads).toEqual([{ rung: undefined, binsPerCell: 20 }])
+      ladder.destroy()
+    } finally {
+      setRefineEnabled(was)
+    }
+  })
+
+  it('falls back on the open map where no rung below divides the resolution picked', () => {
+    const was = refineEnabled()
+    setRefineEnabled(false)
+    try {
+      // 110 bp is not a whole number of 50 bp bins, nor of any balanced rung's.
+      const { ladder, reads, look } = (() => {
+        let listener: ((view: RefineView) => void) | null = null
+        const reads: Array<{ rung: string | undefined; binsPerCell: number | undefined }> = []
+        const ladder = attachRefine({
+          panel: {
+            setRefineListener: (fn) => {
+              listener = fn
+            },
+            regrid: () => true,
+            setWaiting: () => {},
+          },
+          read: (_rows, _cols, rung, binsPerCell) => {
+            reads.push({ rung, binsPerCell })
+            return { promise: new Promise(() => {}), cancel: () => {} }
+          },
+          ceiling: { rows: [0, 16_264], cols: [0, 16_264] },
+          binsize: 50,
+          rungs: rungsOf(['10', '20', '50', '110']),
+          picked: () => ({ binsize: 110, rung: { name: '110', binsize: 110 }, factor: 1 }),
+        })
+        ladder.adopt({ ...block([0, 4_000], 2), unweighted: ['110'] })
+        return { ladder, reads, look: (view: RefineView) => listener?.(view) }
+      })()
+      look(seen([10_000, 12_000], { screen: 700, fit: 300 }))
+      expect(reads).toEqual([{ rung: undefined, binsPerCell: undefined }])
+      ladder.destroy()
+    } finally {
+      setRefineEnabled(was)
+    }
+  })
+})

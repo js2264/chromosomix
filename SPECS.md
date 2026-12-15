@@ -174,12 +174,28 @@ show. The properties that keep this inside §2 rather than beside it:
   zoom that came down to an unbalanced rung was refused there, its refusal (*no /bins/weight
   column*) taking the place of a map that had been fine a notch before. A balanced read of a rung
   with no weights is answered by the nearest coarser rung that has them, with the pooling asked for
-  carried onto its bins (`weighedRung`, `worker/reader.worker.ts`), and the block names the rungs it
+  carried onto its bins (`weighedRung`, `worker/weighed.ts`), and the block names the rungs it
   went round (`MatrixResult.unweighted`); the ladder takes them off its rungs on the first such
   block, so the zoom comes to rest on the 100 bp rung and asks nothing more of the 10 bp one, and a
-  resolution picked at an unbalanced rung is drawn from the one above it (§3.4). Learnt from the
+  resolution picked at an unbalanced rung is drawn from the one above it (§3.4). **Where no rung
+  above has weights, the nearest below that does answers**, down to the open map and no further —
+  a balanced view is always balanced there, so the read is always answered. A ladder balanced by
+  hand at its fine end is the case: 10 bp to 1 kb as this app writes one from a `.pairs`, `cooler
+  balance` run at 10, 20 and 50 bp, opened at 50 bp with balanced counts on — every chromosome's
+  first read was its 1 kb rung, with nothing balanced above it, and every chromosome opened on the
+  error page. The finer rung's bins are summed to the cell asked, in whole bins and never into a
+  cell finer than the one planned, so the picture is the one planned and its cells are sums of
+  balanced values, as an added resolution's are (§3.4); a resolution picked at such a rung is
+  drawn the same way, from the coarsest balanced rung that divides it. A stand-in never goes down
+  (§7.2), being worth a read only while it is cheaper than its block; the whole-genome picture's
+  first read goes down only as far as a rung coarser than the open map, whose every pixel is what
+  its gate prices, and where none of those is balanced it is planned again on the open map — read
+  at once where its pixels are few, behind the gate where they are many, which then says why and
+  offers the raw counts the coarse rungs draw without the pass (§7.3). Learnt from the
   blocks rather than asked of the file at open, which would walk every rung's `/bins` before the
-  first picture; and per view, so the same map on raw counts zooms on to 10 bp;
+  first picture; per view, so the same map on raw counts zooms on to 10 bp; and remembered by the
+  reader for the file, so the next view's first read steps round a rung found unbalanced without
+  opening it again;
 - **it is bounded by the view.** A zoom can never widen past the domain the view was entered on, so
   it cannot become the full pixel scan §7.3 gates. **And the domain is what a refit puts back** — a
   double click, a double tap, Home, `0`, *Fit the view* (`BlockLadder.whole`): the finest retained
@@ -3235,7 +3251,8 @@ the census and the circularity check the session holds behind its first picture 
 block too, not for its stand-in. None is read for a window already about as coarse as a preview would be, a file with no
 coarser rung, a resolution the reader picked or added, a window across a circle's origin, or a map
 under a second file or a second reading; a preview that fails is a picture that comes later, never an
-error.
+error — as one of a balanced map does where its rung and every rung above it carry no weights, since
+it is never read from a finer rung instead (§2).
 
 It is not the finer block made smaller, and it does not look like it. Each of its cells is the sum of
 many of the block's, so a cell is never empty where the block's mostly are, and its colours fill in
