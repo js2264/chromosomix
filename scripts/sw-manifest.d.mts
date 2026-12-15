@@ -12,3 +12,12 @@ export declare function isShellAsset(fileName: string): boolean
 
 /** The precache list, as URLs, under Vite's base path. */
 export declare function precacheUrls(fileNames: Iterable<string>, base?: string): string[]
+
+/** The name the site build writes the page's guard (`src/boot.js`) under, at the root. */
+export declare const BOOT_GUARD: string
+
+/** The built page, with the guard's `<script>` just ahead of the entry module. */
+export declare function withBootGuard(html: string, base?: string): string
+
+/** The same-origin scripts a built page loads, as root-absolute paths. */
+export declare function pageScripts(html: string): string[]

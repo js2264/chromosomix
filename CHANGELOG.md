@@ -113,6 +113,15 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A tab Firefox reopens is no longer a white page after the site has been updated (§11).** When
+  Firefox quit with a new version of the app waiting, it reopened the tab from its own cache rather
+  than through the app's service worker, and could show a version the site had since replaced: if
+  its cache had lost that version's main script, the server answered 404 and the tab stayed white
+  until it was reloaded; if not, the app started and the first part it loaded later failed. The page
+  now reloads itself once, into the current version, when one of its own files does not load as it
+  opens — and, if that does not help, says so above the app with a **reload** button — and a page
+  that the service worker takes over and that is not the worker's version reloads into it. The site
+  serves a small script of its own for this, `boot.js`, at its root.
 - **On a turned deck, pointing at one map marks the same contact on the others (§16.3, §17).** A
   pointer on a track was echoed on every map, but a pointer on a turned map left no mark on any
   other map and no tick in their tracks, since the deck could not find a contact on a turned map

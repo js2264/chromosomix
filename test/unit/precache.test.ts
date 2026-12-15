@@ -18,7 +18,14 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { SHELL_PUBLIC_FILES, isShellAsset, precacheUrls } from '../../scripts/sw-manifest.mjs'
+import {
+  BOOT_GUARD,
+  SHELL_PUBLIC_FILES,
+  isShellAsset,
+  pageScripts,
+  precacheUrls,
+  withBootGuard,
+} from '../../scripts/sw-manifest.mjs'
 
 /** A realistic build: hashed chunks, their maps, the css, the html. */
 const BUNDLE = [
@@ -118,3 +125,59 @@ describe('precacheUrls', () => {
     expect(urls).toContain('/chromosomix/apple-touch-icon.png')
   })
 })
+
+/** The head of a page as Vite writes it: the entry module, then its stylesheet. */
+const BUILT = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script type="module" crossorigin src="/assets/index-CAiSlBsc.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-C-WG60gt.css">
+  </head>
+  <body><div id="app"></div></body>
+</html>`
+
+describe('the page’s guard', () => {
+  it('goes just ahead of the entry module, at its indentation, as a script the parser runs where it stands', () => {
+    // Ahead of the module and the stylesheet after it, so that it is listening
+    // before either can fail; neither `defer` nor `async`, which would run it
+    // after the parser had met them.
+    const page = withBootGuard(BUILT)
+    expect(page).toContain(
+      '    <script src="/boot.js"></script>\n    <script type="module" crossorigin src="/assets/index-CAiSlBsc.js">',
+    )
+    expect(page.indexOf('/boot.js')).toBeLessThan(page.indexOf('index-C-WG60gt.css'))
+    expect(page.replace('    <script src="/boot.js"></script>\n', '')).toBe(BUILT)
+  })
+
+  it('is asked for under the base the site is served from', () => {
+    expect(withBootGuard(BUILT, '/chromosomix/')).toContain('<script src="/chromosomix/boot.js"></script>')
+    expect(withBootGuard(BUILT, '/chromosomix')).toContain('<script src="/chromosomix/boot.js"></script>')
+  })
+
+  it('refuses a page with no module to guard, which no build of the site writes', () => {
+    expect(() => withBootGuard('<!doctype html><title>x</title>')).toThrow(/no module script/)
+  })
+
+  it('is kept by the worker, with every other script the page loads', () => {
+    // The worker refuses a page that loads a script of the site's own it does
+    // not keep, and every install then fails: the build checks the page with
+    // this, against the list it writes.
+    const page = withBootGuard(BUILT)
+    const urls = precacheUrls([...BUNDLE, BOOT_GUARD], '/')
+    expect(pageScripts(page)).toEqual(['/boot.js', '/assets/index-CAiSlBsc.js'])
+    expect(pageScripts(page).every((path) => urls.includes(path))).toBe(true)
+  })
+})
+
+describe('pageScripts', () => {
+  it('reads the scripts of the site’s own, and leaves another origin’s out', () => {
+    const page = BUILT.replace(
+      '</head>',
+      '<script src="https://accounts.google.com/gsi/client"></script><script src="//cdn.example/x.js"></script></head>',
+    )
+    expect(pageScripts(page)).toEqual(['/assets/index-CAiSlBsc.js'])
+  })
+})
+
