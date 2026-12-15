@@ -714,9 +714,9 @@ export interface AnalysisFraming {
    * records, and every count a task reads is of them. Absent where every record
    * was binned. In the framing for the reason {@link contacts} is: in the
    * provenance of each result and in the command that reproduces it
-   * (`--sample`).
+   * (`--sample`, at the share drawn even where a number of records was asked).
    */
-  sample?: { fraction: number; seed: number }
+  sample?: { fraction: number; seed: number; records?: number }
   /**
    * The edit of the reference the map was drawn through (§27.7), as its
    * fingerprint (`genome/edit.ts`); absent for the file as it is. A result is of

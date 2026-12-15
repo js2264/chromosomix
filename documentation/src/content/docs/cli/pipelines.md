@@ -156,10 +156,11 @@ chromosomix stats sample.pairs.gz > sample.stats
 
 These are the counts of the app's **Pairs statistics** card, whose **save .stats** button writes the same file. It is the one file the command writes without a `#` header.
 
-`--sample <share>` counts a random share of the records instead, the ones `pairtools sample` keeps with the same fraction and seed (`--sample-seed`, 1 by default) — the file `pairtools sample 0.1 --seed 1 sample.pairs.gz | pairtools stats` writes:
+`--sample <share>` counts a random share of the records instead, the ones `pairtools sample` keeps with the same fraction and seed (`--sample-seed`, 1 by default) — the file `pairtools sample 0.1 --seed 1 sample.pairs.gz | pairtools stats` writes. `--sample 2M` asks for about two million records, the share that is of the file's, counted first where no `.px2` counts them:
 
 ```sh
 chromosomix stats sample.pairs.gz --sample 0.1 --out qc/    # writes qc/sample.sample-0.1.stats
+chromosomix stats sample.pairs.gz --sample 2M --out qc/     # writes qc/sample.sample-2M.stats
 ```
 
 A Snakemake rule for it:

@@ -38,7 +38,8 @@ import { binPairs, type BinnedPixels } from './bin'
 import { binCountFor, readPairsHeader, type PairsHeader } from './format'
 import { aggregatePixels, ladderSizes } from './ladder'
 import { loadPx2, spansFor, splitKey, type Px2Index } from './px2'
-import type { PairsSample } from './sample'
+import { resolveSample, type PairsSample, type SampleRequest } from './sample'
+import { decompressedStream, forEachLine } from './stream'
 import { parseUri } from '../uri'
 
 /** Bytes a stored pixel occupies in the imported table: three int32s. */
@@ -72,8 +73,12 @@ export interface ImportOptions {
    * Keep a random share of the records, as `pairtools sample` keeps them
    * (`pairs/sample.ts`): drawn in the pass, so every rung, every count and the
    * written `.mcool` are of the records kept. Every record when absent.
+   *
+   * Asked as about a number of records, it is that number over the records the
+   * file holds: the index's count where there is one, and otherwise a count
+   * made first, in a read of the file of its own ({@link countRecords}).
    */
-  sample?: PairsSample
+  sample?: SampleRequest
   onProgress?: (done: number, total: number, note?: string) => void
   cancelled?: () => boolean
 }
@@ -87,6 +92,17 @@ export interface PairsImport {
   tables: Map<number, BinnedPixels>
   indexed: boolean
   declaredRecords: number | null
+  /**
+   * The sample the records were drawn by, at the share it was drawn at — a
+   * number of records asked made one — or `null` where every record was read.
+   */
+  sample?: PairsSample | null
+  /**
+   * Where about a number of records was asked of a file holding no more of
+   * them: every record was read, and this says why rather than leaving a map
+   * of the whole file to pass for the sample asked.
+   */
+  sampleWhole?: { records: number; total: number } | null
 }
 
 /**
@@ -209,13 +225,42 @@ export async function importPairs(
   const budget = options.maxPixelBytes ?? deviceDenseBudgetBytes()
 
   // The pass is most of the work; the rungs share what is left. Weighting them
-  // this way is what keeps the bar honest rather than smooth.
+  // this way is what keeps the bar honest rather than smooth. A count of the
+  // records made first takes the front of the bar: it reads the whole file as
+  // the pass does, and only inflates it.
   const PASS_SHARE = 0.85
+  const COUNT_SHARE = 0.4
+  let start = 0
+  let span = 1
   const report = (fraction: number, note: string): void => {
-    options.onProgress?.(Math.round(fraction * 1000), 1000, note)
+    options.onProgress?.(Math.round((start + fraction * span) * 1000), 1000, note)
   }
 
   const spans = options.keys === undefined ? undefined : spansForKeys(probe, options.keys, source)
+
+  // The share a sample draws at. About a number of records is that number over
+  // the records the file holds — the index's count, or else one made now, in a
+  // read of the file of its own, since the share has to be known before the
+  // first record is drawn for.
+  let sample: PairsSample | null = null
+  let sampleWhole: { records: number; total: number } | null = null
+  if (options.sample !== undefined) {
+    let total = probe.records
+    if (options.sample.fraction === undefined && total === null) {
+      span = COUNT_SHARE
+      total = await countRecords(source, {
+        ...(spans === undefined ? {} : { spans }),
+        onProgress: (done, all) => report(all > 0 ? done / all : 0, 'counting records'),
+        ...(options.cancelled === undefined ? {} : { cancelled: options.cancelled }),
+      })
+      if (total === null) return null
+      start = COUNT_SHARE
+      span = 1 - COUNT_SHARE
+    }
+    const resolved = resolveSample(options.sample, total)
+    sample = resolved.sample
+    if (resolved.whole && total !== null) sampleWhole = { records: options.sample.records ?? 0, total }
+  }
 
   const binOptions: Parameters<typeof binPairs>[1] = {
     binSize: options.base,
@@ -230,7 +275,7 @@ export async function importPairs(
   if (spans !== undefined) binOptions.spans = spans
   if (probe.records !== null) binOptions.expectedRecords = probe.records
   if (options.cancelled !== undefined) binOptions.cancelled = options.cancelled
-  if (options.sample !== undefined) binOptions.sample = options.sample
+  if (sample !== null) binOptions.sample = sample
 
   const base = await binPairs(source, binOptions)
   if (base === null) return null
@@ -257,8 +302,57 @@ export async function importPairs(
     tables,
     indexed: probe.index !== null,
     declaredRecords: probe.records,
+    sample,
+    sampleWhole,
   }
 }
+
+/**
+ * How many records a `.pairs` holds — the lines past the `#` lines it opens
+ * with, as `pairtools sample` draws for them — counted in a read of the file:
+ * the count a number of records asked is a share of, where no index gave one.
+ *
+ * The whole cost of asking for a number rather than a share on an unindexed
+ * file, and said where it is paid: the file is inflated once to be counted and
+ * once more to be binned. `null` where the reader called it off.
+ */
+export async function countRecords(
+  source: ByteSource,
+  options: {
+    spans?: ReadonlyArray<{ from: number; to: number }>
+    onProgress?: (done: number, total: number) => void
+    cancelled?: () => boolean
+  } = {},
+): Promise<number | null> {
+  const spans = options.spans ?? [{ from: 0, to: source.size }]
+  const spanBytes = spans.reduce((acc, span) => acc + Math.max(0, span.to - span.from), 0)
+  let bytesDone = 0
+  let inBody = false
+  let records = 0
+  for (const span of spans) {
+    const finished = await forEachLine(
+      decompressedStream(source, {
+        from: span.from,
+        to: span.to,
+        onProgress: (fed) => options.onProgress?.(bytesDone + fed, spanBytes),
+        ...(options.cancelled === undefined ? {} : { cancelled: options.cancelled }),
+      }),
+      (line) => {
+        if (!inBody) {
+          if (line.length > 0 && line[0] === HASH) return
+          inBody = true
+        }
+        records++
+      },
+      options.cancelled,
+    )
+    bytesDone += Math.max(0, span.to - span.from)
+    if (!finished || options.cancelled?.() === true) return null
+  }
+  return records
+}
+
+const HASH = 0x23
 
 /**
  * Byte spans for a set of chromosome-pair keys.

@@ -256,6 +256,15 @@ import {
 import { scaleFont, subscribeTextScale, textScaleField } from './textScale'
 import { Surface, type SurfaceAccount } from '../perf/rendered'
 
+/** A sample as the framing keeps it: its share and seed, and the number of records asked where one was. */
+function sampleOfFraming(sample: PairsSample): { fraction: number; seed: number; records?: number } {
+  return {
+    fraction: sample.fraction,
+    seed: sample.seed,
+    ...(sample.records === undefined ? {} : { records: sample.records }),
+  }
+}
+
 const TRANSFORMS: Transform[] = ['log1p', 'log10', 'log2', 'none']
 
 /**
@@ -4052,7 +4061,7 @@ export class MatrixPanel {
       level: data.level,
       label: parts.join(' · '),
       ...(depth === null ? {} : { contacts: depth.contacts }),
-      ...(sample === null ? {} : { sample: { fraction: sample.fraction, seed: sample.seed } }),
+      ...(sample === null ? {} : { sample: sampleOfFraming(sample) }),
       ...(on.added ? { coarsen: binsize } : {}),
     }
   }

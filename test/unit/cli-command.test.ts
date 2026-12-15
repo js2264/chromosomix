@@ -916,6 +916,19 @@ describe('the framing a session sets from the picture', () => {
       context: context(),
     })
     expect(commandOf(seeded.text)).toContain('--sample 0.0558 --sample-seed 7')
+    // About a number of records: the share it was drawn at, which keeps the same
+    // records however the shell comes to count the file's.
+    const counted = cliCommandFor({
+      task: insulation,
+      provenance: provenance('insulation', defaultsOf(insulation), {
+        uri: 'data/Hum53.pairs.gz',
+        binsize: 5000,
+        sample: { fraction: 0.01116, seed: 1, records: 2_000_000 },
+      }),
+      context: context(),
+    })
+    expect(commandOf(counted.text)).toContain('--bin-size 5000 --sample 0.01116')
+    expect(commandOf(counted.text)).not.toContain('2000000')
   })
 })
 

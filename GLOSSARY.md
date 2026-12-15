@@ -763,8 +763,10 @@ deepest's. Empty, the box shows the map's own total in grey and every file is re
 A **sample of the records** is not this: it is drawn of a `.pairs` file's records as they are
 imported (§3.7, `src/pairs/sample.ts`) — the records `pairtools sample FRACTION --seed SEED` keeps,
 by a port of CPython's generator — so the number kept is about, never exactly, the share, and every
-rung, every count about records and the written `.mcool` are of the one set kept. *Subsampled* is
-the box's word, of a map; *sampled* the import's, of records.
+rung, every count about records and the written `.mcool` are of the one set kept. It is asked as a
+share (`10%`) or as about a number of records (`2M`), which is the share that number is of the
+file's records once they are counted. *Subsampled* is the box's word, of a map; *sampled* the
+import's, of records.
 
 ### the turn
 

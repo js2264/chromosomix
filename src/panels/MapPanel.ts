@@ -2200,7 +2200,7 @@ export class MapPanel {
           file: fileLabel(this.uri),
           depth: () => this.depthHeld,
           // The records this map was binned from, where its import drew a sample (§3.7).
-          sample: () => this.opened?.pairs?.binning.sample ?? null,
+          sample: () => this.opened?.pairs?.sampled ?? null,
           subject: () => this.subjectOf(),
         },
         // Built from **this** file's columns, not from the lead's: what a

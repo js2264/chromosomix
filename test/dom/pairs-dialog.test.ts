@@ -191,7 +191,7 @@ describe('the pairs binning dialog', () => {
     // The command as code, which a hint carries rather than backticks.
     expect(document.querySelector('.pairs-sample-note code')?.textContent).toBe('pairtools sample 0.1 --seed 1')
     // A percentage is the fraction its decimal says, not the share over 100.
-    type('.pairs-sample-share', '0.07')
+    type('.pairs-sample-share', '0.07%')
     type('.pairs-sample-seed', '7')
     expect(text('.pairs-sample-note')).toContain('pairtools sample 0.0007 --seed 7')
     ;(document.querySelector('.pairs-actions .btn-primary') as HTMLButtonElement).click()
@@ -229,14 +229,19 @@ describe('the pairs binning dialog', () => {
     const session = open()
     tick()
     const start = document.querySelector('.pairs-actions .btn-primary') as HTMLButtonElement
-    for (const share of ['0', '150', '']) {
+    for (const [share, said] of [
+      ['0', 'a share above 0'],
+      ['150%', 'at most 1, or 100%'],
+      ['1.5', 'neither a share'],
+      ['', 'Type the share'],
+    ] as const) {
       type('.pairs-sample-share', share)
       expect(start.disabled, share).toBe(true)
-      expect(text('.pairs-sample-note'), share).toContain('percentage above 0')
+      expect(text('.pairs-sample-note'), share).toContain(said)
       input('.pairs-sample-share').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
       expect(session.chosen, share).toBeNull()
     }
-    type('.pairs-sample-share', '10')
+    type('.pairs-sample-share', '10%')
     type('.pairs-sample-seed', '-2')
     expect(start.disabled).toBe(true)
     expect(text('.pairs-sample-note')).toContain('whole number')
@@ -247,7 +252,7 @@ describe('the pairs binning dialog', () => {
   it('reads a sample of 100% as no sample at all', () => {
     const session = open()
     tick()
-    type('.pairs-sample-share', '100')
+    type('.pairs-sample-share', '100%')
     expect(text('.pairs-sample-note')).toContain('binned whole')
     ;(document.querySelector('.pairs-actions .btn-primary') as HTMLButtonElement).click()
     expect(session.chosen).not.toBeNull()
@@ -257,8 +262,42 @@ describe('the pairs binning dialog', () => {
   it('says a share of an unindexed file without a count it does not have', () => {
     open({ ...PROBE, indexed: false, records: null })
     tick()
-    type('.pairs-sample-share', '25')
+    type('.pairs-sample-share', '25%')
     expect(text('.pairs-sample-note')).toContain('keeps — about 25% of them — make')
+  })
+
+  it('takes about a number of records, the share it is of the index’s count, and hands both back', () => {
+    const session = open()
+    tick()
+    // 50k of the index's 500,000: the share 0.1, said with the number asked.
+    type('.pairs-sample-share', '50k')
+    expect(text('.pairs-sample-note')).toBe(
+      'The records pairtools sample 0.1 --seed 1 keeps — about 50,000 of the 500,000 — make every rung, ' +
+        'the Pairs statistics and the .mcool.',
+    )
+    expect(text('.pairs-cost')).toContain('over about 50,000 sampled records')
+    // 1,234,567 is past the file's records: every one is kept, and the file is binned whole.
+    type('.pairs-sample-share', '1,234,567')
+    expect(text('.pairs-sample-note')).toBe(
+      'This file holds 500,000 records, no more than the 1,234,567 asked: every one is kept, and the file is binned whole.',
+    )
+    type('.pairs-sample-share', '20000')
+    expect(text('.pairs-sample-note')).toContain('pairtools sample 0.04 --seed 1')
+    ;(document.querySelector('.pairs-actions .btn-primary') as HTMLButtonElement).click()
+    expect(session.chosen?.sample).toEqual({ fraction: 0.04, seed: 1, records: 20_000 })
+  })
+
+  it('hands an unindexed file’s number of records on to be counted first, and prices the number asked', () => {
+    const session = open({ ...PROBE, indexed: false, records: null })
+    tick()
+    type('.pairs-sample-share', '2M')
+    expect(text('.pairs-sample-note')).toBe(
+      'With no .px2 index the records are counted first, in a read of their own, and about 2,000,000 of them ' +
+        'are kept as pairtools sample keeps them.',
+    )
+    expect(text('.pairs-cost')).toContain('over about 2,000,000 sampled records')
+    ;(document.querySelector('.pairs-actions .btn-primary') as HTMLButtonElement).click()
+    expect(session.chosen?.sample).toEqual({ records: 2_000_000, seed: 1 })
   })
 
   it('falls back to the suggestion rather than binning at zero', () => {

@@ -478,8 +478,14 @@ async function openPairs(
 function summarise(pairs: PairsImport, download: boolean, binning: PairsBinning): PairsImportSummary {
   const base = pairs.tables.get(pairs.rungs[0])!
   const orientation = base.orientation ?? null
+  // The sample as it was drawn: a number of records asked is handed on as the
+  // share it came to, so a second mount draws the same records without
+  // counting them again — and none at all where the file held no more.
+  const { sample: _asked, ...grid } = binning
+  const drawn = pairs.sample ?? null
   return {
-    binning,
+    binning: drawn === null ? grid : { ...grid, sample: drawn },
+    sampleWhole: pairs.sampleWhole ?? null,
     // The **base rung's**, which is the file's: a coarser rung is derived from
     // the base's pixels and never sees a record, so there is nothing there for
     // an orientation to be a property of.

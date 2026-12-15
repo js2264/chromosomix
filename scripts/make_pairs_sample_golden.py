@@ -26,7 +26,11 @@ made, and how to make them again.
 
 The cases are the app's default seed at 10 %, a share typed as a percentage
 (5.58 %, which is the fraction ``0.0558``, not ``5.58 / 100``) with a seed of 0,
-and a seed past 2³², which ``random.seed`` splits into two words.
+and a seed past 2³², which ``random.seed`` splits into two words; and about a
+number of records, 3,000, which the app draws as the share that number is of
+the fixture's records to four significant digits — worked out here as Python
+would, and written with the records it was counted against to
+``counts.json``.
 """
 
 from __future__ import annotations
@@ -48,6 +52,10 @@ CASES = [
     ("0.0558", 0),
     ("0.025", 4294967301),
 ]
+
+#: About a number of records, and the seed: drawn at that number over the
+#: fixture's records, to four significant digits.
+COUNTS = [(3000, 1)]
 
 SEEDS = [0, 1, 42, 4294967295, 4294967296, 4294967301, 9007199254740991]
 AT = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 311, 312, 313, 623, 624, 625, 1247, 1248, 99_999]
@@ -73,6 +81,13 @@ def main() -> int:
         for line in fixture:
             if not line.startswith("#"):
                 body += 1
+
+    counts = {}
+    for records, seed in COUNTS:
+        fraction = f"{records / body:.4g}"
+        counts[str(records)] = {"seed": seed, "records": body, "fraction": fraction}
+        CASES.append((fraction, seed))
+    (OUT / "counts.json").write_text(json.dumps(counts, indent=1) + "\n")
 
     with tempfile.TemporaryDirectory() as scratch:
         for fraction, seed in CASES:

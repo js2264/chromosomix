@@ -8,9 +8,11 @@
  * held: the generator, draw for draw; the import keeping the very records
  * pairtools keeps, in its order; the counts pairtools makes of them; the map
  * being those records binned and no others, at every rung — one draw summed up
- * the ladder, which §6.5's draw of a binned map is not; and the command line
+ * the ladder, which §6.5's draw of a binned map is not; the command line
  * keeping the same records, for the map, for `stats` and for the second read
- * Pairs QC makes of them.
+ * Pairs QC makes of them; and about a number of records, which is the share that
+ * number is of the file's records — the golden's share as Python works it out,
+ * and the records pairtools keeps at it.
  */
 
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -28,19 +30,24 @@ import { getH5 } from '@/h5/bootstrap'
 import { binPairs, type BinnedPixels } from '@/pairs/bin'
 import { readPairsHeader } from '@/pairs/format'
 import { pairsHandle } from '@/pairs/handle'
-import { importPairs, probePairs } from '@/pairs/import'
+import { countRecords, importPairs, probePairs } from '@/pairs/import'
 import { mcoolNameFor } from '@/pairs/mcoolName'
 import {
   checkSample,
   DEFAULT_SAMPLE_SEED,
   pairtoolsSampleCommand,
   parseFraction,
+  parseSample,
   percentOf,
   percentText,
   PythonRandom,
+  requestPhrase,
+  resolveSample,
   sampleFlags,
   samplePhrase,
   sampleSuffix,
+  shareOf,
+  type PairsSample,
 } from '@/pairs/sample'
 import { pairtoolsStatsEntries, statText } from '@/pairs/stats'
 import { writeMcool } from '@/pairs/write'
@@ -57,6 +64,19 @@ const CASES = [
   { fraction: 0.0558, seed: 0 },
   { fraction: 0.025, seed: 4_294_967_301 },
 ] as const
+
+/**
+ * About a number of records, as the golden asked for it: the share Python made
+ * of it over the fixture's records, and the records it was counted against.
+ */
+const COUNTED = (() => {
+  const counts = JSON.parse(readFileSync(resolve(GOLDEN, 'counts.json'), 'utf8')) as Record<
+    string,
+    { seed: number; records: number; fraction: string }
+  >
+  const [asked, made] = Object.entries(counts)[0]
+  return { records: Number(asked), seed: made.seed, total: made.records, fraction: Number(made.fraction) }
+})()
 
 const nameOf = (c: { fraction: number; seed: number }): string => `${c.fraction}-seed${c.seed}`
 
@@ -91,7 +111,7 @@ function keptText(ids: readonly string[]): string {
 /** The import's pass over `bytes`, binned at `binSize`, drawing `sample` where one is given. */
 async function pass(
   bytes: Uint8Array,
-  options: { binSize?: number; sample?: { fraction: number; seed: number }; ids?: string[] } = {},
+  options: { binSize?: number; sample?: PairsSample; ids?: string[] } = {},
 ): Promise<BinnedPixels> {
   const source = new BytesSource(bytes)
   const header = await readPairsHeader(source)
@@ -286,6 +306,82 @@ describe('the records a sampled import keeps', () => {
   })
 })
 
+describe('about a number of records', () => {
+  const asked = { records: COUNTED.records, seed: COUNTED.seed }
+  const drawnAt = { fraction: COUNTED.fraction, seed: COUNTED.seed }
+
+  it('is the share that number is of the records, to four significant digits, as Python rounds it', () => {
+    expect(COUNTED.total).toBe(RECORDS)
+    expect(shareOf(COUNTED.records, COUNTED.total)).toBe(COUNTED.fraction)
+    expect(resolveSample(asked, RECORDS)).toEqual({ sample: { ...drawnAt, records: COUNTED.records }, whole: false })
+    // A library of 179 M records asked for two million of them.
+    expect(shareOf(2_000_000, 179_175_551)).toBe(0.01116)
+    // No more records than asked: every one, and said.
+    expect(shareOf(40_000, RECORDS)).toBe(1)
+    expect(resolveSample({ records: 40_000, seed: 1 }, RECORDS)).toEqual({ sample: null, whole: true })
+    // A number needs the count; a share does not.
+    expect(() => resolveSample(asked, null)).toThrow(ViewerError)
+    expect(resolveSample({ fraction: 0.1, seed: 1 }, null)).toEqual({ sample: { fraction: 0.1, seed: 1 }, whole: false })
+  })
+
+  it('keeps the records pairtools sample keeps at that share, in its order', async () => {
+    const c = drawnAt
+    const ids: string[] = []
+    const binned = await pass(fixtureBytes(), { sample: { ...c, records: COUNTED.records }, ids })
+    expect(ids).toEqual(goldenIds(c))
+    expect(binned.sampled).toEqual({ ...c, records: COUNTED.records, read: RECORDS, kept: ids.length })
+    // About the number asked, as a binomial draw is: within a few of its spreads.
+    expect(Math.abs(ids.length - COUNTED.records)).toBeLessThan(4 * Math.sqrt(COUNTED.records))
+  })
+
+  it('counts the records of an unindexed file first, in a read of their own, and draws the same share', async () => {
+    const source = new BytesSource(fixtureBytes())
+    const probe = await probePairs(source, async () => null)
+    expect(probe.records).toBeNull()
+    expect(await countRecords(source)).toBe(RECORDS)
+    const notes: string[] = []
+    const imported = await importPairs(source, probe, {
+      base: 10_000,
+      rungs: 2,
+      sample: asked,
+      onProgress: (_done, _total, note) => {
+        if (note !== undefined) notes.push(note)
+      },
+    })
+    expect(imported?.sample).toEqual({ ...drawnAt, records: COUNTED.records })
+    expect(imported?.sampleWhole).toBeNull()
+    expect(notes).toContain('counting records')
+    // The same records as the share asked outright.
+    const kept = new TextEncoder().encode(keptText(goldenIds(drawnAt)))
+    expect(pixelsOf(imported!.tables.get(10_000)!)).toEqual(pixelsOf(await pass(kept)))
+  })
+
+  it('takes the index’s count where there is one, and reads the file once', async () => {
+    const source = new BytesSource(fixtureBytes())
+    const probe = { ...(await probePairs(source, async () => null)), records: RECORDS }
+    const notes: string[] = []
+    const imported = await importPairs(source, probe, {
+      base: 10_000,
+      rungs: 1,
+      sample: asked,
+      onProgress: (_done, _total, note) => {
+        if (note !== undefined) notes.push(note)
+      },
+    })
+    expect(imported?.sample).toEqual({ ...drawnAt, records: COUNTED.records })
+    expect(notes).not.toContain('counting records')
+  })
+
+  it('bins every record of a file holding no more than asked, and says so', async () => {
+    const source = new BytesSource(fixtureBytes())
+    const probe = await probePairs(source, async () => null)
+    const imported = await importPairs(source, probe, { base: 10_000, rungs: 1, sample: { records: 40_000, seed: 1 } })
+    expect(imported?.sample).toBeNull()
+    expect(imported?.sampleWhole).toEqual({ records: 40_000, total: RECORDS })
+    expect(pixelsOf(imported!.tables.get(10_000)!)).toEqual(pixelsOf(await pass(fixtureBytes())))
+  })
+})
+
 describe('what a sampled import says of itself', () => {
   it('names the sample in the handle’s attributes and in every rung of the written .mcool', async () => {
     const c = CASES[0]
@@ -335,6 +431,11 @@ describe('what a sampled import says of itself', () => {
   it('names the .mcool of a sample apart from the whole file’s', () => {
     expect(sampleSuffix({ fraction: 0.1, seed: DEFAULT_SAMPLE_SEED })).toBe('.sample-0.1')
     expect(sampleSuffix({ fraction: 0.0558, seed: 0 })).toBe('.sample-0.0558-seed0')
+    // By the number asked, where one was, in a file name's short form.
+    expect(sampleSuffix({ fraction: 0.01116, seed: 1, records: 2_000_000 })).toBe('.sample-2M')
+    expect(sampleSuffix({ fraction: 0.01, seed: 1, records: 2_500_000 })).toBe('.sample-2.5M')
+    expect(sampleSuffix({ fraction: 0.1, seed: 7, records: 3000 })).toBe('.sample-3k-seed7')
+    expect(sampleSuffix({ fraction: 0.01, seed: 1, records: 1_234_567 })).toBe('.sample-1234567')
     expect(mcoolNameFor('data/Hum53.pairs.gz')).toBe('Hum53.mcool')
     expect(mcoolNameFor('data/Hum53.pairs.gz', null)).toBe('Hum53.mcool')
     expect(mcoolNameFor('data/Hum53.pairs.gz', { fraction: 0.1, seed: DEFAULT_SAMPLE_SEED })).toBe('Hum53.sample-0.1.mcool')
@@ -363,6 +464,22 @@ describe('a share, as it is typed and said', () => {
     expect(Number.isNaN(percentOf('ten'))).toBe(true)
   })
 
+  it('reads a share or about a number of records out of one box, and refuses what is neither', () => {
+    expect(parseSample('10%')).toEqual({ fraction: 0.1 })
+    expect(parseSample('0.1')).toEqual({ fraction: 0.1 })
+    // A bare 1 is pairtools' fraction, every record; past it, a number of records.
+    expect(parseSample('1')).toEqual({ fraction: 1 })
+    expect(parseSample('2M')).toEqual({ records: 2_000_000 })
+    expect(parseSample('1000000')).toEqual({ records: 1_000_000 })
+    expect(parseSample('1,000,000')).toEqual({ records: 1_000_000 })
+    expect(parseSample('2.5e6')).toEqual({ records: 2_500_000 })
+    expect(parseSample('500k')).toEqual({ records: 500_000 })
+    expect(parseSample(' ')).toBeNull()
+    for (const typed of ['0', '0%', '150%', '1.5', 'most', '-3', '2.5k5']) {
+      expect(parseSample(typed), typed).toHaveProperty('refused')
+    }
+  })
+
   it('says a share as the percentage it was typed as, and the command that keeps its records', () => {
     expect(percentText(0.1)).toBe('10%')
     expect(percentText(0.0558)).toBe('5.58%')
@@ -371,6 +488,13 @@ describe('a share, as it is typed and said', () => {
     expect(samplePhrase({ fraction: 0.1, seed: 1 })).toBe('a 10% sample of the records (pairtools sample 0.1 --seed 1)')
     expect(sampleFlags({ fraction: 0.1, seed: DEFAULT_SAMPLE_SEED })).toEqual(['--sample', '0.1'])
     expect(sampleFlags({ fraction: 0.1, seed: 7 })).toEqual(['--sample', '0.1', '--sample-seed', '7'])
+    // About a number of records: the number said, and the share drawn written.
+    expect(samplePhrase({ fraction: 0.09901, seed: 1, records: 3000 })).toBe(
+      'a 9.901% sample of the records, about 3,000 (pairtools sample 0.09901 --seed 1)',
+    )
+    expect(sampleFlags({ fraction: 0.09901, seed: 1, records: 3000 })).toEqual(['--sample', '0.09901'])
+    expect(requestPhrase({ records: 2_000_000, seed: 1 })).toBe('about 2,000,000 of them')
+    expect(requestPhrase({ fraction: 0.1, seed: 1 })).toBe('a 10% sample of them')
   })
 })
 
@@ -415,6 +539,42 @@ describe('chromosomix with --sample', () => {
       expect(said).toContain(`kept ${goldenIds(c).length.toLocaleString('en-US')} of 30,300`)
     })
   }
+
+  it('stats --sample 3000 counts the records first, and writes what pairtools writes at the share they make', async () => {
+    const out = join(directory, 'stats-count')
+    const { code, said } = await run(['stats', FIXTURE, '--sample', '3000', '--out', out])
+    expect(code, said).toBe(0)
+    expect(said).toContain('counting records first')
+    expect(readdirSync(out)).toEqual(['sample.sample-3k.stats'])
+    const ours = parsed(readFileSync(join(out, 'sample.sample-3k.stats'), 'utf8'))
+    const theirs = goldenStats({ fraction: COUNTED.fraction, seed: COUNTED.seed })
+    for (const [key, value] of theirs) {
+      if (key === 'summary/complexity_naive') expect(Number(ours.get(key))).toBeCloseTo(Number(value), 6)
+      else expect(ours.get(key), key).toBe(value)
+    }
+    // More than the file holds: every record, and said.
+    const whole = await run(['stats', FIXTURE, '--sample', '50k', '--out', join(directory, 'stats-whole')])
+    expect(whole.code).toBe(0)
+    expect(whole.said).toContain('every record counted: the file holds 30,300, no more than the 50,000 asked')
+    expect(readdirSync(join(directory, 'stats-whole'))).toEqual(['sample.stats'])
+  })
+
+  it('runs a task on about a number of records: the share they make of the file', async () => {
+    const sampled = join(directory, 'kept-count.pairs')
+    writeFileSync(sampled, keptText(goldenIds({ fraction: COUNTED.fraction, seed: COUNTED.seed })))
+    const drawn = join(directory, 'drawn-count')
+    const whole = join(directory, 'whole-count')
+    const asked = await run(['coverage', FIXTURE, '--bin-size', '10000', '--sample', '3k', '--out', drawn])
+    expect(asked.code, asked.said).toBe(0)
+    expect(asked.said).toContain('about 3,000 of them')
+    expect(asked.said).toContain('pairtools sample 0.09901 --seed 1')
+    expect((await run(['coverage', sampled, '--bin-size', '10000', '--out', whole, '--quiet'])).code).toBe(0)
+    const rows = (path: string): string[] =>
+      readFileSync(path, 'utf8').split('\n').filter((line) => line !== '' && !line.startsWith('#'))
+    for (const name of readdirSync(drawn).filter((file) => file.endsWith('.tsv'))) {
+      expect(rows(join(drawn, name)), name).toEqual(rows(join(whole, name.replace(/^sample\./, 'kept-count.'))))
+    }
+  })
 
   it('takes a share as a percentage too, the same records as its fraction', async () => {
     const out = join(directory, 'stats-percent')

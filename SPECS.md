@@ -807,8 +807,9 @@ MultiQC and `pairtools stats --merge` read it as theirs. The shell's answer is `
 refuses any line that is not a key and a value.
 
 **A sample of the records, as `pairtools sample` keeps it.** The dialog offers to bin a random share
-of the records rather than all of them — off by default; ticked, a percentage and a seed, 10 and 1 —
-and the shell takes the same as `--sample` and `--sample-seed` (§23). It is §6.5's question asked of
+of the records rather than all of them — off by default; ticked, one box for a share or about a
+number of records, `10%` to begin with, and one for a seed, 1 — and the shell takes the same as
+`--sample` and `--sample-seed` (§23). It is §6.5's question asked of
 the library rather than of the map, and the two do not answer it alike. §6.5 draws the *binned*
 contacts, one rung at a time, from generators keyed by each rung's blocks, so the 5 kb map of a
 subsample is not the 1 kb one summed; and nothing that is about records — `pairtools stats`' counts,
@@ -836,27 +837,47 @@ the double `0.0007` parses to, not `0.07 / 100`, which is `0.0007000000000000001
 console writes keeps the same records. 100 % keeps every line and is no sample; 0, more than 100 and
 a seed that is not a whole number are refused, in the dialog and before any file in the shell.
 
+**About a number of records is a share, once they are counted.** The same box takes `2M`,
+`1,000,000`, `2.5e6` or `500k`, read as the *contacts* box reads a total (§6.5): a bare number is a
+share up to 1 and a number of records past it, so `1` keeps every record, as `pairtools sample 1`
+does. Asked as a number, the sample is drawn at the share that number is of the file's records, to
+four significant digits — `2M` of 179,175,551 records is `0.01116` — which is what a reader counting
+the records by hand would hand pairtools, a command they can type, and still about the number asked:
+the rounding moves the number kept by at most 0.05 %. The count is the `.px2`'s where there is one,
+and the dialog then says the share and what it keeps before anything is read. Without one the import
+counts the records first, in a read of the file of its own, behind the same bar and cancel, which is
+the whole cost of asking for a number of an unindexed file and is said in the dialog before it is
+paid. The share is what travels on — in the binning the import hands back, the framing and the
+console line (`--sample 0.01116`, not `--sample 2M`, since the same number over a count made another
+way need not round alike) — so the second mount draws the same records without counting them again.
+A number past the file's records keeps every one: the dialog says so where the index counted them,
+and the session after the import where it did not, rather than a map of the whole file passing for
+the sample asked.
+
 **What a sample says of itself.** The dialog prices the records it is expected to keep — the cost
 line's records and pixels, and the warning, since a tenth of a library is a scatter of its reads at a
 coarser grid than the whole of it — and says, in one sentence, the command that keeps them, as code. The File card has a
 *sample* row under *sum* — `10% · seed 1`, short enough to read whole at the column's width, with how
 many it kept of how many and the command on its tooltip; the Pairs statistics card says its counts
 are of the records kept; a task's framing and a figure's caption say *a 10%
-sample of the records (pairtools sample 0.1 --seed 1)*; the console line carries `--sample 0.1`, and
-`--sample-seed` where the seed is not 1; and the `.mcool` carries the fraction, the seed, the lines
-drawn on and kept and the pairtools command in every rung's `metadata` (`records-sampled`), under a
-name of its own — `Hum53.sample-0.1.mcool`, `-seed7` added for another seed — so the whole file's and
-a tenth of it do not land under one name. So does the `.stats` the card saves, `Hum53.sample-0.1.stats`,
+sample of the records (pairtools sample 0.1 --seed 1)*, and *… records, about 2,000,000 (…)* where a
+number was asked; the console line carries `--sample 0.1`, and `--sample-seed` where the seed is not
+1; and the `.mcool` carries the fraction, the seed, the lines drawn on and kept and the pairtools
+command in every rung's `metadata` (`records-sampled`), under a name of its own —
+`Hum53.sample-0.1.mcool`, or `Hum53.sample-2M.mcool` where a number was asked, `-seed7` added for
+another seed — so the whole file's and a tenth of it do not land under one name. So does the `.stats` the card saves, `Hum53.sample-0.1.stats`,
 which has nowhere but its name to say it: pairtools' reader refuses any line that is not a count.
 
 **And it is held to pairtools.** `scripts/make_pairs_sample_golden.py` runs pairtools 1.1.2's
-`sample` and `stats` over the pairs-stats fixture for three draws — the default seed at 10 %, a
-percentage of 5.58 with a seed of 0, a seed past 2³² — and writes CPython's own draws for seeds of
-one word and of two, all under `test/golden/pairs_sample/`. `test/unit/pairs-sample.test.ts` holds
-the generator to CPython's draw for draw, the import to the read ids pairtools kept in its order, its
-counts to pairtools' `.stats` of the file pairtools wrote, every rung to that file binned whole at
-the rung's size, and `chromosomix stats --sample`, a task's run and Pairs QC's second read to the
-same runs over that file.
+`sample` and `stats` over the pairs-stats fixture for four draws — the default seed at 10 %, a
+percentage of 5.58 with a seed of 0, a seed past 2³², and about 3,000 records at the share Python
+makes of them over the fixture's records (`counts.json`) — and writes CPython's own draws for seeds
+of one word and of two, all under `test/golden/pairs_sample/`. `test/unit/pairs-sample.test.ts`
+holds the generator to CPython's draw for draw, the import to the read ids pairtools kept in its
+order, its counts to pairtools' `.stats` of the file pairtools wrote, every rung to that file binned
+whole at the rung's size, the share of a number of records to Python's — the fixture counted first
+where it has no index, the index's count taken where it has — and `chromosomix stats --sample`, a
+task's run and Pairs QC's second read to the same runs over that file.
 
 **Equivalence with a cooler is asserted, not assumed.** An imported map and the `.mcool` written
 from it must answer *every* `PixelStore` method identically — `forEachWindow` on and off the
@@ -14513,10 +14534,12 @@ extent, which decides only whether the block on screen can be reused, so `--wind
 the record's label and the numbers are the same either way. An imported `.pairs` writes the
 `--bin-size` it was framed at, since a contact list declares no resolution of its own (§3.7), and
 the share of its records a sample kept, `--sample` — with `--sample-seed` where the seed is not the
-default — since the same fraction and seed keep the same records in a shell. `--sample` is refused
+default — since the same fraction and seed keep the same records in a shell; the share even where
+about a number of records was asked, which `--sample 2M` takes too. `--sample` is refused
 before any file without `--bin-size`, and for a map already binned, by name, since a sample is drawn
 from records; `chromosomix stats --sample` counts the records it keeps, as `pairtools sample |
-pairtools stats` does, into `<name>.sample-0.1.stats` where `--out` names a folder.
+pairtools stats` does, into `<name>.sample-0.1.stats` — `<name>.sample-2M.stats` for a number of
+records — where `--out` names a folder.
 
 **Threads are the machine's, not the run's.** `--threads N` is how many threads a task that shares
 its work may use — pastis-NB's MDS start and likelihood in `reconstruct3d` (§25.6), the one so far —

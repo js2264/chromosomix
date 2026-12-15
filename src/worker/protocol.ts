@@ -34,7 +34,7 @@ import type { S3Credential } from '../s3/sigv4'
 import type { ReadPlan } from '../sources/RemoteRangeSource'
 import type { Column, Extent, Info, Layout, ParsedRange, SourceStats, Table } from '../types'
 import type { Census, ResampleMode } from '../metacooler/resample'
-import type { SampleOutcome, PairsSample } from '../pairs/sample'
+import type { SampleOutcome, SampleRequest } from '../pairs/sample'
 import type { PairStats } from '../pairs/stats'
 import type { CurationRequest, CurationResults } from './curateProtocol'
 import type { FinerReach } from './weighed'
@@ -150,11 +150,13 @@ export interface PairsBinning {
   download?: boolean
   /**
    * Keep a random share of the records, as `pairtools sample FRACTION --seed
-   * SEED` keeps them (`pairs/sample.ts`); every record when absent. Part of the
-   * binning because it is part of what the map *is*: a second mount draws the
-   * same records only by being handed the same fraction and seed.
+   * SEED` keeps them (`pairs/sample.ts`), or about a number of them; every
+   * record when absent. Part of the binning because it is part of what the map
+   * *is*: a second mount draws the same records only by being handed the same
+   * fraction and seed — which is why the binning an import hands back carries
+   * the share a number of records was drawn at, and no count is made twice.
    */
-  sample?: PairsSample
+  sample?: SampleRequest
 }
 
 /** What a probe of a `.pairs` learned, for the dialog that picks a resolution. */
@@ -339,7 +341,15 @@ export interface PairsImportSummary {
    * File card and the Pairs statistics card say the map is of.
    */
   sampled: SampleOutcome | null
-  /** The binning that produced this map, so a second mount can reproduce it. */
+  /**
+   * Where about a number of records was asked of a file holding no more of
+   * them: every record was binned, and the session says so.
+   */
+  sampleWhole: { records: number; total: number } | null
+  /**
+   * The binning that produced this map, so a second mount can reproduce it —
+   * its sample as drawn, at the share a number of records came to.
+   */
   binning: PairsBinning
 }
 

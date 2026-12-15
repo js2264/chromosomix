@@ -376,7 +376,10 @@ function mountKey(
   // for the uri alone would answer a task about the second with the first.
   // And the records a sample kept, by its fraction and seed: the same file binned
   // whole and binned from a tenth of its records are two maps as surely.
-  const sampled = binning?.sample === undefined ? '' : `:sample:${binning.sample.fraction}:${binning.sample.seed}`
+  const sampled =
+    binning?.sample === undefined
+      ? ''
+      : `:sample:${binning.sample.fraction ?? `~${binning.sample.records}`}:${binning.sample.seed}`
   const binned = binning === undefined ? base : `${base}\u0000${binning.base}:${binning.rungs}${sampled}`
   // And the total it is drawn to (§6.5): the same file at ten million contacts
   // and at its own depth are two maps as surely as two resolutions are.
@@ -1606,7 +1609,8 @@ export class AnalysisRunner {
       inputs.mapSource = job.target.source
       // …drawn by the sample the import drew, so the records read again are the
       // records the map is of.
-      if (job.target.binning.sample !== undefined) inputs.mapSample = job.target.binning.sample
+      const drawn = job.target.binning.sample
+      if (drawn?.fraction !== undefined) inputs.mapSample = { ...drawn, fraction: drawn.fraction }
     }
     if (job.target.pairsStats !== undefined) inputs.pairsStats = job.target.pairsStats
     // **Every other target, for the one task whose unit is a pair of files.**

@@ -514,7 +514,8 @@ export class InfoPanel {
               [
                 'sample',
                 `${percentText(sampled.fraction)} · seed ${sampled.seed}`,
-                `Binned from the records ${pairtoolsSampleCommand(sampled)} keeps: ` +
+                `Binned from the records ${pairtoolsSampleCommand(sampled)} keeps` +
+                  `${sampled.records === undefined ? '' : `, for about ${fmt.int(sampled.records)}`}: ` +
                   `${fmt.int(sampled.kept)} of the file’s ${fmt.int(sampled.read)}.`,
               ],
             ]

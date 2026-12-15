@@ -86,14 +86,15 @@ in the **Bin** dialog.
 - **Base resolution (bp)** opens on a value suggested from the file, and snaps to a 1-2-5 series.
 - **Ladder rungs** is how many resolutions to build, the base among them: five at first, up to
   thirteen. The lines under it price them, and warn when most bins would hold a single contact.
-- **Bin a random … % of the records, seed …**, off at first, keeps a random share of the records and
+- **Bin a random … of the records, seed …**, off at first, keeps a random share of the records and
   bins only them: exactly the records `pairtools sample <share> --seed <seed>` keeps, so the sample
-  can be made again with pairtools. Ticked, the line under it says the command and about how many
-  records it keeps, and the lines below price those records. Every resolution, the **Pairs
-  statistics** and the downloaded `.mcool` are of the sample, and are named for it:
-  `sample.sample-0.1.mcool`, and `sample.sample-0.1.stats` from **save .stats**. The **File** card's
-  **sample** row gives the share and the seed, with how many records it kept of how many under the
-  pointer.
+  can be made again with pairtools. Type a share, `10%` (or `0.1`), or about how many records to
+  keep, `2M` or `1,000,000`; a number is the share it is of the file's records, rounded to four
+  significant digits. Ticked, the line under it says the command and about how many records it
+  keeps, and the lines below price those records. Every resolution, the **Pairs statistics** and the
+  downloaded `.mcool` are of the sample, and are named for it: `sample.sample-0.1.mcool` or
+  `sample.sample-2M.mcool`, and the same for **save .stats**. The **File** card's **sample** row
+  gives the share and the seed, with how many records it kept of how many under the pointer.
 - **Download the .mcool when it is ready**, ticked at first, saves the result to open next time.
 - **build the map** reads the file in one pass, with a progress bar and a cancel.
 
@@ -106,7 +107,10 @@ The first analysis you run reads the records once more.
 - **Nothing is filtered**: duplicates (`DD`) are counted as such and still binned, and mapping
   quality is not read. Filter with `pairtools select` or `pairtools dedup` and import the result.
 - **A sample keeps each record on its own draw**, as pairtools does, so a 10 % sample holds about,
-  not exactly, a tenth of the records. To compare maps at one exact number of contacts, draw them
+  not exactly, a tenth of the records, and `2M` about two million.
+- **A number of records needs the file's count.** A `.px2` index gives it at once; without one, the
+  records are counted first, which reads the file twice. A number past the file's records keeps them
+  all, and says so. To compare maps at one exact number of contacts, draw them
   to it with the **contacts** box ([Drawing maps to one total](/browse/contact-maps/#drawing-maps-to-one-total)),
   which also works on a map binned from a sample. That box draws each resolution of a binned map on
   its own; a sample made here is one set of records behind every resolution and every count.

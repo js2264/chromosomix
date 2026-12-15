@@ -344,6 +344,7 @@ describe('the charts in the card', () => {
         orientation: null,
         stats: counted,
         sampled: null,
+        sampleWhole: null,
         binning: { base: 1000, rungs: 1 },
       },
     }

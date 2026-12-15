@@ -456,6 +456,7 @@ describe('the pairs statistics (§3.7)', () => {
         orientation: null,
         stats,
         sampled,
+        sampleWhole: null,
         binning: {
           base: 1000,
           rungs: 1,
@@ -522,6 +523,14 @@ describe('the pairs statistics (§3.7)', () => {
     expect(view.el.querySelector('.pairs-stats-sampled')?.textContent).toBe(
       'Counted over a 10% sample of the records (pairtools sample 0.1 --seed 1): the 1,000 it kept of the file’s 10,000.',
     )
+    // About a number of records asked: said beside the command, which keeps the share it came to.
+    const counted1k = panel(pairsResult(counted(), { fraction: 0.1, seed: 1, records: 1_000, read: 10_000, kept: 998 }))
+    const asked = all(counted1k.el, '.file-host .kv .k').find((key) => key.textContent === 'sample')
+    expect(asked?.nextElementSibling?.textContent).toBe('10% · seed 1')
+    expect(asked?.nextElementSibling?.getAttribute('title')).toBe(
+      'Binned from the records pairtools sample 0.1 --seed 1 keeps, for about 1,000: 998 of the file’s 10,000.',
+    )
+    expect(counted1k.el.querySelector('.pairs-stats-sampled')?.textContent).toContain('about 1,000')
     // A map binned whole says neither.
     const whole = panel(pairsResult(counted()))
     expect(table(whole)['sample']).toBeUndefined()

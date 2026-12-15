@@ -170,16 +170,19 @@ import {
 } from '../analysis/types'
 import type { PeerMap, TaskInputs } from '../analysis/worker/protocol'
 import type { OrientationSummary, SourceSpec } from '../worker/protocol'
-import { importPairs, probePairs } from '../pairs/import'
+import { countRecords, importPairs, probePairs } from '../pairs/import'
 import { binPairs } from '../pairs/bin'
 import {
   checkSample,
   DEFAULT_SAMPLE_SEED,
-  parseFraction,
+  parseSample,
+  requestPhrase,
+  resolveSample,
   samplePhrase,
   sampleSuffix,
   type PairsSample,
   type SampleOutcome,
+  type SampleRequest,
 } from '../pairs/sample'
 import { isPairsFile, readPairsHeader } from '../pairs/format'
 import { writePairtoolsStats, type PairStats } from '../pairs/stats'
@@ -481,16 +484,18 @@ function pairsBinningOf(args: Args, task?: AnalysisTask): PairsBinning | undefin
 
 /**
  * `--sample` and `--sample-seed`: the share of a `.pairs` file's records to read,
- * kept as `pairtools sample FRACTION --seed SEED` keeps them (§3.7), or
- * `undefined` for every record.
+ * kept as `pairtools sample FRACTION --seed SEED` keeps them (§3.7), or about a
+ * number of them; `undefined` for every record.
  *
  * The share is pairtools' fraction, `0.1`, or a percentage, `10%`; a share of 1
- * keeps every record and is no sample. The seed is the app's unless named, so a
- * line the console wrote keeps the records the session's import kept. Refused
- * before any file is opened when it is no share, and when a seed is named with
- * no share to draw it for.
+ * keeps every record and is no sample. A number of records — `2M`,
+ * `1,000,000`, `2.5e6`, any bare number past 1 — is the share it is of the
+ * file's records, which the import counts first where no index did. The seed
+ * is the app's unless named, so a line the console wrote keeps the records the
+ * session's import kept. Refused before any file is opened when it is neither,
+ * and when a seed is named with no sample to draw it for.
  */
-function sampleOf(args: Args): PairsSample | undefined {
+function sampleOf(args: Args): SampleRequest | undefined {
   const asked = one(args, 'sample')
   const seeded = one(args, 'sample-seed')
   if (asked === undefined) {
@@ -499,11 +504,11 @@ function sampleOf(args: Args): PairsSample | undefined {
     }
     return undefined
   }
-  const fraction = parseFraction(asked)
-  if (fraction === null || typeof fraction === 'object') {
+  const parsed = parseSample(asked)
+  if (parsed === null || 'refused' in parsed) {
     throw new UsageError(
-      `--sample is a share of the records, above 0 and at most 1: 0.1, or 10%. ` +
-        `${fraction === null ? 'It was given nothing.' : fraction.refused}`,
+      `--sample is a share of the records, 0.1 or 10%, or about a number of them, 2M or 1,000,000. ` +
+        `${parsed === null ? 'It was given nothing.' : parsed.refused}`,
     )
   }
   let seed = DEFAULT_SAMPLE_SEED
@@ -513,7 +518,8 @@ function sampleOf(args: Args): PairsSample | undefined {
       throw new UsageError(`--sample-seed is a whole number, 0 or more; got “${seeded}”.`)
     }
   }
-  return checkSample({ fraction, seed }) ?? undefined
+  if ('records' in parsed) return { records: parsed.records, seed }
+  return checkSample({ fraction: parsed.fraction, seed }) ?? undefined
 }
 /**
  * `--value`, `--circular` and `--cell`: the framing a session sets from the
@@ -1045,8 +1051,8 @@ interface Opened {
 interface PairsBinning {
   base: number
   rungs: number
-  /** The share of the records kept, and the seed of the draw (§3.7). */
-  sample?: PairsSample
+  /** The share of the records kept, or about how many, and the seed of the draw (§3.7). */
+  sample?: SampleRequest
 }
 
 /**
@@ -1100,7 +1106,7 @@ async function openForTask(
     const probe = await probePairs(source, () => openPairsIndex(path, options.downloads))
     if (!options.quiet) {
       const known = probe.records === null ? 'an unindexed file' : `${probe.records.toLocaleString()} records`
-      const sampled = binning.sample === undefined ? '' : `, ${samplePhrase(binning.sample)}`
+      const sampled = binning.sample === undefined ? '' : `, ${requestPhrase(binning.sample)}`
       process.stderr.write(`  binning ${known} at ${binning.base} bp${sampled}\n`)
     }
     const imported = await importPairs(source, probe, {
@@ -1121,8 +1127,12 @@ async function openForTask(
     const pixels = imported.tables.get(imported.rungs[0])!
     if (!options.quiet && pixels.sampled != null) {
       process.stderr.write(
-        `  kept ${pixels.sampled.kept.toLocaleString('en-US')} of ${pixels.sampled.read.toLocaleString('en-US')} records\n`,
+        `  kept ${pixels.sampled.kept.toLocaleString('en-US')} of ${pixels.sampled.read.toLocaleString('en-US')} ` +
+          `records: ${samplePhrase(pixels.sampled)}\n`,
       )
+    }
+    if (!options.quiet && imported.sampleWhole != null) {
+      process.stderr.write(`  ${wholeLine(imported.sampleWhole, 'binned')}\n`)
     }
     // The curves the pass just counted, as `worker/reader.worker.ts` hands them
     // to the session: the records are gone once the table exists, and the task
@@ -1352,7 +1362,15 @@ async function runOne(options: RunOptions): Promise<TaskResult & { contigs: BedG
         `${options.cells.length === 0 ? '' : `, ${options.cells.length} cells`}` +
         `${opened.sampled == null ? '' : `, ${samplePhrase(opened.sampled)}`}` +
         `${depth === null || depth.mode === 'none' ? '' : `, ${depthPhrase(depth)}`}`,
-      ...(opened.sampled == null ? {} : { sample: { fraction: opened.sampled.fraction, seed: opened.sampled.seed } }),
+      ...(opened.sampled == null
+        ? {}
+        : {
+            sample: {
+              fraction: opened.sampled.fraction,
+              seed: opened.sampled.seed,
+              ...(opened.sampled.records === undefined ? {} : { records: opened.sampled.records }),
+            },
+          }),
       ...(options.circular.length === 0 ? {} : { circular: [...options.circular] }),
       ...(Object.keys(options.origins).length === 0 ? {} : { origins: { ...options.origins } }),
       ...(options.contacts === undefined ? {} : { contacts: options.contacts }),
@@ -2435,10 +2453,13 @@ export const USAGE = `chromosomix — the Analysis panel, from a shell
                            resolution of its own; ignored for every other format
       --rungs <n>          how many ladder resolutions to build from it
                            (1-2-5 series from the base). Default 1
-      --sample <share>     bin a random share of a .pairs file's records: the
-                           ones \`pairtools sample <share> --seed 1\` keeps, so
-                           every rung, the record counts and Pairs QC are of
-                           the same records. 0.1 or 10%. Not for a map already
+      --sample <share|n>   bin a random share of a .pairs file's records, or
+                           about n of them: 0.1 or 10%, 2M or 1,000,000. The
+                           ones \`pairtools sample <share> --seed 1\` keeps, n
+                           being the share n is of the file's records — counted
+                           first, in a read of the file, where no .px2 counted
+                           them. So every rung, the record counts and Pairs QC
+                           are of the same records. Not for a map already
                            binned, which --contacts draws to a total
       --sample-seed <n>    the seed of that draw, as pairtools sample's --seed.
                            Default 1, the app's
@@ -2491,9 +2512,11 @@ export const USAGE = `chromosomix — the Analysis panel, from a shell
       library's size. One <name>.stats per file into --out, in pairtools' own
       format, which MultiQC and \`pairtools stats --merge\` read; to stdout
       without --out.
-      --sample <share>     count a random share of the records, as
+      --sample <share|n>   count a random share of the records, or about n of
+                           them, as
                            \`pairtools sample <share> --seed 1 | pairtools stats\`
-                           does: 0.1 or 10%, into <name>.sample-0.1.stats.
+                           does: 0.1, 10%, 2M or 1,000,000, into
+                           <name>.sample-0.1.stats or <name>.sample-2M.stats.
                            --sample-seed names another seed
 
   chromosomix replay <workspace.chromosomix.json> --over <file> [...]
@@ -3043,8 +3066,9 @@ async function statsCommand(args: Args, downloads: Downloads): Promise<number> {
   const directory = one(args, 'out') ?? one(args, 'o')
   const quiet = flag(args, 'quiet')
   // The counts of a sample of the records, as `pairtools sample | pairtools
-  // stats` makes them (§3.7): refused now, before any file, when it is no share.
-  let sample: PairsSample | undefined
+  // stats` makes them (§3.7): refused now, before any file, when it is neither
+  // a share nor a number of records.
+  let sample: SampleRequest | undefined
   try {
     sample = sampleOf(args)
   } catch (error) {
@@ -3067,21 +3091,36 @@ async function statsCommand(args: Args, downloads: Downloads): Promise<number> {
       const header = await readPairsHeader(source)
       const widest = header.contigs.reduce((most, contig) => Math.max(most, contig.length), 1)
       let shown = -1
+      const progress = (what: string) => (done: number, total: number) => {
+        const percent = total > 0 ? Math.floor((done / total) * 100) : 0
+        if (percent === shown) return
+        shown = percent
+        process.stderr.write(`\r  ${what}: ${percent}%   `)
+      }
+      // About a number of records is a share of the file's own count of them:
+      // its index's, or one made first, in a read of its own (§3.7).
+      let drawn: PairsSample | null = null
+      if (sample !== undefined) {
+        let total: number | null = null
+        if (sample.fraction === undefined) {
+          total = (await probePairs(source, () => openPairsIndex(path, downloads))).records
+          total ??= await countRecords(source, quiet ? {} : { onProgress: progress('counting records first') })
+          if (!quiet) process.stderr.write('\r')
+          if (total === null) throw new Error('the count was interrupted')
+          shown = -1
+        }
+        const resolved = resolveSample(sample, total)
+        drawn = resolved.sample
+        if (resolved.whole && total !== null && !quiet) {
+          process.stderr.write(`  ${wholeLine({ records: sample.records ?? 0, total }, 'counted')}\n`)
+        }
+      }
       const binned = await binPairs(source, {
         binSize: widest,
         contigs: header.contigs,
         columns: header.columns,
-        ...(sample === undefined ? {} : { sample }),
-        ...(quiet
-          ? {}
-          : {
-              onProgress: (done: number, total: number) => {
-                const percent = total > 0 ? Math.floor((done / total) * 100) : 0
-                if (percent === shown) return
-                shown = percent
-                process.stderr.write(`\r  counting records: ${percent}%   `)
-              },
-            }),
+        ...(drawn === null ? {} : { sample: drawn }),
+        ...(quiet ? {} : { onProgress: progress('counting records') }),
       })
       if (!quiet) process.stderr.write('\r')
       if (binned?.stats == null) throw new Error('the count was interrupted')
@@ -3092,7 +3131,7 @@ async function statsCommand(args: Args, downloads: Downloads): Promise<number> {
         await mkdir(directory, { recursive: true })
         // A sample's counts named for it, as its `.mcool` is: the file has no
         // line but its counts, so its name is where it says so (§3.7).
-        const at = join(directory, `${stems[index]}${sample === undefined ? '' : sampleSuffix(sample)}.stats`)
+        const at = join(directory, `${stems[index]}${binned.sampled == null ? '' : sampleSuffix(binned.sampled)}.stats`)
         await writeFile(at, text)
         if (!quiet) process.stderr.write(`  wrote ${at}\n`)
       }
@@ -3112,6 +3151,14 @@ async function statsCommand(args: Args, downloads: Downloads): Promise<number> {
     }
   }
   return failures === 0 ? 0 : 1
+}
+
+/** What stderr says where about a number of records was asked of a file holding no more of them. */
+function wholeLine(whole: { records: number; total: number }, done: 'binned' | 'counted'): string {
+  return (
+    `every record ${done}: the file holds ${whole.total.toLocaleString('en-US')}, no more than the ` +
+    `${whole.records.toLocaleString('en-US')} asked`
+  )
 }
 
 /** The few numbers a reader looks at first, on one line of stderr. */

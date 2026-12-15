@@ -50,7 +50,7 @@ A map is a path or an `http://` or `https://` address; `s3://`, `gs://` and othe
 | `.cool` | as it is: `sample.cool` |
 | `.mcool`, `.hic` | one resolution after `::`: `sample.mcool::/resolutions/10000`. An `.mcool` named bare is refused with the list of its resolutions |
 | `.scool` | every cell summed into one map; `--cell <name>` sums the ones you name, repeated or comma-separated |
-| `.pairs`, `.pairs.gz` | binned first, so it needs `--bin-size <bp>`; `--rungs <n>` builds more resolutions above it (a 1-2-5 series, 1 by default). `--sample <share>` (`0.1` or `10%`) bins only the records `pairtools sample <share> --seed 1` keeps, and `--sample-seed <n>` names another seed. A `.px2` index beside it is used |
+| `.pairs`, `.pairs.gz` | binned first, so it needs `--bin-size <bp>`; `--rungs <n>` builds more resolutions above it (a 1-2-5 series, 1 by default). `--sample <share>` (`0.1` or `10%`) bins only the records `pairtools sample <share> --seed 1` keeps, `--sample 2M` about two million of them (the records are counted first where no `.px2` counted them), and `--sample-seed <n>` names another seed. A `.px2` index beside it is used |
 | HiC-Pro | the `.matrix`, with its `_abs.bed` bins file beside it |
 
 A map is read balanced wherever the file carries weights, as in the app. `--no-balance` reads the raw counts; `--balance` is refused, except as Coverage's own switch. `--weight <column>` balances by another weight column of the file than `weight` — `--weight normcc`, `--weight metator_empirical_hit` — as the app's **balanced · *column*** does.
@@ -177,6 +177,6 @@ Progress, notes and failures go to stderr, so stdout stays clean for a pipe. `--
 ## Commands that are not tasks
 
 - `chromosomix circular <map>` prints which sequences join their own ends, as the app tests when it opens a map, to pass as `--circular`. A sequence needs 50 bins at the resolution read to be decided, and one over 10 Mb is not scored.
-- `chromosomix stats <file.pairs.gz>` writes what `pairtools stats` writes, for MultiQC ([In a pipeline](/cli/pipelines/)); with `--sample <share>`, what it writes of the records `pairtools sample` keeps.
+- `chromosomix stats <file.pairs.gz>` writes what `pairtools stats` writes, for MultiQC ([In a pipeline](/cli/pipelines/)); with `--sample <share>` or `--sample 2M`, what it writes of the records `pairtools sample` keeps.
 - `chromosomix replay <workspace> --over <file> …` reruns a saved workspace's analyses over other files ([From the app to a script](/cli/from-the-app/)).
 - `chromosomix boost <map>` writes the boosted map an oversample draws from, as Boost-HiC writes it: one square TSV per sequence (`--sequences`, `--alpha`).

@@ -8,8 +8,9 @@
  * - the Bin dialog as it opens, the sample off and its boxes greyed;
  * - the sample ticked — 10 % at seed 1, the line under it naming the command
  *   that keeps the same records — and the cost line pricing them;
- * - a share typed as a percentage, 0.07 at seed 7, said as the fraction its
+ * - a share typed as a percentage, 0.07% at seed 7, said as the fraction its
  *   decimal is (`pairtools sample 0.0007 --seed 7`);
+ * - about a number of records, 3k, which an unindexed file has counted first;
  * - a share of 0, refused under the boxes with the build greyed;
  * - the map built from 10 %, the `.mcool` downloaded through a stand-in save
  *   dialog that keeps its name (printed: `sample.sample-0.1.mcool`);
@@ -17,7 +18,10 @@
  * - the Pairs statistics card, which says its counts are of the records kept;
  * - sequence IV of the map, and P(s) run on it, its framing printed and shot,
  *   and the console's line for it (`--sample 0.1`) printed and shot;
- * - the dialog ticked in the dark theme.
+ * - the dialog ticked in the dark theme;
+ * - the map built from about 3,000 records: the File card's row and its
+ *   tooltip, and the console's record of the open, which names the share the
+ *   number came to.
  *
  * Every step prints what the dialog or the card said, so a line that should not
  * be there is a line here too.
@@ -173,16 +177,20 @@ try {
   await hintAudit(page, 'the sample ticked')
   await shot(dialog, 'psa02-dialog-sampled')
 
-  await typeInto(page, '.pairs-sample-share', '0.07')
+  await typeInto(page, '.pairs-sample-share', '0.07%')
   await typeInto(page, '.pairs-sample-seed', '7')
   await said(page, 'a share of 0.07 %, at seed 7')
   await shot(dialog, 'psa03-dialog-percentage')
+
+  await typeInto(page, '.pairs-sample-share', '3k')
+  await said(page, 'about 3,000 records, of a file with no index')
+  await shot(dialog, 'psa03b-dialog-records')
 
   await typeInto(page, '.pairs-sample-share', '0')
   await said(page, 'a share of 0')
   await shot(dialog, 'psa04-dialog-refused')
 
-  await typeInto(page, '.pairs-sample-share', '10')
+  await typeInto(page, '.pairs-sample-share', '10%')
   await typeInto(page, '.pairs-sample-seed', '1')
   await said(page, 'back to 10 %, seed 1, and built')
   await page.locator('button', { hasText: 'build the map' }).click()
@@ -293,6 +301,62 @@ try {
   await sleep(400)
   await said(page, 'dark, the sample ticked')
   await shot(page.locator('.modal-panel').first(), 'psa10-dialog-dark')
+  await context.close()
+} catch (error) {
+  console.log('FAILED', error)
+}
+
+try {
+  // About a number of records: counted first, as the file has no index, then
+  // drawn at the share the number is of them.
+  const { context, page } = await pageFor()
+  await page.goto(`${BASE}/#uri=${served(PAIRS)}`)
+  await page.waitForSelector('.pairs-base', { timeout: 120000 })
+  await sleep(600)
+  await page.locator('.pairs-sample-toggle').check()
+  await typeInto(page, '.pairs-sample-share', '3k')
+  await page.locator('.pairs-download input').uncheck()
+  await page.locator('button', { hasText: 'build the map' }).click()
+  await page.waitForFunction(
+    () =>
+      !document.body.textContent.includes('Binning ') &&
+      (document.querySelector('.heatmap-canvas') !== null ||
+        document.querySelector('.breadcrumb')?.textContent.includes('Chromosomes')),
+    null,
+    { timeout: 300000 },
+  )
+  await sleep(2000)
+  console.log(
+    '--- the File card, about 3,000 records',
+    JSON.stringify(
+      await page.evaluate(() => {
+        const key = [...document.querySelectorAll('.file-host .kv .k')].find((k) => k.textContent === 'sample')
+        return { value: key?.nextElementSibling?.textContent, title: key?.nextElementSibling?.getAttribute('title') }
+      }),
+      null,
+      1,
+    ),
+  )
+  await hintAudit(page, 'about 3,000 records')
+  await shot(page.locator('.file-host .card').first(), 'psa11-file-card-records')
+  await page.locator('button[aria-label="console"]').first().click()
+  await sleep(900)
+  const provenance = page.locator('.console-output-box').first()
+  if ((await provenance.getAttribute('aria-pressed')) !== 'true') await provenance.click()
+  await sleep(600)
+  console.log(
+    '--- console, about 3,000 records:',
+    JSON.stringify(
+      await page.evaluate(() =>
+        [...document.querySelectorAll('.console-detail')]
+          .map((n) => n.textContent ?? '')
+          .filter((text) => /^# (binned at|sampled):/.test(text)),
+      ),
+      null,
+      1,
+    ),
+  )
+  await shot(page, 'psa12-console-records')
   await context.close()
 } catch (error) {
   console.log('FAILED', error)

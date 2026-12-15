@@ -2884,6 +2884,17 @@ export class Session {
       // one thing this ordering exists to avoid.
       // Before the export, because it is about the map that just appeared.
       if (info.pairs !== undefined) reportImportGaps(info.pairs)
+      // About a number of records was asked of a file holding no more: the map
+      // is of every record, and a map of the whole file must not pass for the
+      // sample asked (§3.7).
+      const whole = info.pairs?.sampleWhole ?? null
+      if (whole !== null) {
+        this.say(
+          `Every record was binned: this file holds ${contactsText(whole.total)} records, no more than the ` +
+            `${contactsText(whole.records)} asked.`,
+          uri,
+        )
+      }
       if (info.pairs?.download === true) void this.exportImportedMcool()
     } catch (err) {
       // Cancelling is not a failure and must not look like one. The reader
@@ -9157,7 +9168,7 @@ export class Session {
       // the view is built (§6.5).
       depth: () => this.depthOf(this.reader),
       // The share of the records a `.pairs` import kept, where it drew one (§3.7).
-      sample: () => this.file?.info.pairs?.binning.sample ?? null,
+      sample: () => this.file?.info.pairs?.sampled ?? null,
     }
   }
 

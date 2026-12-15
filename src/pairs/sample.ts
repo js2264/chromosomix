@@ -29,8 +29,22 @@
  * — one draw of Python's `random.random()` per line after the `#` lines the
  * file opens with, the line kept where the draw is at most the fraction. So the
  * number kept is binomial and not exact, which is the reference's and is said
- * wherever the sample is: *10 % of the records*, never *N records*. A total that
- * must be exact is §6.5's box, which still draws on top of this.
+ * wherever the sample is: *10 % of the records*, *about 2,000,000*, never
+ * *N records*. A total that must be exact is §6.5's box, which still draws on
+ * top of this.
+ *
+ * ## A share, or about a number of records
+ *
+ * A reader asks for either: `10%` (or pairtools' own `0.1`), or `2M` — about
+ * two million records. The second is the first once the file's records are
+ * counted, and that is how it is drawn: the share is the number asked over the
+ * records the file holds, to four significant digits ({@link shareOf}), which is
+ * what a reader would hand pairtools after counting them, and the command it
+ * is written as (`pairtools sample 0.01116 --seed 1`) is then one a reader can
+ * type. The count is the index's where the file has one; without one the
+ * import counts the records in a read of their own before it draws
+ * (`pairs/import.ts`) — and hands on the share, so nothing that reads the
+ * same map again counts them twice.
  *
  * {@link PythonRandom} is CPython's generator, ported line for line from
  * `Modules/_randommodule.c` — MT19937, seeded through `init_by_array` with the
@@ -46,6 +60,7 @@
  * {@link DEFAULT_SAMPLE_SEED} unless one is named.
  */
 
+import { contactsText, parseContacts } from '../contacts'
 import { ViewerError } from '../errors'
 
 /** The seed a sample is drawn with when none is named: the app's one default for a draw, as §6.5's is. */
@@ -56,6 +71,23 @@ export interface PairsSample {
   /** The share of the records kept, above 0 and at most 1. */
   fraction: number
   /** The seed, a whole number 0 or more, as `random.seed` takes it. */
+  seed: number
+  /**
+   * The number of records it was asked for, where it was asked as one: then
+   * {@link fraction} is that number over the file's records ({@link shareOf}).
+   */
+  records?: number
+}
+
+/**
+ * A sample as a reader asks for it: a share of the records, or about a number
+ * of them, which is a share once the file's records are counted
+ * ({@link resolveSample}). A share where both are given — the form a number is
+ * handed on in once it has been drawn, so the share is not worked out again.
+ */
+export interface SampleRequest {
+  fraction?: number
+  records?: number
   seed: number
 }
 
@@ -214,7 +246,8 @@ export class RecordSampler {
   }
 
   outcome(): SampleOutcome {
-    return { fraction: this.sample.fraction, seed: this.sample.seed, read: this.read, kept: this.kept }
+    const { fraction, seed, records } = this.sample
+    return { fraction, seed, ...(records === undefined ? {} : { records }), read: this.read, kept: this.kept }
   }
 }
 
@@ -225,7 +258,7 @@ export class RecordSampler {
  */
 export function checkSample(sample: PairsSample | undefined): PairsSample | null {
   if (sample === undefined) return null
-  const { fraction, seed } = sample
+  const { fraction, seed, records } = sample
   if (!Number.isFinite(fraction) || !(fraction > 0) || fraction > 1) {
     throw new ViewerError('unsupported', `${fraction} is not a share of the records: it is above 0 and at most 1.`, {
       fraction,
@@ -234,7 +267,90 @@ export function checkSample(sample: PairsSample | undefined): PairsSample | null
   if (!Number.isInteger(seed) || seed < 0 || seed > Number.MAX_SAFE_INTEGER) {
     throw new ViewerError('unsupported', `${seed} is not a seed: it is a whole number, 0 or more.`, { seed })
   }
-  return fraction >= 1 ? null : { fraction, seed }
+  if (records !== undefined) checkRecords(records)
+  return fraction >= 1 ? null : { fraction, seed, ...(records === undefined ? {} : { records }) }
+}
+
+/** A number of records asked for, checked: a whole number, 1 or more. */
+function checkRecords(records: number | undefined): number {
+  if (records === undefined || !Number.isSafeInteger(records) || records < 1) {
+    throw new ViewerError('unsupported', `${records} is not a number of records: it is a whole number, 1 or more.`, {
+      records,
+    })
+  }
+  return records
+}
+
+/** Significant digits the share a number of records asks for is drawn at. */
+const SHARE_DIGITS = 4
+
+/**
+ * The share that keeps about `records` of a file's `total`: the one over the
+ * other to four significant digits — `2M` of 179,175,551 records is `0.01116`
+ * — so the command that keeps the same records is one a reader can type, and
+ * still about the number asked: the rounding moves the number kept by at most
+ * 0.05 %. 1, which keeps every record, where the file holds no more than asked.
+ */
+export function shareOf(records: number, total: number): number {
+  if (!(total > 0) || records >= total) return 1
+  return Math.min(1, Number((records / total).toPrecision(SHARE_DIGITS)))
+}
+
+/**
+ * A sample as asked, made a draw over a file of `total` records: the share it
+ * draws at, or `null` where it keeps every record — and `whole` where that is
+ * because a number of records was asked of a file holding no more, which is
+ * said rather than drawn. A share needs no count, and `total` may be `null`
+ * for one; a number of records needs it, and is refused without it.
+ */
+export function resolveSample(
+  request: SampleRequest,
+  total: number | null,
+): { sample: PairsSample | null; whole: boolean } {
+  const { seed, records } = request
+  if (request.fraction !== undefined) {
+    return {
+      sample: checkSample({ fraction: request.fraction, seed, ...(records === undefined ? {} : { records }) }),
+      whole: false,
+    }
+  }
+  const asked = checkRecords(records)
+  if (total === null) {
+    throw new ViewerError(
+      'unsupported',
+      `About ${contactsText(asked)} records is a share of the file only once its records are counted.`,
+      { records: asked },
+    )
+  }
+  const fraction = shareOf(asked, total)
+  if (fraction >= 1) return { sample: null, whole: true }
+  return { sample: checkSample({ fraction, seed, records: asked }), whole: false }
+}
+
+/**
+ * A sample as a reader types it: a share of the records — `10%`, or `0.1` as
+ * pairtools takes it — or about a number of them — `2M`, `1,000,000`, `2.5e6`,
+ * as the contacts box takes a total (§6.5) — `null` for nothing typed, or why
+ * it is neither. A bare number is a share up to 1 and a number of records past
+ * it, so `1` keeps every record, as `pairtools sample 1` does.
+ */
+export function parseSample(text: string): { fraction: number } | { records: number } | null | { refused: string } {
+  const trimmed = text.trim()
+  if (trimmed === '') return null
+  const share = (): { fraction: number } | null | { refused: string } => {
+    const fraction = parseFraction(trimmed)
+    return fraction === null || typeof fraction === 'object' ? fraction : { fraction }
+  }
+  if (trimmed.endsWith('%')) return share()
+  if (/^(\d+(?:\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(trimmed) && Number(trimmed) <= 1) return share()
+  const records = parseContacts(trimmed)
+  if (records === null) return null
+  if (typeof records === 'object') {
+    return {
+      refused: `“${trimmed}” is neither a share of the records, 10% or 0.1, nor a number of them, 2M or 1,000,000.`,
+    }
+  }
+  return { records }
 }
 
 /**
@@ -277,13 +393,28 @@ export function percentText(fraction: number): string {
 }
 
 /**
- * `.sample-0.1`, and `.sample-0.1-seed7` where the seed is not the default: what
- * a file made of a sample adds to its name — the `.mcool` an import writes and
- * the `.stats` of its counts, which has nowhere else to say it — so the whole
- * library's and a tenth of it do not land under one name.
+ * `.sample-0.1`, `.sample-2M` where a number of records was asked, and
+ * `-seed7` after either where the seed is not the default: what a file made of
+ * a sample adds to its name — the `.mcool` an import writes and the `.stats`
+ * of its counts, which has nowhere else to say it — so the whole library's and
+ * a tenth of it do not land under one name.
  */
 export function sampleSuffix(sample: PairsSample): string {
-  return `.sample-${sample.fraction}${sample.seed === DEFAULT_SAMPLE_SEED ? '' : `-seed${sample.seed}`}`
+  const share = sample.records === undefined ? String(sample.fraction) : compactCount(sample.records)
+  return `.sample-${share}${sample.seed === DEFAULT_SAMPLE_SEED ? '' : `-seed${sample.seed}`}`
+}
+
+/** `2000000` → `2M`, `1500` → `1.5k`, `1234567` as it is: a number of records as a file's name carries it. */
+function compactCount(records: number): string {
+  for (const [size, unit] of [
+    [1e9, 'G'],
+    [1e6, 'M'],
+    [1e3, 'k'],
+  ] as const) {
+    // Two decimals at most: `2.5M`, and never `1234.567k`.
+    if (records >= size && Number.isInteger(records / (size / 100))) return `${records / size}${unit}`
+  }
+  return String(records)
 }
 
 /** `pairtools sample 0.1 --seed 1`: the command that keeps the same records. */
@@ -299,12 +430,26 @@ export function pairtoolsSampleCommand(sample: PairsSample): string {
  * library.
  */
 export function samplePhrase(sample: PairsSample): string {
-  return `a ${percentText(sample.fraction)} sample of the records (${pairtoolsSampleCommand(sample)})`
+  const asked = sample.records === undefined ? '' : `, about ${contactsText(sample.records)}`
+  return `a ${percentText(sample.fraction)} sample of the records${asked} (${pairtoolsSampleCommand(sample)})`
+}
+
+/**
+ * `a 10% sample of them`, `about 2,000,000 of them`: a sample as asked, before
+ * the file's records are counted — what the shell says as an import starts.
+ */
+export function requestPhrase(request: SampleRequest): string {
+  return request.fraction !== undefined
+    ? `a ${percentText(request.fraction)} sample of them`
+    : `about ${contactsText(request.records ?? 0)} of them`
 }
 
 /**
  * `--sample 0.1`, and `--sample-seed 7` where the seed is not the default: the
- * flags `chromosomix` keeps the same records with (§23).
+ * flags `chromosomix` keeps the same records with (§23). The share even where a
+ * number of records was asked, since it is what was drawn: the same number
+ * over a count that came another way — the index's, or a read of the file —
+ * is a share that need not round alike.
  */
 export function sampleFlags(sample: PairsSample): string[] {
   return [
