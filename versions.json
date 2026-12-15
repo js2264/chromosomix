@@ -1,6 +1,13 @@
 {
-  "latest": "67c1517",
+  "latest": "2e6b0a7",
   "versions": [
+    {
+      "commit": "2e6b0a7",
+      "version": "0.22.0",
+      "date": "2026-12-15T12:58:48+01:00",
+      "subject": "fix(worker): draw a balanced map from a finer rung where no coarser one has weights (§2) (#210)",
+      "tag": ""
+    },
     {
       "commit": "67c1517",
       "version": "0.22.0",
@@ -135,13 +142,6 @@
       "tag": ""
     },
     {
-      "commit": "60d32e6",
-      "version": "0.21.0",
-      "date": "2026-11-25T21:20:27+01:00",
-      "subject": "Draw one saddle over every sequence under cis only (#187)",
-      "tag": ""
-    },
-    {
       "commit": "f2ac3bb",
       "version": "0.21.0",
       "date": "2026-11-05T22:54:58+01:00",
@@ -268,13 +268,5 @@
       "tag": ""
     }
   ],
-  "pulls": [
-    {
-      "number": 210,
-      "commit": "071421e",
-      "title": "fix(worker): draw a balanced map from a finer rung where no coarser one has weights (§2)",
-      "branch": "js/nice-rubin-hc2grb",
-      "date": "2026-12-15T09:49:53Z"
-    }
-  ]
+  "pulls": []
 }
