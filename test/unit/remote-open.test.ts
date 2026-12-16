@@ -132,6 +132,31 @@ describe('opening a file over ranged HTTP', () => {
     source.close()
   })
 
+  it('mounts one address twice beside itself, as a deck holding one file twice compares it (§18.8)', async () => {
+    // The analysis worker holds the starred map's mount and opens every other
+    // map of the deck as a mount of its own. Named by a hash of the address
+    // alone, the second lazy file of one address was refused by MEMFS as a file
+    // that exists — Emscripten's `ErrnoError`, errno 20 — and Reproducibility on
+    // a deck with the same file in two cells failed with `[object Object]`.
+    const { RemoteRangeSource } = await import('@/sources/RemoteRangeSource')
+    const { MetaCooler } = await import('@/metacooler/MetaCooler')
+
+    const url = URL_FOR(FILE)
+    const first = await RemoteRangeSource.open(url, { fetchImpl: fakeFetch as typeof fetch })
+    const second = await RemoteRangeSource.open(url, { fetchImpl: fakeFetch as typeof fetch })
+    const a = await MetaCooler.open(url, first)
+    const b = await MetaCooler.open(url, second)
+    expect(await first.mount()).not.toBe(await second.mount())
+    expect(b.nContigs).toBe(a.nContigs)
+    expect(b.chromnames.slice(0, 5)).toEqual(a.chromnames.slice(0, 5))
+    // And one closing leaves the other reading.
+    a.close()
+    first.close()
+    expect(requireGenomes(b).columns).toContain('name')
+    b.close()
+    second.close()
+  })
+
   it('survives a host that answers 206 and sends the whole object anyway', async () => {
     const { RemoteRangeSource } = await import('@/sources/RemoteRangeSource')
     const { MetaCooler } = await import('@/metacooler/MetaCooler')

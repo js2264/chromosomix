@@ -79,20 +79,26 @@ function opsFor(h5: H5Module, size: number, read: LazyRead): LazyOps {
  * Mount a file of `size` bytes read through `read`, and return the path HDF5
  * opens it by.
  *
- * `leaf` names it: the whole path under MEMFS, as the browser has always named
- * one, and a part of it under NODERAWFS, where a serial follows so that two
- * mounts of one address — a map run against itself — are two files.
+ * `leaf` names it, and **a serial follows it under both builds**, so that two
+ * mounts of one address are two files: a map run against itself, or a deck
+ * that holds one file twice and compares its maps (§18.8). The browser named a
+ * file by its leaf alone, which is a hash of its address, so the second mount
+ * of an address in one worker was refused by MEMFS as a file that exists —
+ * Emscripten's `ErrnoError`, which reached the drawer as `[object Object]` —
+ * while the command line, which always added the serial, compared the same
+ * two files without a word.
  */
 export function mountLazyFile(h5: H5Module, leaf: string, size: number, read: LazyRead): string {
   const ops = opsFor(h5, size, read)
+  serial += 1
   if (isNodeRuntime()) {
     teach(h5)
-    serial += 1
     const path = `${NODE_ROOT}/${leaf}-${serial}`
     registered.set(path, { size, ino: 0x4c00000 + serial, ops })
     return path
   }
-  const node: H5FSNode = h5.FS.createFile('/', leaf, {}, true, false)
+  const name = `${leaf}-${serial}`
+  const node: H5FSNode = h5.FS.createFile('/', name, {}, true, false)
   const contents = { length: size }
   node.contents = contents
   // A getter over `contents.length`, or MEMFS's `getattr` reports a
@@ -100,7 +106,7 @@ export function mountLazyFile(h5: H5Module, leaf: string, size: number, read: La
   Object.defineProperty(node, 'usedBytes', { get: () => contents.length })
   // Copied: MEMFS shares one stream_ops object across every file it created.
   node.stream_ops = { ...node.stream_ops, read: ops.read, mmap: ops.mmap }
-  return `/${leaf}`
+  return `/${name}`
 }
 
 /** Let go of a path {@link mountLazyFile} returned. Safe to call twice. */

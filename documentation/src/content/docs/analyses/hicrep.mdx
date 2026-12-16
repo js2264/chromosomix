@@ -16,7 +16,7 @@ import TaskSummary from '@components/TaskSummary.astro'
 
 Put the maps side by side in one deck at the same resolution: press **+** along the edge of the map and drop another file in ([Maps side by side](/browse/deck/)). Then choose **Reproducibility** in the **2D tasks** card of the **Analysis** panel (<kbd>4</kbd>) and press **run**. Every pair of the deck's maps is compared; with one map, the row waits.
 
-A map at another resolution is left out and named, and a run with no other map on its grid is refused; an `.mcool` opens at any resolution it stores. A sequence whose length differs between two maps is left out, with a note.
+A map at another resolution is left out and named, and a run with no other map on its grid is refused; an `.mcool` opens at any resolution it stores. A sequence whose length differs between two maps is left out, with a note. One file open in two cells counts as two maps, and that pair scores 1.
 
 The drawer shows **Stratum-adjusted correlation**, the matrix of every pair, its coefficient printed in each cell, on a fixed scale from -1 to 1 where white is no agreement and red agreement, and each map against itself in grey; **Pooled over every sequence**, every pair, highest first; **Per sequence**, every pair on every sequence, with the strata each pooled; and **Correlation by separation**, a line per pair.
 

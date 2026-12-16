@@ -138,6 +138,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **Reproducibility runs on a deck that holds one file twice (§18.8).** With the same file open in
+  two cells of a deck, the run ended with `[object Object]` where its result should have been, and its
+  line counted one map fewer than the deck held. Every cell is now compared, the copy at 1 with its
+  original, as the command line already compared a file named after `--against`, and the count says
+  every map. A failure that comes back without a message of its own now says where it came from
+  instead of `[object Object]`.
 - **A map balanced only at the fine end of its ladder opens, balanced (§2).** An `.mcool` laddered
   10 bp to 1 kb, as this app writes one from a `.pairs`, with `cooler balance` run at 10, 20 and
   50 bp only, opens at 50 bp with balanced counts on, and every chromosome's first picture — read at

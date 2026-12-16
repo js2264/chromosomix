@@ -11576,7 +11576,16 @@ name, its address and its bin size are all the task asks before a run, and a com
 it draws. The companion is asked for the two tables an analysis reads when the column is priced,
 where it used to wait until a batch or a star had asked, and the row said *open a second map* over a
 deck of two; a run waits for them as *run on all maps* does, so the first one in a fresh deck finds
-every map rather than none. The one thing the deck deliberately does not settle
+every map rather than none. **A map is a cell, not an address**: a deck that holds one file in two
+cells compares both, the copy at 1 with its original — which is what the command line does with a file
+named after `--against` as well as before it — and the map a run is about is left out of its others by
+being that cell, both where the run is priced and where it reads. Left out by address where it was
+priced and by cell where it ran, a copy of the first map's file was priced out and read all the same,
+and the second mount of one address in the analysis worker was refused by the browser's in-memory
+file system, whose lazy files were named by a hash of the address alone, so the drawer said
+`[object Object]`: lazy files are now named with a serial under both builds of h5wasm, as the command
+line's always were, and a thrown value that is not an `Error` reaches the reader as its name and
+number rather than as that. The one thing the deck deliberately does not settle
 is the grid: §16's lock is in base pairs precisely so a 1 kb file and a 5 kb one can follow each
 other, and a stratum is a diagonal offset in *bins*, so a mismatched map is left out and named in the
 run's notes, and a run with no other map on its grid is refused in the estimate, exactly as §5.7's

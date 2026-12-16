@@ -4,13 +4,16 @@
  * scale from -1 to 1 with zero white.
  *
  * Two tasks draw one: *Reproducibility* on a deck of three yeast maps — the
- * micro-C cooler, the Hi-C `.hic` and the cooler again, so one pair is a map
- * against itself at 1 — then on five, whose file names are wider than their
- * columns and go onto two lines each; and *Track correlation* on the tracks demo's five
+ * micro-C cooler, the Hi-C `.hic` and the cooler again, one file in two cells
+ * and so one pair at 1 (§18.8) — its drawer with the count of maps it read,
+ * then on five, whose file names are wider than their columns and go onto two
+ * lines each, and with the star on the copy, whose others are the first map
+ * and the `.hic`; and *Track correlation* on the tracks demo's five
  * bigWigs, whose coefficients run from about zero to near one, so the numbers
  * are seen on pale and on dark cells alike. Each matrix in the drawer, enlarged
  * in its dialog, recoloured from the strip (the ink follows the new fills),
- * exported as the PNG a reader saves, and in the dark theme.
+ * exported as the PNG a reader saves, and in the dark theme. Prints each run's
+ * count of maps and its pairs, and any error the drawer shows.
  *
  *   npm run dev -- --host 127.0.0.1 --port 5173 &
  *   node scripts/ui-correlation-cells.mjs [out-dir]
@@ -130,6 +133,16 @@ async function run(page, head) {
   await sleep(3000)
 }
 
+/** The line under the run buttons that counts the maps a run reads. */
+const runLine = (page) =>
+  page.$eval('.analysis-drawer', (node) => /\d+ maps, each read[^—]*/.exec(node.textContent ?? '')?.[0]?.trim() ?? '')
+
+/** The pooled table's rows: every pair the run compared. */
+const pairs = (page) =>
+  page.$$eval('.analysis-figure-scroll table', (tables) =>
+    tables.slice(0, 1).flatMap((t) => [...t.querySelectorAll('tr')].slice(1).map((r) => r.textContent.trim().replace(/\s+/g, ' '))),
+  )
+
 async function exportPng(page, block, name) {
   const download = page.waitForEvent('download', { timeout: 30000 })
   await block.locator('.analysis-figure-head button', { hasText: /^PNG$/ }).first().click()
@@ -138,10 +151,10 @@ async function exportPng(page, block, name) {
   console.log('saved', name)
 }
 
-async function hicrepDeck(dark, maps = [HIC, `${YEAST}?copy=1`]) {
+async function hicrepDeck(dark, maps = [HIC, YEAST]) {
   const page = await fresh(dark)
-  // The cooler a second time under a query of its own: a deck holding one
-  // address twice is refused by the run, so the copy is another address.
+  // The cooler a second time, in a cell of its own: compared like any map, at
+  // 1 with the first cell (§18.8).
   await page.goto(`${BASE}/#uri=${YEAST}&view=region&region=IV:1000000-1400000&maps=${maps.join('|')}`)
   await page
     .waitForFunction((n) => document.querySelectorAll('.deck-grid .heatmap-canvas').length >= n, maps.length + 1, {
@@ -160,6 +173,14 @@ try {
   // ---- Reproducibility on three maps --------------------------------------
   let page = await hicrepDeck(false)
   let block = matrixBlock(page, 'Stratum-adjusted correlation')
+  console.log('hicrep run line:', await runLine(page))
+  console.log('hicrep pairs:', JSON.stringify(await pairs(page)))
+  // The drawer from its run row down: the count of maps the run read, every
+  // cell of the deck, the copy among them, and no error.
+  await page.locator('.analysis-drawer button', { hasText: /^run(\s+on)?\s*$/i }).first().scrollIntoViewIfNeeded()
+  await sleep(600)
+  await page.screenshot({ path: `${OUT}/cc00-hicrep-drawer.png` })
+  console.log('shot cc00-hicrep-drawer')
   console.log('hicrep cells:', JSON.stringify(await printed(block)))
   await shotOf(block, 'cc01-hicrep-matrix')
 
@@ -182,11 +203,40 @@ try {
     await shotOf(block, 'cc04-hicrep-viridis')
   }
 
+  // ---- the star on the copy -------------------------------------------------
+  // The run about the third cell, the cooler's copy: the first map is one of
+  // its others, at 1, and so is the `.hic`.
+  if ((await strip.count()) > 0) {
+    await strip.selectOption('')
+    await sleep(1200)
+  }
+  // Pressed by its handler: the drawer is over the deck, and the star is
+  // what a reader would press before opening it.
+  await page.locator('.deck-grid .deck-star').nth(2).evaluate((star) => star.click())
+  await sleep(2500)
+  await page.locator('.analysis-drawer button', { hasText: /^run(\s+on)?\s*$/i }).first().click()
+  await sleep(1500)
+  await page
+    .waitForFunction(() => document.querySelector('.analysis-drawer .analysis-spinner') === null, null, { timeout: 300000 })
+    .catch(() => console.log('the run on the copy did not finish'))
+  await sleep(2500)
+  console.log('starred copy, run line:', await runLine(page))
+  console.log('starred copy, pairs:', JSON.stringify(await pairs(page)))
+  console.log(
+    'starred copy, errors:',
+    JSON.stringify(await page.$$eval('.analysis-drawer .inline-error', (all) => all.map((x) => x.textContent.trim()))),
+  )
+  await page.locator('.analysis-drawer button', { hasText: /^run(\s+on)?\s*$/i }).first().scrollIntoViewIfNeeded()
+  await sleep(600)
+  await page.screenshot({ path: `${OUT}/cc01c-hicrep-starred-copy.png` })
+  console.log('shot cc01c-hicrep-starred-copy')
+
+
   // ---- five maps, where a file's name is wider than its column --------------
   // Each name goes onto more lines under its own column, rather than the
   // library dropping every other one.
   await page.context().close()
-  page = await hicrepDeck(false, [HIC, `${YEAST}?copy=1`, `${HIC}?copy=1`, `${YEAST}?copy=2`])
+  page = await hicrepDeck(false, [HIC, YEAST, HIC, YEAST])
   block = matrixBlock(page, 'Stratum-adjusted correlation')
   console.log('five maps, x names:', JSON.stringify(
     await block.evaluate((node) => [...node.querySelectorAll('svg text')].map((t) => t.textContent).filter((t) => /Yeast/.test(t))),

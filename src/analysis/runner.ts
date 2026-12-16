@@ -39,7 +39,7 @@ import type { AnnotationPayload, FeatureSet, PairSet } from '../annotations/type
 import { editFingerprint, type ReferenceEdit } from '../genome/edit'
 import type { CurationDrawn } from '../curate/layouts'
 import { isCancellation, type Cancellable } from '../worker/client'
-import type { OrientationSummary, PairsBinning, SourceSpec } from '../worker/protocol'
+import { thrownMessage, type OrientationSummary, type PairsBinning, type SourceSpec } from '../worker/protocol'
 import type { PairStats } from '../pairs/stats'
 import { abortError, idParam, listParam, runnerParams } from './job'
 import { taskById } from './registry'
@@ -1158,7 +1158,7 @@ export class AnalysisRunner {
       const cancelled = job.cancelled || isCancellation(err)
       const state: JobState = cancelled
         ? { status: 'cancelled' }
-        : { status: 'failed', message: err instanceof Error ? err.message : String(err) }
+        : { status: 'failed', message: err instanceof Error ? err.message : thrownMessage(err) }
       // The step that was on the worker stops too, and says the same thing the
       // job does; a chain that left `expected` reading "running" for the rest of
       // the session would be a row nobody could clear.
@@ -1166,7 +1166,7 @@ export class AnalysisRunner {
       this.setState(job.task.id, state)
       outcome = cancelled
         ? { status: 'cancelled' }
-        : { status: 'failed', error: err instanceof Error ? err.message : String(err) }
+        : { status: 'failed', error: err instanceof Error ? err.message : thrownMessage(err) }
     } finally {
       job.running = null
       // The fallback covers a chain that ended without reaching its own leaf,
