@@ -268,5 +268,13 @@
       "tag": ""
     }
   ],
-  "pulls": []
+  "pulls": [
+    {
+      "number": 213,
+      "commit": "1af17a4",
+      "title": "feat(figures): number a correlation heatmap's cells, grey its diagonal, run on a repeated map (§18.8, §18.13)",
+      "branch": "js/friendly-fermat-kxeye3",
+      "date": "2026-12-16T18:09:56Z"
+    }
+  ]
 }
