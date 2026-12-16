@@ -1,4 +1,4 @@
-Third-party notices for chromosomix 0.21.0
+Third-party notices for chromosomix 0.22.0
 
 chromosomix itself is released under the GNU General Public License, version 3 or (at your option) any later version, reproduced below and in its repository, https://github.com/js2264/chromosomix.
 The complete source of this build, and of every release, is at https://github.com/js2264/chromosomix.
@@ -23,16 +23,19 @@ Copied or ported into the source:
   cooltools 0.7.1 — MIT
   fdlibm — fdlibm notice (Sun Microsystems)
   IDR 2.0.3 — GPL-2.0-or-later
+  Juicer Tools 1.22.01 — MIT
   Lucide 1.28.0 — ISC
   matplotlib 3.10.9 — Matplotlib licence (PSF-based)
   NumPy — BSD-3-Clause; numpy.random: NCSA or BSD-3-Clause
+  pairtools 1.1.2 — MIT
+  pastis — BSD-3-Clause
   scikit-learn 1.9.1 — BSD-3-Clause
   SciPy 1.16.3 — BSD-3-Clause
   Simple Icons 16.27.1 — CC0-1.0
   yapc 0.1 — GPL-3.0
 
 ========================================================================
-chromosomix 0.21.0 — GPL-3.0-or-later
+chromosomix 0.22.0 — GPL-3.0-or-later
 https://github.com/js2264/chromosomix
 ========================================================================
 
@@ -1827,6 +1830,34 @@ library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.
 
 ========================================================================
+Juicer Tools 1.22.01 — MIT
+https://github.com/aidenlab/Juicebox
+What this build holds of it: the Arrowhead contact-domain caller of juicebox.tools.utils.juicer.arrowhead — Arrowhead's window and BlockBuster with the functions it calls — ported from the Java of juicer_tools_1.22.01.jar, function for function (src/analysis/arrowhead.ts).
+========================================================================
+
+The MIT License (MIT)
+
+Copyright (c) 2016 Aiden Lab
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+========================================================================
 Lucide 1.28.0 — ISC
 https://lucide.dev/
 What this build holds of it: the interface icons, their SVG shapes copied verbatim from lucide-static by scripts/build-icons.mjs (src/ui/icons.generated.ts).
@@ -2096,6 +2127,72 @@ often the algorithm's designer. Component licenses are located with
 the component code.
 
 ========================================================================
+pairtools 1.1.2 — MIT
+https://github.com/open2c/pairtools
+What this build holds of it: the counts of pairtools stats — PairCounter.add_pairs_from_dataframe and calculate_summaries, with their separation bins, convergence rule and library-size estimate — ported from its Python (src/pairs/stats.ts).
+========================================================================
+
+MIT License
+
+Copyright (c) 2017-2021 Open2C
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+========================================================================
+pastis — BSD-3-Clause
+https://github.com/hiclib/pastis
+What this build holds of it: its negative-binomial structure inference, pastis-NB — the moments by separation, the exponential dispersion, the wish distances, the MDS start and the likelihood — ported from its Python (src/structure/negbinom.ts).
+========================================================================
+
+New BSD License
+
+Copyright (c) 2014 the Pastis authors.
+All rights reserved.
+
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+  a. Redistributions of source code must retain the above copyright notice,
+     this list of conditions and the following disclaimer.
+  b. Redistributions in binary form must reproduce the above copyright
+     notice, this list of conditions and the following disclaimer in the
+     documentation and/or other materials provided with the distribution.
+  c. Neither the name of the Pastis Developers  nor the names of
+     its contributors may be used to endorse or promote products
+     derived from this software without specific prior written
+     permission.
+
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+DAMAGE.
+
+========================================================================
 scikit-learn 1.9.1 — BSD-3-Clause
 https://scikit-learn.org/
 What this build holds of it: the BIRCH clustering of its _birch.py, ported (src/analysis/birch.ts).
@@ -2134,7 +2231,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ========================================================================
 SciPy 1.16.3 — BSD-3-Clause
 https://scipy.org/
-What this build holds of it: the cephes functions its xsf carries behind the Poisson tail — pdtrc, igam, igamc, lgam, log1p, expm1 and erfc — with the igam_asymp_coeff_d table, and the bounded Brent minimisation of fminbound, ported (src/analysis/poisson.ts, src/analysis/hiccupsTables.ts, src/analysis/idr.ts).
+What this build holds of it: the cephes functions its xsf carries behind the Poisson and chi-square tails — pdtrc, igam, igamc, lgam, lgam1p, zeta, log1p, expm1 and erfc — with the igam_asymp_coeff_d table, and the bounded Brent minimisation of fminbound, ported (src/analysis/poisson.ts, src/analysis/hiccupsTables.ts, src/analysis/idr.ts).
 ========================================================================
 
 --- licenses/scipy.txt ---

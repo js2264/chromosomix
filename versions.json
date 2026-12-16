@@ -1,6 +1,13 @@
 {
-  "latest": "2e6b0a7",
+  "latest": "c24d8fb",
   "versions": [
+    {
+      "commit": "c24d8fb",
+      "version": "0.22.0",
+      "date": "2026-12-16T08:58:16+01:00",
+      "subject": "feat(pairs): sample a .pairs file's records as it is imported, as pairtools sample keeps them (§3.7) (#212)",
+      "tag": ""
+    },
     {
       "commit": "2e6b0a7",
       "version": "0.22.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-12-01T11:53:23+01:00",
       "subject": "Publish the command line as an image, ghcr.io/js2264/chromosomix:<version> (#189)",
-      "tag": ""
-    },
-    {
-      "commit": "a005821",
-      "version": "0.21.0",
-      "date": "2026-11-30T22:02:59+01:00",
-      "subject": "Follow a track's autoscale in its limits row; put the model's key in its figures; cut deck cells at their edge in the PDF (#188)",
       "tag": ""
     },
     {
