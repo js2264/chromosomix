@@ -220,6 +220,7 @@ import {
 import { button, el, field, fmt, trimNumber } from './dom'
 import { resolutionLabel } from '../units'
 import { depthPhrase, type DrawnDepth } from '../contacts'
+import { samplePhrase, type PairsSample } from '../pairs/sample'
 import { MapKey } from './MapKey'
 import {
   LowerReading,
@@ -254,6 +255,15 @@ import {
 } from './plotOptions'
 import { scaleFont, subscribeTextScale, textScaleField } from './textScale'
 import { Surface, type SurfaceAccount } from '../perf/rendered'
+
+/** A sample as the framing keeps it: its share and seed, and the number of records asked where one was. */
+function sampleOfFraming(sample: PairsSample): { fraction: number; seed: number; records?: number } {
+  return {
+    fraction: sample.fraction,
+    seed: sample.seed,
+    ...(sample.records === undefined ? {} : { records: sample.records }),
+  }
+}
 
 const TRANSFORMS: Transform[] = ['log1p', 'log10', 'log2', 'none']
 
@@ -929,6 +939,11 @@ export interface FigureSubject {
    * saved later has to say what it shows.
    */
   depth?: () => DrawnDepth | null
+  /**
+   * The share of a `.pairs` file's records the map was binned from, or `null`
+   * where every record was (§3.7). A function on {@link depth}'s terms.
+   */
+  sample?: () => PairsSample | null
 }
 
 export interface ComparePresentation {
@@ -3827,6 +3842,10 @@ export class MatrixPanel {
     // which of the three it is.
     const depth = context?.depth?.() ?? null
     if (depth !== null && depth.mode !== 'none') parts.push(depthPhrase(depth))
+    // …and a map binned from a sample of a `.pairs` file's records (§3.7), on
+    // the same terms: a tenth of a library is not the library.
+    const sample = context?.sample?.() ?? null
+    if (sample !== null) parts.push(samplePhrase(sample))
     if (this.options.binsize > 0) parts.push(`${resolutionLabel(this.options.binsize)} bins`)
     if (this.level === 'contig') parts.push('contig level')
     if (this.options.balance === true) parts.push('balanced')
@@ -4025,6 +4044,10 @@ export class MatrixPanel {
     // that reproduces it.
     const depth = this.options.caption?.depth?.() ?? null
     if (depth !== null && depth.mode !== 'none') parts.push(depthPhrase(depth))
+    // …and the records it was binned from, where the import drew a sample of
+    // them (§3.7): an input to every count as surely as the total is.
+    const sample = this.options.caption?.sample?.() ?? null
+    if (sample !== null) parts.push(samplePhrase(sample))
     return {
       uri,
       rows: on.rows,
@@ -4038,6 +4061,7 @@ export class MatrixPanel {
       level: data.level,
       label: parts.join(' · '),
       ...(depth === null ? {} : { contacts: depth.contacts }),
+      ...(sample === null ? {} : { sample: sampleOfFraming(sample) }),
       ...(on.added ? { coarsen: binsize } : {}),
     }
   }
@@ -6635,6 +6659,8 @@ export class MatrixPanel {
     if (context?.file !== undefined && context.file !== '') parts.push(context.file)
     const depth = context?.depth?.() ?? null
     if (depth !== null && depth.mode !== 'none') parts.push(depthPhrase(depth))
+    const sample = context?.sample?.() ?? null
+    if (sample !== null) parts.push(samplePhrase(sample))
     const round = this.roundView()
     const flat = round instanceof LinesView ? round : null
     const model = round?.circle ?? null

@@ -709,6 +709,15 @@ export interface AnalysisFraming {
    */
   contacts?: number
   /**
+   * The share of a `.pairs` file's records the map was binned from, where its
+   * import drew a sample (§3.7): `pairtools sample FRACTION --seed SEED`'s
+   * records, and every count a task reads is of them. Absent where every record
+   * was binned. In the framing for the reason {@link contacts} is: in the
+   * provenance of each result and in the command that reproduces it
+   * (`--sample`, at the share drawn even where a number of records was asked).
+   */
+  sample?: { fraction: number; seed: number; records?: number }
+  /**
    * The edit of the reference the map was drawn through (§27.7), as its
    * fingerprint (`genome/edit.ts`); absent for the file as it is. A result is of
    * the edited assembly it was computed on, and the next edit makes it stale.

@@ -57,7 +57,8 @@ export function cliPage(): string {
         'and nothing one command writes is written over by it.',
       '- **A map** is a path or an `http(s)` address. An `.mcool` names one resolution — ' +
         '`sample.mcool::/resolutions/10000` — and one named bare is refused with the list of the resolutions ' +
-        'it has. A `.pairs` is binned first and needs `--bin-size <bp>`.',
+        'it has. A `.pairs` is binned first and needs `--bin-size <bp>`; `--sample 0.1` bins the tenth of its ' +
+        'records `pairtools sample 0.1 --seed 1` keeps, and `--sample 2M` about two million of them.',
       '- **Balanced by default.** A map is read balanced wherever the file carries weights, as the app reads ' +
         'it; `--no-balance` reads the raw counts.',
       '- **A locus is the display form**: 1-based and inclusive, digits grouped or not — ' +

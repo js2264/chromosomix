@@ -248,3 +248,28 @@ describe('a view at a rung the crumb row names (§3.4)', () => {
     expect(carryExtent([7, 7], ten, quarter, LENGTHS)).toEqual([2, 2])
   })
 })
+
+describe('the records a framing is of', () => {
+  it('says a map binned from a sample of a .pairs file’s records, and carries the sample (§3.7)', () => {
+    // The panel cannot know it from its block: the session hands it over, as it
+    // hands over the total a map is drawn to (§6.5), and every result and figure
+    // of the map is then stamped with it.
+    const panel = new MatrixPanel({
+      binsize: 10_000,
+      detachedControls: true,
+      hideTitle: true,
+      caption: { file: 'sample.pairs.gz', sample: () => ({ fraction: 0.1, seed: 1 }) },
+    })
+    built.push(panel)
+    document.body.append(panel.el)
+    panel.setData(block(64), '16')
+    const framing = panel.analysisFraming('sample.pairs.gz')!
+    expect(framing.label.split(' · ')).toContain('a 10% sample of the records (pairtools sample 0.1 --seed 1)')
+    expect(framing.sample).toEqual({ fraction: 0.1, seed: 1 })
+    expect(panel.figureCaption(new Date()).detail).toContain('a 10% sample of the records')
+    // …and nothing of the kind for a map binned whole.
+    const whole = panelAt(10_000)
+    whole.setData(block(64), '16')
+    expect(whole.analysisFraming('f.mcool')!.sample).toBeUndefined()
+  })
+})

@@ -369,6 +369,33 @@ describe('the file the analysis worker is asked to mount', () => {
     opened.runner.destroy()
   })
 
+  it('carries a sample of the records to the mount and to the second read of them (§3.7)', async () => {
+    // A map binned from a tenth of a library's records is that tenth: the mount
+    // draws the same records only with the same fraction and seed, and Pairs QC,
+    // which reads the records again, draws them too.
+    const file = new File(['## pairs format v1.0\n'], 'library.pairs.gz')
+    const binning = { base: 1000, rungs: 1, sample: { fraction: 0.1, seed: 7 } }
+    const { runner, fake } = harness(FRAMING, null, [], { block: null, map: 'lead' }, {
+      source: () => ({ uri: 'library.pairs.gz', source: { kind: 'local', file }, binning }),
+    })
+    runner.run(task('pairsqc'), {})
+    await settle()
+    expect((opens(fake)[0] as { binning?: unknown }).binning).toEqual(binning)
+    const run = fake.seen.find((request) => request.kind === 'run')
+    expect(run?.kind === 'run' ? run.inputs.mapSample : undefined).toEqual({ fraction: 0.1, seed: 7 })
+    runner.destroy()
+
+    // The whole file binned at the same grid is another map, and another mount.
+    const whole = harness(FRAMING, null, [], { block: null, map: 'lead' }, {
+      source: () => ({ uri: 'library.pairs.gz', source: { kind: 'local', file }, binning: { base: 1000, rungs: 1 } }),
+    })
+    whole.runner.run(task('pairsqc'), {})
+    await settle()
+    const plain = whole.fake.seen.find((request) => request.kind === 'run')
+    expect(plain?.kind === 'run' ? plain.inputs.mapSample : 'missing').toBeUndefined()
+    whole.runner.destroy()
+  })
+
   it('hands a job the file a form was given, while its parameter still names it', async () => {
     const file = new File(['## pairs format v1.0\n'], 'library.pairs.gz')
     const withFile = task('expected', {

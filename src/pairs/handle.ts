@@ -131,6 +131,16 @@ export function pairsHandle(init: PairsHandleInit): Hdf5Handle {
       : {
           'pairs-sequences-without-cis-contacts': pixels.contigsWithoutCisContacts.join(', '),
         }),
+    // A sample of the records (§3.7): the map is of the records it kept, and a
+    // reader comparing its `sum` with the file's has to be able to see why.
+    ...(pixels.sampled == null
+      ? {}
+      : {
+          'pairs-sample-fraction': pixels.sampled.fraction,
+          'pairs-sample-seed': pixels.sampled.seed,
+          'pairs-sample-read': pixels.sampled.read,
+          'pairs-sample-kept': pixels.sampled.kept,
+        }),
   }
 
   return {

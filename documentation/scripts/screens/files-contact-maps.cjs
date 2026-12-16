@@ -4,9 +4,12 @@
  * - **scool-cells** a single-cell cooler at an address — the 1 Mb Nagano et al.
  *   mouse `.scool`, named in SCREENS_SCOOL — downloaded once, on its Cells table,
  *   with four cells ticked and the button that sums them;
- * - **pairs-bin** the dialog a `.pairs.gz` opens with: the lab's E. coli
- *   contacts (SRR19500734, named in SCREENS_PAIRS), its base resolution, its
- *   ladder and their cost.
+ * - **pairs-bin** the dialog a `.pairs.gz` opens with, its sample ticked: the
+ *   `.pairs.gz` named in SCREENS_PAIRS, its base resolution, its ladder, a
+ *   random 10 % of its records and their cost. It was the lab's E. coli
+ *   contacts (SRR19500734); the committed golden's yeast contacts serve as well,
+ *   from the dev server:
+ *   `SCREENS_PAIRS=http://127.0.0.1:5173/test/golden/pairs_stats/sample.pairs.gz`.
  *
  * Both were on the lab's bucket and are no longer; a picture whose file is not
  * named is skipped.
@@ -58,7 +61,11 @@ const PAIRS = process.env.SCREENS_PAIRS
     await page.waitForSelector('.modal-backdrop .modal-panel', { timeout: 120000 })
     await w.quiet()
     await sleep(1500)
-    console.log('  dialog:', (await page.locator('.modal-panel').innerText()).replace(/\s+/g, ' ').slice(0, 300))
+    // The sample ticked at the share it opens on, so the picture shows the line
+    // that names the records it keeps (§3.7).
+    await page.locator('.pairs-sample-toggle').check()
+    await sleep(500)
+    console.log('  dialog:', (await page.locator('.modal-panel').innerText()).replace(/\s+/g, ' ').slice(0, 500))
     await w.shot('pairs-bin', { clip: await around(page, ['.modal-panel'], 6) })
     await w.context.close()
   }

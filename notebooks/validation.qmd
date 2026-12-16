@@ -4036,7 +4036,7 @@ and its two SAM records. pairtools has an environment of its own, on Python 3.12
 
 | | chromosomix | pairtools |
 |---|---|---|
-| command | `stats` | `stats` |
+| command | `stats`, `stats --sample 0.1` and `stats --sample 2M` | `stats`, and `sample 0.1 --seed 1` or at the share 2M makes, then `stats` |
 | compared | every key pairtools writes, and its value as the file spells it | |
 
 ```{python}
@@ -4123,10 +4123,83 @@ convergence past `{python} TEXT['ps_meet']` bp. A library with no duplicates has
 size, and both write `nan` for it: scipy's Lambert W at `-exp(-1)`, which lies a hair past -1/e, and the
 port's.
 
+**A sample of the records.** The import draws a share of the records before it counts anything, when
+asked (§3.7): the ones `pairtools sample` keeps for the same fraction and seed, drawn by a port of the
+generator it draws with, so the counts are compared as above, key for key — `chromosomix stats
+--sample 0.1` against `pairtools stats` of the file `pairtools sample 0.1 --seed 1` writes.
+
 ```{python}
-record('Pairs statistics', 'yeast Hi-C contact list, deduplicated', f'pairtools {PAIRTOOLS_VERSION}',
-       'every key, and every value as the file spells it',
-       'Identical' if PAIRSTATS_SAME else 'Differs', apps=['pairstats'], refs=['pairtools-stats'])
+mr('stats', CH128, '--sample', 0.1, out=PS / 'app-sample', name='pairstats-sample', analysis='Pairs statistics',
+   label='a 10% sample')
+reference('pairtools-sample', 'Pairs statistics', 'pairtools', [PAIRTOOLS, 'sample', 0.1, CH128, '--seed', 1, '-o', OUT],
+          out=PS / 'pairtools-sample.pairs.gz', env=PAIRTOOLS_ENV, label='a 10% sample')
+reference('pairtools-sample-stats', 'Pairs statistics', 'pairtools',
+          [PAIRTOOLS, 'stats', PS / 'pairtools-sample.pairs.gz', '-o', OUT], out=PS / 'pairtools-sample.stats',
+          env=PAIRTOOLS_ENV, label='a 10% sample')
+ours_s, theirs_s = stats_file(one(PS / 'app-sample', '*.stats')), stats_file(PS / 'pairtools-sample.stats')
+only_s = sorted(set(ours_s) ^ set(theirs_s))
+differ_s = {key: (ours_s.get(key), value) for key, value in theirs_s.items() if ours_s.get(key) != value}
+TEXT['ps_sample_kept'] = f"{int(theirs_s['total']):,}"
+TEXT['ps_sample_share'] = f"{int(theirs_s['total']) / int(theirs['total']):.4%}"
+TEXT['ps_sample_same'] = 'every one of them spelled the same' if not differ_s and not only_s else \
+    f'{len(differ_s)} spelled differently and {len(only_s)} in one file only'
+display(measures({
+    'records kept, of the file’s': f"{TEXT['ps_sample_kept']} of {TEXT['ps_records']} ({TEXT['ps_sample_share']})",
+    'keys, chromosomix / pairtools': f'{len(ours_s):,} / {len(theirs_s):,}',
+    'keys in one file only': ', '.join(only_s) or 'none',
+    'values spelled differently': ', '.join(f'{k}: {a} / {b}' for k, (a, b) in differ_s.items()) or 'none',
+    'cis, of the unique (pairtools)': f"{float(theirs_s['summary/frac_cis']):.1%}",
+    'library size (pairtools)': theirs_s['summary/complexity_naive'],
+}))
+PAIRSTATS_SAMPLE_SAME = not differ_s and not only_s
+```
+
+`pairtools sample` kept `{python} TEXT['ps_sample_kept']` of the records, `{python} TEXT['ps_sample_share']`
+of them, and the app's sample counted `{python} TEXT['ps_sample_same']`: the same records, line for line,
+since a record kept by one and not the other would move the total, a pair type or a separation bin.
+
+**About a number of records.** `--sample 2M` asks for about two million records rather than a share:
+the app counts the file's records first — it has no `.px2` here — and draws at the share two million
+is of them, to four significant digits, which is the share a reader counting them would hand
+`pairtools sample`. Worked out here from pairtools' own count, the two are compared as above.
+
+```{python}
+SHARE_2M = f"{2_000_000 / int(theirs['total']):.4g}"
+mr('stats', CH128, '--sample', '2M', out=PS / 'app-2M', name='pairstats-2M', analysis='Pairs statistics',
+   label='about 2,000,000 records')
+reference('pairtools-sample-2M', 'Pairs statistics', 'pairtools',
+          [PAIRTOOLS, 'sample', SHARE_2M, CH128, '--seed', 1, '-o', OUT], out=PS / 'pairtools-2M.pairs.gz',
+          env=PAIRTOOLS_ENV, label='about 2,000,000 records')
+reference('pairtools-sample-2M-stats', 'Pairs statistics', 'pairtools',
+          [PAIRTOOLS, 'stats', PS / 'pairtools-2M.pairs.gz', '-o', OUT], out=PS / 'pairtools-2M.stats',
+          env=PAIRTOOLS_ENV, label='about 2,000,000 records')
+ours_n, theirs_n = stats_file(one(PS / 'app-2M', '*.stats')), stats_file(PS / 'pairtools-2M.stats')
+only_n = sorted(set(ours_n) ^ set(theirs_n))
+differ_n = {key: (ours_n.get(key), value) for key, value in theirs_n.items() if ours_n.get(key) != value}
+TEXT['ps_2m_share'] = SHARE_2M
+TEXT['ps_2m_kept'] = f"{int(theirs_n['total']):,}"
+TEXT['ps_2m_same'] = 'every one of them spelled the same' if not differ_n and not only_n else \
+    f'{len(differ_n)} spelled differently and {len(only_n)} in one file only'
+display(measures({
+    'share of 2,000,000 over the file’s records': SHARE_2M,
+    'records kept': TEXT['ps_2m_kept'],
+    'keys in one file only': ', '.join(only_n) or 'none',
+    'values spelled differently': ', '.join(f'{k}: {a} / {b}' for k, (a, b) in differ_n.items()) or 'none',
+}))
+PAIRSTATS_2M_SAME = not differ_n and not only_n
+```
+
+Two million of the file's records is the share `{python} TEXT['ps_2m_share']`; `pairtools sample` kept
+`{python} TEXT['ps_2m_kept']` records at it, and the app's sample counted
+`{python} TEXT['ps_2m_same']`.
+
+```{python}
+record('Pairs statistics', 'yeast Hi-C contact list, deduplicated, whole, a 10% sample and about 2,000,000 records',
+       f'pairtools {PAIRTOOLS_VERSION}', 'every key, and every value as the file spells it',
+       'Identical' if PAIRSTATS_SAME and PAIRSTATS_SAMPLE_SAME and PAIRSTATS_2M_SAME else 'Differs',
+       apps=['pairstats', 'pairstats-sample', 'pairstats-2M'],
+       refs=['pairtools-stats', 'pairtools-sample', 'pairtools-sample-stats', 'pairtools-sample-2M',
+             'pairtools-sample-2M-stats'])
 ```
 
 ## 26 · Restriction sites (bioframe)

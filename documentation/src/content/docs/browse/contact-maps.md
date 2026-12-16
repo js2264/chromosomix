@@ -169,6 +169,11 @@ The draw has a fixed seed, so one total is one map in every view, after a reload
 line](/cli/running/) (`--contacts`). Balanced values are rescaled with it, so a subsampled map is
 not drawn fainter. Every task reads the drawn map, and a saved figure's caption says so.
 
+Each resolution is drawn on its own, from the binned contacts. A `.pairs` file can be sampled by its
+records as it is imported instead ([Pairs files](/files/contact-maps/#pairs-files-pairs)): one set of
+records behind every resolution, its **Pairs statistics** and its `.mcool`, as `pairtools sample`
+keeps them.
+
 With two maps or more (a [deck](/browse/deck/), or a second file in the lower triangle), two
 chevrons after the box type the shallowest or the deepest map's total. The link carries the total as
 `contacts=`, and it stays with the file across sequences.

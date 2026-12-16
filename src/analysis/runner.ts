@@ -251,6 +251,10 @@ function sameFraming(a: AnalysisFraming, b: AnalysisFraming): boolean {
     a.level === b.level &&
     // The total the map is drawn to changes every count a task reads (§6.5).
     (a.contacts ?? null) === (b.contacts ?? null) &&
+    // So do the records it was binned from, where a `.pairs` import drew a
+    // sample of them (§3.7).
+    (a.sample?.fraction ?? null) === (b.sample?.fraction ?? null) &&
+    (a.sample?.seed ?? null) === (b.sample?.seed ?? null) &&
     // And so does the edit it is drawn through (§27.7) — an inversion leaves a
     // whole-genome window's bins where they were and moves every contact in it.
     (a.edit ?? null) === (b.edit ?? null) &&
@@ -370,7 +374,13 @@ function mountKey(
   // The base resolution and the rung count, because an imported map at 1 kb and
   // the same file at 10 kb are two maps behind one uri (§3.7) — and a mount kept
   // for the uri alone would answer a task about the second with the first.
-  const binned = binning === undefined ? base : `${base}\u0000${binning.base}:${binning.rungs}`
+  // And the records a sample kept, by its fraction and seed: the same file binned
+  // whole and binned from a tenth of its records are two maps as surely.
+  const sampled =
+    binning?.sample === undefined
+      ? ''
+      : `:sample:${binning.sample.fraction ?? `~${binning.sample.records}`}:${binning.sample.seed}`
+  const binned = binning === undefined ? base : `${base}\u0000${binning.base}:${binning.rungs}${sampled}`
   // And the total it is drawn to (§6.5): the same file at ten million contacts
   // and at its own depth are two maps as surely as two resolutions are.
   const drawn =
@@ -1597,6 +1607,10 @@ export class AnalysisRunner {
     // target's: in a batch it is the file this job is about.
     if (job.target.binning !== undefined && job.target.source !== undefined) {
       inputs.mapSource = job.target.source
+      // …drawn by the sample the import drew, so the records read again are the
+      // records the map is of.
+      const drawn = job.target.binning.sample
+      if (drawn?.fraction !== undefined) inputs.mapSample = { ...drawn, fraction: drawn.fraction }
     }
     if (job.target.pairsStats !== undefined) inputs.pairsStats = job.target.pairsStats
     // **Every other target, for the one task whose unit is a pair of files.**

@@ -97,6 +97,7 @@
 import { ViewerError } from '../errors'
 import type { ByteSource } from '../types'
 import { binCountFor, chromOffsetsFor, type PairsColumns, type PairsContig } from './format'
+import { checkSample, RecordSampler, type PairsSample, type SampleOutcome } from './sample'
 import { PairStatsCounter, type PairStats } from './stats'
 import { decompressedStream, forEachLine, type SpanOptions } from './stream'
 
@@ -136,6 +137,18 @@ export interface BinOptions {
    * the unmapped and the unknown included — and nothing is decoded for it.
    */
   onRecord?: RecordObserver
+  /**
+   * Keep a random share of the records, as `pairtools sample FRACTION --seed
+   * SEED` keeps them (`pairs/sample.ts`), and read nothing else.
+   *
+   * Drawn first, once for every line past the header, before anything below
+   * sees the line: a record left out is not counted by `pairtools stats`' counts,
+   * not on an orientation curve, not handed to {@link onRecord} and not binned,
+   * so everything this pass makes is of the records the sample kept — which is
+   * the file `pairtools sample` writes, binned. A fraction of 1 keeps every line
+   * and is no sample at all.
+   */
+  sample?: PairsSample
 }
 
 /**
@@ -171,9 +184,16 @@ export interface BinnedPixels {
   /**
    * What `pairtools stats` counts over the records read (`pairs/stats.ts`), or
    * absent on a table that was not binned from records — a coarser rung, a
-   * lifted map.
+   * lifted map. Of the records a sample kept, where one was drawn.
    */
   stats?: PairStats | null
+  /**
+   * The sample the records were drawn by ({@link BinOptions.sample}) — its
+   * fraction and seed, the lines it drew on and the lines it kept — or `null`
+   * where every record was read. Carried up the ladder (`pairs/ladder.ts`):
+   * a coarser rung is summed from the same records, so it is the same sample.
+   */
+  sampled?: SampleOutcome | null
   /**
    * The four orientation curves, or `null` where the file carries no strands.
    *
@@ -445,6 +465,12 @@ export async function binPairs(
   )
   const stats = new PairStatsCounter(contigs, pairType >= 0)
   const observe = options.onRecord
+  // A sample draws before anything else reads a line (`pairs/sample.ts`).
+  const asked = checkSample(options.sample)
+  const sampler = asked === null ? null : new RecordSampler(asked)
+  // Whether the `#` lines the file opens with are behind the scan: pairtools
+  // draws for every line after them, and for none of them.
+  let inBody = false
 
   let longestContig = 0
   for (const contig of contigs) longestContig = Math.max(longestContig, contig.length)
@@ -540,6 +566,18 @@ export async function binPairs(
   const total = options.expectedRecords ?? 0
 
   const onLine = (line: Uint8Array): void => {
+    if (sampler !== null) {
+      // `pairtools sample`'s loop: the header is the run of `#` lines at the
+      // top, and every line after it is drawn for — an empty one, an unmapped
+      // one, one about a sequence the header does not name — because a line
+      // passed over without a draw would hand its draw to the next record, and
+      // the records kept would no longer be the ones pairtools keeps.
+      if (!inBody) {
+        if (line.length > 0 && line[0] === HASH) return
+        inBody = true
+      }
+      if (!sampler.keep()) return
+    }
     if (line.length === 0 || line[0] === HASH) return
 
     // One left-to-right scan for the four fields, stopped at `want` — the
@@ -709,8 +747,11 @@ export async function binPairs(
         //
         // Records where the index gave an exact total, bytes otherwise — so the
         // bar is always in the unit the dialog quoted its estimate in.
+        //
+        // A sample counts the lines it drew on rather than the records it
+        // binned: the index counts every line, and a sample bins a share of them.
         onProgress: (fed) => {
-          if (total > 0) options.onProgress?.(records, total, 'reading records')
+          if (total > 0) options.onProgress?.(sampler === null ? records : sampler.read, total, 'reading records')
           else options.onProgress?.(bytesDone + fed, spanBytes, 'reading records')
         },
       }
@@ -762,6 +803,7 @@ export async function binPairs(
         ? null
         : { edges: orientEdges, counts: orientCounts, total: orientTotal },
     stats: stats.result(options.spans !== undefined),
+    sampled: sampler === null ? null : sampler.outcome(),
   }
   return needsReorder ? mergeDuplicates(result) : result
 }

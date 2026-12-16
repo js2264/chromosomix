@@ -183,6 +183,8 @@ async function importAsMap(
     base: binning.base,
     rungs: binning.rungs,
     oneBased: binning.oneBased ?? true,
+    // The same records as the reader's map, from the same fraction and seed.
+    ...(binning.sample === undefined ? {} : { sample: binning.sample }),
     ...(hooks.report === undefined
       ? {}
       : {

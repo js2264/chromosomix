@@ -2196,7 +2196,13 @@ export class MapPanel {
         ...(context === undefined ? {} : { annotations: context }),
         detachedControls: true,
         hideTitle: true,
-        caption: { file: fileLabel(this.uri), depth: () => this.depthHeld, subject: () => this.subjectOf() },
+        caption: {
+          file: fileLabel(this.uri),
+          depth: () => this.depthHeld,
+          // The records this map was binned from, where its import drew a sample (§3.7).
+          sample: () => this.opened?.pairs?.sampled ?? null,
+          subject: () => this.subjectOf(),
+        },
         // Built from **this** file's columns, not from the lead's: what a
         // companion's cells can be is a fact about its own `/pixels`, and a
         // dropdown offering a column this file has not got would refuse the one

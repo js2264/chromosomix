@@ -469,6 +469,7 @@ async function openPairs(
     base: binning.base,
     rungs: binning.rungs,
     oneBased: binning.oneBased ?? true,
+    ...(binning.sample === undefined ? {} : { sample: binning.sample }),
     ...scanHooks(request.id),
   })
 }
@@ -477,8 +478,14 @@ async function openPairs(
 function summarise(pairs: PairsImport, download: boolean, binning: PairsBinning): PairsImportSummary {
   const base = pairs.tables.get(pairs.rungs[0])!
   const orientation = base.orientation ?? null
+  // The sample as it was drawn: a number of records asked is handed on as the
+  // share it came to, so a second mount draws the same records without
+  // counting them again — and none at all where the file held no more.
+  const { sample: _asked, ...grid } = binning
+  const drawn = pairs.sample ?? null
   return {
-    binning,
+    binning: drawn === null ? grid : { ...grid, sample: drawn },
+    sampleWhole: pairs.sampleWhole ?? null,
     // The **base rung's**, which is the file's: a coarser rung is derived from
     // the base's pixels and never sees a record, so there is nothing there for
     // an orientation to be a property of.
@@ -487,6 +494,7 @@ function summarise(pairs: PairsImport, download: boolean, binning: PairsBinning)
         ? null
         : { edges: orientation.edges, counts: orientation.counts, total: orientation.total },
     stats: base.stats ?? null,
+    sampled: base.sampled ?? null,
     base: pairs.rungs[0],
     rungs: pairs.rungs,
     records: base.sum,
@@ -523,7 +531,8 @@ async function handleExportMcool(id: number): Promise<McoolExport> {
   }
   const bytes = await writeMcool(active.pairs, scanHooks(id))
   if (bytes === null) throw abortError()
-  return { bytes, filename: mcoolNameFor(active.mc.uri), rungs: active.pairs.rungs }
+  const sampled = active.pairs.tables.get(active.pairs.rungs[0])?.sampled ?? null
+  return { bytes, filename: mcoolNameFor(active.mc.uri, sampled), rungs: active.pairs.rungs }
 }
 
 /** The most pixels a lifted `.mcool` gathers across its rungs: a rung that would pass it is left out, finest first. */

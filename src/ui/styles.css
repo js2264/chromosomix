@@ -5730,9 +5730,10 @@ body.is-carrying-tab * {
    The one dialog in the app that has to be filled in before anything can be
    drawn, because a .pairs file states no resolution and there is no map behind
    it to fall back to. So it is laid out as a short form rather than as a
-   confirmation: two fields side by side, and beneath them the three lines that
-   turn the choice into a decision — the ladder it produces, what it would cost,
-   and the one warning worth reading before a long read. */
+   confirmation: two fields side by side, and beneath them the lines that turn
+   the choice into a decision — the ladder it produces, the sample of the
+   records it keeps, what it would cost, and the one warning worth reading
+   before a long read. */
 
 .pairs-body {
   padding: 0.8rem;
@@ -5786,6 +5787,43 @@ body.is-carrying-tab * {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+/* The sample (§3.7): one line read as a sentence — the switch, the share, the
+   seed — and the line under it saying which records that keeps. The boxes are
+   greyed while the switch is off. */
+.pairs-sample {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pairs-sample-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pairs-sample-share {
+  width: 7rem;
+}
+
+.pairs-sample-seed {
+  width: 6rem;
+}
+
+.pairs-sample-note {
+  font-variant-numeric: tabular-nums;
+}
+
+.pairs-sample-note code {
+  font-family: var(--mono);
+  font-size: 0.95em;
+}
+
+.pairs-sample-note.is-refused {
+  color: var(--warn);
 }
 
 .pairs-actions {

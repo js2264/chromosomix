@@ -30,7 +30,7 @@ chromosomix insulation https://example.org/sample.mcool::/resolutions/10000 --wi
 ```
 
 - **Every parameter the run had**, defaults included, so a later release's defaults do not change it.
-- **How the map was read**: `--no-balance`, `--contacts`, `--coarsen`, `--circular`, `--origin`, `--cell`, `--value`, a `.pairs`'s `--bin-size`, and `--window` for the part of the map on screen, unless the task has a `--window` of its own, like insulation.
+- **How the map was read**: `--no-balance`, `--contacts`, `--coarsen`, `--circular`, `--origin`, `--cell`, `--value`, a `.pairs`'s `--bin-size` and, where it was binned from a sample of its records, `--sample`, and `--window` for the part of the map on screen, unless the task has a `--window` of its own, like insulation.
 - **The files**: one opened from an address by that address, one from your disk by its file name alone: run the line in its folder, or add the path. Tracks, feature sets and references go by file name, wherever they came from.
 - **No `--out`.** Add `--out <dir>` to write elsewhere than the current folder.
 
