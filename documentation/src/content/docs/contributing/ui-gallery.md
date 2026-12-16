@@ -78,6 +78,7 @@ node scripts/ui-task-segments.mjs gallery-segments  # every called set as one ro
 node scripts/ui-called-sets.mjs gallery-called  # insulation's three rows (§18.7): the score, the boundaries as a 1D track and the domains as corners along the diagonal, the display and look dropdowns in the drawer and on each row, points and short diagonal markers close up, the domains as long segments, a turned map, a reload, the 1D browser: cs01 … cs13
 node scripts/ui-deck-maps.mjs gallery        # eight maps dropped at once, maps named in a task's tabs and all-maps tables, ori and arms on every map, rows of the Contact maps card reordered: dm01 … dm10
 node scripts/ui-insulation-hicrep.mjs gallery  # the Analysis column with Reproducibility ready, then HiCRep's and insulation's forms and runs on the yeast deck: ih00 … ih10
+node scripts/ui-correlation-cells.mjs gallery  # a correlation heatmap's numbers and diagonal (§18.13): Reproducibility on three yeast maps (the cooler, the .hic and the cooler again), each coefficient printed in black or white on its cell and each map against itself grey on a scale from -1 to 1, its dialog, its PNG, recoloured viridis with the inks following, on five maps with each file name on two lines under its column, in the dark theme; then Track correlation on the tracks demo's five bigWigs, negative and positive coefficients alike, and its PNG; each run's printed numbers and their inks: cc01 … cc07, cc01b
 node scripts/ui-overlay-maps.mjs gallery     # a loop set's maps field on a deck of three, a row and a file dropped on a map's middle, the batch box: om01 … om19
 node scripts/ui-bed-overlay.mjs gallery      # a loaded BED on the map (§8.1): insulation's boundaries and domains saved as BED, dropped back on a fresh tab — on the map's middle as points, below it as a track put on the map as corners — each look, and the demo's peaks offered the display: bo01 … bo13
 node scripts/ui-deck-drops.mjs gallery       # the header's + before back (§5.5) on the landing page and on a dropped cooler, its dialog, a map and a bigWig added by URL; a Files row let go on the second map's lanes and on a tracks cell, each cell outlined in the air; a store's rows (gallery/_drops-store.json) dragged out of the drawer onto the same two cells, its workspace row not draggable: dd01 … dd11
@@ -357,6 +358,16 @@ could. Then *Diamond insulation*'s form — its *Boundaries* section holding the
 calls are read over — and a run, with its lane and its domains on the map. It prints the row's
 state, each run's notes and the per-sequence rows. Run it after any change to either task's form,
 to `analysis/insulation.ts`, to `analysis/hicrep.ts`, or to how the deck tells the column its maps.
+
+`scripts/ui-correlation-cells.mjs` drives the two **correlation heatmaps** (§18.13): Reproducibility
+on a yeast deck of the cooler, the `.hic` and the cooler again — under a query of its own, since a
+deck holding one address twice does not run — and on five maps, whose file names are wider than
+their columns; then Track correlation on the tracks demo's five bigWigs, whose coefficients are
+negative and positive. Each matrix in the drawer, in its dialog, as its PNG, recoloured `viridis`
+and in the dark theme. It prints every number the chart printed in a cell with its ink, so an ink
+that did not follow its fill is a line in the log. Run it after any change to
+`figures/matrixOption.ts`, to `render/colormaps.inkOn`, or to a task's `cellNumbers` or
+`selfDiagonal`.
 
 `scripts/ui-run-row.mjs` drives the drawer's **run row** on a deck (§18.1, §18.4), on the yeast
 deck: *Contact probability P(s)*, which reads a map, offered `run on ★` and `run on all 2 maps`;

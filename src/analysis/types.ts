@@ -1097,6 +1097,27 @@ export interface MatrixOutput {
    * is matplotlib's `set_under`/`set_over` default and `colormapIndex`'s.
    */
   range?: [number, number]
+  /**
+   * Each cell's value printed in it, to this many decimals (§18.13).
+   *
+   * For a picture of few cells, each a number a reader quotes — a correlation
+   * heatmap, whose cells are the coefficients a paper prints in them. Set in
+   * the ink that reads on the cell's own fill (`render/colormaps.inkOn`), and
+   * only where the number fits its cell at a readable size: a heatmap of forty
+   * tracks keeps its colours and leaves the numbers to the pointer. Drawn by
+   * the chart; a matrix too large to chart has cells too small to print in.
+   */
+  cellNumbers?: { digits: number }
+  /**
+   * The diagonal is each item against itself (§18.13) — 1 by definition on a
+   * correlation heatmap, and nothing a reader learns from.
+   *
+   * Drawn grey and without a number by both renderers, and left out of a
+   * scale fitted to the data, so the one value the picture is certain of
+   * neither takes the darkest colour nor stretches the scale the measured cells
+   * are read against. Kept in `values`, so the TSV is the whole matrix.
+   */
+  selfDiagonal?: boolean
   /** Numbers printed under the picture: P2LL, AA/BB strength, an r. */
   stats?: Array<{ label: string; value: number; digits?: number; hint?: string }>
   /**

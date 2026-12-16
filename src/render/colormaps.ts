@@ -348,3 +348,48 @@ export function colormapCss(name: string, t: number): string {
   const [r, g, b, a] = colormapColor(name, t)
   return a === 255 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${a / 255})`
 }
+
+/**
+ * The fill of a cell that is each item against itself (§18.13): a correlation
+ * heatmap's diagonal, which is 1 by definition and says nothing.
+ *
+ * A neutral grey that no ramp offered here passes through — not the white a
+ * diverging ramp means *no agreement* by, and not an end colour, which is where
+ * a 1 on the scale would land — so the diagonal reads as *not a measurement*
+ * rather than as the strongest one in the picture. Fixed, not themed: a figure
+ * is drawn on paper whatever the theme around it (`ui/styles.css`).
+ */
+export const SELF_CELL_COLOUR = '#e3e4e6'
+
+/** The two inks a number printed in a cell is set in (see {@link inkOn}). */
+export const DARK_CELL_INK = '#17181a'
+export const LIGHT_CELL_INK = '#ffffff'
+
+/** WCAG 2's relative luminance of an sRGB colour given as 0–255 components. */
+function luminance(r: number, g: number, b: number): number {
+  const linear = (channel: number): number => {
+    const c = channel / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+}
+
+/**
+ * The ink a number printed on a fill is set in: near-black or white, whichever
+ * contrasts more with the fill by WCAG 2's ratio (§18.13).
+ *
+ * **Chosen per cell, from the fill itself**, because a correlation heatmap's
+ * numbers sit on every colour of its ramp: a fixed black vanishes into the dark
+ * end of `RdBu_r` and a fixed white into its pale middle. The crossover falls
+ * at a relative luminance of about 0.2, which puts the white on the dark reds
+ * and blues and the black on everything from the mid tones to the white.
+ * seaborn's `annot` switches at 0.408 instead, which sets white on mid tones
+ * that black reads better on; the ratio is the measure of *reads better*.
+ */
+export function inkOn(r: number, g: number, b: number): string {
+  const fill = luminance(r, g, b)
+  const dark = luminance(0x17, 0x18, 0x1a)
+  const onDark = (fill + 0.05) / (dark + 0.05)
+  const onLight = 1.05 / (fill + 0.05)
+  return onLight > onDark ? LIGHT_CELL_INK : DARK_CELL_INK
+}

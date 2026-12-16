@@ -107,6 +107,14 @@ export const runTrackCorrelation: TrackTaskRunner = async (job) => {
     // and a scale centred on whatever the data happened to average would move
     // the white point between runs.
     centre: 0,
+    // And the whole of what a correlation can be. It always was, by the
+    // diagonal's 1s; with the diagonal out of the fit (below) a centred scale
+    // would shrink to the strongest pair, and two runs stop being one picture.
+    range: [-1, 1],
+    // The coefficients printed in their cells, and each track against itself
+    // greyed: that 1 is no result (§18.13).
+    cellNumbers: { digits: 3 },
+    selfDiagonal: true,
     stats: [
       { label: 'units', value: units.count, digits: 0 },
       {

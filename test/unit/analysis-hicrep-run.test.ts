@@ -9,15 +9,26 @@
  * for it, since mounting a remote peer is a metadata walk of its own. **A name
  * the map has not got** is named and left out (§5.9) rather than dropped in
  * silence, and a list of nothing else is said as that, not as nothing ticked.
+ * And what the coefficient matrix asks of its figure (§18.13): the whole of a
+ * correlation's scale, its numbers in its cells, its diagonal grey.
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { JobContext } from '@/analysis/job'
 import { runHicrep } from '@/analysis/run/hicrep'
 import type { AnalysisFraming, Params } from '@/analysis/types'
 import type { PeerMap } from '@/analysis/worker/protocol'
 import type { MetaCooler } from '@/metacooler/MetaCooler'
+import type { MatrixOutput, TaskOutput } from '@/analysis/types'
+
+// The reads, which these stand-ins for a map cannot answer: a run reads no
+// tile and pools empty strata, which is all the figure's own fields need.
+vi.mock('@/analysis/run/blocks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/analysis/run/blocks')>()),
+  forEachDiagonalTile: async () => {},
+  usableBlock: () => null,
+}))
 
 const NAMES = ['chrI', 'chrII']
 const EXTENT: Array<[number, number]> = [
@@ -55,6 +66,7 @@ const FRAMING: AnalysisFraming = {
 /** One run against one peer, with what it mounted, closed and said. */
 async function run(params: Params): Promise<{
   outputs: number
+  figures: TaskOutput[]
   opened: string[]
   closed: string[]
   notes: string[]
@@ -82,7 +94,7 @@ async function run(params: Params): Promise<{
       return { mc: map(), close: () => closed.push(peer.label) }
     },
   } as unknown as JobContext)
-  return { outputs: outputs.length, opened, closed, notes }
+  return { outputs: outputs.length, figures: outputs, opened, closed, notes }
 }
 
 describe('a reproducibility run’s sequences', () => {
@@ -102,5 +114,22 @@ describe('a reproducibility run’s sequences', () => {
     // run found — a worker that goes on living must not keep it.
     expect(opened).toEqual(['rep2'])
     expect(closed).toEqual(['rep2'])
+  })
+})
+
+describe('a reproducibility run’s coefficient matrix', () => {
+  it('is drawn on the whole of a correlation’s scale, its coefficients printed and each map against itself grey', async () => {
+    const { figures } = await run({})
+    const matrix = figures.find((one): one is MatrixOutput => one.kind === 'matrix')
+    expect(matrix?.id).toBe('hicrep')
+    // `[-1, 1]` on RdBu_r, so no agreement is white and every positive
+    // coefficient a red: on `[0, 1]` a weak positive one was blue (§18.13).
+    expect(matrix?.colormap).toBe('RdBu_r')
+    expect(matrix?.range).toEqual([-1, 1])
+    expect(matrix?.cellNumbers).toEqual({ digits: 3 })
+    expect(matrix?.selfDiagonal).toBe(true)
+    // The diagonal is kept in the values, so the TSV is the whole matrix.
+    expect(matrix?.values[0]).toBe(1)
+    expect(matrix?.values[3]).toBe(1)
   })
 })

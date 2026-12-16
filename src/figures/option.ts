@@ -56,7 +56,7 @@ export interface FigureTheme {
  * measure, and otherwise six tenths of the size a character, which is about
  * what a proportional sans-serif averages over a file name.
  */
-function widthOf(theme: FigureTheme, text: string, size: number): number {
+export function widthOf(theme: FigureTheme, text: string, size: number): number {
   return theme.measure?.(text, size) ?? text.length * size * 0.6
 }
 

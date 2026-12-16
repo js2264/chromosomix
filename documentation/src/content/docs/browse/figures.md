@@ -76,6 +76,16 @@ the whole of the data; over a matrix, its colour map; over a table, a box that f
 Beside the title are the exports: **TSV** (and **bigWig** and **bedGraph** for a track), **PNG** at
 300 dpi, **PDF**, a true vector page, and **Copy**, the PNG on the clipboard.
 
+### A correlation matrix
+
+The matrices of [Reproducibility](/analyses/hicrep/) and [Track correlation](/analyses/trackcorr/)
+print each coefficient in its cell, in black or white, whichever reads better on that cell's colour,
+on any colour map. Each map or track against itself is grey, with no number, and does not count
+towards the colour scale. Under the matrix every column is named, a long name on two lines under its
+own column. The numbers are in the figure's **type size**, smaller where a cell is narrow. With many
+maps or tracks, cells too small for a number keep only their colour: point at one to read it, or open
+the figure at the size of the window (below).
+
 ### Zooming the figure
 
 The wheel zooms the horizontal axis (with Shift, the vertical) and a drag pans it. Hold <kbd>⌘</kbd>

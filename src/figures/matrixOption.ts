@@ -36,6 +36,15 @@
  * extremes of a ratio would move its own white point with the data, which is
  * the one thing a diverging scale must not do.
  *
+ * ## The numbers in the cells, and the diagonal that is not a measurement
+ *
+ * A correlation heatmap is a handful of cells, each a coefficient a reader
+ * quotes, so it prints them (`MatrixOutput.cellNumbers`) — in the ink that reads
+ * on that cell's fill, chosen per cell (`render/colormaps.inkOn`), and only
+ * where the number fits its cell at a readable size. Its diagonal is each item
+ * against itself (`MatrixOutput.selfDiagonal`): a second series, grey and
+ * outside the colour bar's reach, with no number, and out of any fitted scale.
+ *
  * ## The marginal profiles
  *
  * A pileup carries aggregate track signal along its two edges (§18.8), and those
@@ -44,10 +53,17 @@
  * reader who has seen the figure before sees the same figure.
  */
 
-import { colormapCss, DEFAULT_COLORMAP, isColormap } from '../render/colormaps'
+import {
+  colormapColor,
+  colormapCss,
+  DEFAULT_COLORMAP,
+  inkOn,
+  isColormap,
+  SELF_CELL_COLOUR,
+} from '../render/colormaps'
 import { trimNumber } from '../ui/dom'
 import type { MatrixOutput } from '../analysis/types'
-import { frameOf, ZOOM_X, ZOOM_Y, type ChartOption, type FigureTheme } from './option'
+import { frameOf, widthOf, wrapName, ZOOM_X, ZOOM_Y, type ChartOption, type FigureTheme } from './option'
 import type { FigureStyle } from './style'
 import { escapeHtml } from './tooltip'
 
@@ -109,11 +125,14 @@ export function matrixScale(
 ): { vmin: number; vmax: number } | null {
   let lo = Number.POSITIVE_INFINITY
   let hi = Number.NEGATIVE_INFINITY
-  for (const value of output.values) {
-    if (!Number.isFinite(value)) continue
+  output.values.forEach((value, at) => {
+    if (!Number.isFinite(value)) return
+    // Each item against itself is not a measurement, and a 1 on every row of
+    // a correlation would stretch a fitted scale to a value nothing measured.
+    if (onSelfDiagonal(output, at)) return
     if (value < lo) lo = value
     if (value > hi) hi = value
-  }
+  })
   // **What the reader typed wins over everything.** Above the task's own fixed
   // range and above the data, because the two boxes in the settings column are
   // the one place a person says *draw it between these* — and a control that
@@ -191,8 +210,20 @@ export function spreadTicks(labels: readonly string[], cells: number, at?: reado
   return out
 }
 
-/** `[col, row, value]` per finite cell — the shape a heatmap series takes. */
-function cellsOf(output: MatrixOutput): Array<[number, number, number]> {
+/**
+ * Whether the cell at flat index `at` is on the diagonal of an output that
+ * declares its diagonal each item against itself (`MatrixOutput.selfDiagonal`).
+ */
+function onSelfDiagonal(output: MatrixOutput, at: number): boolean {
+  return output.selfDiagonal === true && Math.floor(at / output.ncols) === at % output.ncols
+}
+
+/**
+ * `[col, row, value]` per finite cell — the shape a heatmap series takes —
+ * either the measured cells or, with `self`, the diagonal of a self-comparison,
+ * which is a series of its own (see {@link MatrixOutput.selfDiagonal}).
+ */
+function cellsOf(output: MatrixOutput, self = false): Array<[number, number, number]> {
   const data: Array<[number, number, number]> = []
   for (let row = 0; row < output.nrows; row++) {
     for (let col = 0; col < output.ncols; col++) {
@@ -201,6 +232,7 @@ function cellsOf(output: MatrixOutput): Array<[number, number, number]> {
       // drawn: the background shows through, which is what the painter does and
       // what a reader reads as a gap.
       if (!Number.isFinite(value)) continue
+      if (onSelfDiagonal(output, row * output.ncols + col) !== self) continue
       // The ordinate runs **down**: row 0 is the top of the picture, as it is
       // in every contact map in this application and in the painter this
       // replaces. A category axis numbers upward from the bottom, so the row
@@ -209,6 +241,71 @@ function cellsOf(output: MatrixOutput): Array<[number, number, number]> {
     }
   }
   return data
+}
+
+/** The smallest type a number is printed in a cell at; below it the cell keeps its colour alone. */
+export const CELL_NUMBER_MIN_SIZE = 8
+
+/** A cell's number as it is printed: fixed decimals, and never `-0.000`. */
+export function cellNumberText(value: number, digits: number): string {
+  const text = value.toFixed(digits)
+  return Number(text) === 0 ? (0).toFixed(digits) : text
+}
+
+/**
+ * The type size the numbers are printed in, or `null` where they are not
+ * printed (§18.13): the figure's own size, smaller where the widest number
+ * would not fit its cell, and none at all below {@link CELL_NUMBER_MIN_SIZE} —
+ * a number shrunk to fit a cell of a few pixels is a speck, and the pointer
+ * still reads the cell.
+ */
+export function cellNumberSize(
+  output: MatrixOutput,
+  theme: FigureTheme,
+  size: number,
+  cell: { width: number; height: number },
+): number | null {
+  const digits = output.cellNumbers?.digits
+  if (digits === undefined) return null
+  // Room for a little paper either side of the number, so it is inside its
+  // cell rather than touching the next one's.
+  const roomW = cell.width - Math.max(4, cell.width * 0.12)
+  const roomH = cell.height / 1.3
+  if (roomH < CELL_NUMBER_MIN_SIZE || roomW < CELL_NUMBER_MIN_SIZE * 2) return null
+  let widest = 0
+  const measured = new Set<string>()
+  output.values.forEach((value, at) => {
+    if (!Number.isFinite(value) || onSelfDiagonal(output, at)) return
+    const text = cellNumberText(value, digits)
+    if (measured.has(text)) return
+    measured.add(text)
+    widest = Math.max(widest, widthOf(theme, text, size))
+  })
+  if (widest === 0) return null
+  const fitted = Math.min(size, roomH, size * (roomW / widest))
+  return fitted < CELL_NUMBER_MIN_SIZE ? null : Math.floor(fitted * 2) / 2
+}
+
+/**
+ * The measured cells as the heatmap's items, each with its number set in the
+ * ink that reads on its own fill.
+ *
+ * The fill is worked out here as the colour bar will paint it — the same ramp
+ * at the same place on the same scale — because the library's label colour is
+ * per item and knows nothing of the colour the visual map gave that item.
+ */
+function numberedCells(
+  output: MatrixOutput,
+  colormap: string,
+  scale: { vmin: number; vmax: number },
+): Array<{ value: [number, number, number]; label: { color: string } }> {
+  const map = isColormap(colormap) ? colormap : DEFAULT_COLORMAP
+  const span = scale.vmax - scale.vmin
+  return cellsOf(output).map((cell) => {
+    const t = Math.min(1, Math.max(0, (cell[2] - scale.vmin) / span))
+    const [r, g, b] = colormapColor(map, t)
+    return { value: cell, label: { color: inkOn(r, g, b) } }
+  })
 }
 
 /**
@@ -368,19 +465,52 @@ export function matrixOptionOf(
     top: headroom,
     bottom: size * 2.6 + footer,
   }
-  const roomW = Math.max(1, plot.width - inset.left - inset.right)
-  const roomH = Math.max(1, plot.height - inset.top - inset.bottom)
   const across = Math.max(1, output.ncols)
   const down = Math.max(1, output.nrows)
   // Square, or filling the box — see {@link MatrixOutput.aspect} and
-  // `analysisPlots.matrixCells`, which is the same choice for the painter.
-  const cell =
-    output.aspect === 'fill'
-      ? { width: roomW / across, height: roomH / down }
-      : (() => {
-          const side = Math.min(roomW / across, roomH / down)
-          return { width: side, height: side }
-        })()
+  // `analysisPlots.matrixCells`, which is the same choice for the painter —
+  // in what is left once the abscissa's names have taken `below` more than
+  // their one line.
+  const layout = (below: number) => {
+    const roomW = Math.max(1, plot.width - inset.left - inset.right)
+    const roomH = Math.max(1, plot.height - inset.top - inset.bottom - below)
+    const cell =
+      output.aspect === 'fill'
+        ? { width: roomW / across, height: roomH / down }
+        : (() => {
+            const side = Math.min(roomW / across, roomH / down)
+            return { width: side, height: side }
+          })()
+    return { roomW, roomH, cell }
+  }
+
+  // **Every column named where its numbers are printed.** A name per cell is
+  // left to the library's thinning, which counts them and drops what would
+  // overlap — and a file name is wider than a cell of a three-map heatmap, so
+  // the middle map lost its name under the very column whose numbers a reader
+  // was matching to it. Where the cells carry numbers, each name goes onto as
+  // many lines as its column's width needs instead (`option.wrapName`), and
+  // the picture gives up the height those lines take.
+  const line = size * 1.25
+  const named =
+    output.xTicks.length === output.ncols && cellNumberSize(output, theme, size, layout(0).cell) !== null
+  let below = 0
+  let xNames: string[] = spreadTicks(output.xTicks, output.ncols, output.xTickAt)
+  if (named) {
+    const measure = (text: string): number => widthOf(theme, text, size)
+    // Twice at most: the room the lines take makes the cells smaller, which
+    // can make a name one line longer, and a third pass would chase a pixel.
+    for (let pass = 0; pass < 2; pass++) {
+      const width = Math.max(size * 2, layout(below).cell.width - size * 0.6)
+      const wrapped = output.xTicks.map((name) => wrapName(name, width, measure))
+      xNames = wrapped.map((lines) => lines.join('\n'))
+      const extra = (Math.max(1, ...wrapped.map((lines) => lines.length)) - 1) * line
+      if (extra <= below) break
+      below = extra
+    }
+  }
+  const { roomW, roomH, cell } = layout(below)
+  const numberSize = cellNumberSize(output, theme, size, cell)
   const main = {
     // The slack is centred rather than pooled against the colour bar, which is
     // what the painter does with it too.
@@ -424,14 +554,18 @@ export function matrixOptionOf(
     splitArea: { show: false },
   })
 
+  const xInk = axisInk(output.xTicks, output.ncols)
   xAxes.push({
     type: 'category',
     gridIndex: 0,
-    data: spreadTicks(output.xTicks, output.ncols, output.xTickAt),
+    data: xNames,
     name: output.xLabel,
     nameLocation: 'middle',
-    nameGap: size * 2.2,
-    ...axisInk(output.xTicks, output.ncols),
+    nameGap: size * 2.2 + below,
+    ...xInk,
+    ...(named
+      ? { axisLabel: { ...(xInk['axisLabel'] as ChartOption), interval: 0, lineHeight: line } }
+      : {}),
   })
   yAxes.push({
     type: 'category',
@@ -445,11 +579,13 @@ export function matrixOptionOf(
     ...axisInk(output.yTicks, output.nrows),
   })
 
+  const digits = output.cellNumbers?.digits ?? 0
+  const numbered = numberSize !== null && scale !== null
   series.push({
     type: 'heatmap',
     id: 'matrix',
     name: output.label,
-    data: cellsOf(output),
+    data: numbered ? numberedCells(output, style.colormap ?? output.colormap, scale) : cellsOf(output),
     xAxisIndex: 0,
     yAxisIndex: 0,
     // No border between cells. Adjacent rectangles that meet on a fractional
@@ -458,8 +594,40 @@ export function matrixOptionOf(
     // argument `analysisPlots.cellSide` makes for snapping the painter's cells.
     itemStyle: { borderWidth: 0 },
     emphasis: { itemStyle: { borderColor: theme.ink, borderWidth: 1 } },
+    // The number in each cell, its ink on the item (see `numberedCells`).
+    ...(numbered
+      ? {
+          label: {
+            show: true,
+            fontSize: numberSize,
+            fontFamily: theme.fontFamily,
+            formatter: (params: { value?: unknown }): string =>
+              Array.isArray(params.value) && typeof params.value[2] === 'number'
+                ? cellNumberText(params.value[2], digits)
+                : '',
+          },
+        }
+      : {}),
     progressive: 0,
   })
+  // The diagonal of a self-comparison: grey, numberless, and a series of its
+  // own, which is what keeps the colour bar's ramp off it — the bar names the
+  // series it colours below, and this is not that one. Second, always, since
+  // its visual map names it by its place.
+  const selfCells = output.selfDiagonal === true ? cellsOf(output, true) : []
+  if (selfCells.length > 0) {
+    series.push({
+      type: 'heatmap',
+      id: 'self',
+      name: output.label,
+      data: selfCells,
+      xAxisIndex: 0,
+      yAxisIndex: 0,
+      itemStyle: { color: SELF_CELL_COLOUR, borderWidth: 0 },
+      emphasis: { itemStyle: { borderColor: theme.ink, borderWidth: 1 } },
+      progressive: 0,
+    })
+  }
 
   if (topProfiles.length > 0) {
     // Against the picture's own edges, not the box's: a profile that shared the
@@ -502,6 +670,58 @@ export function matrixOptionOf(
           startValue: Math.max(0, Math.round(domain[0])),
           endValue: Math.min(cells - 1, Math.round(domain[1])),
         }
+
+  const visualMaps: ChartOption[] = []
+  if (scale !== null) {
+    visualMaps.push({
+      type: 'continuous',
+      min: scale.vmin,
+      max: scale.vmax,
+      // Draggable handles: the colour bar stops being a caption and
+      // becomes the clip control, which on a pileup with one hot cell is
+      // the first thing a reader reaches for.
+      calculable: true,
+      realtime: true,
+      orient: 'vertical',
+      // **Beside the picture and as tall as it**, rather than against the
+      // far edge at a fixed height. Both were wrong the moment the grid
+      // stopped filling the box: a square pileup in a wide dialog left
+      // the bar stranded a hand's width away from the cells it is the key
+      // to, and a bar of twelve lines in a figure nine hundred tall is a
+      // sliver nobody can drag a handle on.
+      left: barAt,
+      top: main.top + (main.height - barTall) / 2,
+      itemWidth: Math.round(size * 0.9),
+      itemHeight: Math.round(barTall),
+      // The two ends of the scale, in **significant figures rather than
+      // decimal places**. A balanced pileup runs between 0 and 0.0002,
+      // and the library's own rounding printed both ends of that as `0`
+      // — a colour bar saying the picture runs from nothing to nothing.
+      formatter: (value: number): string => trimNumber(value),
+      inRange: { color: rampOf(style.colormap ?? output.colormap) },
+      textStyle: { color: theme.muted, fontSize: size, fontFamily: theme.fontFamily },
+      // The series the bar is *about*: the marginal profiles are a second
+      // quantity in their own units and colouring them by the matrix's
+      // scale would be a claim nobody made.
+      seriesIndex: 0,
+    })
+  }
+  if (selfCells.length > 0) {
+    let lo = Number.POSITIVE_INFINITY
+    let hi = Number.NEGATIVE_INFINITY
+    for (const [, , value] of selfCells) {
+      lo = Math.min(lo, value)
+      hi = Math.max(hi, value)
+    }
+    visualMaps.push({
+      type: 'continuous',
+      show: false,
+      min: lo,
+      max: hi > lo ? hi : lo + 1,
+      inRange: { color: [SELF_CELL_COLOUR, SELF_CELL_COLOUR] },
+      seriesIndex: 1,
+    })
+  }
 
   const subtitle = stats
     .map((stat) => `${stat.label} ${stat.value.toFixed(stat.digits ?? 2)}`)
@@ -578,42 +798,9 @@ export function matrixOptionOf(
             },
           },
         }),
-    ...(scale === null
-      ? {}
-      : {
-          visualMap: {
-            type: 'continuous',
-            min: scale.vmin,
-            max: scale.vmax,
-            // Draggable handles: the colour bar stops being a caption and
-            // becomes the clip control, which on a pileup with one hot cell is
-            // the first thing a reader reaches for.
-            calculable: true,
-            realtime: true,
-            orient: 'vertical',
-            // **Beside the picture and as tall as it**, rather than against the
-            // far edge at a fixed height. Both were wrong the moment the grid
-            // stopped filling the box: a square pileup in a wide dialog left
-            // the bar stranded a hand's width away from the cells it is the key
-            // to, and a bar of twelve lines in a figure nine hundred tall is a
-            // sliver nobody can drag a handle on.
-            left: barAt,
-            top: main.top + (main.height - barTall) / 2,
-            itemWidth: Math.round(size * 0.9),
-            itemHeight: Math.round(barTall),
-            // The two ends of the scale, in **significant figures rather than
-            // decimal places**. A balanced pileup runs between 0 and 0.0002,
-            // and the library's own rounding printed both ends of that as `0`
-            // — a colour bar saying the picture runs from nothing to nothing.
-            formatter: (value: number): string => trimNumber(value),
-            inRange: { color: rampOf(style.colormap ?? output.colormap) },
-            textStyle: { color: theme.muted, fontSize: size, fontFamily: theme.fontFamily },
-            // The series the bar is *about*: the marginal profiles are a second
-            // quantity in their own units and colouring them by the matrix's
-            // scale would be a claim nobody made.
-            seriesIndex: 0,
-          },
-        }),
+    // A heatmap series is drawn only under a visual map, so the diagonal of a
+    // self-comparison has one of its own, unseen, that paints it one grey.
+    ...(visualMaps.length === 0 ? {} : { visualMap: visualMaps }),
     dataZoom: [
       {
         id: ZOOM_X,

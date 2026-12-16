@@ -266,10 +266,17 @@ async function compare(
       xTicks: labels,
       yTicks: labels,
       colormap: 'RdBu_r',
-      // A correlation is read about no-agreement, and `[0, 1]` is fixed rather
-      // than fitted so that two runs on two pairs of files are the same picture
-      // where they are the same result.
-      range: [0, 1],
+      // The whole of what a correlation can be, so no agreement is the ramp's
+      // white and every positive coefficient a red: on `[0, 1]` the ramp's
+      // blue half fell on the weakly correlated pairs, and a 0.4 between two
+      // replicates read as an anticorrelation. Fixed rather than fitted, so
+      // that two runs on two pairs of files are the same picture where they are
+      // the same result.
+      range: [-1, 1],
+      // The coefficients printed in their cells, as the figure in a paper has
+      // them, and each map against itself greyed: that 1 is no result (§18.13).
+      cellNumbers: { digits: 3 },
+      selfDiagonal: true,
       stats: [{ label: 'sequences', value: chosen.length, digits: 0 }],
       // Every map against every other, whichever map this run was about — so
       // the all-maps tab shows it once rather than once per map (§18.7).

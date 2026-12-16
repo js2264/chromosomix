@@ -11580,8 +11580,12 @@ every map rather than none. The one thing the deck deliberately does not settle
 is the grid: §16's lock is in base pairs precisely so a 1 kb file and a 5 kb one can follow each
 other, and a stratum is a diagonal offset in *bins*, so a mismatched map is left out and named in the
 run's notes, and a run with no other map on its grid is refused in the estimate, exactly as §5.7's
-triangle refuses a mismatched pair. Four outputs: the N×N coefficient matrix on a fixed `[0, 1]`
-scale, a table of every pair pooled over every sequence, the per-sequence table, and — the one that
+triangle refuses a mismatched pair. Four outputs: the N×N coefficient matrix on a fixed `[-1, 1]`
+scale — the whole of what a correlation can be, so no agreement is the ramp's white and every positive
+coefficient a red, where on `[0, 1]` the blue half of `RdBu_r` fell on the weak positive pairs and a
+0.4 between two replicates read as an anticorrelation — with each coefficient printed in its cell and
+each map against itself grey (§18.13), a table of every pair pooled over every sequence, the
+per-sequence table, and — the one that
 says more than the scalar — the **correlation against separation**, which distinguishes *these
 agree near the diagonal and not far from it*, which is a depth difference, from *these disagree
 everywhere*, which is two experiments.
@@ -11980,7 +11984,10 @@ of the tracks lacks is left out of **every** pair, as deepTools' `plotCorrelatio
 with a missing value, so every coefficient is over the same windows: left out of each pair alone,
 two mouse ATAC-seq replicates beside an insulation score with gaps read ρ = 0.59 at 100 bp where
 deepTools reads 0.54 from the same windows. The run says how many windows it left out, and
-*compared*, beside *units* under the matrix, how many are left.
+*compared*, beside *units* under the matrix, how many are left. The matrix is drawn on a fixed
+`[-1, 1]` centred on zero, which it always was by its diagonal's 1s and is now by name, since the
+diagonal is out of a fitted scale; each coefficient is printed in its cell and each track against
+itself is grey (§18.13).
 *Fraction of signal in features* — ChIP-seq's FRiP, over whatever is loaded: of everything a track
 carries, the share of it inside a chosen interval set, against the share of the assembly that set
 covers. The ratio of the two is the column to read, and it is the reason the covered fraction is
@@ -13072,6 +13079,28 @@ A chart's grid is stated as four insets and stretches to whatever it is put in, 
 means the builder is told the size of the box and answers with a grid in pixels — and the colour bar
 stands beside the picture at the picture's own height rather than against the far edge at a fixed
 one.
+
+**A correlation heatmap prints its numbers, and greys its diagonal.** Reproducibility's coefficients
+and Track correlation's are a handful of cells, each a number a reader quotes, and the figure in a
+paper prints them; so a matrix may ask for its values in its cells (`MatrixOutput.cellNumbers`, to
+three decimals for both). Each number is set in near-black or white, **whichever has the higher WCAG
+contrast ratio against that cell's fill** (`render/colormaps.inkOn`) — the fill worked out as the
+colour bar paints it, on the reader's colormap where they picked one — because the numbers sit on
+every colour of the ramp, and a fixed ink vanishes into one end of it or the other. They are printed
+at the figure's type size, smaller where the widest would not fit its cell, and not at all below
+8 pixels: a heatmap of forty tracks keeps its colours and leaves its numbers to the pointer. Where they
+are printed, **every column is named under its own cell**: a name per cell was left to the library's
+thinning, which dropped the middle map of three whose file names were wider than their columns, so
+each name goes onto as many lines as its column's width needs — broken after its dots, dashes and
+underscores (`option.wrapName`) — and the picture gives up the height. The diagonal of such a matrix
+is each item against itself (`MatrixOutput.selfDiagonal`), 1 by definition and no result: it is drawn
+in **a grey no ramp passes through**, with no number, and is left out of a scale fitted to the data,
+so the one value the picture is certain of neither takes the darkest colour nor stretches the scale
+the measured cells are read against; it stays in the values, so the TSV is the whole matrix. In the
+chart it is a second heatmap series under a visual map of its own, unseen, since the library draws a
+heatmap only under one; the painter, which draws such a matrix past the chart's ceiling, greys the same
+cells and leaves them out of its fit the same way, and has no numbers to print in cells of a few
+pixels.
 
 **Everything else is ECharts, drawn as SVG, and the PDF is still a true vector page.** That last
 clause is the constraint the whole design was built to meet. Every figure meets the `PlotFigure`

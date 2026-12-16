@@ -14,7 +14,7 @@ Do two replicates agree? Does an insulation score follow a ChIP-seq track? **Tra
 
 ## Running it
 
-Load two or more tracks ([Tracks and features](/files/tracks/)), open **Track correlation** on the **1D tasks** card of the **Analysis** panel and tick the **tracks**; no map is needed. The drawer shows the correlation matrix, on a colour scale centred on 0, and **Pairs**, every pair from the most correlated to the least.
+Load two or more tracks ([Tracks and features](/files/tracks/)), open **Track correlation** on the **1D tasks** card of the **Analysis** panel and tick the **tracks**; no map is needed. The drawer shows the correlation matrix, on a fixed colour scale from -1 to 1 centred on 0, each coefficient printed in its cell and each track against itself in grey, and **Pairs**, every pair from the most correlated to the least. With many tracks, cells too small for a number keep their colour and the pointer reads them.
 
 ![The drawer of Track correlation for two ATAC-seq replicates and a 40 kb insulation score: the Spearman matrix over the 127,117 windows all three share, and the Pairs table, with ρ = 0.945 between the replicates and about 0 between either and the insulation.](../../../assets/screens/analyses/trackcorr-atac-replicates.webp)
 
