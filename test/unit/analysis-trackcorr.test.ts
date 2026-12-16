@@ -312,3 +312,21 @@ describe('over a feature set', () => {
     expect(Number(ac?.r)).toBeCloseTo(pearson([4, 7, 8], means), 10)
   })
 })
+
+describe('the correlation matrix', () => {
+  it('is drawn on the whole of a correlation’s scale, its coefficients printed and each track against itself grey', async () => {
+    const lengths = { I: 4_000 }
+    const tracks = { x: { I: records(4_000, 3) }, y: { I: records(4_000, 5) }, z: { I: records(4_000, 8) } }
+    const { outputs } = await run({}, tracks, lengths)
+    const matrix = outputs.find((one) => one.kind === 'matrix')
+    if (matrix?.kind !== 'matrix') throw new Error('no matrix')
+    // Fixed, with no agreement white: the diagonal is out of a fitted scale
+    // (§18.13), so a centred scale alone would shrink to the strongest pair.
+    expect(matrix.range).toEqual([-1, 1])
+    expect(matrix.centre).toBe(0)
+    expect(matrix.cellNumbers).toEqual({ digits: 3 })
+    expect(matrix.selfDiagonal).toBe(true)
+    // The diagonal stays in the values, so the TSV is the whole matrix.
+    for (let i = 0; i < 3; i++) expect(matrix.values[i * 3 + i]).toBe(1)
+  })
+})

@@ -24,7 +24,7 @@ import type { AnalysisWorkspace, AnalysisWorkspaceHost, TaskResolutions } from '
 import type { BlockInput } from '../analysis/worker/protocol'
 import { LEAD_MAP } from '../annotations/placement'
 import { browsingBinsize } from '../genome/assembly'
-import type { AnalysisFacts } from '../panels/MapPanel'
+import type { AnalysisFacts, MapPanel } from '../panels/MapPanel'
 import { analysisGridOf, offsetsOf, type AnalysisGrid, type Rung } from '../metacooler/coarsen'
 import { entryLabel, fileBaseLabel, fileLabel, splitUri } from '../ui/labels'
 import { pickOnLadder, rungsOf } from '../ui/refine'
@@ -113,6 +113,39 @@ function cellsOfMap(info: OpenResult): { cells?: readonly string[] } {
 function weightOfMap(info: OpenResult): { weight?: string } {
   const column = info.weightColumn
   return column === null || column === undefined || column === DEFAULT_WEIGHT_COLUMN ? {} : { weight: column }
+}
+
+/** A map a comparing task is offered beside the one it is about: its name, its address, its bin size. */
+export interface PeerFacts {
+  label: string
+  uri: string
+  binsize: number
+}
+
+/**
+ * The maps a comparing task sets beside the one it is about (§18.8): the lead
+ * where the task is about a companion, and every companion whose file has
+ * opened but the one it is about.
+ *
+ * **Which cell, never which address.** `self` is the companion the task is
+ * about, or `null` for the lead, and a cell is left out by being that cell: the
+ * runner leaves out the job's own target by its map, so a deck holding one file
+ * twice runs every cell, and this is what prices the run and counts its maps.
+ * Left out by address, the copy of the lead's file was left out of the price
+ * and compared all the same, and a star on that copy found neither it nor the
+ * lead.
+ */
+export function comparedWith<P>(
+  self: P | null,
+  lead: PeerFacts | null,
+  companions: ReadonlyArray<{ panel: P; peer: PeerFacts | null }>,
+): PeerFacts[] {
+  const out: PeerFacts[] = []
+  if (lead !== null && self !== null) out.push(lead)
+  for (const { panel, peer } of companions) {
+    if (peer !== null && panel !== self) out.push(peer)
+  }
+  return out
 }
 
 /**
@@ -507,33 +540,42 @@ export class SessionAnalysis {
    * The lead is one of them whenever the star is on a companion: it is a map on
    * screen like the others, and the runner already compares it. Each is named
    * what the reader calls it (§16.10).
+   *
+   * **The map the context is about is left out by which cell it is, not by its
+   * address** — `self` is the starred companion, or `null` for the lead — as
+   * the runner leaves out the job's own target by its map. By address, a deck
+   * holding one file twice priced a run of one map fewer than it ran, and a
+   * star on the copy of the lead's file found neither of them (§18.8).
    */
-  private peersOf(uri: string, taskId?: string): Array<{ label: string; uri: string; binsize: number }> {
-    const out: Array<{ label: string; uri: string; binsize: number }> = []
+  private peersOf(self: MapPanel | null, taskId?: string): PeerFacts[] {
     const file = this.session.file
-    if (file !== null && file.uri !== uri) {
-      // At the resolution the task reads, as a task on the lead itself reads it.
-      const at = this.at(taskId)
-      out.push({
-        label: this.session.mapLabel(file.uri),
-        uri: at?.uri ?? file.uri,
-        binsize: at?.grid.binsize ?? file.info.binsize ?? 0,
-      })
-    }
+    // At the resolution the task reads, as a task on the lead itself reads it.
+    const at = this.at(taskId)
+    const lead =
+      file === null
+        ? null
+        : {
+            label: this.session.mapLabel(file.uri),
+            uri: at?.uri ?? file.uri,
+            binsize: at?.grid.binsize ?? file.info.binsize ?? 0,
+          }
     // Every other map at the deck's resolution, on its own ladder (§16.2).
     const binsize = this.deckBinsize(taskId)
-    for (const { panel } of this.session.deck.grid?.analysable() ?? []) {
+    const companions = (this.session.deck.grid?.analysable() ?? []).map(({ panel }) => {
       if (panel.analysisFacts() === null) void panel.prepareAnalysis(() => this.workspace?.refresh())
       const info = panel.openInfo ?? panel.analysisFacts()?.info ?? null
-      if (info === null || panel.uri === uri) continue
-      const at = onLadder(panel.uri, info, binsize)
-      out.push({
-        label: this.session.mapLabel(panel.uri),
-        uri: at?.uri ?? panel.uri,
-        binsize: at?.binsize ?? info.binsize ?? 0,
-      })
-    }
-    return out
+      if (info === null) return { panel, peer: null }
+      const on = onLadder(panel.uri, info, binsize)
+      return {
+        panel,
+        peer: {
+          label: this.session.mapLabel(panel.uri),
+          uri: on?.uri ?? panel.uri,
+          binsize: on?.binsize ?? info.binsize ?? 0,
+        },
+      }
+    })
+    return comparedWith(self, lead, companions)
   }
 
   /**
@@ -887,7 +929,7 @@ export class SessionAnalysis {
       resolutions: rungsOf(info.entries).map((rung) => rung.binsize),
       // Each at the resolution a run reads it at: on the lead at a resolution the
       // reader added, every map whose bins divide it is summed to it too (§3.4).
-      peers: this.peersOf(uri, task?.id).map((peer) =>
+      peers: this.peersOf(starred === null ? null : starredPanel, task?.id).map((peer) =>
         derived !== null && peer.binsize > 0 && derived.rung.binsize % peer.binsize === 0
           ? { ...peer, binsize: derived.rung.binsize }
           : peer,

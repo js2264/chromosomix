@@ -10,7 +10,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { onLadder } from '@/app/SessionAnalysis'
+import { comparedWith, onLadder } from '@/app/SessionAnalysis'
 import { forgetLandings, linkState, linkUri, noteLanding, openedState, openedUri } from '@/state/landing'
 import type { ViewState } from '@/types'
 import { pickOnLadder, rungsOf } from '@/ui/refine'
@@ -143,5 +143,30 @@ describe('a map beside the first, read for a task at the deck’s resolution', (
 
   it('leaves a map binned here from a .pairs at the grid it was binned at', () => {
     expect(onLadder('local.pairs', opened(1_000, [], { pairs: { binning: {} } }), 4_000)).toBeNull()
+  })
+})
+
+describe('the maps a comparing task is offered beside the one it is about', () => {
+  // A deck of the micro-C cooler, the Hi-C `.hic` and the cooler again (§18.8).
+  const LEAD = { label: 'microC.cool', uri: 'https://x.example.org/microC.cool', binsize: 1000 }
+  const hic = { label: 'hic.hic', uri: 'https://x.example.org/hic.hic::resolutions/1000', binsize: 1000 }
+  const copy = { label: 'microC.cool', uri: LEAD.uri, binsize: 1000 }
+  const cells = [
+    { panel: 'cell-hic', peer: hic },
+    { panel: 'cell-copy', peer: copy },
+  ]
+
+  it('is every companion when the task is about the lead, a copy of the lead’s file included', () => {
+    // Left out by address, the copy was priced out and run all the same.
+    expect(comparedWith(null, LEAD, cells)).toEqual([hic, copy])
+  })
+
+  it('is the lead and every other companion when the task is about the copy', () => {
+    // Left out by address, a star on the copy found neither it nor the lead.
+    expect(comparedWith('cell-copy', LEAD, cells)).toEqual([LEAD, hic])
+  })
+
+  it('leaves out a companion whose file has not opened, and a lead that is no map', () => {
+    expect(comparedWith('cell-hic', null, [...cells, { panel: 'cell-opening', peer: null }])).toEqual([copy])
   })
 })

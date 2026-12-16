@@ -16,9 +16,9 @@ import TaskSummary from '@components/TaskSummary.astro'
 
 Put the maps side by side in one deck at the same resolution: press **+** along the edge of the map and drop another file in ([Maps side by side](/browse/deck/)). Then choose **Reproducibility** in the **2D tasks** card of the **Analysis** panel (<kbd>4</kbd>) and press **run**. Every pair of the deck's maps is compared; with one map, the row waits.
 
-A map at another resolution is left out and named, and a run with no other map on its grid is refused; an `.mcool` opens at any resolution it stores. A sequence whose length differs between two maps is left out, with a note.
+A map at another resolution is left out and named, and a run with no other map on its grid is refused; an `.mcool` opens at any resolution it stores. A sequence whose length differs between two maps is left out, with a note. One file open in two cells counts as two maps, and that pair scores 1.
 
-The drawer shows **Stratum-adjusted correlation**, the matrix of every pair on a fixed 0 to 1 scale; **Pooled over every sequence**, every pair, highest first; **Per sequence**, every pair on every sequence, with the strata each pooled; and **Correlation by separation**, a line per pair.
+The drawer shows **Stratum-adjusted correlation**, the matrix of every pair, its coefficient printed in each cell, on a fixed scale from -1 to 1 where white is no agreement and red agreement, and each map against itself in grey; **Pooled over every sequence**, every pair, highest first; **Per sequence**, every pair on every sequence, with the strata each pooled; and **Correlation by separation**, a line per pair.
 
 ![A deck of three chicken maps of chromosome 7 at 100 kb, DT40 cells in G2 and 5 and 60 minutes into mitosis, beside the Reproducibility drawer: the coefficient matrix over 36 sequences, G2 against 5 min at 0.62 and 60 min against G2 and 5 min at 0.15 and 0.22, the pooled and per-sequence tables, and the correlation by separation with a line per pair.](../../../assets/screens/analyses/hicrep-deck-drawer.webp)
 
@@ -43,7 +43,7 @@ Both settings, like the resolution, change the answer: compare coefficients made
 
 ## Reading the result
 
-An SCC is a correlation, at most 1; two maps that agree in structure score near it. The pooled coefficient weights each stratum of each sequence by the positions it compares, so a long chromosome counts for more than a short one. In **Per sequence**, one sequence far below the others is worth opening on the deck.
+An SCC is a correlation, at most 1; two maps that agree in structure score near it. In the matrix each number is set in black or white, whichever reads on its cell's colour, also after a change of colormap; with many maps, cells too small for a number keep their colour and the pointer reads them. The pooled coefficient weights each stratum of each sequence by the positions it compares, so a long chromosome counts for more than a short one. In **Per sequence**, one sequence far below the others is worth opening on the deck.
 
 **Correlation by separation** says more than the number. Two maps that agree near the diagonal and part further from it differ in depth; two that disagree at every separation are two experiments. Where a stratum compares nothing, the line has a gap, not a zero.
 

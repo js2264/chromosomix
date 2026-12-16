@@ -21,6 +21,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  CELL_NUMBER_MIN_SIZE,
+  cellNumberSize,
+  cellNumberText,
   cellTooltip,
   drawnAsChart,
   matrixScale,
@@ -32,6 +35,7 @@ import {
 import { defaultStyle } from '@/figures/style'
 import type { FigureTheme } from '@/figures/option'
 import type { MatrixOutput } from '@/analysis/types'
+import { colormapColor, DARK_CELL_INK, LIGHT_CELL_INK, SELF_CELL_COLOUR } from '@/render/colormaps'
 
 const THEME: FigureTheme = {
   ink: '#111',
@@ -193,11 +197,13 @@ describe('the colour bar', () => {
   })
 
   it('is drawn, and only about the matrix’s own series', () => {
-    const option = matrixOptionOf(matrix(), STYLE, THEME, BOX) as Record<string, Record<string, unknown>>
-    expect(option['visualMap']['calculable']).toBe(true)
+    const option = matrixOptionOf(matrix(), STYLE, THEME, BOX)
+    const maps = option['visualMap'] as Array<Record<string, unknown>>
+    expect(maps).toHaveLength(1)
+    expect(maps[0]['calculable']).toBe(true)
     // The marginal profiles are a second quantity in their own units; colouring
     // them by the matrix's scale would be a claim nobody made.
-    expect(option['visualMap']['seriesIndex']).toBe(0)
+    expect(maps[0]['seriesIndex']).toBe(0)
   })
 
   it('is absent where there is no scale to draw', () => {
@@ -489,5 +495,199 @@ describe('the numbers under the picture', () => {
     )
     const titles = option['title'] as Array<Record<string, unknown>>
     expect(titles.some((one) => String(one['text']).includes('P2LL 1.32'))).toBe(true)
+  })
+})
+
+/**
+ * A correlation heatmap (§18.13): every pair against every other, 1 down the
+ * diagonal, on the whole of a correlation's scale — the shape Reproducibility
+ * and Track correlation both return.
+ */
+function correlation(values: number[], over: Partial<MatrixOutput> = {}): MatrixOutput {
+  const n = Math.round(Math.sqrt(values.length))
+  const names = Array.from({ length: n }, (_, i) => `map ${i + 1}`)
+  return matrix({
+    nrows: n,
+    ncols: n,
+    values: Float32Array.from(values),
+    xLabel: '',
+    yLabel: '',
+    xTicks: names,
+    yTicks: names,
+    colormap: 'RdBu_r',
+    range: [-1, 1],
+    cellNumbers: { digits: 3 },
+    selfDiagonal: true,
+    ...over,
+  })
+}
+
+const THREE = [1, 0.95, 0.3, 0.95, 1, -0.95, 0.3, -0.95, 1]
+
+/** A correlation heatmap's style as it opens: the task's own colours. */
+const OWN = defaultStyle({ kind: 'matrix', id: 'r', label: 'r', output: correlation(THREE) })
+
+/** A heatmap series of a built option, by its id. */
+function heatmap(option: Record<string, unknown>, id: string): Record<string, unknown> | undefined {
+  return (option['series'] as Array<Record<string, unknown>>).find((one) => one['id'] === id)
+}
+
+/** The items of the measured cells, as `[col, flipped row, value, ink]`. */
+function numbered(option: Record<string, unknown>): Array<[number, number, number, string]> {
+  const items = (heatmap(option, 'matrix')?.['data'] ?? []) as Array<{
+    value: [number, number, number]
+    label: { color: string }
+  }>
+  return items.map((item) => [...item.value, item.label.color])
+}
+
+describe('a correlation heatmap’s diagonal', () => {
+  it('is left out of a scale fitted to the data, being nothing measured', () => {
+    // Fitted, the 1s on the diagonal would take the scale's top for a value
+    // every row has by definition.
+    const fitted = correlation([1, 0.2, 0.6, 0.2, 1, 0.4, 0.6, 0.4, 1], { range: undefined })
+    expect(matrixScale(fitted)).toEqual({ vmin: expect.closeTo(0.2, 6), vmax: expect.closeTo(0.6, 6) })
+    // And the same matrix with nothing to say about its diagonal keeps it in.
+    expect(matrixScale({ ...fitted, selfDiagonal: undefined })?.vmax).toBe(1)
+  })
+
+  it('is a grey series of its own, out of the colour bar’s reach', () => {
+    const option = matrixOptionOf(correlation(THREE), OWN, THEME, BOX)
+    const self = heatmap(option, 'self')
+    expect(self?.['data']).toEqual([
+      [0, 2, 1],
+      [1, 1, 1],
+      [2, 0, 1],
+    ])
+    expect((self?.['itemStyle'] as Record<string, unknown>)['color']).toBe(SELF_CELL_COLOUR)
+    // The measured cells are the rest, and none of them is on the diagonal.
+    const measured = numbered(option)
+    expect(measured).toHaveLength(6)
+    expect(measured.every(([col, flipped]) => col !== 2 - flipped)).toBe(true)
+    // A heatmap is drawn only under a visual map: the colour bar names the
+    // first series, and an unseen map paints the second one grey.
+    const maps = option['visualMap'] as Array<Record<string, unknown>>
+    expect(maps).toHaveLength(2)
+    expect(maps[0]['seriesIndex']).toBe(0)
+    expect(maps[1]).toMatchObject({ show: false, seriesIndex: 1 })
+    expect((maps[1]['inRange'] as Record<string, unknown>)['color']).toEqual([SELF_CELL_COLOUR, SELF_CELL_COLOUR])
+    expect(heatmap(option, 'self')).toBe((option['series'] as unknown[])[1])
+  })
+
+  it('is no series at all where the output says nothing about it', () => {
+    const option = matrixOptionOf(correlation(THREE, { selfDiagonal: undefined }), OWN, THEME, BOX)
+    expect(heatmap(option, 'self')).toBeUndefined()
+    expect(option['visualMap']).toHaveLength(1)
+  })
+})
+
+describe('the numbers in a correlation heatmap’s cells', () => {
+  it('are each cell’s value to the digits the task asked for, never -0', () => {
+    expect(cellNumberText(0.69, 3)).toBe('0.690')
+    expect(cellNumberText(-0.322, 3)).toBe('-0.322')
+    expect(cellNumberText(-0.00004, 3)).toBe('0.000')
+    const option = matrixOptionOf(correlation(THREE), OWN, THEME, BOX)
+    const label = heatmap(option, 'matrix')?.['label'] as Record<string, unknown>
+    expect(label['show']).toBe(true)
+    const format = label['formatter'] as (params: { value?: unknown }) => string
+    expect(format({ value: [1, 0, 0.3] })).toBe('0.300')
+  })
+
+  it('are set in the ink with the more contrast against the fill the colour bar gives the cell', () => {
+    const option = matrixOptionOf(correlation(THREE), OWN, THEME, BOX)
+    const inks = new Map(numbered(option).map(([, , value, ink]) => [value.toFixed(2), ink]))
+    // The dark red and the dark blue at the two ends of RdBu_r take white; a
+    // 0.3, a pale pink, takes black.
+    expect(inks.get('0.95')).toBe(LIGHT_CELL_INK)
+    expect(inks.get('-0.95')).toBe(LIGHT_CELL_INK)
+    expect(inks.get('0.30')).toBe(DARK_CELL_INK)
+    // The fill is where the value falls on the scale: 0.95 on [-1, 1] is the
+    // colour at 0.975 of the ramp, a dark red.
+    const [r, g, b] = colormapColor('RdBu_r', 0.975)
+    expect(r).toBeGreaterThan(g + 60)
+    expect(b).toBeLessThan(80)
+  })
+
+  it('follow a colormap the reader picked, since their fills do', () => {
+    // On viridis the top of the scale is a pale yellow, which black reads on.
+    const option = matrixOptionOf(correlation(THREE), { ...OWN, colormap: 'viridis' }, THEME, BOX)
+    const inks = new Map(numbered(option).map(([, , value, ink]) => [value.toFixed(2), ink]))
+    expect(inks.get('0.95')).toBe(DARK_CELL_INK)
+    expect(inks.get('-0.95')).toBe(LIGHT_CELL_INK)
+  })
+
+  it('are printed at the figure’s type size where they fit, smaller where not, and not at all below a floor', () => {
+    const output = correlation(THREE)
+    expect(cellNumberSize(output, THEME, 11, { width: 150, height: 150 })).toBe(11)
+    // `-0.950` is six characters, about 40 pixels at 11: a 34-pixel cell
+    // takes it smaller.
+    const smaller = cellNumberSize(output, THEME, 11, { width: 34, height: 34 })
+    expect(smaller).not.toBeNull()
+    expect(smaller as number).toBeLessThan(11)
+    expect(smaller as number).toBeGreaterThanOrEqual(CELL_NUMBER_MIN_SIZE)
+    expect(cellNumberSize(output, THEME, 11, { width: 14, height: 14 })).toBeNull()
+    // Nothing asked for, nothing printed.
+    expect(cellNumberSize({ ...output, cellNumbers: undefined }, THEME, 11, { width: 150, height: 150 })).toBeNull()
+  })
+
+  it('give way to the colours on a heatmap of many tracks, where a cell is a few pixels', () => {
+    const n = 60
+    const values = Array.from({ length: n * n }, (_, i) => (Math.floor(i / n) === i % n ? 1 : 0.5))
+    const option = matrixOptionOf(correlation(values), OWN, THEME, BOX)
+    expect(heatmap(option, 'matrix')?.['label']).toBeUndefined()
+    expect(cells(option)[0]).toHaveLength(3)
+  })
+
+  it('are not printed on a matrix that did not ask for them', () => {
+    const option = matrixOptionOf(matrix(), OWN, THEME, BOX)
+    expect(heatmap(option, 'matrix')?.['label']).toBeUndefined()
+  })
+})
+
+describe('the names under a correlation heatmap', () => {
+  /** The abscissa of a built option. */
+  const abscissa = (option: Record<string, unknown>): Record<string, unknown> =>
+    (option['xAxis'] as Array<Record<string, unknown>>)[0]
+
+  it('name every column where its numbers are printed, each under its own', () => {
+    // A file's name is wider than a column of a three-map heatmap, and the
+    // library's thinning drew the first and the last and dropped the middle.
+    const long = ['MP369.same_strand.mcool · 1 kb', 'MP370.same_strand.mcool', 'MP371.same_strand.mcool']
+    const option = matrixOptionOf(correlation(THREE, { xTicks: long, yTicks: long }), OWN, THEME, {
+      width: 520,
+      height: 420,
+    })
+    const axis = abscissa(option)
+    expect((axis['axisLabel'] as Record<string, unknown>)['interval']).toBe(0)
+    const names = axis['data'] as string[]
+    expect(names).toHaveLength(3)
+    // Broken after their own dots and underscores, and whole once joined.
+    for (const [index, name] of names.entries()) {
+      expect(name).toContain('\n')
+      expect(name.replace(/\s/g, '')).toBe(long[index].replace(/\s/g, ''))
+    }
+    // The lines are the picture's to give: its foot moved up by them.
+    const plain = matrixOptionOf(correlation(THREE), OWN, THEME, { width: 520, height: 420 })
+    const tall = (built: Record<string, unknown>): number =>
+      ((built['grid'] as Array<Record<string, number>>)[0]).height
+    expect(tall(option)).toBeLessThan(tall(plain))
+    expect(axis['nameGap'] as number).toBeGreaterThan(abscissa(plain)['nameGap'] as number)
+  })
+
+  it('stay on one line each where they fit their columns', () => {
+    const option = matrixOptionOf(correlation(THREE), OWN, THEME, BOX)
+    expect(abscissa(option)['data']).toEqual(['map 1', 'map 2', 'map 3'])
+  })
+
+  it('are left to the library’s thinning where no number is printed', () => {
+    const long = ['MP369.same_strand.mcool', 'MP370.same_strand.mcool', 'MP371.same_strand.mcool']
+    const option = matrixOptionOf(
+      correlation(THREE, { xTicks: long, yTicks: long, cellNumbers: undefined }),
+      OWN,
+      THEME,
+      { width: 520, height: 420 },
+    )
+    expect(abscissa(option)['data']).toEqual(long)
+    expect((abscissa(option)['axisLabel'] as Record<string, unknown>)['interval']).toBeUndefined()
   })
 })

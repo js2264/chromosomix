@@ -39,6 +39,7 @@ import type {
 import {
   COLORMAP_SIZE,
   DEFAULT_COLORMAP,
+  SELF_CELL_COLOUR,
   applyColormap,
   colormapIndex,
   isColormap,
@@ -958,11 +959,14 @@ function matrixRange(output: MatrixOutput): { vmin: number; vmax: number } | nul
   }
   let lo = Number.POSITIVE_INFINITY
   let hi = Number.NEGATIVE_INFINITY
-  for (const value of output.values) {
-    if (!Number.isFinite(value)) continue
+  output.values.forEach((value, at) => {
+    if (!Number.isFinite(value)) return
+    // Each item against itself is not a measurement (`MatrixOutput.selfDiagonal`),
+    // and a 1 on every row would stretch the scale to a value nothing measured.
+    if (selfCell(output, at)) return
     if (value < lo) lo = value
     if (value > hi) hi = value
-  }
+  })
   if (!(lo <= hi)) return null
   if (output.centre !== undefined) {
     const centre = output.centre
@@ -973,6 +977,11 @@ function matrixRange(output: MatrixOutput): { vmin: number; vmax: number } | nul
     return { vmin: centre - half, vmax: centre + half }
   }
   return { vmin: lo, vmax: hi > lo ? hi : lo + 1 }
+}
+
+/** Whether flat index `at` is on the diagonal of a self-comparison (`MatrixOutput.selfDiagonal`). */
+function selfCell(output: MatrixOutput, at: number): boolean {
+  return output.selfDiagonal === true && Math.floor(at / output.ncols) === at % output.ncols
 }
 
 /**
@@ -1579,7 +1588,13 @@ export function drawMatrix(
       // whatever the figure is composited over) shows through and a missing cell
       // is visibly missing instead of being drawn at one end of the scale.
       if (index < 0) continue
-      if (index !== painted) {
+      // Each item against itself, grey rather than on the ramp, as the chart
+      // draws it (`figures/matrixOption.ts`).
+      const self = selfCell(output, row * output.ncols + col)
+      if (self) {
+        ctx.fillStyle = SELF_CELL_COLOUR
+        painted = -1
+      } else if (index !== painted) {
         ctx.fillStyle = colours[index]
         painted = index
       }

@@ -83,6 +83,15 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Changed
 
+- **A correlation heatmap prints its numbers and greys its diagonal (§18.8, §18.13).**
+  Reproducibility's coefficient matrix and Track correlation's print each coefficient in its cell, to
+  three decimals, in black or white — whichever reads better on that cell's colour, on whatever
+  colormap is picked — and draw each map or track against itself in grey, with no number, left out of
+  the colour scale. Reproducibility's scale now runs from -1 to 1, as Track correlation's does, so no
+  agreement is white and every positive coefficient a red; it ran from 0 to 1, which put a weak
+  positive pair in blue. Where the numbers are printed every column is named, a long file name going
+  onto two lines under its own column, where one of three maps' names used to be left out. The
+  numbers give way to the colours where a cell is too small for them.
 - **The diagonal lock is off whenever the app opens (§8.9).** A map goes where the hand does until
   the reader takes the lock — Space, the toggle beside the turn, or the palette's *Diagonal lock* —
   and a press still lasts as long as the page, on every map and from one sequence to the next. Held
@@ -129,6 +138,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **Reproducibility runs on a deck that holds one file twice (§18.8).** With the same file open in
+  two cells of a deck, the run ended with `[object Object]` where its result should have been, and its
+  line counted one map fewer than the deck held. Every cell is now compared, the copy at 1 with its
+  original, as the command line already compared a file named after `--against`, and the count says
+  every map. A failure that comes back without a message of its own now says where it came from
+  instead of `[object Object]`.
 - **A map balanced only at the fine end of its ladder opens, balanced (§2).** An `.mcool` laddered
   10 bp to 1 kb, as this app writes one from a `.pairs`, with `cooler balance` run at 10, 20 and
   50 bp only, opens at 50 bp with balanced counts on, and every chromosome's first picture — read at

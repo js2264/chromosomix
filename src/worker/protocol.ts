@@ -1438,7 +1438,45 @@ export function serialiseError(err: unknown): SerialisedError {
   if (err instanceof Error) {
     return { name: err.name, code: null, message: err.message, detail: {}, stack: err.stack }
   }
-  return { name: 'Error', code: null, message: String(err), detail: {} }
+  return { name: 'Error', code: null, message: thrownMessage(err), detail: {} }
+}
+
+/**
+ * A sentence for a thrown value that is not an `Error`.
+ *
+ * `String` of an object is `[object Object]`, which is what a reader was shown
+ * when Emscripten's file system refused an operation: its `ErrnoError` is a
+ * plain object carrying a `name` and an `errno`, and no message. So an object's
+ * own `message` where it has one, else its name and its number — which says
+ * where the refusal came from and is something a reader can report — and only
+ * then whatever `String` makes of it.
+ */
+export function thrownMessage(err: unknown): string {
+  if (typeof err === 'object' && err !== null) {
+    const { message, name, errno, code } = err as Record<string, unknown>
+    if (typeof message === 'string' && message !== '') return message
+    const label = typeof name === 'string' && name !== '' ? name : 'error'
+    if (typeof errno === 'number') {
+      return `the reader’s in-memory file system refused an operation (${label}, errno ${errno})`
+    }
+    if (typeof code === 'string' && code !== '') return `${label}: ${code}`
+    // An object with no prototype has no `toString`, and `String` throws.
+    let text = '[object Object]'
+    try {
+      text = String(err)
+    } catch {
+      // Left as the placeholder, which is never what is said.
+    }
+    if (text !== '[object Object]') return text
+    try {
+      const json = JSON.stringify(err)
+      if (json !== undefined && json !== '{}') return `${label}: ${json}`
+    } catch {
+      // A cycle: fall through to the name alone.
+    }
+    return label === 'error' ? 'an unnamed error was thrown' : label
+  }
+  return String(err)
 }
 
 /**
