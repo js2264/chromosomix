@@ -130,12 +130,20 @@ export type AnnotationKind =
  * and says what only a synthetic row has: a `*` after its name, what made it,
  * its exports and its framing, and Recompute where it came back detached.
  *
+ * `predicted` is the newest and the one that is still filling in (§34.8): a row
+ * whose values a model computes from the reference, window by window, as the
+ * reader browses. It is a lane in every sense `synthetic` is — the same
+ * controls, the same renderer, the same exports — and has a card of its own
+ * because what a reader does with the set is pick which of a model's tracks to
+ * look at, which is a question about the model rather than about the files
+ * loaded beside it.
+ *
  * There was a fourth, `viewpoint`, for the virtual 4C lane that shift-drag used
  * to create: a reading of the picture rather than a file, belonging to no card,
  * remembered nowhere. The 4C *task* answers the same question from the file, so
  * the lane and its card are gone and the gesture is a 1D zoom (§18.9).
  */
-export type AnnotationCard = 'linear' | 'overlay' | 'synthetic' | 'metadata' | 'structure'
+export type AnnotationCard = 'linear' | 'overlay' | 'synthetic' | 'metadata' | 'structure' | 'predicted'
 
 /**
  * Where the bytes come from. The same two-case split as the reader's

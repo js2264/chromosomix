@@ -72,13 +72,19 @@ function context(overrides: Partial<AnalysisContext> = {}): AnalysisContext {
 
 describe('the analysis registry', () => {
   it('has a runner for every task it offers, in that task’s own venue', () => {
-    // Two maps, because there are two venues (`analysis/job.ts`): a task runs
-    // where its inputs already are. Checking only one of them is how a task
-    // ends up offered by the panel and unrunnable when clicked — which is the
-    // exact mistake this test caught the day the annotations venue arrived.
-    const missing = TASKS.filter((task) =>
-      task.venue === 'annotations' ? TRACK_RUNNERS[task.id] === undefined : RUNNERS[task.id] === undefined,
-    ).map((task) => task.id)
+    // Two maps, because two of the three venues have one (`analysis/job.ts`): a
+    // task runs where its inputs already are. Checking only one of them is how
+    // a task ends up offered by the panel and unrunnable when clicked — which
+    // is the exact mistake this test caught the day the annotations venue
+    // arrived. The **predict** venue has no map: it runs on the page, which
+    // owns the GPU session and the window cache (§34.5), so the host supplies
+    // the runner and `runner.ts` refuses by name where it has none.
+    const missing = TASKS.filter((task) => {
+      if (task.venue === 'predict') return false
+      return task.venue === 'annotations'
+        ? TRACK_RUNNERS[task.id] === undefined
+        : RUNNERS[task.id] === undefined
+    }).map((task) => task.id)
     expect(missing).toEqual([])
   })
 
@@ -454,6 +460,9 @@ describe('the cards', () => {
       'restriction',
       'peaks',
       'composition',
+      // Beside the composition, which reads the same residues: this one hands
+      // them to a model and gets coverage back (§34), a dev feature.
+      'predicted',
       'oriter',
       'metaplot',
       'trackcorr',

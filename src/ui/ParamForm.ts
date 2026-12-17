@@ -34,6 +34,7 @@ import { devFeature } from '../state/devFeatures'
 import { isAddress, paramAsked, paramDerived, paramVisible } from '../analysis/types'
 import type {
   AnalysisContext,
+  ChecklistParam,
   ChoiceOption,
   ChoiceParam,
   ColumnParam,
@@ -71,7 +72,11 @@ import { iconButton } from './icons'
  * about.
  */
 function optionsFor(spec: ChoiceParam, context: AnalysisContext): readonly ChoiceOption[] {
-  return spec.options.filter((option) => {
+  // A question whose answers are fetched — which published checkpoint to
+  // predict with (§34.7) — lists what the session has read, and `options` is
+  // what it shows before anything has arrived.
+  const offered = spec.from === undefined ? spec.options : spec.from(context)
+  return offered.filter((option) => {
     if (option.needsGenomes === true && !context.hasGenomes) return false
     if (option.needsKinds === undefined) return true
     return context.entries.some(
@@ -977,6 +982,8 @@ export class ParamForm {
         return this.columnControl(spec)
       case 'sequences':
         return this.sequenceList(spec)
+      case 'checklist':
+        return this.checkList(spec)
       case 'region':
         return this.locusControl(spec)
       case 'text':
@@ -1397,6 +1404,95 @@ export class ParamForm {
       button('none', () => this.commit(spec.key, []), {
         class: 'btn btn-quiet',
         title: 'Untick every sequence',
+      }),
+      count,
+    )
+
+    refill()
+    sync()
+    return {
+      spec,
+      wrapper: this.wrap(spec, this.blocked(spec, el('div', {}, quick, list), labelId)),
+      shown: false,
+      sync,
+      refill: () => {
+        refill()
+        sync()
+      },
+    }
+  }
+
+  /**
+   * Tick boxes over a list the context provides — a model's tracks (§34.7).
+   *
+   * {@link ParamForm.sequenceList} with its options from the descriptor rather
+   * than from the file: the same three answers (`null` is every one, `[]` is
+   * none, a list is itself), the same *all* and *none*, and a heading per group
+   * where the options carry one, so twenty-nine tracks read as six groups
+   * rather than as one column of twenty-nine.
+   */
+  private checkList(spec: ChecklistParam): Control {
+    const labelId = `${this.id}-${spec.key}-label`
+    const list = el('div', { class: 'ann-list param-checks param-sequences' })
+    const count = el('span', { class: 'hint param-check-count' })
+    let boxes: Array<{ value: string; input: HTMLInputElement }> = []
+
+    const options = (): ReadonlyArray<{ value: string; label: string; hint?: string; group?: string }> =>
+      spec.from(this.context)
+    const chosen = (): string[] | null => {
+      const held = this.params[spec.key]
+      if (!Array.isArray(held)) return null
+      return held.filter((item): item is string => typeof item === 'string')
+    }
+    const commitTicked = (): void => {
+      this.commit(
+        spec.key,
+        boxes.filter((box) => box.input.checked).map((box) => box.value),
+      )
+    }
+    const refill = (): void => {
+      list.replaceChildren()
+      const all = options()
+      boxes = []
+      let heading = ''
+      for (const option of all) {
+        const group = option.group ?? ''
+        if (group !== heading) {
+          heading = group
+          if (group !== '') list.appendChild(el('p', { class: 'hint param-check-group', text: group }))
+        }
+        const input = el('input', { class: 'checkbox', type: 'checkbox' })
+        input.addEventListener('change', commitTicked)
+        list.appendChild(
+          el(
+            'label',
+            { class: 'ann-head param-check', ...(option.hint === undefined ? {} : { title: option.hint }) },
+            input,
+            el('span', { text: option.label }),
+          ),
+        )
+        boxes.push({ value: option.value, input })
+      }
+      if (boxes.length === 0) list.appendChild(el('div', { class: 'hint', text: spec.empty }))
+    }
+    const sync = (): void => {
+      const held = chosen()
+      // Never answered is every one, as a sequences list is read (§18.2).
+      for (const box of boxes) box.input.checked = held === null || held.includes(box.value)
+      const ticked = boxes.filter((box) => box.input.checked).length
+      count.textContent = boxes.length === 0 ? '' : `${fmt.int(ticked)} of ${fmt.int(boxes.length)} ticked`
+    }
+
+    const quick = el(
+      'div',
+      { class: 'param-check-actions' },
+      button('all', () => this.commit(spec.key, options().map((option) => option.value)), {
+        class: 'btn btn-quiet',
+        title: 'Tick every track',
+      }),
+      button('none', () => this.commit(spec.key, []), {
+        class: 'btn btn-quiet',
+        title: 'Untick every track',
       }),
       count,
     )

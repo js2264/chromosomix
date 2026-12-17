@@ -1,0 +1,190 @@
+/**
+ * What a sequence model says about itself, as the app needs it (SPECS §34.2).
+ *
+ * A model is opened only if it describes itself: the JSON yeastNN's
+ * `gcp-export` stores under the key `gcp` of the model's `metadata_props`
+ * (format `gcp-onnx/1`). It names the input (one-hot DNA, its length, how an
+ * `N` is written, the largest share of `N` the model was trained on), the
+ * output (its length, its offset in the input, whether its values are in the
+ * model's arcsinh space or already in CPM, and the output tensors), the tracks
+ * in output order with their groups and descriptions, and each track's
+ * normalisation. An ONNX file without it is refused by name rather than run
+ * blind: the app could not say what the numbers it got back are.
+ */
+
+/** The only metadata format this build reads. */
+export const MODEL_FORMAT = 'gcp-onnx/1'
+/** The key of `metadata_props` the description is stored under. */
+export const METADATA_KEY = 'gcp'
+
+/** A model, as described by its own metadata. */
+export interface PredictModel {
+  /** `experiment.name`: `29-tracks`. */
+  name: string
+  /** The run, as recorded: date, epoch, the metric it was chosen on. */
+  experiment: Record<string, string | number>
+  /** Track names in output order. */
+  tracks: string[]
+  /** One line per track, where the exporter had one. */
+  descriptions: Record<string, string>
+  /** Group name → its tracks, in output order. */
+  groups: Record<string, string[]>
+  /** The group of each track, by index. */
+  groupOf: string[]
+  /** Input name and length, in bases. */
+  input: { name: string; length: number; maxNFraction: number }
+  /** Output length and its offset within the input, in bases. */
+  output: { length: number; offset: number; space: 'arcsinh' | 'cpm' }
+  /** Output tensor name → the tracks it holds, in order. */
+  outputs: Record<string, string[]>
+  /**
+   * Each track's arcsinh scale, by index: `cpm = sinh(y) * scale`. `1` where
+   * the model gave none, which only happens with outputs already in CPM.
+   */
+  scale: Float32Array
+  /** Parameters, for the card's line. */
+  params: number
+}
+
+/** What a model's tracks are drawn in. */
+export type PredictUnits = 'cpm' | 'arcsinh'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function stringList(value: unknown): string[] | null {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : null
+}
+
+/**
+ * Describe a model from the text of its `gcp` metadata, or say why it cannot be.
+ *
+ * The answer is a {@link PredictModel} or a sentence for the reader: a refusal
+ * names what is missing, in the doctrine of §10.
+ */
+export function describeModel(json: string | undefined): PredictModel | string {
+  if (json === undefined) {
+    return 'This ONNX model does not describe its tracks (no `gcp` metadata), so its outputs cannot be named. Export it with yeastNN’s `gcp-export`.'
+  }
+  let meta: unknown
+  try {
+    meta = JSON.parse(json)
+  } catch {
+    return 'This model’s description is not valid JSON.'
+  }
+  if (!isRecord(meta)) return 'This model’s description is not a JSON object.'
+  if (meta.format !== MODEL_FORMAT) {
+    return `This model is described in format ${JSON.stringify(meta.format)}, and this viewer reads ${MODEL_FORMAT}.`
+  }
+  const tracks = stringList(meta.tracks)
+  if (tracks === null || tracks.length === 0) return 'This model names no tracks.'
+  const input = isRecord(meta.input) ? meta.input : null
+  const output = isRecord(meta.output) ? meta.output : null
+  if (input === null || output === null) return 'This model does not describe its input and output.'
+  const inputLength = Number(input.length)
+  const outputLength = Number(output.length)
+  const offset = Number(output.offset)
+  if (!(inputLength > 0 && outputLength > 0 && offset >= 0 && offset + outputLength <= inputLength)) {
+    return 'This model’s window geometry is inconsistent: its output does not fit inside its input.'
+  }
+  if (input.alphabet !== undefined && input.alphabet !== 'ACGT') {
+    return `This model reads the alphabet ${JSON.stringify(input.alphabet)}, and this viewer encodes A, C, G and T.`
+  }
+  const space = output.space === 'cpm' ? 'cpm' : output.space === 'arcsinh' ? 'arcsinh' : null
+  if (space === null) return `This model’s outputs are in an unknown space, ${JSON.stringify(output.space)}.`
+
+  const names = isRecord(output.names) ? output.names : { coverage: tracks }
+  const outputs: Record<string, string[]> = {}
+  const covered = new Set<string>()
+  for (const [tensor, list] of Object.entries(names)) {
+    const held = stringList(list)
+    if (held === null) return `This model’s output ${tensor} does not list its tracks.`
+    outputs[tensor] = held
+    for (const track of held) covered.add(track)
+  }
+  if (tracks.some((track) => !covered.has(track))) {
+    return 'This model names tracks that none of its outputs holds.'
+  }
+
+  const groups: Record<string, string[]> = {}
+  const groupOf = tracks.map(() => '')
+  if (isRecord(meta.groups)) {
+    for (const [group, list] of Object.entries(meta.groups)) {
+      const held = stringList(list)
+      if (held === null) continue
+      groups[group] = held
+      for (const track of held) {
+        const at = tracks.indexOf(track)
+        if (at >= 0) groupOf[at] = group
+      }
+    }
+  }
+  const ungrouped = tracks.filter((_, at) => groupOf[at] === '')
+  if (ungrouped.length > 0) {
+    groups[''] = ungrouped
+  }
+
+  const scale = new Float32Array(tracks.length).fill(1)
+  if (space === 'arcsinh') {
+    const norm = isRecord(meta.norm_params) ? meta.norm_params : null
+    if (norm === null) return 'This model’s outputs are in arcsinh space and it gives no scales to undo it.'
+    for (let at = 0; at < tracks.length; at++) {
+      const params = norm[tracks[at]]
+      if (!isRecord(params) || params.transform !== 'arcsinh' || !(Number(params.scale_factor) > 0)) {
+        return `This model gives no arcsinh scale for ${tracks[at]}.`
+      }
+      scale[at] = Number(params.scale_factor)
+    }
+  }
+
+  const descriptions: Record<string, string> = {}
+  if (isRecord(meta.descriptions)) {
+    for (const [track, text] of Object.entries(meta.descriptions)) {
+      if (typeof text === 'string' && text !== '') descriptions[track] = text
+    }
+  }
+  const experiment: Record<string, string | number> = {}
+  if (isRecord(meta.experiment)) {
+    for (const [key, value] of Object.entries(meta.experiment)) {
+      if (typeof value === 'string' || typeof value === 'number') experiment[key] = value
+    }
+  }
+  const maxN = Number(input.max_n_fraction)
+  return {
+    name: typeof experiment.name === 'string' && experiment.name !== '' ? experiment.name : 'model',
+    experiment,
+    tracks,
+    descriptions,
+    groups,
+    groupOf,
+    input: {
+      name: typeof input.name === 'string' ? input.name : 'onehot',
+      length: inputLength,
+      maxNFraction: Number.isFinite(maxN) && maxN >= 0 ? maxN : 0.05,
+    },
+    output: { length: outputLength, offset, space },
+    outputs,
+    scale,
+    params: Number(meta.params) > 0 ? Number(meta.params) : 0,
+  }
+}
+
+/**
+ * A model output in the units a lane draws.
+ *
+ * The model computes in arcsinh space; CPM is `sinh(y) * scale`, which is
+ * `gcp-predict`'s own inverse (yeastNN's `inverse_normalization`). A model
+ * exported already in CPM has nothing to undo, and drawing it in arcsinh means
+ * applying the transform.
+ */
+export function toUnits(value: number, scale: number, space: 'arcsinh' | 'cpm', units: PredictUnits): number {
+  if (space === 'arcsinh') return units === 'cpm' ? Math.sinh(value) * scale : value
+  return units === 'cpm' ? value : Math.asinh(value / scale)
+}
+
+/** A short, human description of a model: `29 tracks · 29.6 M parameters`. */
+export function modelLine(model: PredictModel): string {
+  const params = model.params > 0 ? ` · ${(model.params / 1e6).toFixed(1)} M parameters` : ''
+  return `${model.tracks.length} tracks${params}`
+}

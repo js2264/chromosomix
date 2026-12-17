@@ -18,8 +18,17 @@
  */
 
 import { buildAnalysisContext } from '../analysis/context'
+import { SessionPredict } from './SessionPredict'
+import { defaultParams } from '../analysis/types'
+import { recallParams } from '../analysis/memory'
 import type { RunTarget } from '../analysis/runner'
-import { readsMap, type AnalysisContext, type AnalysisFraming, type AnalysisTask } from '../analysis/types'
+import {
+  readsMap,
+  type AnalysisContext,
+  type AnalysisFraming,
+  type AnalysisTask,
+  type PredictContext,
+} from '../analysis/types'
 import type { AnalysisWorkspace, AnalysisWorkspaceHost, TaskResolutions } from '../analysis/workspace'
 import type { BlockInput } from '../analysis/worker/protocol'
 import { LEAD_MAP } from '../annotations/placement'
@@ -214,8 +223,70 @@ export class SessionAnalysis {
   workspace: AnalysisWorkspace | null = null
   /** Set while the workspace's chunk is in flight, so it is fetched once. */
   private loading = false
+  /**
+   * The session's models, built on the first task of the **predict** venue
+   * (§34.7) and never where the switch is off — the task is not offered then,
+   * so nothing reaches this.
+   */
+  private predictor: SessionPredict | null = null
 
   constructor(private readonly session: Session) {}
+
+  /** The session's models, made on first use. */
+  private predicting(): SessionPredict {
+    if (this.predictor === null) {
+      this.predictor = new SessionPredict({
+        store: () => this.session.annotations?.store ?? null,
+        annotations: () => this.session.annotations?.client ?? null,
+        sequence: () => {
+          const entries = this.session.annotations?.store.entries ?? []
+          const sequences = entries.filter((entry) => entry.kind === 'sequence' && entry.status === 'ready')
+          const starred = sequences.find((entry) => entry.primary === true)
+          const chosen = starred ?? sequences[0]
+          return chosen === undefined ? null : { id: chosen.id, label: chosen.label }
+        },
+        context: () => this.context(),
+        circular: () => this.session.circularStore()?.list() ?? [],
+        window: () => this.session.predictWindow(),
+        // The card draws itself again on every store change (`AnnotationCard`),
+        // so what is left to refresh is the drawer: its estimate reads the rate
+        // this machine measured, and its form the model's tracks.
+        changed: () => this.workspace?.refresh(),
+      })
+    }
+    return this.predictor
+  }
+
+  /**
+   * What the predict task's form shows, and the reading that fills it.
+   *
+   * Only for that task: every other one would carry a field it never reads,
+   * and the catalogue would be fetched by a session that never opens the
+   * drawer. The reading is started here, as the context is asked for, which is
+   * what makes the lists fill in while the form is open.
+   */
+  private predictContext(task: AnalysisTask | undefined, uri: string, memoryKey?: string): { predict?: PredictContext } {
+    if (task?.venue !== 'predict') return {}
+    const predictor = this.predicting()
+    // The form's own answers: the drawer writes them to this session's memory on
+    // every edit (`AnalysisDrawer.onParams`), which is what makes the catalogue
+    // follow the address as it is typed.
+    const params = { ...defaultParams(task.params), ...(recallParams(memoryKey ?? uri, task.id) ?? {}) }
+    predictor.follow(params)
+    return { predict: predictor.context(params) }
+  }
+
+  /** The Predicted card's line, for the column. */
+  predictedNote(): string | null {
+    return this.predictor?.note() ?? null
+  }
+
+  /** Let the model and its worker go with the session. */
+  async closePredictions(): Promise<void> {
+    const predictor = this.predictor
+    this.predictor = null
+    await predictor?.destroy()
+  }
 
   /**
    * Build, refresh or drop the analysis surfaces to match what is open.
@@ -465,6 +536,12 @@ export class SessionAnalysis {
       targetCount: () =>
         (this.session.file === null ? 0 : 1) + (this.session.deck.grid?.analysable().length ?? 0),
       annotations: () => this.session.annotations?.client ?? null,
+      // A task of the predict venue runs here on the page (§34.7): the model
+      // worker's session, the window cache and the annotation store are the
+      // page's, and the runner holds this exactly as it holds the two clients.
+      predict: (task, params, onProgress, cancelled, framing) =>
+        this.predicting().run(task, params, onProgress, cancelled, framing),
+      cancelPrediction: () => this.predictor?.cancel(),
       // Taken rather than read: the rows belong to the first workspace built
       // after the switch, and a second one — a later navigation, a reload of the
       // chunk — must not be handed the same numbers again under ids the store
@@ -853,6 +930,7 @@ export class SessionAnalysis {
         displayGenomes: null,
         entries: this.session.annotations?.store.entries ?? [],
         framing: null,
+        ...this.predictContext(task, assembly.uri, this.session.memoryKey(assembly.uri)),
         blockLoaded: false,
         blockBytes: 0,
         ...this.declarations(),
@@ -913,6 +991,7 @@ export class SessionAnalysis {
       displayGenomes: starred === null ? file.genomes.display : (starred.genomes?.display ?? null),
       entries: this.session.annotations?.store.entries ?? [],
       framing,
+      ...this.predictContext(task, info.uri, this.session.memoryKey(info.uri)),
       blockLoaded: block !== null,
       blockBytes: block === null ? 0 : block.values.byteLength,
       ...declared,

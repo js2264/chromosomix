@@ -1,0 +1,310 @@
+/**
+ * The session's side of predicted tracks (SPECS §34.7).
+ *
+ * What the Analysis panel's host hands to the runner for a task of the
+ * **predict** venue, and what the form reads to list checkpoints and their
+ * tracks. The work itself is `predict/session.ts`'s; this is the part that
+ * knows about *this* session — which reference is loaded, what is on screen,
+ * which store the rows go in — and that caches the two fetches the form makes
+ * so that opening the drawer does not re-read a catalogue on every keystroke.
+ *
+ * Built lazily by `SessionAnalysis` and torn down with the session. With the
+ * `predict` dev feature off nothing here is ever constructed: the task is not
+ * in the registry's offered list (§29.2), so nothing asks.
+ */
+
+import type {
+  AnalysisContext,
+  AnalysisFraming,
+  AnalysisTask,
+  Params,
+  PredictContext,
+  TaskResult,
+} from '../analysis/types'
+import { COMMIT, VERSION } from '../version'
+import type { AnnotationClient } from '../annotations/worker/client'
+import type { AnnotationStore } from '../annotations/store'
+import type { Checkpoint } from '../predict/catalogue'
+import { DEFAULT_CATALOGUE, checkpointLine } from '../predict/catalogue'
+import type { PredictModel } from '../predict/model'
+import { PredictSession } from '../predict/session'
+import { extentWindows, readCatalogue, readModelDescription, tracksFor } from '../predict/run'
+
+/** What this needs of the session, named so nothing imports `Session`. */
+export interface PredictSessionHost {
+  store(): AnnotationStore | null
+  annotations(): AnnotationClient | null
+  /** The reference the model reads: the starred sequence row, else the first. */
+  sequence(): { id: string; label: string } | null
+  context(): AnalysisContext | null
+  circular(): readonly string[]
+  /** The window on screen, in bases. */
+  window(): { contig: string; start: number; end: number } | null
+  /** Redraw the column, for the Predicted card's note and its rows. */
+  changed(): void
+}
+
+/** A catalogue read, kept for as long as the session is. */
+interface CatalogueState {
+  checkpoints: Checkpoint[]
+  note?: string
+}
+
+export class SessionPredict {
+  private readonly predict: PredictSession
+  private readonly catalogues = new Map<string, CatalogueState>()
+  private readonly models = new Map<string, PredictModel | string>()
+  /** Fetches in flight, so a form rebuilt on every keystroke asks once. */
+  private readonly reading = new Set<string>()
+
+  constructor(private readonly host: PredictSessionHost) {
+    this.predict = new PredictSession(
+      () => host.annotations(),
+      () => host.store(),
+    )
+  }
+
+  /** The Predicted card's line: which model its rows came from. */
+  note(): string | null {
+    return this.predict.note()
+  }
+
+  /**
+   * What the task's form shows, from what has been read so far.
+   *
+   * Pure: it never fetches. The fetching is {@link follow}, which the panel
+   * calls as the answers change, and which asks the session to redraw when a
+   * list arrives — so a form that opened before the catalogue did fills in
+   * rather than staying empty.
+   */
+  context(params: Params): PredictContext {
+    const address = typeof params.catalogue === 'string' && params.catalogue.trim() !== ''
+      ? params.catalogue.trim()
+      : DEFAULT_CATALOGUE
+    const held = this.catalogues.get(address)
+    const checkpoints = (held?.checkpoints ?? []).map((checkpoint) => ({
+      value: checkpoint.id,
+      label: checkpointLine(checkpoint),
+      ...(checkpoint.description === undefined ? {} : { hint: checkpoint.description }),
+    }))
+    const chosen = typeof params.checkpoint === 'string' ? params.checkpoint : ''
+    const model = this.models.get(`${address}\u0000${chosen}`)
+    const open = this.predict.current
+    const tracks =
+      typeof model === 'object'
+        ? model.tracks.map((track) => ({
+            value: track,
+            label: track,
+            group: groupOf(model, track),
+            ...(model.descriptions[track] === undefined ? {} : { hint: model.descriptions[track] }),
+          }))
+        : []
+    const note =
+      held === undefined
+        ? 'Reading the catalogue…'
+        : (held.note ??
+          (typeof model === 'string'
+            ? model
+            : chosen !== '' && model === undefined
+              ? 'Reading the model’s description…'
+              : undefined))
+    return {
+      catalogue: address,
+      checkpoints,
+      tracks,
+      ...(note === undefined ? {} : { note }),
+      ...(open === null ? {} : { rateMs: open.rateMs, tile: open.tile }),
+    }
+  }
+
+  /**
+   * Read whatever the current answers need and have not been read.
+   *
+   * Called by the panel when the form's values change. Each address and each
+   * checkpoint is read once; a refusal is kept too, so a catalogue that is not
+   * there is reported rather than asked for again on every keystroke.
+   */
+  follow(params: Params): void {
+    const address = typeof params.catalogue === 'string' && params.catalogue.trim() !== ''
+      ? params.catalogue.trim()
+      : DEFAULT_CATALOGUE
+    if (!this.catalogues.has(address) && !this.reading.has(address)) {
+      this.reading.add(address)
+      void readCatalogue(address)
+        .then((answer) => {
+          this.catalogues.set(
+            address,
+            typeof answer === 'string'
+              ? { checkpoints: [], note: answer }
+              : {
+                  checkpoints: answer,
+                  ...(answer.length === 0
+                    ? { note: 'This catalogue lists no checkpoints.' }
+                    : {}),
+                },
+          )
+        })
+        .finally(() => {
+          this.reading.delete(address)
+          this.host.changed()
+        })
+      return
+    }
+    const chosen = typeof params.checkpoint === 'string' ? params.checkpoint : ''
+    if (chosen === '') return
+    const key = `${address}\u0000${chosen}`
+    if (this.models.has(key) || this.reading.has(key)) return
+    const checkpoint = this.catalogues.get(address)?.checkpoints.find((entry) => entry.id === chosen)
+    if (checkpoint === undefined) return
+    this.reading.add(key)
+    void readModelDescription(checkpoint)
+      .then((answer) => {
+        this.models.set(key, answer)
+      })
+      .finally(() => {
+        this.reading.delete(key)
+        this.host.changed()
+      })
+  }
+
+  /** The checkpoint and model the form's answers name, or why they cannot be used. */
+  private chosen(params: Params): { checkpoint: Checkpoint; model: PredictModel } | string {
+    const address = typeof params.catalogue === 'string' && params.catalogue.trim() !== ''
+      ? params.catalogue.trim()
+      : DEFAULT_CATALOGUE
+    const id = typeof params.checkpoint === 'string' ? params.checkpoint : ''
+    if (id === '') return 'Choose a model to predict with.'
+    const checkpoint = this.catalogues.get(address)?.checkpoints.find((entry) => entry.id === id)
+    if (checkpoint === undefined) return `The catalogue at ${address} does not list ${id}.`
+    const model = this.models.get(`${address}\u0000${id}`)
+    if (model === undefined) return 'The model’s description has not been read yet. Try again in a moment.'
+    if (typeof model === 'string') return model
+    return { checkpoint, model }
+  }
+
+  /**
+   * Run the task: open the model, make the rows, predict the extent.
+   *
+   * The result carries notes and no outputs — the rows are the output, and they
+   * are on the card before the first window lands (§34.7).
+   */
+  async run(
+    task: AnalysisTask,
+    params: Params,
+    onProgress: (done: number, total: number, note?: string) => void,
+    cancelled: () => boolean,
+    framing: AnalysisFraming,
+  ): Promise<TaskResult> {
+    const started = performance.now()
+    const chosen = this.chosen(params)
+    if (typeof chosen === 'string') throw new Error(chosen)
+    const sequence = this.host.sequence()
+    if (sequence === null) throw new Error('Load a reference — a FASTA or a .2bit — for the model to read.')
+    const context = this.host.context()
+    const contigs = (context?.contigs ?? []).map((contig) => ({ name: contig.name, length: contig.length }))
+    if (contigs.length === 0) throw new Error('This session has no sequences to predict over.')
+    const units = params.units === 'arcsinh' ? 'arcsinh' : 'cpm'
+    const notes: string[] = []
+    const opened = await this.predict.start(
+      chosen.checkpoint,
+      chosen.model,
+      sequence,
+      contigs,
+      this.host.circular(),
+      units,
+      onProgress,
+    )
+    notes.push(...opened.notes)
+    const tracks = tracksFor(params, chosen.model)
+    if (tracks.length === 0) throw new Error('Tick at least one of the model’s tracks to make.')
+    const store = this.host.store()
+    await this.predict.addRows(tracks, () => store?.nextColour() ?? '#d55e00')
+    this.host.changed()
+
+    const extent = extentWindows(
+      {
+        store: () => this.host.store(),
+        annotations: () => this.host.annotations(),
+        sequenceEntry: () => this.host.sequence(),
+        context: () => this.host.context(),
+        circular: () => this.host.circular(),
+        window: () => this.host.window(),
+      },
+      params,
+      chosen.model,
+    )
+    const total = extent.reduce((count, piece) => count + piece.windows.length, 0)
+    if (total === 0) {
+      notes.push('Nothing was in range to predict; browsing to a sequence fills its windows in.')
+      return this.result(task, params, framing, notes, started)
+    }
+    const tally = await this.predict.predict(extent, (done, count, where) => {
+      if (cancelled()) this.predict.cancel()
+      onProgress(done, count, where)
+    })
+    notes.push(
+      `${tally.computed.toLocaleString()} windows predicted` +
+        (tally.cached > 0 ? `, ${tally.cached.toLocaleString()} read from this browser’s cache` : '') +
+        (tally.gaps > 0
+          ? `, ${tally.gaps.toLocaleString()} left as gaps — too much unreadable sequence for the model`
+          : '') +
+        '.',
+    )
+    notes.push('Browsing past this fills in by itself, a window at a time.')
+    this.host.changed()
+    return this.result(task, params, framing, notes, started)
+  }
+
+  /**
+   * The run's record: notes and no outputs.
+   *
+   * The rows are what the run produced and they are already on the card, where
+   * they go on filling in — so there is nothing here for the workspace to adopt
+   * (§34.7). The provenance is the ordinary one, and names the model it ran, so
+   * the console's line and the drawer's record say which checkpoint these
+   * tracks are of.
+   */
+  private result(
+    task: AnalysisTask,
+    params: Params,
+    framing: AnalysisFraming,
+    notes: string[],
+    started: number,
+  ): TaskResult {
+    return {
+      outputs: [],
+      provenance: {
+        task: task.id,
+        taskVersion: task.version,
+        params,
+        framing,
+        app: [VERSION, COMMIT].filter((part) => part !== '').join(' '),
+        createdAt: new Date().toISOString(),
+      },
+      notes,
+      ms: performance.now() - started,
+    }
+  }
+
+  /** Stop a run in flight. */
+  cancel(): void {
+    this.predict.cancel()
+  }
+
+  /** Whether anything is open, for the column's card. */
+  get open(): boolean {
+    return this.predict.current !== null
+  }
+
+  async destroy(): Promise<void> {
+    await this.predict.close()
+  }
+}
+
+/** Which of the model's groups a track belongs to, as a heading. */
+function groupOf(model: PredictModel, track: string): string {
+  for (const [group, tracks] of Object.entries(model.groups)) {
+    if (tracks.includes(track)) return group === '' ? '' : group.replace(/_/g, ' ')
+  }
+  return ''
+}

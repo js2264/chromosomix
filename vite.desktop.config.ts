@@ -56,6 +56,14 @@ export default defineConfig({
   // privately; the plugin now lives in one place so the next config to switch
   // `publicDir` off inherits the fix instead of the bug.
   plugins: [stripPwaTags(), shellIcon('chromosomix-desktop-shell-icon'), thirdPartyNotices()],
+  resolve: {
+    ...base.resolve,
+    // **Not** the site's extern-wasm condition: this build carries its own copy
+    // of the model runtime's WebAssembly, emitted beside the app, because a
+    // desktop application is the one target that must work with no network at
+    // all (§34.5). It has no size budget to spend, either.
+    conditions: undefined,
+  },
   define: {
     ...base.define,
     __APP_TARGET__: JSON.stringify('desktop'),

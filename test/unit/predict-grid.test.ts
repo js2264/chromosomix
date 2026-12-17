@@ -1,0 +1,176 @@
+// @dev-feature predict
+/**
+ * The tiling a predicted lane is laid out on (§34.3), and the arithmetic under
+ * it: every base covered, the weights of two overlapping windows summing to one,
+ * the ends of a linear sequence refused, a circle's wrapping round its origin.
+ *
+ * Held against what the grid is *for* rather than against its own output: the
+ * properties below are the ones a lane depends on, and each would be a visible
+ * fault on screen — a seam, a gap, a shifted track.
+ */
+
+import { describe, expect, it } from 'vitest'
+
+import {
+  FADE,
+  gridOf,
+  inputOf,
+  offsetIn,
+  oneHot,
+  outputOf,
+  overhang,
+  unknownFraction,
+  weightAt,
+  windowCount,
+  windowResidues,
+  windowsOver,
+} from '../../src/predict/grid'
+
+/** The 29-track model's geometry: 16 kb in, the central 2 kb out. */
+const GEOMETRY = { input: 16000, output: 2000, offset: 7000 }
+const grid = gridOf(GEOMETRY)
+
+function residuesOf(sequence: string) {
+  return async (start: number, end: number): Promise<Uint8Array | undefined> => {
+    if (start < 0 || end > sequence.length || end < start) return undefined
+    return new TextEncoder().encode(sequence.slice(start, end))
+  }
+}
+
+describe('the grid', () => {
+  it('cuts tiles that are the output less its two fades', () => {
+    expect(grid.fade).toBe(FADE)
+    expect(grid.tile).toBe(1800)
+  })
+
+  it('reads 16 kb for every 1.8 kb it predicts', () => {
+    const input = inputOf(grid, 10)
+    const output = outputOf(grid, 10)
+    expect(input.end - input.start).toBe(16000)
+    expect(output.end - output.start).toBe(2000)
+    expect(output.start - input.start).toBe(7000)
+  })
+
+  it('covers every base of a sequence, with no base left between two tiles', () => {
+    const length = 100_000
+    const count = windowCount(grid, length)
+    const covered = new Uint8Array(length)
+    for (let k = 0; k < count; k++) {
+      const { start, end } = outputOf(grid, k)
+      for (let at = Math.max(0, start); at < Math.min(length, end); at++) covered[at] = 1
+    }
+    expect([...covered].every((flag) => flag === 1)).toBe(true)
+  })
+
+  it('weights two neighbours so that their overlap sums to exactly one', () => {
+    for (let j = 0; j < grid.output; j++) {
+      // Position j of window k is position j - tile of window k + 1.
+      const neighbour = j - grid.tile
+      const total = weightAt(grid, j) + (neighbour >= 0 ? weightAt(grid, neighbour) : 0)
+      const before = j + grid.tile
+      const whole = total + (before < grid.output ? weightAt(grid, before) : 0)
+      expect(whole).toBeCloseTo(1, 10)
+    }
+  })
+
+  it('asks for the windows whose outputs reach into a region, and no others', () => {
+    const length = 100_000
+    // Inside tile 10, away from both fades: that one window answers it alone.
+    expect(windowsOver(grid, length, 10 * grid.tile + 500, 10 * grid.tile + 600)).toEqual([10])
+    // On the seam between tiles 9 and 10, where both contribute half.
+    expect(windowsOver(grid, length, 10 * grid.tile, 10 * grid.tile + 1)).toEqual([9, 10])
+    expect(windowsOver(grid, length, 0, 1)).toEqual([0])
+    expect(windowsOver(grid, length, 5, 0)).toEqual([])
+  })
+
+  it('asks for every window a region spans, and never past the last', () => {
+    const length = 10_000 // 6 windows of 1,800
+    expect(windowCount(grid, length)).toBe(6)
+    expect(windowsOver(grid, length, 0, length)).toEqual([0, 1, 2, 3, 4, 5])
+    // The last base of the sequence is in the last window, whose output runs past it.
+    expect(windowsOver(grid, length, length - 1, length)).toEqual([5])
+  })
+
+  it('reads a linear sequence’s ends as N, and a circle’s as its other end', async () => {
+    const sequence = `${'A'.repeat(20_000)}${'C'.repeat(20_000)}`
+    const linear = await windowResidues(grid, 0, sequence.length, false, residuesOf(sequence))
+    expect(linear).toBeDefined()
+    expect(linear?.length).toBe(16000)
+    // Window 0's input starts 7,100 bases before the sequence does.
+    expect(new TextDecoder().decode(linear!.subarray(0, 7100))).toBe('N'.repeat(7100))
+    expect(new TextDecoder().decode(linear!.subarray(7100, 7200))).toBe('A'.repeat(100))
+
+    const circular = await windowResidues(grid, 0, sequence.length, true, residuesOf(sequence))
+    expect(circular).toBeDefined()
+    // Wrapped: the first bases are the end of the sequence, which is C.
+    expect(new TextDecoder().decode(circular!.subarray(0, 7100))).toBe('C'.repeat(7100))
+    expect(circular!.length).toBe(16000)
+  })
+
+  it('counts anything that is not A, C, G or T as unreadable, in either case', () => {
+    expect(unknownFraction(new TextEncoder().encode('ACGTacgt'))).toBe(0)
+    expect(unknownFraction(new TextEncoder().encode('ACGTNNNN'))).toBe(0.5)
+    expect(unknownFraction(new Uint8Array(0))).toBe(1)
+  })
+
+  it('encodes residues as the four planar rows the model reads, N as zeros', () => {
+    const residues = new TextEncoder().encode('ACGTN')
+    const into = new Float32Array(4 * 5)
+    oneHot(residues, into)
+    expect([...into.subarray(0, 5)]).toEqual([1, 0, 0, 0, 0]) // A
+    expect([...into.subarray(5, 10)]).toEqual([0, 1, 0, 0, 0]) // C
+    expect([...into.subarray(10, 15)]).toEqual([0, 0, 1, 0, 0]) // G
+    expect([...into.subarray(15, 20)]).toEqual([0, 0, 0, 1, 0]) // T
+  })
+
+  it('writes a batch’s windows one after another into one array', () => {
+    const into = new Float32Array(2 * 4 * 4)
+    oneHot(new TextEncoder().encode('AAAA'), into, 0)
+    oneHot(new TextEncoder().encode('TTTT'), into, 16)
+    expect([...into.subarray(0, 4)]).toEqual([1, 1, 1, 1])
+    expect([...into.subarray(16 + 12, 32)]).toEqual([1, 1, 1, 1])
+  })
+})
+
+describe('the origin of a circle', () => {
+  const length = 20 * grid.tile
+
+  it('is reached by the last window and the first, both ways', () => {
+    // The last window's output runs a fade past the end; the first starts a
+    // fade before the origin.
+    expect(overhang(grid, length)).toBe(grid.fade)
+    expect(outputOf(grid, 19).end - length).toBe(grid.fade)
+    expect(outputOf(grid, 0).start).toBe(-grid.fade)
+  })
+
+  it('asks for the window across it, and only where the view touches it', () => {
+    expect(windowsOver(grid, length, 0, 50, true)).toEqual([19, 0])
+    expect(windowsOver(grid, length, length - 50, length, true)).toEqual([19, 0])
+    expect(windowsOver(grid, length, 0, 50, false)).toEqual([0])
+    // The middle is untouched by the wrap.
+    expect(windowsOver(grid, length, 10 * grid.tile + 500, 10 * grid.tile + 600, true)).toEqual([10])
+  })
+
+  it('places a base in the window that reaches across it', () => {
+    // Base 0 is a hundred into the first window, and nineteen hundred into the last.
+    expect(offsetIn(grid, 0, 0, length, true)).toBe(grid.fade)
+    expect(offsetIn(grid, 19, 0, length, true)).toBe(grid.output - grid.fade)
+    // Their weights still sum to one, which is what makes the blend an average.
+    expect(
+      weightAt(grid, offsetIn(grid, 0, 0, length, true)) + weightAt(grid, offsetIn(grid, 19, 0, length, true)),
+    ).toBeCloseTo(1, 10)
+    // On a line the same base is in no such window.
+    expect(offsetIn(grid, 19, 0, length, false)).toBe(-1)
+  })
+
+  it('counts a length that is not whole tiles as more overhang, not a gap', () => {
+    const short = 20 * grid.tile - 1000
+    expect(windowCount(grid, short)).toBe(20)
+    expect(overhang(grid, short)).toBe(1000 + grid.fade)
+    // Every base of the circle is in some window's output.
+    for (const at of [0, 500, 999, short - 1]) {
+      const inside = [...Array(20).keys()].some((k) => offsetIn(grid, k, at, short, true) >= 0)
+      expect(inside).toBe(true)
+    }
+  })
+})

@@ -157,6 +157,22 @@ export interface RunnerHost {
    * task that ran anyway would read nothing and report it as a result.
    */
   annotations?(): AnnotationClient | null
+  /**
+   * Run a task of the **predict** venue, here on the page (§34.7).
+   *
+   * Absent in a host that cannot open a model — the command line has its own
+   * road to the same work — and a task routed there without one fails by name,
+   * exactly as a track task does with no annotations worker.
+   */
+  predict?(
+    task: AnalysisTask,
+    params: Params,
+    onProgress: (done: number, total: number, note?: string) => void,
+    cancelled: () => boolean,
+    framing: AnalysisFraming,
+  ): Promise<TaskResult>
+  /** Stop a prediction in flight; the windows already made are kept. */
+  cancelPrediction?(): void
   /** The assembly, so a task in the other venue can clamp a window (§18.3). */
   contigLengths?(task?: AnalysisTask): Record<string, number>
   /**
@@ -804,7 +820,13 @@ export class AnalysisRunner {
     const framing =
       task.mapless === true
         ? tracksFraming(context, 'sequences')
-        : context.framing ?? (task.venue === 'annotations' ? tracksFraming(context) : null)
+        : task.venue === 'predict'
+          ? // Its input is the reference, which is neither the map nor the
+            // loaded tracks: a record that said *the loaded tracks* would name
+            // something this run never read (§34.7).
+            tracksFraming(context, 'the reference')
+          : (context.framing ??
+            (task.venue === 'annotations' ? tracksFraming(context) : null))
     if (framing === null) {
       this.refuse(task, batch, 'this view has no contact map to run against')
       return
@@ -1069,7 +1091,7 @@ export class AnalysisRunner {
       // no file for the analysis worker to open — and opening one anyway would
       // be a wasm instance and a range cache for a job that will not ask them a
       // question.
-      if (chain.some((step) => step.task.venue !== 'annotations')) {
+      if (chain.some((step) => step.task.venue === 'analysis')) {
         await this.mount(job, client, startedAt)
       }
 
@@ -1381,7 +1403,27 @@ export class AnalysisRunner {
     }
 
     let raw: TaskResult
-    if (step.task.venue === 'annotations') {
+    if (step.task.venue === 'predict') {
+      // The third venue (§34.7): the page runs it, because what it needs — the
+      // model worker's GPU session, the window cache and the annotation store —
+      // is the page's. Everything around it is unchanged: the same progress,
+      // the same Stop, the same result and provenance.
+      const run = this.host.predict
+      if (run === undefined) {
+        throw new Error(
+          `${step.task.title} predicts from the sequence, and this session cannot open a model.`,
+        )
+      }
+      // Held as the other two are, so the drawer's Stop reaches it: the handle
+      // is the run itself, and cancelling asks the page to stop its model.
+      const promise = run(step.task, step.params, onProgress, () => job.cancelled, job.framing)
+      job.running = {
+        id: step.task.id,
+        handle: { promise, cancel: () => this.host.cancelPrediction?.() },
+      }
+      raw = await promise
+      job.running = null
+    } else if (step.task.venue === 'annotations') {
       // The other venue (§18.3), and cancellable the same way: the id-keyed
       // `cancelled` set the worker keeps for its BAM reads is what the
       // `TrackJobContext` it builds now reads, so a Stop reaches a runner at its

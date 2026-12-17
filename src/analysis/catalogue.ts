@@ -252,6 +252,14 @@ function describeParam(spec: ParamSpec, defaults: Record<string, ParamValue>, de
       out.multiple = true
       out.defaultNote = 'Every sequence of the file when left out.'
       return out
+    case 'checklist':
+      // The options are a model's, fetched (§34.7), so a catalogue written from
+      // the registry cannot list them: what it can say is the shape and the
+      // default, which is every one of whatever the model turns out to have.
+      out.flag = `${flag} <name,…>`
+      out.multiple = true
+      out.defaultNote = `${spec.empty} Every one of them when left out.`
+      return out
     case 'region':
       out.flag = spec.many === true ? `${flag} <locus,…>` : `${flag} <locus>`
       if (spec.many === true) out.multiple = true

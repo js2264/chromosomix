@@ -67,6 +67,35 @@ export const LICENSED: readonly Licensed[] = [
     licence: 'MIT',
     covers: ['@gmod/bbi', 'generic-filehandle2', '@gmod/abortable-promise-cache', '@jbrowse/quick-lru'],
   },
+  {
+    name: 'ONNX Runtime Web',
+    with: 'with protobuf.js, flatbuffers and their dependencies',
+    url: 'https://onnxruntime.ai/docs/tutorials/web/',
+    what: 'runs the sequence models that predict tracks',
+    licence: 'MIT, BSD-3-Clause, Apache-2.0, ISC',
+    covers: [
+      'onnxruntime-web',
+      'onnxruntime-common',
+      'protobufjs',
+      'long',
+      'platform',
+      'guid-typescript',
+      'flatbuffers',
+      '@protobufjs/aspromise',
+      '@protobufjs/base64',
+      '@protobufjs/codegen',
+      '@protobufjs/eventemitter',
+      '@protobufjs/fetch',
+      '@protobufjs/float',
+      '@protobufjs/path',
+      '@protobufjs/pool',
+      '@protobufjs/utf8',
+      // protobuf.js declares the Node types as a runtime dependency; nothing of
+      // them survives the bundle, and the scan walks what the manifests say.
+      '@types/node',
+      'undici-types',
+    ],
+  },
   // Ported: an analysis that follows its reference function for function.
   {
     name: 'cooltools',

@@ -1,0 +1,274 @@
+// @dev-feature predict
+/**
+ * A predicted lane: what it draws, what it asks for, and what it refuses
+ * (§34.4).
+ *
+ * The set is the part a reader meets as *the track filling in*, so the
+ * properties checked here are the ones that are visible: a window that has
+ * landed is drawn, one that has not is a gap and is asked for once, two
+ * overlapping windows are blended rather than stepped, a view too wide to
+ * predict says so instead of starting an hour of arithmetic, and a track drawn
+ * in CPM is the arcsinh undone.
+ */
+
+import { describe, expect, it } from 'vitest'
+
+import { PredictedSet, VIEW_CAP, type PredictedWindow } from '../../src/annotations/worker/predicted'
+import { packHalf } from '../../src/predict/f16'
+import { outputOf, weightAt } from '../../src/predict/grid'
+
+const TRACKS = 2
+const GEOMETRY = { input: 16000, output: 2000, offset: 7000 }
+const CONTIGS = [{ name: 'I', length: 100_000 }]
+
+function makeSet(overrides: Partial<ConstructorParameters<typeof PredictedSet>[0]> = {}): PredictedSet {
+  return new PredictedSet({
+    set: 'set',
+    tracks: TRACKS,
+    geometry: GEOMETRY,
+    contigs: CONTIGS,
+    space: 'arcsinh',
+    scale: [2, 4],
+    ...overrides,
+  })
+}
+
+/** A window whose every base of track `t` is `t + k`, so a blend is checkable. */
+function flatWindow(set: PredictedSet, k: number, values: number[]): PredictedWindow {
+  const out = new Float32Array(TRACKS * set.grid.output)
+  for (let t = 0; t < TRACKS; t++) out.fill(values[t], t * set.grid.output, (t + 1) * set.grid.output)
+  return { contig: 'I', k, values: packHalf(out) }
+}
+
+/** A window that ramps from `from` to `to` across its output, per track. */
+function rampWindow(set: PredictedSet, k: number, from: number, to: number): PredictedWindow {
+  const out = new Float32Array(TRACKS * set.grid.output)
+  for (let t = 0; t < TRACKS; t++) {
+    for (let j = 0; j < set.grid.output; j++) {
+      out[t * set.grid.output + j] = from + ((to - from) * j) / (set.grid.output - 1)
+    }
+  }
+  return { contig: 'I', k, values: packHalf(out) }
+}
+
+const row = { set: 'set', track: 0, units: 'arcsinh' as const }
+
+describe('a predicted lane', () => {
+  it('draws a window that has landed, at base resolution', () => {
+    const set = makeSet()
+    set.add([flatWindow(set, 10, [1.5, 2.5])])
+    const answer = set.sample(row, [{ contig: 'I', start: 18_200, end: 18_400 }], 1, true, null)
+    expect(answer.regions).toHaveLength(1)
+    const region = answer.regions[0]
+    expect(region.starts).toHaveLength(200)
+    for (const value of region.values) expect(value).toBeCloseTo(1.5, 2)
+  })
+
+  it('reads the track the row names, and nothing else', () => {
+    const set = makeSet()
+    set.add([flatWindow(set, 10, [1.5, 2.5])])
+    const second = set.sample({ ...row, track: 1 }, [{ contig: 'I', start: 18_200, end: 18_400 }], 1, true, null)
+    for (const value of second.regions[0].values) expect(value).toBeCloseTo(2.5, 2)
+  })
+
+  it('undoes the model’s arcsinh where the row is drawn in CPM', () => {
+    const set = makeSet()
+    set.add([flatWindow(set, 10, [1.5, 2.5])])
+    const cpm = set.sample({ ...row, units: 'cpm' }, [{ contig: 'I', start: 18_200, end: 18_400 }], 1, true, null)
+    // scale[0] is 2, so CPM is sinh(1.5) × 2.
+    for (const value of cpm.regions[0].values) expect(value).toBeCloseTo(Math.sinh(1.5) * 2, 1)
+  })
+
+  it('blends two windows across their overlap rather than stepping between them', () => {
+    const set = makeSet()
+    // Two neighbours that disagree: 0 everywhere in one, 10 in the other. Across
+    // the fade the answer must walk from one to the other, and at the tile edge
+    // — where both weigh a half — sit exactly between.
+    set.add([flatWindow(set, 10, [0, 0]), flatWindow(set, 11, [10, 10])])
+    const edge = 11 * set.grid.tile
+    const answer = set.sample(row, [{ contig: 'I', start: edge - 150, end: edge + 150 }], 1, true, null)
+    const values = [...answer.regions[0].values]
+    expect(values[0]).toBeLessThan(1) // well inside window 10
+    expect(values[values.length - 1]).toBeGreaterThan(9) // well inside window 11
+    expect(values[150]).toBeCloseTo(5, 0) // the seam itself, half of each
+    // Monotone across the fade: a step would show as a jump.
+    for (let at = 1; at < values.length; at++) expect(values[at]).toBeGreaterThanOrEqual(values[at - 1] - 1e-3)
+  })
+
+  it('agrees with the weights the grid declares', () => {
+    const set = makeSet()
+    set.add([rampWindow(set, 10, 0, 1), rampWindow(set, 11, 0, 1)])
+    const edge = 11 * set.grid.tile
+    const at = edge + 40
+    const answer = set.sample(row, [{ contig: 'I', start: at, end: at + 1 }], 1, true, null)
+    // What the blend should be, from the grid's own arithmetic.
+    let sum = 0
+    let weight = 0
+    for (const k of [10, 11]) {
+      const j = at - outputOf(set.grid, k).start
+      if (j < 0 || j >= set.grid.output) continue
+      const w = weightAt(set.grid, j)
+      sum += w * (j / (set.grid.output - 1))
+      weight += w
+    }
+    expect(answer.regions[0].values[0]).toBeCloseTo(sum / weight, 2)
+  })
+
+  it('asks for a window it has not got, once, and draws nothing there meanwhile', () => {
+    const set = makeSet()
+    const asked: Array<{ contig: string; windows: number[] }> = []
+    const wants = (_set: string, contig: string, windows: number[]): void => {
+      asked.push({ contig, windows })
+    }
+    const region = [{ contig: 'I', start: 18_200, end: 18_400 }]
+    expect(set.sample(row, region, 1, false, wants).regions).toHaveLength(0)
+    expect(asked).toEqual([{ contig: 'I', windows: [10] }])
+    // Asked again in the same breath — the next frame of a pan — it is not
+    // asked for twice: the page is already working on it.
+    set.sample(row, region, 1, false, wants)
+    expect(asked).toHaveLength(1)
+  })
+
+  it('draws a window the model could not read as a gap, and stops asking', () => {
+    const set = makeSet()
+    const asked: number[][] = []
+    set.add([{ contig: 'I', k: 10, values: null }])
+    set.sample(row, [{ contig: 'I', start: 18_200, end: 18_400 }], 1, false, (_s, _c, windows) => asked.push(windows))
+    expect(asked).toEqual([])
+  })
+
+  it('refuses a view too wide to predict as it is browsed, and says so', () => {
+    const set = makeSet()
+    const asked: number[][] = []
+    const whole = [{ contig: 'I', start: 0, end: 100_000 }] // 56 windows, past the cap
+    const answer = set.sample(row, whole, 1, false, (_s, _c, windows) => asked.push(windows))
+    expect(asked).toEqual([])
+    expect(answer.note).toMatch(/zoom in/i)
+    // The cap is what decides it: a narrower view asks.
+    const narrow = [{ contig: 'I', start: 0, end: VIEW_CAP * set.grid.tile - set.grid.tile }]
+    set.sample(row, narrow, 1, false, (_s, _c, windows) => asked.push(windows))
+    expect(asked.length).toBe(1)
+  })
+
+  it('answers a wide view from summaries, without asking for the windows again', () => {
+    const set = makeSet()
+    set.add([flatWindow(set, 10, [1.5, 2.5]), flatWindow(set, 11, [3, 4])])
+    const answer = set.sample(row, [{ contig: 'I', start: 18_000, end: 22_000 }], 1000, false, null)
+    expect(answer.regions).toHaveLength(1)
+    expect(answer.regions[0].summary).toBe(true)
+    // Means in the row's units, from the windows' own tiles.
+    const values = [...answer.regions[0].values]
+    expect(Math.min(...values)).toBeCloseTo(1.5, 1)
+    expect(Math.max(...values)).toBeCloseTo(3, 1)
+  })
+
+  it('keeps summaries when a window’s values are let go, so a chromosome still draws', () => {
+    // A budget of nothing: every window's full resolution is dropped as it lands.
+    const set = makeSet({ budget: 1 })
+    set.add([flatWindow(set, 10, [1.5, 2.5])])
+    expect(set.stats().bytes).toBe(0)
+    const wide = set.sample(row, [{ contig: 'I', start: 18_000, end: 20_000 }], 1000, false, null)
+    expect(wide.regions.length).toBeGreaterThan(0)
+    // …and asked at base resolution it wants the window back rather than
+    // drawing the summary as if it were the data.
+    const asked: number[][] = []
+    set.sample(row, [{ contig: 'I', start: 18_200, end: 18_400 }], 1, false, (_s, _c, windows) => asked.push(windows))
+    expect(asked).toEqual([[10]])
+  })
+
+  it('crosses the origin of a circle, so a plasmid has no seam there (§8.15)', () => {
+    // Twenty whole tiles, so the last window's output runs exactly one fade
+    // past the end and the first starts one fade before the origin.
+    const length = 20 * 1800
+    const round = new PredictedSet({
+      set: 'set',
+      tracks: TRACKS,
+      geometry: GEOMETRY,
+      contigs: [{ name: 'p', length }],
+      circular: ['p'],
+      space: 'arcsinh',
+      scale: [2, 4],
+    })
+    const flat = (k: number, value: number): PredictedWindow => {
+      const out = new Float32Array(TRACKS * round.grid.output)
+      for (let t = 0; t < TRACKS; t++) out.fill(value, t * round.grid.output, (t + 1) * round.grid.output)
+      return { contig: 'p', k, values: packHalf(out) }
+    }
+    // The window before the origin says 2, the one after says 4. Blended, the
+    // hundred bases either side of the origin walk from one to the other.
+    round.add([flat(19, 2), flat(0, 4)])
+    const answer = round.sample(
+      { set: 'set', track: 0, units: 'arcsinh' },
+      [{ contig: 'p', start: length - 100, end: length }, { contig: 'p', start: 0, end: 100 }],
+      1,
+      true,
+      null,
+    )
+    const values = answer.regions.flatMap((region) => [...region.values])
+    expect(values).toHaveLength(200)
+    // No step: neighbours differ by a two-hundredth of the range, never by all of it.
+    for (let at = 1; at < values.length; at++) {
+      expect(Math.abs(values[at] - values[at - 1])).toBeLessThan(0.05)
+    }
+    expect(values[0]).toBeGreaterThan(2)
+    expect(values[0]).toBeLessThan(2.2)
+    expect(values[values.length - 1]).toBeGreaterThan(3.8)
+    // Without the declaration the same windows leave the step the fade is for.
+    const line = new PredictedSet({
+      set: 'set',
+      tracks: TRACKS,
+      geometry: GEOMETRY,
+      contigs: [{ name: 'p', length }],
+      space: 'arcsinh',
+      scale: [2, 4],
+    })
+    line.add([flat(19, 2), flat(0, 4)])
+    const straight = line.sample(
+      { set: 'set', track: 0, units: 'arcsinh' },
+      [{ contig: 'p', start: length - 1, end: length }, { contig: 'p', start: 0, end: 1 }],
+      1,
+      true,
+      null,
+    )
+    const ends = straight.regions.flatMap((region) => [...region.values])
+    expect(Math.abs(ends[1] - ends[0])).toBeCloseTo(2, 1)
+  })
+
+  it('wants the window across the origin when the view touches it', () => {
+    const length = 20 * 1800
+    const round = new PredictedSet({
+      set: 'set',
+      tracks: TRACKS,
+      geometry: GEOMETRY,
+      contigs: [{ name: 'p', length }],
+      circular: ['p'],
+      space: 'arcsinh',
+      scale: [2, 4],
+    })
+    const asked: number[][] = []
+    round.sample(
+      { set: 'set', track: 0, units: 'arcsinh' },
+      [{ contig: 'p', start: 0, end: 200 }],
+      1,
+      false,
+      (_s, _c, windows) => asked.push(windows),
+    )
+    expect(asked).toHaveLength(1)
+    expect([...asked[0]].sort((a, b) => a - b)).toEqual([0, 19])
+  })
+
+  it('answers a name the reference spells differently, as every lane does (§5.9)', () => {
+    const set = new PredictedSet({
+      set: 'set',
+      tracks: TRACKS,
+      geometry: GEOMETRY,
+      contigs: [{ name: 'chrI', length: 100_000 }],
+      space: 'arcsinh',
+      scale: [2, 4],
+    })
+    set.add([{ ...flatWindow(set, 10, [1.5, 2.5]), contig: 'I' }])
+    const answer = set.sample(row, [{ contig: 'I', start: 18_200, end: 18_400 }], 1, true, null)
+    expect(answer.regions).toHaveLength(1)
+    expect(answer.regions[0].contig).toBe('I')
+  })
+})

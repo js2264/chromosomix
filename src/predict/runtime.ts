@@ -1,0 +1,281 @@
+/**
+ * Running a sequence model: onnxruntime-web, on the GPU where there is one
+ * (SPECS §34.5).
+ *
+ * Loaded on the first model opened and never before: a session that opens no
+ * model pays nothing. The runtime is a dynamic import, so it is a chunk of its
+ * own, and its WebAssembly — 28.7 MB, 7 MB over the wire — comes from where
+ * this build keeps it ({@link runtimeBase}).
+ *
+ * **WebGPU, else WebAssembly.** The measured difference on a workstation GPU is
+ * 25–30 ms a window against 2.2 s on one WebAssembly thread, so the GPU is
+ * where this feature lives and the CPU is the fallback that keeps it working
+ * at all. Each is checked rather than trusted: the first window of a session
+ * also runs on WebAssembly, and a GPU that disagrees is dropped with a line in
+ * the console ({@link ModelSession.verify}). The page sends no COOP/COEP
+ * headers (§21), so a WebAssembly session gets one thread; windows are
+ * independent, so the pool that matters is a pool of *workers*, which the
+ * caller owns.
+ *
+ * **One execution provider bug worked around.** onnxruntime-web 1.31's WebGPU
+ * provider drops the GELU of a `Conv → GELU → Clip` chain at graph optimisation
+ * level `extended` and above and returns the convolution's output — garbage,
+ * with no error. Models from `gcp-export` have no such chain; one that does is
+ * run at level `basic` on WebGPU, which is right and a little slower
+ * (`onnx.ts`'s {@link geluClipHazard}).
+ */
+
+import type { InferenceSession, Tensor } from 'onnxruntime-web'
+
+import { geluClipHazard, graphNodes, readModel } from './onnx'
+import { TARGET } from '../version'
+
+/** The runtime this build was written against; its wasm is fetched by version. */
+export const RUNTIME_VERSION = '1.31.1'
+
+/**
+ * SHA-256 of `ort-wasm-simd-threaded.asyncify.wasm` of {@link RUNTIME_VERSION},
+ * as published. Checked before the bytes are compiled when they come from a
+ * bucket: the file is served to a page that will execute it, so a mirror that
+ * answers with something else is refused rather than run.
+ */
+export const RUNTIME_SHA256 = 'ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec'
+
+/**
+ * Where this build's runtime wasm lives.
+ *
+ * The desktop, the npm package and the single file carry their own copy, which
+ * the bundler emits beside the code (`new URL(…, import.meta.url)`) or inlines.
+ * The site and its archived builds do not: 28.7 MB in every archived commit
+ * would spend the GitHub Pages budget a release at a time (docs/deploy.md), so
+ * they read one immutable copy on the lab's public bucket — content-addressed by
+ * version, cached for a year, and checked against {@link RUNTIME_SHA256}.
+ */
+export function runtimeBase(): { url: string; verify: boolean } {
+  if (TARGET === 'web') {
+    return {
+      url: `https://rsglab-data.s3.eu-west-3.amazonaws.com/runtime/onnxruntime-web/${RUNTIME_VERSION}/`,
+      verify: true,
+    }
+  }
+  return { url: '', verify: false }
+}
+
+/** Which provider a session ran on. */
+export type Provider = 'webgpu' | 'wasm'
+
+/** What a loaded model can do, and how fast it did it. */
+export interface SessionInfo {
+  provider: Provider
+  /** The adapter, where the provider is the GPU. */
+  adapter?: string
+  /** Graph optimisation level in force; `basic` where the GELU hazard forced it. */
+  optimisation: 'all' | 'basic'
+  /** Milliseconds the first window took, which is compilation plus one pass. */
+  firstWindowMs: number
+}
+
+let runtime: typeof import('onnxruntime-web') | null = null
+
+/** Load onnxruntime-web once, pointed at this build's wasm. */
+async function load(): Promise<typeof import('onnxruntime-web')> {
+  if (runtime !== null) return runtime
+  const ort = await import('onnxruntime-web/webgpu')
+  const base = runtimeBase()
+  if (base.url !== '') ort.env.wasm.wasmPaths = base.url
+  // One thread: a page without COOP/COEP has no `SharedArrayBuffer`, and
+  // onnxruntime says so loudly and falls back. Saying it here keeps the console
+  // clean and makes the decision visible.
+  ort.env.wasm.numThreads = 1
+  ort.env.logLevel = 'error'
+  runtime = ort
+  return ort
+}
+
+/**
+ * As much of WebGPU as this module reads.
+ *
+ * Declared here rather than taken from `@webgpu/types`: two optional fields of
+ * one object is not worth a dependency on a package that tracks a moving
+ * specification, and `navigator.gpu` is absent on most of the browsers this app
+ * supports, which is the case the code is written around anyway.
+ */
+interface MinimalGpu {
+  requestAdapter(options?: { powerPreference?: string }): Promise<{
+    info?: { vendor?: string; architecture?: string }
+  } | null>
+}
+
+/** Whether this page could use a GPU at all, and what it is called. */
+export async function gpuAdapter(): Promise<string | null> {
+  const gpu = (globalThis.navigator as Navigator & { gpu?: MinimalGpu } | undefined)?.gpu
+  if (gpu === undefined) return null
+  try {
+    const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' })
+    if (adapter === null) return null
+    const words = [adapter.info?.vendor, adapter.info?.architecture].filter(
+      (word): word is string => typeof word === 'string' && word !== '',
+    )
+    return words.length > 0 ? words.join(' ') : 'GPU'
+  } catch {
+    return null
+  }
+}
+
+/** Fetch a model, checking its digest where the catalogue gave one. */
+export async function fetchModel(
+  url: string,
+  sha256: string | undefined,
+  onProgress?: (done: number, total: number) => void,
+): Promise<Uint8Array> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`The model could not be read (HTTP ${response.status}).`)
+  const total = Number(response.headers.get('content-length') ?? 0)
+  const body = response.body
+  let bytes: Uint8Array
+  if (body === null || onProgress === undefined) {
+    bytes = new Uint8Array(await response.arrayBuffer())
+  } else {
+    const reader = body.getReader()
+    const chunks: Uint8Array[] = []
+    let done = 0
+    for (;;) {
+      const chunk = await reader.read()
+      if (chunk.done) break
+      chunks.push(chunk.value)
+      done += chunk.value.length
+      onProgress(done, total)
+    }
+    bytes = new Uint8Array(done)
+    let at = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, at)
+      at += chunk.length
+    }
+  }
+  if (sha256 !== undefined) {
+    const got = await digest(bytes)
+    if (got !== sha256) {
+      throw new Error(
+        'This model’s contents do not match the digest its catalogue gives, so it was not loaded.',
+      )
+    }
+  }
+  return bytes
+}
+
+/** The SHA-256 of some bytes, as hex, through the platform's own implementation. */
+export async function digest(bytes: Uint8Array): Promise<string> {
+  const buffer = await crypto.subtle.digest('SHA-256', bytes.slice().buffer as ArrayBuffer)
+  return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** One loaded model, on one execution provider. */
+export class ModelSession {
+  private constructor(
+    private readonly session: InferenceSession,
+    private readonly ort: typeof import('onnxruntime-web'),
+    readonly info: SessionInfo,
+    readonly inputName: string,
+    readonly outputNames: string[],
+  ) {}
+
+  /**
+   * Open a model on the best provider this machine has.
+   *
+   * `wanted` forces one, for the agreement check and for a reader who asks.
+   */
+  static async open(
+    bytes: Uint8Array,
+    wanted?: Provider,
+  ): Promise<ModelSession> {
+    const ort = await load()
+    const header = readModel(bytes)
+    const hazard = header.graph !== null && geluClipHazard(graphNodes(bytes, header.graph))
+    const adapter = wanted === 'wasm' ? null : await gpuAdapter()
+    const provider: Provider = wanted ?? (adapter === null ? 'wasm' : 'webgpu')
+    // The hazard is the WebGPU provider's; WebAssembly is right at every level.
+    const optimisation = hazard && provider === 'webgpu' ? 'basic' : 'all'
+    const started = performance.now()
+    const session = await ort.InferenceSession.create(bytes, {
+      executionProviders: [provider],
+      graphOptimizationLevel: optimisation,
+      ...(provider === 'webgpu' ? { preferredOutputLocation: 'cpu' as const } : {}),
+    })
+    return new ModelSession(
+      session,
+      ort,
+      {
+        provider,
+        ...(provider === 'webgpu' && adapter !== null ? { adapter } : {}),
+        optimisation,
+        firstWindowMs: performance.now() - started,
+      },
+      session.inputNames[0] ?? 'onehot',
+      [...session.outputNames],
+    )
+  }
+
+  /**
+   * Run `count` windows, each `4 × length` floats of one-hot DNA, planar.
+   *
+   * Back comes one float array per output, in `outputNames` order, each
+   * `count × tracks × output` values.
+   */
+  async run(input: Float32Array, count: number, length: number): Promise<Float32Array[]> {
+    const tensor = new this.ort.Tensor('float32', input, [count, 4, length]) as Tensor
+    const out = await this.session.run({ [this.inputName]: tensor })
+    return this.outputNames.map((name) => {
+      const data = out[name]?.data
+      if (!(data instanceof Float32Array)) {
+        throw new Error(`The model returned no ${name}.`)
+      }
+      return data
+    })
+  }
+
+  /** Let the GPU memory and the session go. */
+  async close(): Promise<void> {
+    await this.session.release()
+  }
+
+  /**
+   * Whether this session agrees with WebAssembly on one window.
+   *
+   * The accelerator is checked, not trusted: a provider that returns something
+   * else for a graph this one accepted — the GELU bug is one way, a driver is
+   * another — would draw plausible, wrong tracks with nothing on screen to say
+   * so. The answer is the largest difference relative to the WebAssembly
+   * output's own range, so a caller can refuse a provider by one number.
+   */
+  static async disagreement(
+    bytes: Uint8Array,
+    session: ModelSession,
+    input: Float32Array,
+    length: number,
+  ): Promise<number> {
+    const reference = await ModelSession.open(bytes, 'wasm')
+    try {
+      const want = await reference.run(input, 1, length)
+      const got = await session.run(input, 1, length)
+      let worst = 0
+      let scale = 0
+      for (let at = 0; at < want.length; at++) {
+        const a = want[at]
+        const b = got[at]
+        for (let i = 0; i < a.length && i < b.length; i++) {
+          const size = Math.abs(a[i])
+          if (size > scale) scale = size
+          const difference = Math.abs(a[i] - b[i])
+          if (difference > worst) worst = difference
+        }
+      }
+      return scale > 0 ? worst / scale : worst
+    } finally {
+      await reference.close()
+    }
+  }
+}
+
+/** How far a provider may differ from WebAssembly before it is dropped. */
+export const AGREEMENT_TOLERANCE = 0.01

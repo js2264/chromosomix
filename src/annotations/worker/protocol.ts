@@ -26,6 +26,7 @@ import type {
   TrackSampleSet,
 } from '../types'
 import type { BinVector } from './binVector'
+import type { PredictedRow, PredictedSetSpec, PredictedWindow } from './predicted'
 import type { AnalysisFraming, Params, TaskResult } from '../../analysis/types'
 import type { TaskInputs } from '../../analysis/worker/protocol'
 import type { S3Credential } from '../../s3/sigv4'
@@ -190,6 +191,11 @@ export interface AnnotationResultMap {
   drop: null
   cancel: null
   reads: ReadWindow
+  'predict-set': null
+  'predict-row': null
+  'predict-windows': { windows: number; bytes: number }
+  'predict-drop': null
+  residues: Array<Uint8Array | null>
 }
 
 export type AnnotationRequestKind = keyof AnnotationResultMap
@@ -309,6 +315,25 @@ export type AnnotationRequest =
     }
   | { id: number; kind: 'drop'; entry: string }
   /**
+   * A set of predicted windows, and the rows that read it (§34.4).
+   *
+   * Four requests rather than one, because they happen at four different times:
+   * a set is declared when a model is first run against a reference, a row when
+   * a track of it is put on the card, windows whenever the page has computed or
+   * found some, and a set is dropped with its last row. A row is a `drop` like
+   * any other entry.
+   */
+  | { id: number; kind: 'predict-set'; spec: PredictedSetSpec }
+  | { id: number; kind: 'predict-row'; entry: string; row: PredictedRow }
+  | { id: number; kind: 'predict-windows'; set: string; windows: PredictedWindow[] }
+  | { id: number; kind: 'predict-drop'; set: string }
+  /**
+   * The residues of a few windows of a loaded reference, whole: what a sequence
+   * model reads (§34.3). `bases`' budget is a frame's, and a model window is
+   * 16 kb that must all arrive; `null` for a region the reference cannot answer.
+   */
+  | { id: number; kind: 'residues'; entry: string; regions: Region[] }
+  /**
    * Call off a request that is still running.
    *
    * This worker went without one for a long time, and the reason is written in
@@ -349,6 +374,9 @@ export type AnnotationResponse =
   // called `load` — that is already a *request* kind here, and one word for two
   // unrelated messages in one protocol is how a switch ends up in the wrong arm.
   | { type: 'busy'; fraction: number }
+  // Unsolicited too: windows of a predicted set that a lane needed and the set
+  // does not hold (§34.4). No id; the page decides whether to compute them.
+  | { type: 'wants'; set: string; contig: string; windows: number[] }
 
 /**
  * The two BBI magic numbers, little-endian as written.

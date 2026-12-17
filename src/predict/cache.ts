@@ -1,0 +1,153 @@
+/**
+ * Predicted windows, kept between visits (SPECS §34.6).
+ *
+ * A window costs a tenth of a second on a laptop's GPU and two seconds on its
+ * CPU, so a reader who comes back to a gene should not pay for it twice — and
+ * §18.5's rule that a computed vector's *recipe* is persisted and its values
+ * are not is about a vector that costs a read to rebuild, not minutes of
+ * arithmetic. The values go in the browser's **Cache Storage**, which is bytes
+ * on disk, evicted by the browser under pressure like any other cache, and
+ * nothing here depends on their being there.
+ *
+ * **The key is the model and the sequence, never the view.** A window is
+ * `/predict/<model digest>/<reference>/<contig>/<k>`: the model by the SHA-256
+ * of its file, so two catalogues listing one model share one cache and a
+ * retrained model never reads an old one's windows; the reference by the digest
+ * of its own name and lengths, so predictions over one assembly are not read
+ * over another; the contig and the window index from the grid, which is fixed
+ * by the model (`grid.ts`). That is the whole key, because those are the whole
+ * of what a window's values depend on.
+ *
+ * Values are stored exactly as the worker holds them — `tracks × output` halves
+ * in the model's own space — so reading one is a fetch and a `Uint16Array`, and
+ * a gap is stored as an empty body, which is a fact worth keeping: a window the
+ * model cannot read is one not to try again.
+ */
+
+/** Where the windows live; bumped if the layout changes. */
+const CACHE_NAME = 'chromosomix-predict-1'
+
+/** The scheme of the keys. A real request is never made to it. */
+const KEY_ORIGIN = 'https://predict.chromosomix.invalid'
+
+/** A reference, as a cache key: its sequences and their lengths. */
+export async function referenceKey(contigs: ReadonlyArray<{ name: string; length: number }>): Promise<string> {
+  const text = contigs.map((contig) => `${contig.name}:${contig.length}`).join(',')
+  const bytes = new TextEncoder().encode(text)
+  const buffer = await crypto.subtle.digest('SHA-256', bytes.buffer as ArrayBuffer)
+  return [...new Uint8Array(buffer)]
+    .slice(0, 8)
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+}
+
+function keyFor(model: string, reference: string, contig: string, k: number): string {
+  return `${KEY_ORIGIN}/predict/${model}/${reference}/${encodeURIComponent(contig)}/${k}`
+}
+
+/**
+ * The windows' cache, where the browser has one.
+ *
+ * Absent in a worker without `caches` — a `file://` page has none, and neither
+ * has a test — and then every read misses and every write is dropped, which is
+ * exactly how a cache should fail.
+ */
+export class WindowCache {
+  private cache: Cache | null = null
+  private opening: Promise<Cache | null> | null = null
+
+  constructor(
+    private readonly model: string,
+    private readonly reference: string,
+  ) {}
+
+  private async open(): Promise<Cache | null> {
+    if (this.cache !== null) return this.cache
+    if (this.opening === null) {
+      this.opening = (async () => {
+        try {
+          const store = globalThis.caches
+          if (store === undefined) return null
+          this.cache = await store.open(CACHE_NAME)
+          return this.cache
+        } catch {
+          return null
+        }
+      })()
+    }
+    return this.opening
+  }
+
+  /**
+   * The windows this cache holds, of those asked for.
+   *
+   * A hit is the window's values, or `null` for a window stored as a gap; a
+   * miss is simply absent from the map.
+   */
+  async read(contig: string, windows: readonly number[]): Promise<Map<number, Uint16Array | null>> {
+    const out = new Map<number, Uint16Array | null>()
+    const cache = await this.open()
+    if (cache === null) return out
+    await Promise.all(
+      windows.map(async (k) => {
+        try {
+          const hit = await cache.match(keyFor(this.model, this.reference, contig, k))
+          if (hit === undefined) return
+          const buffer = await hit.arrayBuffer()
+          out.set(k, buffer.byteLength === 0 ? null : new Uint16Array(buffer))
+        } catch {
+          // A cache that cannot answer is a cache that missed.
+        }
+      }),
+    )
+    return out
+  }
+
+  /** Keep windows, and gaps as gaps. Failures are silent: this is a cache. */
+  async write(contig: string, windows: ReadonlyArray<{ k: number; values: Uint16Array | null }>): Promise<void> {
+    const cache = await this.open()
+    if (cache === null) return
+    await Promise.all(
+      windows.map(async ({ k, values }) => {
+        try {
+          const body = values === null ? new ArrayBuffer(0) : values.slice().buffer
+          await cache.put(
+            keyFor(this.model, this.reference, contig, k),
+            new Response(body as ArrayBuffer, {
+              headers: { 'content-type': 'application/octet-stream' },
+            }),
+          )
+        } catch {
+          // Over quota, or no storage: the window is simply computed again.
+        }
+      }),
+    )
+  }
+}
+
+/** How many windows the cache holds, and roughly how many bytes — for *What this browser is remembering*. */
+export async function cacheUsage(): Promise<{ windows: number; bytes: number }> {
+  try {
+    const store = globalThis.caches
+    if (store === undefined) return { windows: 0, bytes: 0 }
+    const cache = await store.open(CACHE_NAME)
+    const keys = await cache.keys()
+    let bytes = 0
+    for (const key of keys) {
+      const hit = await cache.match(key)
+      bytes += Number(hit?.headers.get('content-length') ?? 0)
+    }
+    return { windows: keys.length, bytes }
+  } catch {
+    return { windows: 0, bytes: 0 }
+  }
+}
+
+/** Forget every predicted window this browser is keeping. */
+export async function clearWindowCache(): Promise<void> {
+  try {
+    await globalThis.caches?.delete(CACHE_NAME)
+  } catch {
+    // Nothing kept, or nothing to delete.
+  }
+}

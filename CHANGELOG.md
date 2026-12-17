@@ -14,6 +14,24 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
+- **Tracks a sequence model predicts from the reference, as rows of a Predicted card of their own (a
+  dev feature, §29; §34).** A new 1D task, **Predicted coverage**, reads a checkpoint listed in a
+  catalogue on a bucket — the address is a field, so any catalogue will do — lists the model's own
+  tracks from its metadata without fetching the weights, and runs it over this window or whole
+  sequences, on the machine's GPU where there is one and in WebAssembly otherwise. Each ticked track
+  becomes a row of a new **Predicted** card beside the Tracks card, headed by the model, drawn,
+  scaled, grouped, exported and printed as every track lane is, in CPM or arcsinh. **Browsing past
+  what the run covered fills the rows in by itself**, a window at a time, from the same Cache Storage
+  the run writes to, keyed by the model and the reference, so a chromosome predicted yesterday draws
+  at once; a view too wide to fill in says so instead of starting an hour of arithmetic, and whole
+  chromosomes draw from each window's summary. The model runs in a worker of its own, and its
+  accelerator is checked against WebAssembly on the first window and dropped for the session if they
+  disagree — onnxruntime-web's WebGPU provider silently miscompiles the activation this model is
+  built from, which the app detects in the graph and works around. The sequence never leaves the
+  page: a model is a file, read where it lives, and nothing is computed on a server. `chromosomix
+  predicted` does the same from a shell and writes a bigWig per track, through `onnxruntime-node`
+  where it is installed — an optional peer — and `onnxruntime-web` otherwise. Not in the
+  single-file build, which cannot fetch a model (§34.5).
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
   ones as a strip of slim coloured cells before the data, after the names when they stand in their

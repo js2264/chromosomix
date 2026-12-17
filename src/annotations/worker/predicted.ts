@@ -1,0 +1,438 @@
+/**
+ * A lane whose values a sequence model predicts, window by window (SPECS §34.4).
+ *
+ * The third kind of computed lane, after a registered vector (`binVector.ts`)
+ * and a derived pair (§7.5), and the one that grows: a predicted track has no
+ * values until windows of it are computed, and gains them while it is on
+ * screen — the task's run computes an extent, and a reader browsing past it
+ * asks for more. So this is not a vector registered once but a **set** of
+ * windows, shared by every track the model predicts, and each predicted row
+ * reads one track out of it. Every lane still asks `sample` exactly as it asks
+ * a bigWig, and nothing downstream of the reply learns where the numbers came
+ * from, which is §18.5's argument for computed lanes, kept.
+ *
+ * **Held at two resolutions.** A window's values are 116 KB (29 tracks, 2 kb,
+ * half precision) and a whole yeast genome is 6,762 windows, so full resolution
+ * is held under a byte budget, least recently drawn out first, while a summary
+ * of every window — {@link SUMMARY_BINS} means and maxima per track, in both
+ * units — is kept for as long as the set is: a chromosome drawn whole reads
+ * summaries, a gene drawn at base resolution reads windows, and a window let go
+ * is asked for again and comes back from the browser's cache without running the
+ * model.
+ *
+ * **Asking for what is missing.** A window a lane needs and the set lacks is
+ * reported to the page (`wants`), which reads its residues, looks it up in the
+ * cache or runs the model, and sends it here; the row's revision is then bumped
+ * and the lane draws it (§18.5's mechanism, unchanged). A view that would need
+ * more than {@link VIEW_CAP} new windows asks for none and says so in the lane:
+ * a chromosome is the task's work, priced and cancellable, never a side effect
+ * of a zoom (§18.6).
+ */
+
+import { contigIndexOf } from '../../genome/naming'
+import { halfAt } from '../../predict/f16'
+import { gridOf, offsetIn, weightAt, windowCount, windowsOver, type Grid } from '../../predict/grid'
+import { toUnits, type PredictUnits } from '../../predict/model'
+import type { Region, TrackSampleSet, TrackSamples } from '../types'
+
+/** Means and maxima kept per track per window, over the window's own tile. */
+export const SUMMARY_BINS = 10
+
+/**
+ * Above this many bases per pixel a lane is drawn from summaries: a summary bin
+ * is a tenth of a 1.8 kb tile, 180 bp, and a pixel wider than it gains nothing
+ * from the windows behind it.
+ */
+const SUMMARY_BPP = 200
+
+/** At most this many intervals per region in one answer, as `binVector.ts` caps them. */
+const MAX_INTERVALS = 4096
+
+/**
+ * Windows a view may ask for while it is browsed: ~86 kb of a 1.8 kb grid, a
+ * few seconds on a laptop's integrated GPU. Wider is the task's.
+ */
+export const VIEW_CAP = 48
+
+/** Full-resolution windows held per set, in bytes, before the oldest-drawn are let go. */
+const DEFAULT_BUDGET = 160 * 1024 * 1024
+
+/** How long a window asked for is not asked for again, in ms: the page is working on it. */
+const ASK_AGAIN_MS = 4000
+
+/** What one set of predictions is, as the page declares it. */
+export interface PredictedSetSpec {
+  set: string
+  /** Tracks per window, in output order. */
+  tracks: number
+  /** The model's window geometry; the grid is derived from it here as in the page. */
+  geometry: { input: number; output: number; offset: number }
+  /** The reference's sequences, as the session names them. */
+  contigs: Array<{ name: string; length: number }>
+  /**
+   * Those declared circular (§8.15): their first and last windows reach across
+   * the origin, so a reader there is given both and the fade still crosses.
+   */
+  circular?: readonly string[]
+  /** The space the windows' values are in, and each track's arcsinh scale. */
+  space: 'arcsinh' | 'cpm'
+  scale: number[]
+  /** Bytes of full-resolution windows to hold; default {@link DEFAULT_BUDGET}. */
+  budget?: number
+}
+
+/** One predicted row: which set, which track of it, in which units. */
+export interface PredictedRow {
+  set: string
+  track: number
+  units: PredictUnits
+}
+
+/** One window, as the page sends it: its values, track-major, half precision — or a gap. */
+export interface PredictedWindow {
+  contig: string
+  k: number
+  /** `tracks × output` halves, track after track; `null` for a window the model cannot read. */
+  values: Uint16Array | null
+}
+
+/** A held window. */
+interface Held {
+  /** Full resolution, or `null` once let go (a gap never has any). */
+  values: Uint16Array | null
+  /** `tracks × SUMMARY_BINS × 4`: arcsinh mean, arcsinh max, CPM mean, CPM max. */
+  summary: Float32Array | null
+  gap: boolean
+  /** When a lane last read it at full resolution. */
+  used: number
+}
+
+/** The page's ear: windows a lane needs and the set does not hold. */
+export type WantsListener = (set: string, contig: string, windows: number[]) => void
+
+export class PredictedSet {
+  readonly grid: Grid
+  private readonly held = new Map<string, Map<number, Held>>()
+  private readonly asked = new Map<string, number>()
+  private readonly round: ReadonlySet<string>
+  private bytes = 0
+  private clock = 0
+
+  constructor(readonly spec: PredictedSetSpec) {
+    this.grid = gridOf(spec.geometry)
+    this.round = new Set(spec.circular ?? [])
+  }
+
+  /** How many windows are held at all, and how many bytes at full resolution. */
+  stats(): { windows: number; bytes: number } {
+    let windows = 0
+    for (const byContig of this.held.values()) windows += byContig.size
+    return { windows, bytes: this.bytes }
+  }
+
+  private contig(name: string): { name: string; length: number } | undefined {
+    const at = contigIndexOf(this.spec.contigs, name)
+    return at < 0 ? undefined : this.spec.contigs[at]
+  }
+
+  /** Take windows the page computed or found in its cache. */
+  add(windows: readonly PredictedWindow[]): void {
+    const width = this.spec.tracks * this.grid.output
+    for (const window of windows) {
+      const contig = this.contig(window.contig)
+      if (contig === undefined) continue
+      let byContig = this.held.get(contig.name)
+      if (byContig === undefined) {
+        byContig = new Map()
+        this.held.set(contig.name, byContig)
+      }
+      const previous = byContig.get(window.k)
+      if (previous?.values != null) this.bytes -= previous.values.byteLength
+      this.asked.delete(`${contig.name}:${window.k}`)
+      if (window.values === null || window.values.length !== width) {
+        byContig.set(window.k, { values: null, summary: null, gap: true, used: 0 })
+        continue
+      }
+      byContig.set(window.k, {
+        values: window.values,
+        summary: this.summarise(window.values),
+        gap: false,
+        used: ++this.clock,
+      })
+      this.bytes += window.values.byteLength
+    }
+    this.evict()
+  }
+
+  /** Means and maxima over each tenth of a window's own tile, per track, in both units. */
+  private summarise(values: Uint16Array): Float32Array {
+    const { tracks, scale, space } = this.spec
+    const { output, fade, tile } = this.grid
+    const out = new Float32Array(tracks * SUMMARY_BINS * 4)
+    for (let t = 0; t < tracks; t++) {
+      for (let b = 0; b < SUMMARY_BINS; b++) {
+        const from = fade + Math.floor((b * tile) / SUMMARY_BINS)
+        const to = fade + Math.floor(((b + 1) * tile) / SUMMARY_BINS)
+        let sumY = 0
+        let maxY = Number.NEGATIVE_INFINITY
+        let sumC = 0
+        let maxC = Number.NEGATIVE_INFINITY
+        for (let j = from; j < to; j++) {
+          const y = halfAt(values, t * output + j)
+          const asinh = toUnits(y, scale[t], space, 'arcsinh')
+          const cpm = toUnits(y, scale[t], space, 'cpm')
+          sumY += asinh
+          sumC += cpm
+          if (asinh > maxY) maxY = asinh
+          if (cpm > maxC) maxC = cpm
+        }
+        const n = Math.max(1, to - from)
+        const at = (t * SUMMARY_BINS + b) * 4
+        out[at] = sumY / n
+        out[at + 1] = maxY
+        out[at + 2] = sumC / n
+        out[at + 3] = maxC
+      }
+    }
+    return out
+  }
+
+  /** Let go of the least recently drawn full-resolution windows, keeping their summaries. */
+  private evict(): void {
+    const budget = this.spec.budget ?? DEFAULT_BUDGET
+    if (this.bytes <= budget) return
+    const all: Held[] = []
+    for (const byContig of this.held.values()) {
+      for (const held of byContig.values()) if (held.values !== null) all.push(held)
+    }
+    all.sort((a, b) => a.used - b.used)
+    for (const held of all) {
+      if (this.bytes <= budget * 0.9) break
+      this.bytes -= held.values?.byteLength ?? 0
+      held.values = null
+    }
+  }
+
+  /**
+   * One row's samples over the regions asked for, and the windows it lacked.
+   *
+   * `wants` is told about missing windows when there are at most
+   * {@link VIEW_CAP} of them over the request; more, and the answer carries a
+   * `note` instead.
+   */
+  sample(
+    row: PredictedRow,
+    regions: readonly Region[],
+    basesPerPixel: number,
+    exact: boolean,
+    wants: WantsListener | null,
+  ): TrackSampleSet {
+    const coarse = !exact && basesPerPixel > SUMMARY_BPP
+    const missing = new Map<string, number[]>()
+    let missingCount = 0
+    const out: TrackSamples[] = []
+    let min = Number.POSITIVE_INFINITY
+    let max = Number.NEGATIVE_INFINITY
+    const now = Date.now()
+
+    for (const region of regions) {
+      const contig = this.contig(region.contig)
+      if (contig === undefined) continue
+      const start = Math.max(0, Math.floor(region.start))
+      const end = Math.min(contig.length, Math.ceil(region.end))
+      if (!(end > start)) continue
+      const byContig = this.held.get(contig.name)
+      for (const k of windowsOver(this.grid, contig.length, start, end, this.round.has(contig.name))) {
+        const held = byContig?.get(k)
+        const lacking = held === undefined || (!held.gap && !coarse && held.values === null)
+        if (!lacking) continue
+        const key = `${contig.name}:${k}`
+        missingCount++
+        const askedAt = this.asked.get(key)
+        if (askedAt !== undefined && now - askedAt < ASK_AGAIN_MS) continue
+        const list = missing.get(contig.name) ?? []
+        list.push(k)
+        missing.set(contig.name, list)
+      }
+      const samples = coarse
+        ? this.summarySamples(row, region.contig, contig, start, end)
+        : this.windowSamples(row, region.contig, contig, start, end, exact)
+      if (samples === null) continue
+      for (const value of samples.values) {
+        if (!Number.isFinite(value)) continue
+        if (value < min) min = value
+        if (value > max) max = value
+      }
+      out.push(samples)
+    }
+
+    let note: string | undefined
+    if (missingCount > VIEW_CAP) {
+      note = 'Too wide to predict as you browse — zoom in, or run Predicted coverage over it.'
+    } else if (wants !== null) {
+      for (const [contig, windows] of missing) {
+        for (const k of windows) this.asked.set(`${contig}:${k}`, now)
+        wants(this.spec.set, contig, windows)
+      }
+    }
+    return {
+      basesPerPixel,
+      regions: out,
+      extent: min <= max ? { min, max } : null,
+      ...(note === undefined ? {} : { note }),
+    }
+  }
+
+  /** Per-base values, cross-faded where two windows overlap, bucketed for a frame. */
+  private windowSamples(
+    row: PredictedRow,
+    asked: string,
+    contig: { name: string; length: number },
+    start: number,
+    end: number,
+    exact: boolean,
+  ): TrackSamples | null {
+    const byContig = this.held.get(contig.name)
+    if (byContig === undefined) return null
+    const { tile, output } = this.grid
+    const { scale, space } = this.spec
+    const t = row.track
+    const n = end - start
+    const values = new Float32Array(n)
+    const clock = ++this.clock
+    // On a circle the neighbour below window 0 is the last window, and the one
+    // above the last is window 0 (§8.15): their outputs reach across the
+    // origin, which is why {@link offsetIn} is asked where a base falls rather
+    // than told. On a line those two are simply not there.
+    const round = this.round.has(contig.name)
+    const count = windowCount(this.grid, contig.length)
+    for (let p = start; p < end; p++) {
+      const main = Math.floor(p / tile)
+      let sum = 0
+      let weight = 0
+      // At most three, and on a circle of one or two tiles the wrap can name
+      // the same window twice — a plasmid of 3 kb is two tiles — so each is
+      // weighed once or the nearer of the pair would count double.
+      let seen = -1
+      let alsoSeen = -1
+      for (let step = -1; step <= 1; step++) {
+        const k = round ? ((((main + step) % count) + count) % count) : main + step
+        if (k < 0 || k >= count || k === seen || k === alsoSeen) continue
+        if (seen < 0) seen = k
+        else alsoSeen = k
+        const held = byContig.get(k)
+        if (held === undefined || held.values === null) continue
+        const j = offsetIn(this.grid, k, p, contig.length, round)
+        if (j < 0) continue
+        const w = weightAt(this.grid, j)
+        if (w <= 0) continue
+        held.used = clock
+        sum += w * halfAt(held.values, t * output + j)
+        weight += w
+      }
+      values[p - start] = weight > 0 ? toUnits(sum / weight, scale[t], space, row.units) : Number.NaN
+    }
+    return bucketed(asked, start, end, values, exact ? 1 : Math.max(1, Math.ceil(n / MAX_INTERVALS)))
+  }
+
+  /** Summary bins over the region: each a tenth of a tile, mean and max in the row's units. */
+  private summarySamples(
+    row: PredictedRow,
+    asked: string,
+    contig: { name: string; length: number },
+    start: number,
+    end: number,
+  ): TrackSamples | null {
+    const byContig = this.held.get(contig.name)
+    if (byContig === undefined) return null
+    const { tile } = this.grid
+    const offset = row.units === 'cpm' ? 2 : 0
+    const starts: number[] = []
+    const ends: number[] = []
+    const means: number[] = []
+    const maxes: number[] = []
+    const last = windowCount(this.grid, contig.length) - 1
+    const k0 = Math.max(0, Math.floor(start / tile))
+    const k1 = Math.min(last, Math.floor((end - 1) / tile))
+    for (let k = k0; k <= k1; k++) {
+      const held = byContig.get(k)
+      if (held === undefined || held.summary === null) continue
+      for (let b = 0; b < SUMMARY_BINS; b++) {
+        const from = k * tile + Math.floor((b * tile) / SUMMARY_BINS)
+        const to = Math.min(contig.length, k * tile + Math.floor(((b + 1) * tile) / SUMMARY_BINS))
+        if (to <= start || from >= end || to <= from) continue
+        const at = (row.track * SUMMARY_BINS + b) * 4 + offset
+        starts.push(from)
+        ends.push(to)
+        means.push(held.summary[at])
+        maxes.push(held.summary[at + 1])
+      }
+    }
+    if (starts.length === 0) return null
+    return {
+      contig: asked,
+      start,
+      end,
+      starts: Int32Array.from(starts),
+      ends: Int32Array.from(ends),
+      values: Float32Array.from(means),
+      min: Float32Array.from(means),
+      max: Float32Array.from(maxes),
+      variant: null,
+      summary: true,
+    }
+  }
+}
+
+/**
+ * Per-base values as intervals: one per base, or folded `stride` at a time into
+ * buckets carrying a mean with the min and max around it, as a bigWig's summary
+ * level does. `NaN` bases are skipped, so a gap stays a gap.
+ */
+function bucketed(contig: string, start: number, end: number, perBase: Float32Array, stride: number): TrackSamples | null {
+  const slots = Math.ceil(perBase.length / stride)
+  const starts = new Int32Array(slots)
+  const ends = new Int32Array(slots)
+  const values = new Float32Array(slots)
+  const mins = stride > 1 ? new Float32Array(slots) : null
+  const maxs = stride > 1 ? new Float32Array(slots) : null
+  let kept = 0
+  for (let slot = 0; slot < slots; slot++) {
+    const from = slot * stride
+    const to = Math.min(perBase.length, from + stride)
+    let total = 0
+    let seen = 0
+    let lo = Number.POSITIVE_INFINITY
+    let hi = Number.NEGATIVE_INFINITY
+    for (let i = from; i < to; i++) {
+      const value = perBase[i]
+      if (Number.isNaN(value)) continue
+      total += value
+      seen++
+      if (value < lo) lo = value
+      if (value > hi) hi = value
+    }
+    if (seen === 0) continue
+    starts[kept] = start + from
+    ends[kept] = start + to
+    values[kept] = total / seen
+    if (mins !== null && maxs !== null) {
+      mins[kept] = lo
+      maxs[kept] = hi
+    }
+    kept++
+  }
+  if (kept === 0) return null
+  return {
+    contig,
+    start,
+    end,
+    starts: starts.slice(0, kept),
+    ends: ends.slice(0, kept),
+    values: values.slice(0, kept),
+    min: mins === null ? null : mins.slice(0, kept),
+    max: maxs === null ? null : maxs.slice(0, kept),
+    variant: null,
+    summary: stride > 1,
+  }
+}

@@ -114,6 +114,13 @@ export interface AnalysisWorkspaceHost {
    * resolution, a map in a deck's other cells.
    */
   resolutions?(task: AnalysisTask): TaskResolutions | null
+  /**
+   * Run a task of the **predict** venue, on the page (§34.7). Passed straight
+   * through to the runner, which is where the venues are told apart.
+   */
+  predict?: RunnerHost['predict']
+  /** Stop a prediction in flight. */
+  cancelPrediction?(): void
   /** The reader chose `binsize` on a task's *Resolution* row. */
   chooseResolution?(task: AnalysisTask, binsize: number): void
   /**
@@ -305,6 +312,10 @@ export class AnalysisWorkspace {
       ...(this.host.targetCount === undefined
         ? {}
         : { targetCount: () => this.host.targetCount?.() ?? 0 }),
+      ...(this.host.predict === undefined ? {} : { predict: this.host.predict }),
+      ...(this.host.cancelPrediction === undefined
+        ? {}
+        : { cancelPrediction: () => this.host.cancelPrediction?.() }),
       finished: (task, result, target) => this.adopt(task, result, target),
     }
     this.runner = new AnalysisRunner(runnerHost)
