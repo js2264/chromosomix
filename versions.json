@@ -270,6 +270,13 @@
   ],
   "pulls": [
     {
+      "number": 215,
+      "commit": "b56f13d",
+      "title": "feat(structure): draw a 3D model as webgraal does, in its key's colours, on a backdrop it fades into (§25.3, §25.5, §25.7)",
+      "branch": "js/brave-knuth-4sg010",
+      "date": "2026-12-17T12:56:28Z"
+    },
+    {
       "number": 214,
       "commit": "94ea8a5",
       "title": "Tracks predicted from the sequence, as a Predicted card of their own (dev feature, §34)",
