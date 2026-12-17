@@ -19,6 +19,7 @@
  * browser and which has no analogue on a map.
  */
 
+import { madeOf } from './synthetic'
 import { attributeSettingsFor, type AttributeSettings } from '../annotations/attributeSettings'
 import { sortedBy } from '../annotations/attributeVerbs'
 import { openAttributeMenu } from './attributeMenu'
@@ -3876,6 +3877,7 @@ export class BrowserView {
           id: entry.id,
           text: entry.label,
           colour: entry.style.colour,
+          ...(madeOf(entry) === undefined ? {} : { made: madeOf(entry) }),
         })),
         // The range is the lane's and is written once, on the first band.
         detail: index === 0 ? detail : null,
@@ -6321,7 +6323,12 @@ export class BrowserView {
             }
           : null
       const boxes = drawLaneLabel(ctx, strip, {
-        names: entries.map((entry) => ({ id: entry.id, text: laneLabelOf(entry), colour: entry.style.colour })),
+        names: entries.map((entry) => ({
+          id: entry.id,
+          text: laneLabelOf(entry),
+          colour: entry.style.colour,
+          ...(madeOf(entry) === undefined ? {} : { made: madeOf(entry) }),
+        })),
         detail,
         labelAt: 'near',
         column: null,

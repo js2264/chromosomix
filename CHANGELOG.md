@@ -42,7 +42,11 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   — `predicting — 12 tiles to go`, `41 of 401 tiles · too wide to fill in`, or nothing once the
   view is whole — and *this window* is refused over a whole genome, across a junction, or wider
   than a view fills in by itself, rather than resolving to whichever sequence the view's midpoint
-  happened to land in.
+  happened to land in. A predicted lane also says so **on the lane**: the Tracks card's `*` after
+  its name — which every computed lane now wears, the card having drawn it alone until now — a
+  hollow colour chip instead of a filled one, and the model's wave at the lane's far end. All three
+  are drawn on the canvas, so an exported PNG or PDF says which tracks a model made and which came
+  from a file.
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
   ones as a strip of slim coloured cells before the data, after the names when they stand in their

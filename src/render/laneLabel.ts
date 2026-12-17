@@ -24,7 +24,16 @@
  * quarter turn is `render/lane.ts`'s business and not this module's (§8.4).
  */
 
-import { borderIsFar, laneIsHorizontal, laneRect, laneText, valueAcross, type LaneFrame } from './lane'
+import {
+  borderIsFar,
+  laneIsHorizontal,
+  laneRect,
+  laneText,
+  laneX,
+  laneY,
+  valueAcross,
+  type LaneFrame,
+} from './lane'
 import { formatScaledLimit, normaliser } from './tracks'
 import type { LaneEdge, TrackScale } from '../annotations/types'
 import { formatPosition } from '../genome/assembly'
@@ -39,6 +48,22 @@ export interface LaneLabelName {
   id: string
   text: string
   colour: string
+  /**
+   * How this track was made, where it was not loaded from a file.
+   *
+   * `computed` is §18.5's synthetic row — a task's profile — and `predicted`
+   * is §34.8's, a model's reading of the reference. Both earn the {@link MARK}
+   * after the name, which is the Tracks card's own mark for *not in any file
+   * you loaded*, and until now the one place it was never drawn was the lane:
+   * the card said it, the picture did not, and the picture is what gets
+   * exported and published.
+   *
+   * `predicted` earns two more, because a model's output sitting in a stack of
+   * measurements is the case where mistaking one for the other costs most: a
+   * hollow colour chip, so a run of them reads as a band down the edge of the
+   * figure, and a glyph at the lane's far end (§34.8).
+   */
+  made?: 'computed' | 'predicted'
 }
 
 /**
@@ -547,8 +572,9 @@ export function drawLaneLabel(
   const perName =
     column !== null && frame.thickness >= style.nameTop + names.length * style.nameLine + 6
 
+  const markOf = (name: LaneLabelName): string => (name.made === undefined ? '' : MARK)
   const widthOf = (name: LaneLabelName): number =>
-    swatchRoom(style) + ctx.measureText(name.text).width
+    swatchRoom(style) + ctx.measureText(name.text + markOf(name)).width
   const runs: Array<readonly LaneLabelName[]> =
     perName ? names.map((name) => [name]) : [names]
   const runWidth = (run: readonly LaneLabelName[]): number =>
@@ -668,7 +694,8 @@ export function drawLaneLabel(
   const lineAlong: number[] = []
   for (const [index, run] of runs.entries()) {
     for (const [part, text] of plan[index].entries()) {
-      const texts = text === null ? run.map((name) => name.text) : [text]
+      const texts =
+        text === null ? run.map((name) => name.text + markOf(name)) : [text + markOf(run[0])]
       lineAlong.push(
         texts.reduce((sum, item) => sum + ctx.measureText(item).width, 0) +
           (part === 0 ? texts.length * swatchRoom(style) : 0) +
@@ -746,7 +773,7 @@ export function drawLaneLabel(
       const drawn: Array<{ name: LaneLabelName; text: string }> =
         text === null ? run.map((name) => ({ name, text: name.text })) : [{ name: run[0], text }]
       const total =
-        drawn.reduce((sum, item) => sum + ctx.measureText(item.text).width, 0) +
+        drawn.reduce((sum, item) => sum + ctx.measureText(item.text + markOf(item.name)).width, 0) +
         (first ? drawn.length * swatchRoom(style) : 0) +
         (drawn.length - 1) * NAME_GAP
       let at =
@@ -770,8 +797,22 @@ export function drawLaneLabel(
           ctx.strokeStyle = palette.halo
           ctx.lineWidth = 2
           ctx.strokeRect(...box)
-          ctx.fillStyle = item.name.colour
-          ctx.fillRect(...box)
+          // A model's track wears the colour as a ring rather than a block
+          // (§34.8). It is still the legend — the colour is the lane's — and
+          // still the colour control's target, and a run of them reads as a
+          // band down the edge of a stack where a reader meets predicted and
+          // measured tracks in one picture.
+          if (item.name.made === 'predicted') {
+            ctx.fillStyle = palette.halo
+            ctx.fillRect(...box)
+            ctx.strokeStyle = item.name.colour
+            ctx.lineWidth = Math.max(2, Math.round(style.swatch / 4))
+            const inset = ctx.lineWidth / 2
+            ctx.strokeRect(box[0] + inset, box[1] + inset, box[2] - 2 * inset, box[3] - 2 * inset)
+          } else {
+            ctx.fillStyle = item.name.colour
+            ctx.fillRect(...box)
+          }
           ctx.restore()
           out.swatches.push({ id: item.name.id, box })
           at += dir * swatchRoom(style)
@@ -781,6 +822,10 @@ export function drawLaneLabel(
         ctx.fillStyle = names.length > 1 ? item.name.colour : palette.text
         laneText(ctx, frame, item.text, at, across, { halo: palette.halo })
         const width = ctx.measureText(item.text).width
+        // …and the mark after it, outside the name's own box so a rename opens
+        // on the name and commits the name, never `ATAC *`.
+        const mark = markOf(item.name)
+        if (mark !== '') laneText(ctx, frame, mark, at + dir * width, across, { halo: palette.halo })
         // Measured in the pass that drew it, for the reason the limits are: a name
         // is the other thing on a lane a reader changes, and it should be changed
         // where it is read. One box per name and not one per lane — an overlaid
@@ -809,6 +854,17 @@ export function drawLaneLabel(
       }
       if (index === runs.length - 1 && part === cut.length - 1) lastEnd = at - dir * NAME_GAP
     }
+  }
+
+  // The model's own glyph, at the end of the lane away from everything else
+  // (§34.8). The name's mark is read when a reader is reading names; this is
+  // read when they are looking at the *picture*, which is the moment a
+  // predicted track most needs to say what it is — and it is the one corner of
+  // a lane nothing else uses, the block and its plate both sitting at the near
+  // end. Once per lane, not once per name: an overlay of two predicted tracks
+  // is one picture and one claim about it.
+  if (names.some((name) => name.made === 'predicted')) {
+    drawPredictedGlyph(ctx, frame, style, palette, place(nameTop))
   }
 
   if (spec.detail === null) {
@@ -1068,6 +1124,16 @@ function swatchRoom(style: LaneLabelStyle): number {
 const NAME_GAP = 12
 
 /**
+ * What a name that was not read from a file wears after it (§18.5, §26.6).
+ *
+ * The Tracks card's own glyph, drawn here as well so the lane and the row say
+ * the same thing — and so an exported figure says it at all. A text glyph
+ * rather than an icon, for `ui/synthetic.ts`'s reason: the icon star on that
+ * same row already means something else.
+ */
+const MARK = ' *'
+
+/**
  * How solid the plate under a label written over the data is.
  *
  * Not opaque. The plate exists so the words can be read, not so the lane can be
@@ -1097,3 +1163,52 @@ const DETAIL_MIN = 28
  * the second limit's box is a couple of pixels off the number in it.
  */
 const DASH = '–'
+
+/**
+ * A small wave at the far end of a predicted lane — the Predicted card's own
+ * `chart-spline`, drawn as a path because a lane is a canvas (§34.8).
+ *
+ * Drawn in the halo over a plate of its own, so it stays legible over a peak,
+ * and sized off the name font so it keeps its proportion beside a map at nine
+ * pixels and in the browser at twelve. Skipped on a lane too short to hold it
+ * clear of its own edges — a glyph half over the border reads as a drawing
+ * fault rather than a mark.
+ */
+function drawPredictedGlyph(
+  ctx: CanvasRenderingContext2D,
+  frame: LaneFrame,
+  style: LaneLabelStyle,
+  palette: { text: string; halo: string },
+  across: number,
+): void {
+  const size = Math.max(7, Math.round(style.swatch > 0 ? style.swatch * 1.4 : 10))
+  if (frame.thickness < size + 4) return
+  const dir = frame.alongTo >= frame.alongFrom ? 1 : -1
+  const end = frame.alongTo - dir * style.inset
+  const from = end - dir * size
+  if (Math.abs(end - frame.alongFrom) < size * 2) return
+  const plate = laneRect(frame, from - dir * 3, end + dir * 3, across - size / 2 - 3, across + size / 2 + 3)
+  ctx.save()
+  ctx.globalAlpha = PLATE_ALPHA
+  ctx.fillStyle = palette.halo
+  ctx.fillRect(...plate)
+  ctx.globalAlpha = 1
+  // Three half-waves across the glyph's width, which is what reads as a signal
+  // at this size; a single arc reads as a bracket.
+  ctx.strokeStyle = palette.text
+  ctx.lineWidth = 1.5
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  const steps = 12
+  for (let step = 0; step <= steps; step++) {
+    const along = from + dir * (size * step) / steps
+    const wave = Math.sin((step / steps) * Math.PI * 2) * (size / 4)
+    const x = laneX(frame, along, across + wave)
+    const y = laneY(frame, along, across + wave)
+    if (step === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+  ctx.stroke()
+  ctx.restore()
+}

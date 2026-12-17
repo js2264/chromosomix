@@ -405,3 +405,14 @@ export function framingOf(entry: AnnotationEntry): string | null {
   const framing = computedSourceOf(entry)?.framing
   return framing === undefined || framing === '' ? null : framing
 }
+
+/**
+ * How a lane's track was made, for the mark it wears (§18.5, §34.8).
+ *
+ * `undefined` for a track read from a file, which is most of them and wears
+ * nothing.
+ */
+export function madeOf(entry: AnnotationEntry): 'computed' | 'predicted' | undefined {
+  if (entry.card === 'predicted') return 'predicted'
+  return isSynthetic(entry) ? 'computed' : undefined
+}

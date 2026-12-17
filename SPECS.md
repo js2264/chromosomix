@@ -10429,7 +10429,10 @@ display says (§18.7) — and a comparison of two loaded tracks (§7.5). What on
 synthetic row has rides in the places a loaded row keeps the matching facts:
 
 - **a `*` after its name** — the mark a resolution the file does not store wears (`3 kb*`, §3.4),
-  for the same fact: this is not in any file the reader gave the app. Its tooltip is the provenance;
+  for the same fact: this is not in any file the reader gave the app. Its tooltip is the provenance.
+  **On the lane as well as on the row**: the card's mark was for years the only one, and the card is
+  not in the PNG a reader publishes while the lane is, so a computed track left this app looking
+  exactly like a measured one. Drawn outside the name's own box, so a rename opens on the name;
 - **what made it, and how many**, on the line a loaded row's summary takes — *Diamond insulation*,
   *Pattern detection · 1,204 pairs*, *Two tracks, as their ratio*;
 - **its exports and its framing**, in its settings where a loaded row's path is — bigWig, bedGraph and
@@ -19966,6 +19969,29 @@ The predicted rows live on a card of their own in the Annotations panel, headed 
 every column the Tracks card appears in. It carries one line about the model — its label, its track
 count, its parameters and the provider that ran it — and then one row per track, each with the
 track's own name and the model's line about it.
+
+**A predicted lane says so on the lane**, not only on the card, because the card is not in the
+exported PNG and the lane is. Three marks, each drawn on the canvas so they survive into every
+figure:
+
+- the **`*`** after the name — the Tracks card's own mark for *not in any file you loaded* (§18.5),
+  which the card had drawn all along and the lane never had. It goes on every computed lane, a
+  task's profile as much as a model's, since that is what the glyph means; it is drawn *outside* the
+  name's own box, so a rename still opens on the name and commits the name;
+- a **hollow colour chip** — the colour as a ring rather than a block. Still the legend and still
+  the colour control's target, and a run of them reads as a band down the edge of a stack where
+  predicted and measured tracks are stacked together;
+- the **model's wave** at the lane's far end, the Predicted card's own `chart-spline` drawn as a
+  path. The far end because nothing else uses it — the label block and its plate both sit at the
+  near end — and because the name's mark is read when a reader is reading names, while this is read
+  when they are looking at the picture. Once per lane, not once per name: an overlay of two
+  predicted tracks is one picture and one claim about it. Given up on a lane too short to hold it
+  clear of its own edges, where a half-drawn glyph would read as a fault.
+
+Why three marks for a prediction and one for a computed track: a track computed from the open map
+is a *reading of data the reader loaded*, and a predicted one is not data at all. Mistaking the
+second for a measurement is the error that costs most, and it is the error a figure invites, since
+a predicted ATAC track looks exactly like an ATAC track.
 
 The card is also where the advice lives: *rows fill in as you browse, up to 86.4 kb at a time; for a
 wider stretch, run the task over it.* A paragraph wraps, and a lane's gutter does not (§34.4).

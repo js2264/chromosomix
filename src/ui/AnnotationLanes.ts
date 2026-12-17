@@ -166,6 +166,7 @@ import {
   type StripPlan,
 } from './AttributeStrip'
 import { el, fmt } from './dom'
+import { madeOf } from './synthetic'
 import type { LaneMark } from './LaneControls'
 import { scaledSize } from './laneSqueeze'
 import { LANE_MIN_SIZE } from './trackControls'
@@ -2594,6 +2595,7 @@ export class AnnotationLanes {
           id: entry.id,
           text: entry.label,
           colour: entry.style.colour,
+          ...(madeOf(entry) === undefined ? {} : { made: madeOf(entry) }),
         })),
         // The range is the lane's and is written once, on the first band.
         detail: at === 0 ? label.detail : null,
