@@ -3375,10 +3375,12 @@ looked at, not whether the reader likes shading). The app opens on its own overl
 renderer's, which are `metacooler show`'s: the crosshair and `outline` on, the dividers and the
 block labels off (`ui/plotOptions.ts`).
 
-**Everything that leaves the app is on white, in either theme.** A map's PNG and PDF, a deck's, the
-1D browser's, a task's figure, a model's and every *Copy this* are laid on white and written in the
-light palette's ink, whatever the reader is looking at the app in: the dark theme is a way of
-looking at the app, not at the figure. The centre column already wears the light palette in either
+**Everything that leaves the app is drawn in the light theme, in either theme: on white**, and a 3D
+model on the light theme's grey backdrop, which is part of its picture rather than the paper under
+it, unless its card takes the backdrop away (§25.3, §25.7). A map's PNG and PDF, a deck's, the 1D
+browser's, a task's figure, a model's and every *Copy this* are written in the light palette's ink,
+whatever the reader is looking at the app in:
+the dark theme is a way of looking at the app, not at the figure. The centre column already wears the light palette in either
 theme; what did not was the ground, which was the page's own colour read off the root — so in the
 dark theme a map's PNG came out on near-black under ink chosen for white, its exported key a dark
 box of near-black text — and a task's figure enlarged into the stage dialog, which follows the theme,
@@ -16178,21 +16180,50 @@ to be drawing it, whether the reader picked it, the session restored it, or it w
 one there was (a remembered choice whose row is already gone when a session opens falls back to the
 first, since no cell was drawing it) — with three.js, which is loaded when the first cell is built and never with the page: a chunk of its own
 on the web, folded into the one file of the standalone build. **Beads, sticks and a tube as three
-toggles that combine** (the tube alone by default); a **dashed run of ink across every gap** in a
+toggles that combine** (the tube alone by default), **the tube on a quadratic B-spline**
+(`structure/spline.ts`): each bead owns the span from the midpoint of its bond before to the midpoint
+of its bond after, the bead its control point, so the spans meet with one tangent and a run starts
+and stops at its end beads, where a round cap of the tube's radius closes it. The curve passes near
+the beads rather than through them — at a span's middle, a quarter of the way from its bead towards
+the midpoint of its two neighbours — which takes the kink out of the tube at every bead of a
+crumpled model; the Catmull–Rom curve through every bead it replaced drew a model at 1.6 kb as a
+wire bent at every bead. A run is split wherever a bead is not drawn, on screen as on the page, so a
+tube never crosses beads the window hides. A **dashed run of ink across every gap** in a
 chain, always, so a chain with a missing bead reads as one chain with a hole and not as two — and
 faded with the chain it belongs to, as a stick is, so a ghosted sequence's gaps are ghosted too; a
 halo on the hovered bead; a **dashed chord of ink** across a hovered contact and the loops as chords
 of ink, both drawn as cylinders rather than one-pixel lines so they are seen at the size of the tube
 they cross — the loops, like the gaps' dashes, at **half its radius**, since a line drawn *about* the
 model that is as thick as the model reads as a piece of it, and the hovered chord a little wider, on
-top of them; **a fog tied to the slab**: it begins at the centre of rotation — the plane the slab is centred on,
-which ⌘-click moves — and reaches the page exactly where the slab cuts, so what the fog says is
-*how close this is to being cut away*, its slider weakening it by pushing that plane out (at 1 the
-far face of the slab is the page, at a half it is half way there). Measured from the camera alone,
-as it was, a thin slab left every one of the few beads it kept already half dissolved: the fog was
-describing the whole model while the slab was showing a slice of it. Lit, always; **orthographic,
-always** — a model has no horizon, and perspective made the same distance read shorter at the back;
-the camera remembered per file and seat. What is **outside the window, or ghosted from the key, is drawn at
+top of them. **Lit as a glossy strand** (`structure/shading.ts`, held by a test to the light
+written out longhand): a key light up and to the left that rides with the eye, its Lambert term
+wrapped round the terminator and squared, so a tube darkens towards its far edge over a low floor
+rather than under a high ambient; a tight white highlight along each tube; a rim that lightens every
+silhouette, so two strands crossing read as two; and a cool back light on the side turned away —
+one shader of the cell's own, not a three.js material under lights, whose ambient was half of what
+lit the side facing the reader, so a tube barely shaded from its middle to its edge. **On a backdrop
+that follows the theme**: a radial gradient, brightest 46 % of the way across and 43 % of
+the way down and darkening to the farthest corner, grey on the light theme — only dark enough to
+hold the palette's yellow and sky blue — and near-black on the dark. Its colours are the cell's own
+(`--structure-backdrop-*`), since the centre column keeps the light palette whatever the theme, and
+the ink of the lines drawn on the model, the chips its names are written on and its key take the
+theme's colours with it. **The card's *backdrop* toggle takes it away** (`StructureStyle.backdrop`,
+on by default and kept with the model, as the fog is): the model is then laid on a plain ground,
+the page's own colour — white on the light theme, the dark palette's ground on the dark
+(`--structure-plain`) — and the fade sinks it into that ground instead, as it sank into the page
+before there was a backdrop. It is the picture a figure for a white page wants, and every export
+follows it (§25.7). **A fade into the backdrop, tied to the slab**: measured in half-slabs about
+the centre of rotation — the plane the slab is centred on, which ⌘-click moves — it begins a little in
+front of that plane (−0.72 of a half-slab) and is whole past the slab's far face (1.2), so what it
+says is *how close this is to being cut away*, and the far side of the model sinks into the ground it
+is drawn on. The *fog* slider sets how deep it goes, 1.2 times its value: 72 % at the
+default of 0.6, and at 1 the slab's far face is the backdrop itself. The colour it sinks into is a shade darker than the
+backdrop around the model, so the far side reads as further away rather than as a haze laid over it,
+as it did faded towards a lighter grey. Measured from the camera alone,
+as the fog once was, a thin slab left every one of the few beads it kept already half dissolved: it
+was describing the whole model while the slab was showing a slice of it. **Orthographic, always** — a
+model has no horizon, and perspective made the same distance read shorter at the back; the camera
+remembered per file and seat. What is **outside the window, or ghosted from the key, is drawn at
 the ghost opacity** — 0.1 by default, a trace — and that slider is the one opacity there is:
 everything else is drawn whole. It is a **real transparency**: a ghosted bead keeps its own hue and
 lets whatever is behind it through, and at **0 it is gone** — not drawn, and not in the way of the
@@ -16202,8 +16233,8 @@ punching a hole in the picture; the 2D painter always had it right, so the same 
 in an exported PDF disagreed about what ghosting meant. *Outside window* has three answers: *ghost* (the default),
 *hide*, and *show* — the window ghosts nothing, and only the key's own ghosting is left, which is
 how a whole genome is looked at while the maps look at one window of it. The map's *legend* switch (§7) hides the key here too, so one switch
-says what a figure carries. On/off settings are icon toggles, **lit when on** (§26.3): drawn as, chords, fog,
-overlays. Every slider carries a **readout of the number it is at** beside it — a bead radius with
+says what a figure carries. On/off settings are icon toggles, **lit when on** (§26.3): drawn as,
+chords, backdrop, fog, overlays. Every slider carries a **readout of the number it is at** beside it — a bead radius with
 its value nowhere on screen is a figure nobody can reproduce — and a slider whose setting does
 nothing is **greyed with its reason in its tooltip**: the ghost opacity while *outside window*
 is *hide*.
@@ -16219,8 +16250,8 @@ keeps a row of its own.
 
 The card's rows are in one order, choices before the things that modify them: compare with (and
 its RMSD note), in the frame of, drawn as, overlays, colour by, colour scale, bead
-radius, tube radius, haplotype, outside window (with its ghost opacity), loops as chords, fog
-(with its depth), depth slab, shared (below), measurements, camera, frame, export. *Overlays*
+radius, tube radius, haplotype, outside window (with its ghost opacity), loops as chords, backdrop,
+fog (with its depth), depth slab, shared (below), measurements, camera, frame, export. *Overlays*
 follows *drawn as* because the two are one question asked twice: what the model is drawn as, and
 what is drawn over it. *In the frame of* follows *compare with* because the two are one question
 asked twice as well — the same superposition, drawn or not (§25.5).
@@ -16330,8 +16361,8 @@ rather than hitting a wall halfway through a drag; the clamp that used to hold t
 a turntable's convention and a structure has no horizon), *scroll* to zoom, *⇧* to move (a drag
 pans the whole model, as a drag with the right button does; a right click that does not drag opens
 the cell's menu, whose *Copy this* puts the model alone on the clipboard, §7.2), the centre key — ⌘ on a Mac, Ctrl elsewhere — for *centre* (a click on a bead
-makes it the centre of rotation), and *space* for *fog* (the wheel brings it forward or pushes it
-back, which the slider on the card's *fog* row also sets, 0 to 1, 0.6 the depth the cell always had). A
+makes it the centre of rotation), and *space* for *fog* (the wheel deepens the fade or lightens it,
+which the slider on the card's *fog* row also sets, 0 to 1, 0.6 by default). A
 **sticky mode** — *mark*, *loop* or *measure* (§25.4) — takes a row at the top while it runs, lit in
 the accent, because it is a state the cell is *in* rather than a key being held, and a click will do
 that and not what the rows below describe. It was one chip naming the current gesture, which told a
@@ -16899,30 +16930,48 @@ under it — so a model is saved the way a map and a browser are, and at the res
 chose rather than at a fixed one. The PNG is the picture the GPU lit, at that resolution. The PDF is
 **paths, whatever the model is drawn as**, through `structure/painter.ts`, projected through the
 same camera the screen was: beads as discs, sticks as segments, and the **tube** as a stretch per
-bead along the Catmull–Rom curve the GPU draws it on, each bead's stretch running from half way to
-one neighbour to half way to the next — the stretch the GPU colours by that bead — and meeting the
-next at one width, the perspective's change of width running along the stretch rather than stepping
-at the joint; a run ends round. **Every surface is lit, as the screen's is**, by the screen's own key
-light, which rides with the eye: a bead is a PDF radial shading from a highlight up and to the
-right of its centre out to a rim in shadow — smooth at any zoom, one shading per bead — and a tube
-or a stick, round whose curve no shading can follow, is a stack of bands, eight at the fewest and
-none wider than a third of a pixel, each narrower, lighter and nudged towards the light than the
-one under it, so a fibre reads as a solid rather than a ribbon. Each of a tube's bands is the ring
-of the section that is its own, reaching three bands in under the next: laid whole, the bands of
-one stretch put their edges at one line over the lighter ones of its neighbour, and a reader's
-anti-aliasing drew a dark hairline across the tube at every bead. The fog mixes every colour of
-the shading towards the paper, as it does a flat one. Only what is under three quarters of a pixel
-across, and what is ghosted, is one flat colour. The tube used to export
+bead along the spline the GPU draws it on — each bead's span, a quadratic Bézier from half way to one
+neighbour to half way to the next, whose projection is the Bézier of its projected control points, so
+the page's curve is the screen's — the stretch the GPU colours by that bead, meeting the next at one
+width, the perspective's change of width running along the stretch rather than stepping at the
+joint; a run ends round, at its end bead, as the GPU's cap does. **Every surface is lit, as the
+screen's is**, by the same light, worked out in linear units as the shader works it and written in
+sRGB (`structure/shading.ts`): a bead is a PDF radial shading from its highlight, up and to the left
+of its centre, out to its rim — smooth at any zoom, one shading per bead — each stop the mean light
+of the band of the disc it paints; and a tube or a stick, round whose curve no shading can follow, is
+a stack of bands, eight at the fewest and none wider than a third of a pixel, each narrower than the
+one under it and nudged towards the highlight, so a fibre reads as a solid rather than a ribbon.
+**Each side of a tube's band is lit as that side of the tube is**, for the way the stretch runs
+across the page and into it — the side towards the key bright, the side away in shadow with the rim
+glowing at its edge — where the bands of a stroke have one colour, the mean of the two. Each of a
+tube's bands is the ring of the section that is its own, reaching three bands in under the next:
+laid whole, the bands of one stretch put their edges at one line over the lighter ones of its
+neighbour, and a reader's anti-aliasing drew a dark hairline across the tube at every bead. The
+fade mixes every colour of the shading towards the backdrop's, as it does a flat one, by the
+screen's own arithmetic. Only what is under three quarters of a pixel across, and what is ghosted,
+is one flat colour, the mean of the light across it. The page is **laid on the screen's backdrop**,
+painted by the function the GPU's texture is painted with, and **a model leaves the app in the light
+theme**, whichever theme it is looked at in (§7.2): its PNG, its PDF, its cell of a deck's figure and
+*Copy this* are drawn on the light theme's grey backdrop — on white, with the card's *backdrop*
+off (§25.3) — in its ink and on its chips, read off the hidden node every figure is redrawn on for
+its export (`figurePaper`), to which the stylesheet pins the cell's light colours as it pins the
+light palette; the GPU's picture is redrawn in them for the PNG and put back. Exported from the dark theme, the model left near-black under a page that every
+other figure of the deck left white. Beads and sticks are drawn at the screen's size wherever they are: the page used
+to shrink the farthest by a third, a perspective no orthographic screen draws. The tube used to export
 as the raster the GPU drew, on the argument that a lit surface is no `arc`; it is the default
 representation, so most models left as a picture of pixels in the one file meant to be a drawing.
 Nothing in a model's PDF is a raster now, so the format reads **PDF (vector)** and the row's
 resolution is **absent while it is chosen**, as on the map's and the browser's cards (§7.2). The
 page holds what the PNG holds, from the same numbers: the dashes across a gap, whatever the model is
 drawn as; the centre of rotation when it is shown; the ruler's ticks, the marks and the telomeres;
-the measurements; the depth slab and the fog; and the cell's own colours. What is written on the
+the measurements; the depth slab and the fade; and the cell's own colours. What is written on the
 model — the sequence names and the bookmarks under *names*, the ruler's labels, each measurement's
 distance in the file's units — is one function for both files, so the PNG and the PDF name the same
-things in the same places. The deck's figure takes the cell's canvas for its PNG, at the figure's
+things in the same places, **and they are written as the cell writes them**: each on a chip of the
+theme's at four-fifths, from six pixels right of its point and centred on its height, at the size and
+in the face of the cell's own labels — a bookmark's in the accent, a measurement's heavier, a tick's
+and a ghosted name's faint. They were bare words with a halo offset under them, centred on the bead,
+which on a backdrop read as a smudge beside the cell's chips. The deck's figure takes the cell's canvas for its PNG, at the figure's
 resolution — 300 dpi from the deck's bar, the Export card's own from that card — and the cell's paths
 for its PDF (§16.5). The clipboard takes a PNG, as it does for a map.
 

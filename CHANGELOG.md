@@ -83,6 +83,28 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Changed
 
+- **A 3D model is drawn as glossy, lit strands, on a backdrop it fades into (§25.3, §25.7).**
+  The tube is lit by a light that rides with the eye from the top left, darkening towards its far
+  edge over a low floor, with a white highlight along it, a rim that lightens every edge so strands
+  that cross read apart, and a cool back light; it was a matte surface under a light that was half
+  ambient, which barely shaded from its middle to its edge. The model sits on a radial gradient that
+  follows the theme — light grey in the light theme, near-black in the dark — and its far side sinks
+  into a shade darker than it, from a little in front of the centre of rotation to past the depth
+  slab's far face, so it reads as further away rather than hazed over; the *fog* slider sets how
+  deep, 72 % at its default of 0.6 and the whole way at 1. On screen, the names, the lines and the
+  key on the model take the backdrop's colours. A new row of the 3D structure card, *backdrop*,
+  takes it away, there and in the enlarged view's settings: the model is then laid on the page's own
+  colour — white in the light theme, near-black in the dark — and fades into that.
+- **The tube follows a smooth curve near its beads (§25.3).** A quadratic B-spline, each bead
+  owning the span between the midpoints of its two bonds, takes the kink out of the tube at every bead
+  of a crumpled model; it passes near the beads rather than through them, and a run ends round at its
+  first and last bead. It used to be a Catmull–Rom curve through every bead.
+- **A model's PNG and PDF look like the cell (§7.2, §25.7).** Both are drawn in the light theme
+  whatever the theme the app is in, on its grey backdrop — the one figure that leaves the app on
+  something other than white — or on white with the card's *backdrop* off, and the PDF's tube is the same curve, lit the same way, each side of each band in the light that side of
+  the tube sees. The names are written as the cell writes them, on small chips beside their beads at
+  the cell's size, where they were bare words centred on the bead. Beads and sticks keep their size
+  however far back they are, as on screen; the PDF drew the farthest a third smaller.
 - **A correlation heatmap prints its numbers and greys its diagonal (§18.8, §18.13).**
   Reproducibility's coefficient matrix and Track correlation's print each coefficient in its cell, to
   three decimals, in black or white — whichever reads better on that cell's colour, on whatever

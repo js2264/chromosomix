@@ -1549,6 +1549,13 @@ export interface StructureStyle {
    */
   sequenceColours: Record<string, string>
   /**
+   * Whether the model is laid on the backdrop (§25.3) — the theme's radial
+   * grey, which its far side fades into — or on a plain ground, the page's own
+   * colour, which it fades into instead. On by default; off is the plain
+   * picture a figure on a white page asks for, and every export follows it.
+   */
+  backdrop: boolean
+  /**
    * How deep the fog sits, 0 (none) to 1 (the far side gone): space + scroll
    * in the cell, or the slider. 0.6 is the depth cue the cell always had.
    */
@@ -1653,6 +1660,7 @@ export function defaultStructureStyle(): StructureStyle {
     loops: '',
     ghosted: [],
     sequenceColours: {},
+    backdrop: true,
     fog: 0.6,
     fogOn: true,
     chords: true,
@@ -1735,6 +1743,9 @@ export function structureStyleOf(value: unknown): StructureStyle {
       ? (row['ghosted'] as unknown[]).filter((v): v is string => typeof v === 'string' && v.length <= 200).slice(0, 10000)
       : [],
     sequenceColours: sequenceColoursOf(row['sequenceColours']),
+    // `!== false`: on is the default, and a session stored before there was a
+    // choice opens on the backdrop as a fresh model does.
+    backdrop: row['backdrop'] !== false,
     fog: bounded(row['fog'], 0, 1, fallback.fog),
     fogOn: row['fogOn'] !== false,
     chords: row['chords'] !== false,

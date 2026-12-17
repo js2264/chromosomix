@@ -14,7 +14,14 @@ import { parseG3d } from '@/annotations/g3d'
 import { defaultStructureStyle } from '@/annotations/types'
 import { defaultCamera, fitCamera } from '@/structure/camera'
 import { resolveColours } from '@/structure/colour'
-import { PAPER_PALETTE, drawStructure, drawStructureLabels, fogAt, type StructureView } from '@/structure/painter'
+import {
+  PAPER_PALETTE,
+  drawStructure,
+  drawStructureLabels,
+  fadeOf,
+  groundOf,
+  type StructureView,
+} from '@/structure/painter'
 import { buildStructure, centroidOf, distanceBetween } from '@/structure/scene'
 import { fmt } from '@/units'
 import { VectorPage, pdfColour } from '@/ui/vector'
@@ -76,15 +83,16 @@ describe('the painter', () => {
   })
 
   it('draws a dashed run across a gap, always', async () => {
-    const sticks = { ...defaultStructureStyle(), beads: false, sticks: true, tube: false }
+    // With the fade off, so the dashes are the backdrop's ink exactly.
+    const sticks = { ...defaultStructureStyle(), beads: false, sticks: true, tube: false, fogOn: false }
     const dashed = await contentOf(view({ style: sticks }))
     // The gap between 20 kb and 40 kb on chrA is a dashed segment of ink. With
     // the far side of the gap hidden there is no gap to dash, and no ink
     // stroked anywhere on the page.
     const lit = new Uint8Array([1, 1, 1, 0, 1, 1])
     const cut = await contentOf(view({ lit, style: { ...sticks, others: 'hide' } }))
-    expect(dashed).toContain(`${rgbOf(PAPER_PALETTE.ink)} RG`)
-    expect(cut).not.toContain(`${rgbOf(PAPER_PALETTE.ink)} RG`)
+    expect(dashed).toContain(`${rgbOf(PAPER_PALETTE.line)} RG`)
+    expect(cut).not.toContain(`${rgbOf(PAPER_PALETTE.line)} RG`)
   })
 
   it('hides beads outside the window under `hide`, and keeps them under `ghost`', async () => {
@@ -119,10 +127,13 @@ describe('the painter', () => {
     const zoomed = view({ camera: { ...near.camera, distance: near.camera.distance / 8 } })
     const content = await contentOf(zoomed)
     // The box, corner by corner in page space (y runs up), as the clip every
-    // mark after it is drawn under — and nothing drawn before it but the paper.
-    const clip = content.indexOf('0 300 m\n400 300 l\n400 0 l\n0 0 l\nh\nW n')
-    expect(clip).toBeGreaterThan(-1)
-    expect(content.slice(0, clip).match(/^f$/gm) ?? []).toHaveLength(1)
+    // mark after it is drawn under — and nothing drawn before it but the
+    // backdrop, a radial shading painted through the same rectangle.
+    const backdrop = content.indexOf('0 300 m\n400 300 l\n400 0 l\n0 0 l\nh\nW n\n/Sh0 sh\nQ')
+    expect(backdrop).toBeGreaterThan(-1)
+    const clip = content.indexOf('0 300 m\n400 300 l\n400 0 l\n0 0 l\nh\nW n', backdrop + 1)
+    expect(clip).toBeGreaterThan(backdrop)
+    expect(content.slice(0, clip).match(/^(f|S)$|^\/Sh\d+ sh$/gm) ?? []).toEqual(['/Sh0 sh'])
     // …and let go only at the end, so every mark after it, the labels too, is
     // cut there: walked as a stack from the clip, nothing is painted once the
     // `Q` that closes the clip's own level has gone by.
@@ -196,11 +207,12 @@ describe('the tube', () => {
   })
 
   it('dashes the gap where the file left a bead out, whatever the model is drawn as', async () => {
-    // chrA's beads at 20 kb and 40 kb are a gap; the dashes are butt-capped ink.
+    // chrA's beads at 20 kb and 40 kb are a gap; the dashes are butt-capped,
+    // in the backdrop's ink (with the fade off, so in that ink exactly).
     for (const style of [tube, { ...tube, tube: false, beads: true }]) {
-      const content = await contentOf(view({ style }))
+      const content = await contentOf(view({ style: { ...style, fogOn: false } }))
       expect(content).toMatch(/^0 J$/m)
-      expect(content).toContain(`${rgbOf(PAPER_PALETTE.ink)} RG`)
+      expect(content).toContain(`${rgbOf(PAPER_PALETTE.line)} RG`)
     }
   })
 
@@ -219,9 +231,10 @@ describe('the beads', () => {
     drawStructure(page.ctx, { width: 400, height: 300 }, view({ style: { ...beads, beadRadius: 0.4 } }), PAPER_PALETTE)
     const file = await (await page.toBlob({ title: 'test', created: new Date(0) })).text()
     const content = await contentOf(view({ style: { ...beads, beadRadius: 0.4 } }))
-    // Six beads, six shadings, each from a highlight to the shadowed rim.
-    expect(file.match(/\/ShadingType 3/g) ?? []).toHaveLength(6)
-    expect(content.match(/^\/Sh\d+ sh$/gm) ?? []).toHaveLength(6)
+    // Six beads, six shadings, each from a highlight to the rim — and the
+    // backdrop's, under them all.
+    expect(file.match(/\/ShadingType 3/g) ?? []).toHaveLength(7)
+    expect(content.match(/^\/Sh\d+ sh$/gm) ?? []).toHaveLength(7)
     expect(content).toMatch(/^W n$/m)
   })
 
@@ -271,6 +284,17 @@ describe('the words on the model', () => {
       save: () => {},
       restore: () => {},
       setLineDash: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      arc: () => {},
+      quadraticCurveTo: () => {},
+      closePath: () => {},
+      fill: () => {},
+      stroke: () => {},
+      measureText: (text: string) => ({ width: text.length * 6 }),
+      set strokeStyle(_value: string) {},
+      set lineWidth(_value: number) {},
       fillText: (text: string) => written.push({ text, alpha }),
       set globalAlpha(value: number) {
         alpha = value
@@ -302,15 +326,102 @@ describe('the words on the model', () => {
   })
 })
 
-describe('the fog', () => {
-  it('is the screen’s: nothing in front of the centre of rotation, the page half a slab / fog behind it', () => {
+describe('the ground and the words', () => {
+  const plain = { ...defaultStructureStyle(), beads: true, sticks: false, tube: false, axes: false, labels: true }
+
+  it('lays the model on the backdrop: its gradient first, through the box, from the inner stop to the outer', async () => {
+    const page = new VectorPage(400, 300)
+    drawStructure(page.ctx, { width: 400, height: 300 }, view({ style: plain }), PAPER_PALETTE)
+    const file = await (await page.toBlob({ title: 'test', created: new Date(0) })).text()
+    const first = /\/Sh0 << ([^\n]*?) >>(?= \/Sh1| >>)/.exec(file)?.[1] ?? ''
+    for (const stop of PAPER_PALETTE.backdrop.stops) expect(first).toContain(`[${rgbOf(stop)}]`)
+  })
+
+  it('writes each name on a chip of the halo, as the cell does, and none with the names off', async () => {
+    const named = await contentOf(view({ style: plain }))
+    const unnamed = await contentOf(view({ style: { ...plain, labels: false } }))
+    expect(named).toContain('(chrA) Tj')
+    expect(named).toContain(`${rgbOf(PAPER_PALETTE.halo)} rg`)
+    expect(unnamed).not.toContain(`${rgbOf(PAPER_PALETTE.halo)} rg`)
+    // Written once, in ink over the chip — not twice, a halo under it, as it
+    // was before the cell's chips were the figure's.
+    expect(named).not.toMatch(/\(chrA\) Tj[\s\S]*\(chrA\) Tj/)
+  })
+
+  it('sinks what is behind the centre of rotation into the backdrop, unless the fog is off', async () => {
+    const fogged = await contentOf(view({ style: plain }))
+    const clear = await contentOf(view({ style: { ...plain, fogOn: false } }))
+    expect(fogged).not.toBe(clear)
+  })
+
+  it('is the palette’s plain ground with the backdrop off, which the far side then fades into', () => {
+    expect(groundOf({ backdrop: true }, PAPER_PALETTE)).toBe(PAPER_PALETTE.backdrop)
+    expect(groundOf({ backdrop: false }, PAPER_PALETTE)).toEqual({
+      stops: [PAPER_PALETTE.plain, PAPER_PALETTE.plain, PAPER_PALETTE.plain],
+      fade: PAPER_PALETTE.plain,
+    })
+    // White, as every export without its backdrop is laid on (§7.2).
+    expect(PAPER_PALETTE.plain).toBe('#ffffff')
+  })
+
+  it('lays the model on a plain white page with the backdrop off: a rectangle, and no shading under it', async () => {
+    // The page split where the model starts: at the clip to the box, which is
+    // the box's outline clipped to and *not* filled with a shading, as the
+    // backdrop's gradient is.
+    const split = (page: string): [string, string] => {
+      const at = /0 300 m\n400 300 l\n400 0 l\n0 0 l\nh\nW n\n(?!\/Sh)/.exec(page)?.index ?? -1
+      expect(at).toBeGreaterThan(0)
+      return [page.slice(0, at), page.slice(at)]
+    }
+    const bare = { ...plain, backdrop: false }
+    const [ground, model] = split(await contentOf(view({ style: bare })))
+    expect(ground).toContain(`${rgbOf(PAPER_PALETTE.plain)} rg`)
+    expect(ground).toMatch(/\nf\n/)
+    expect(ground).not.toMatch(/ sh\n/)
+    const [backdrop, laid] = split(await contentOf(view({ style: plain })))
+    expect(backdrop).toMatch(/\/Sh0 sh\n/)
+    // Without the fog, the model is drawn alike on either ground — the same
+    // paths in the same colours, its beads' shadings numbered one later on
+    // the backdrop, whose gradient is the first.
+    const unnumbered = (page: string): string => page.replace(/\/Sh\d+ sh/g, '/Sh sh')
+    const shadings = (file: string): string[] =>
+      [...file.matchAll(/\/Sh\d+ << ([^\n]*?) >>(?= \/Sh\d+| >>)/g)].map((match) => match[1])
+    const beads = async (style: typeof plain, behind: boolean): Promise<string[]> =>
+      shadings(await streamOf(view({ style }))).slice(behind ? 1 : 0)
+    const [, clearBare] = split(await contentOf(view({ style: { ...bare, fogOn: false } })))
+    const [, clearLaid] = split(await contentOf(view({ style: { ...plain, fogOn: false } })))
+    expect(unnumbered(clearBare)).toBe(unnumbered(clearLaid))
+    expect(await beads({ ...bare, fogOn: false }, false)).toEqual(await beads({ ...plain, fogOn: false }, true))
+    // With it, the far side sinks into the plain ground rather than into the
+    // backdrop's fade: the beads' shadings and the gap's faded dashes differ.
+    expect(unnumbered(model)).not.toBe(unnumbered(laid))
+    const fadedBare = await beads(bare, false)
+    const fadedLaid = await beads(plain, true)
+    expect(fadedBare).toHaveLength(fadedLaid.length)
+    expect(fadedBare).not.toEqual(fadedLaid)
+  })
+})
+
+describe('the fade', () => {
+  it('is the screen’s: from a little in front of the centre of rotation to past the slab’s far face, as deep as the fog lets it', () => {
     const camera = { ...defaultCamera(), distance: 10 }
-    const style = { ...defaultStructureStyle(), fog: 0.5, fogOn: true }
-    const fog = fogAt(camera, style, 2)
-    expect(fog(8)).toBe(0)
-    expect(fog(10)).toBe(0)
-    expect(fog(12)).toBeCloseTo(0.5, 9)
-    expect(fog(14)).toBe(1)
-    expect(fogAt(camera, { ...style, fogOn: false }, 2)(14)).toBe(0)
+    const style = { ...defaultStructureStyle(), fog: 0.6, fogOn: true }
+    // A slab two units either side of the centre, at depth 10.
+    const fade = fadeOf(camera, style, 2)
+    // In front of −0.72 of a half-slab, nothing.
+    expect(fade(10 - 0.72 * 2)).toBeCloseTo(0, 12)
+    expect(fade(6)).toBe(0)
+    // At the centre: 0.72 × smoothstep(−0.72, 1.2, 0).
+    const s = (t: number): number => {
+      const x = Math.max(0, Math.min(1, (t + 0.72) / 1.92))
+      return x * x * (3 - 2 * x)
+    }
+    expect(fade(10)).toBeCloseTo(0.72 * s(0), 9)
+    // At the slab's far face, most of the way; deeper still, the most it goes.
+    expect(fade(12)).toBeCloseTo(0.72 * s(1), 9)
+    expect(fade(100)).toBeCloseTo(0.72, 9)
+    // At a fog of 1 the far face is the backdrop itself.
+    expect(fadeOf(camera, { ...style, fog: 1 }, 2)(12)).toBe(1)
+    expect(fadeOf(camera, { ...style, fogOn: false }, 2)(14)).toBe(0)
   })
 })

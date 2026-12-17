@@ -28,13 +28,21 @@ Its row on the **Structures** card (grip, colour, name, eye, ×) reads like
 
 ## The cell
 
+The model is drawn as a glossy tube that follows a smooth curve near its beads, lit from the top
+left, with a highlight along it and a light rim on every edge so strands that cross read apart. It
+sits on a backdrop that follows the app's theme, light grey in the light theme and near-black in the
+dark one. The far side of the model fades into the backdrop, so what is behind reads as behind. The
+names on the model, its lines and its key take the backdrop's colours. Turn **backdrop** off on the
+**3D structure** card for a plain ground instead, white in the light theme: the model then fades into
+that.
+
 The legend in the cell's corner lists the gestures:
 
 - **drag** turns the model, without limit; **scroll** or a pinch zooms;
 - **⇧** and a drag, or a right-button drag, moves it;
 - **⌘** on a Mac, **Ctrl** elsewhere: click a bead with it held to turn about that bead; tap it alone
   to show or hide the centre;
-- **space** held while you scroll moves the fog forward or back;
+- **space** held while you scroll deepens or lightens the fade into the backdrop (the **fog**);
 - the arrow keys turn the model while its canvas has the focus.
 
 The corner's buttons are **Mark a bead**, **Mark a loop**, **Measure**, one that frames what the maps
@@ -90,14 +98,15 @@ card, whenever the deck has a structure cell. Its rows:
 | --- | --- |
 | **compare with** | another model, superposed on this one |
 | **in the frame of** | another model, into whose frame this one is turned |
-| **drawn as** | beads, sticks and a tube, in any mix; the tube alone by default |
+| **drawn as** | beads, sticks and a tube, in any mix; the tube alone by default. The tube follows a smooth curve that passes near the beads rather than through them, and ends round |
 | **overlays** | the sequence names; a **genomic ruler** (ticks like `500 kb`); **Telomeres**, a yellow bead at both ends of every chain, marking only where it ends; the **centre and axes** (x red, y green, z blue), on by default |
 | **colour by**, **colour scale** | the colouring and its ramp |
 | **bead radius**, **tube radius** | sliders |
 | **haplotype** | on a phased model, both homologues or one |
 | **outside window** | *ghost* (the default, at an opacity of 0.1), *hide* or *show* beads outside the maps' window |
 | **loops as chords** | a set of pairs drawn as chords |
-| **fog** | depth fog, and how far back it starts |
+| **backdrop** | the grey backdrop under the model, on by default; off, the model is drawn on a plain ground, white in the light theme and near-black in the dark, and fades into it. Its exports follow it |
+| **fog** | how far the far side of the model fades into the backdrop: 0.6 by default, and at 1 the back of the **depth slab** is the backdrop itself |
 | **depth slab** | keeps what lies within this fraction of the model's reach of the centre, front and back; all the way right is everything |
 | **shared** | the legend, crosshair and tooltip switches no other card offers |
 | **measurements** | the distances measured |
@@ -181,9 +190,11 @@ under its title. Press that star to set every structure cell at once, without **
 
 The **export** row at the foot of the **3D structure** card has a resolution, a format, a save button
 and a copy button, which copies a PNG. **PNG** is the picture as your graphics card lit it;
-**PDF (vector)** draws the same picture, beads, sticks and tube as shaded paths and names as text.
-Both keep the gaps, centre, ruler, marks, telomeres, measurements, depth slab and fog, on white,
-framed by a thin rule, and cut at the cell's edge. Both carry the key, in the corner the cell has it:
+**PDF (vector)** draws the same picture, beads, sticks and tube as shaded paths and names as text,
+lit the same way, so the two look alike. Both keep the gaps, centre, ruler, marks, telomeres,
+measurements, depth slab and fade, and both are drawn in the light theme on its grey backdrop, even
+when you work in the dark theme, or on white with the card's **backdrop** off. Both write the names
+as the cell does, on small chips, and are framed by a thin rule and cut at the cell's edge. Both carry the key, in the corner the cell has it:
 a colour scale with its two ends, or the sequences, names or marks with their colours, a ghosted one
 faint — unless the map's **legend** switch is off. Beside maps, the model is also a cell of the
 deck's figure ([Figures and export](/browse/figures/)).
