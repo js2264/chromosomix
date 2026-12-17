@@ -19,12 +19,14 @@ import type {
   AnnotationPayload,
   BaseRegion,
   ContigOverlap,
+  FeatureSet,
   ReadStyle,
   ReadWindow,
   Region,
   SequenceByRange,
   TrackSampleSet,
 } from '../types'
+import type { SeqPart } from '../../genome/sequenceEdit'
 import type { BinVector } from './binVector'
 import type { AnalysisFraming, Params, TaskResult } from '../../analysis/types'
 import type { TaskInputs } from '../../analysis/worker/protocol'
@@ -180,6 +182,26 @@ export interface BaseResult {
   regions: BaseRegion[]
 }
 
+/**
+ * Where a sequence reads, exactly, in a reference as edited (§8.8): the hits as
+ * an interval set a lane draws, in the edited coordinates the browser's axis
+ * is in, and what the search covered.
+ */
+export interface FindResult {
+  /** The query as it was searched, upper case. */
+  query: string
+  /** Why nothing was searched — a letter that is not a base — where that is the answer. */
+  reason?: string
+  /** One interval per hit, named by the query and its strand. */
+  hits: FeatureSet
+  /** Hits found; never more than the limit asked. */
+  total: number
+  /** The limit stopped the search with more to find. */
+  truncated: boolean
+  /** The sequences searched, in the reference's order. */
+  searched: string[]
+}
+
 export interface AnnotationResultMap {
   load: LoadResult
   sample: TrackSampleSet
@@ -190,6 +212,8 @@ export interface AnnotationResultMap {
   drop: null
   cancel: null
   reads: ReadWindow
+  edit: null
+  find: FindResult
 }
 
 export type AnnotationRequestKind = keyof AnnotationResultMap
@@ -308,6 +332,33 @@ export type AnnotationRequest =
       reads: ReadStyle
     }
   | { id: number; kind: 'drop'; entry: string }
+  /**
+   * A reference's bases as the reader has edited them (§8.8): every touched
+   * sequence's parts, under the axis's names, and the key they are known by —
+   * `''`, with no parts, for none. From here on the residues, their GC, a find
+   * and a copy of this entry are the edited sequence's, in its coordinates;
+   * an analysis task still reads the file as it was opened.
+   *
+   * Held here rather than sent with each request, as a read style is: the
+   * edited sequence is built from it once and kept whole for a held reference,
+   * and a `bases` request that carried a genome's worth of typed parts on every
+   * frame would be the cost the worker exists to avoid.
+   */
+  | { id: number; kind: 'edit'; entry: string; key: string; parts: Record<string, SeqPart[]> }
+  /**
+   * Where a sequence reads exactly, on one strand or both (§8.8): the find of
+   * ⌘F, over the reference as edited. `contigs` are the sequences to search,
+   * by the axis's names — every one where absent.
+   */
+  | {
+      id: number
+      kind: 'find'
+      entry: string
+      query: string
+      bothStrands: boolean
+      limit?: number
+      contigs?: string[]
+    }
   /**
    * Call off a request that is still running.
    *

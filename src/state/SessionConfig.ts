@@ -40,6 +40,8 @@ import {
 import { CIRCULAR_EVIDENCE_SCOPE, CIRCULAR_SCOPE } from './circular'
 import { ORIGIN_SCOPE } from './origins'
 import { EDIT_SCOPE, LEARNED_SCOPE, genomeEditKey, readEdit, readLearned, type Learned } from './referenceEdit'
+import { SEQUENCE_EDIT_SCOPE } from './sequenceEdit'
+import { readSequenceEdit, type SequenceEdit } from '../genome/sequenceEdit'
 import { ORDER_SCOPE, readOrder, storedOrder } from './readerOrder'
 import type { ReferenceEdit } from '../genome/edit'
 import { readCuration, type Curation } from '../genome/curation'
@@ -236,6 +238,16 @@ export interface SessionConfig {
    * rather than none of it. Absent where no genome has one.
    */
   genomeEdits?: Record<string, { edit?: ReferenceEdit; learned?: Learned }>
+  /**
+   * The reader's edit of the reference's bases in the 1D browser (§8.8): the
+   * reference row it is of, its steps — substitutions, deletions, insertions,
+   * each in the coordinates it was made in — where the cursor stands, and the
+   * sequences it was made on. A fact about the molecule, as {@link edit} is,
+   * and carried for its reason. See `state/sequenceEdit.ts`.
+   *
+   * Optional, so a workspace written before this existed imports as none.
+   */
+  sequenceEdit?: SequenceEdit
   /**
    * The curation of a metagenome's binning (§33.2): the steps the reader made
    * on the curation stage, where the cursor stands in them, and the fingerprint
@@ -551,6 +563,7 @@ const SCOPES = {
   circularEvidence: CIRCULAR_EVIDENCE_SCOPE,
   origins: ORIGIN_SCOPE,
   edit: EDIT_SCOPE,
+  sequenceEdit: SEQUENCE_EDIT_SCOPE,
   curation: CURATION_SCOPE,
   order: ORDER_SCOPE,
   resolutions: RESOLUTIONS_SCOPE,
@@ -651,6 +664,7 @@ export function buildConfig(options: {
     ...editOf(recall<unknown>(key, SCOPES.edit)),
     ...learnedOf(recall<unknown>(key, LEARNED_SCOPE)),
     ...genomeEditsOf(key),
+    ...sequenceEditOf(recall<unknown>(key, SCOPES.sequenceEdit)),
     ...curationOf(recall<unknown>(key, SCOPES.curation)),
     ...curationLearnedOf(recall<unknown>(key, CURATION_LEARNED_SCOPE)),
     ...orderOf(recall<unknown>(key, SCOPES.order)),
@@ -735,6 +749,12 @@ function originsOf(stored: unknown): { origins?: Record<string, number> } {
 function editOf(stored: unknown): { edit?: ReferenceEdit } {
   const edit = readEdit(stored)
   return edit !== null && edit.history.length > 0 ? { edit } : {}
+}
+
+/** `{ sequenceEdit: … }` for a reference with a step on its bases, else nothing (§8.8). */
+function sequenceEditOf(stored: unknown): { sequenceEdit?: SequenceEdit } {
+  const edit = readSequenceEdit(stored)
+  return edit !== null && edit.history.length > 0 ? { sequenceEdit: edit } : {}
 }
 
 /** What was learned, where anything was (§27.6); nothing where nothing was. */
@@ -835,6 +855,7 @@ export function applyConfig(config: SessionConfig, memoryKey: string): void {
   }
   if (config.origins !== undefined) remember(key, SCOPES.origins, config.origins)
   if (config.edit !== undefined) remember(key, SCOPES.edit, config.edit)
+  if (config.sequenceEdit !== undefined) remember(key, SCOPES.sequenceEdit, config.sequenceEdit)
   if (config.editLearned !== undefined) remember(key, LEARNED_SCOPE, config.editLearned)
   if (config.curation !== undefined) remember(key, SCOPES.curation, config.curation)
   if (config.curationLearned !== undefined) remember(key, CURATION_LEARNED_SCOPE, config.curationLearned)
@@ -1117,6 +1138,8 @@ export function readTab(parsed: unknown): SessionConfig | ConfigRefusal {
     ...editOf(row['edit']),
     ...learnedOf(row['editLearned']),
     ...readGenomeEdits(row['genomeEdits']),
+    // The edit of the reference's bases (§8.8), on the same rule.
+    ...sequenceEditOf(row['sequenceEdit']),
     // The curation of the binning (§33.2), on the same rule: every step checked
     // by the model's own reader, an op this build does not know kept.
     ...curationOf(row['curation']),

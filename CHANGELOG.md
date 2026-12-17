@@ -14,6 +14,33 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
+- **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, select letters
+  on a sequence lane and press **edit** beside **copy** — or Enter, or *Edit the letters here* on the
+  lane's menu — and the letters are a text: a base typed (A, C, G, T, N or a IUPAC code) replaces the
+  selection or goes in at the caret, ⌫ and ⌦ delete, the arrows move the caret and ⇧ selects, ⌘V
+  pastes a sequence — a GenBank record's numbers and a FASTA header dropped — ⌘X cuts, and Escape
+  stops; while editing, no letter reaches a shortcut. Every edit is a step that ⌘Z and ⇧⌘Z undo and
+  redo, in the mode and out of it, and *Revert every edit* undoes them all, kept to be redone. The
+  browser's axis is the edited sequence — its ruler, locus box and readout in its coordinates — and
+  every other track is drawn through the edit, so a gene after a deletion moves up with it and an
+  inserted stretch is a gap in the other tracks; the readout says when a base was typed over the file's
+  or inserted, and where a moved one is in the file. The edits are marked on the lane in purple — a bar
+  over and under the bases typed in, a notch where bases were taken out — and as ticks when zoomed out.
+  The edit is kept with the session and in a saved workspace. One reference is edited at a time; the
+  Analysis panel's tasks read the file as it was opened.
+- **⌘F finds a sequence, exactly, on both strands, in the 1D browser (§8.8).** Ctrl+F or ⌘F now opens
+  the app's own find instead of the browser's, which cannot read the letters drawn: a *find* lane under
+  the reference, with a box, a strands switch, a count — `3 of 17` — and arrows to the hit before and
+  after at its right end. It finds what is typed or pasted exactly — every letter itself, an `N` an `N`
+  — as it is typed, on both strands unless switched to the forward one, over the sequence as it now
+  reads, edits included, and again after every edit; one lane of hits, no density. The arrows, Enter
+  and ⇧Enter go from hit to hit and **select each one's letters**, ready to copy or to type over:
+  Escape, then Enter, edits it. A code for several bases is refused with the place to search one —
+  *Find a motif*. With no sequence loaded, ⌘F puts the caret in the locus box.
+- **The edited reference saves as FASTA (§8.8).** *Save the edited sequence as FASTA* on the sequence
+  lane's menu and in the palette writes every sequence of the reference, the edited ones as they now
+  read, sixty bases a line, the file's case kept: `S288C sequence.edited.fa`.
+
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
   ones as a strip of slim coloured cells before the data, after the names when they stand in their
@@ -83,6 +110,17 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Changed
 
+- **Shift counts on a Ctrl or ⌘ chord (§26.6).** A chord with Shift is its own command, as ⇧⌘Z redoes
+  what ⌘Z undoes; it used to be read as the chord without it, so Ctrl+Shift+P opened the palette and
+  Ctrl+Shift+C — the browser's own inspector — copied the plot. Bare keys still ignore Shift, so
+  `G` and `g` are one key.
+- **A motif's and a digest's per-bin lanes say what they count per (§18.8).** *Find a motif*'s
+  second lane was `GATC (both strands) density`, and *Restriction sites*' `DpnII site density`;
+  they are now `GATC (both strands) · sites per 1 kb` and `DpnII cuts per 1 kb`. A site is counted
+  in the bin holding its first base, and the bins start at each sequence's first base — so zoomed in,
+  a bar covers its whole bin wherever in it the site falls, and a lane called *density* gave no clue
+  why the bar was not centred on the site drawn beside it. The files the command line writes keep
+  their names.
 - **A correlation heatmap prints its numbers and greys its diagonal (§18.8, §18.13).**
   Reproducibility's coefficient matrix and Track correlation's print each coefficient in its cell, to
   three decimals, in black or white — whichever reads better on that cell's colour, on whatever
@@ -138,6 +176,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- ***Track outline* leaves line tracks their colour (§7.2, §8.8).** The outline is a dark hairline
+  along the edge of a filled shape, and it was drawn over line tracks too: with it on, which it is to
+  begin with, every track drawn as a `line` — and every `area` with *track fill* off — came out in
+  the same black, in the 1D browser, beside a map, on the circle and the lines, and in every figure.
+  A line has no shape to outline, so it now keeps its own colour and weight whatever the switch says;
+  a filled area, bars and every feature's box are still outlined.
 - **Reproducibility runs on a deck that holds one file twice (§18.8).** With the same file open in
   two cells of a deck, the run ended with `[object Object]` where its result should have been, and its
   line counted one map fewer than the deck held. Every cell is now compared, the copy at 1 with its

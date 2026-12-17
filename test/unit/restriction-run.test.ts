@@ -224,6 +224,8 @@ describe('the density lane', () => {
     expect(density?.extent).toEqual([0, 6])
     expect(Array.from(density?.values ?? [])).toEqual([1, 1, 1, 0, 0, 0])
     expect(density?.unit).toBe('sites')
+    // What a bar counts, and per how much: the bin a cut is counted in.
+    expect(density?.label).toBe('Arima (DpnII+HinfI) cuts per 8 bp')
   })
 
   it('is absent, and said to be, where the session has no bin grid', async () => {

@@ -26,7 +26,7 @@ code disagree, the code is right and this file is a bug.
 - [Annotations](#annotations) — track, lane, placement, structure, model, method, card, kind, style, ideogram, junction, group, the batch, mark, attribute, bookmark
 - [The picture](#the-picture) — score, O/E, transform, clip, drawn to a total, the turn, refine
 - [Analysis](#analysis) — task, availability, the surfaces, framing, synthetic track, called set, port, figure spec and style, the stage dialog
-- [Editing the reference](#editing-the-reference) — original, edit, piece, lens, breakpoint, corner, suggestion, the stage, the dot plot
+- [Editing the reference](#editing-the-reference) — the edit of the bases, part, spot, caret; original, edit, piece, lens, breakpoint, corner, suggestion, the stage, the dot plot
 - [Curating the genomes](#curating-the-genomes) — the pool, MAG, element, host link, curation, gesture, affinity, question, price
 - [Machinery](#machinery) — workers, sources, budgets, dev features, buckets, the console
 - [Build targets](#build-targets) — web, desktop, standalone, pinned, package, CLI, embed
@@ -893,6 +893,19 @@ it at is what they come back to.
 ---
 
 ## Editing the reference
+
+### the edit of the bases, and the other one
+
+Two things edit a reference, and they are kept apart. The **edit of the bases** (§8.8,
+`src/genome/sequenceEdit.ts`) is the 1D browser's: substitutions, deletions and insertions typed into a
+sequence lane's letters with no map open, each **step** a stretch *replaced* by bases, in the
+coordinates it was made in. Its fold is, per sequence, a list of **parts** — a stretch of the file, or
+bases typed in; typed bases that replaced as many of the file's **stand in** for them (a substitution
+keeps its place in the file, so every other track is drawn across it) and the rest are **inserted**
+(nowhere in the file). Every other track is drawn through it by the same lens as §27's, under the
+sequences' own names. The **edit of the reference** below is §27's: a map's assembly cut, turned and
+joined on the stage. While editing letters, the reader's place is a **spot** — the base a selection was
+begun at and the one it reaches to, a **caret** where they are one (`src/ui/sequenceEditing.ts`).
 
 The vocabulary of §27, which is a dev feature (§29). It needed words of its own because the obvious
 ones were taken: *source* is a byte source here, *score* is what a map's cells are, *layout* is a

@@ -16,7 +16,7 @@ import TaskSummary from '@components/TaskSummary.astro'
 
 Load the reference as a FASTA or a `.2bit` ([Reference sequences](/files/sequences/)), open **Find a motif** on the **1D tasks** card of the **Analysis** panel, choose the **reference**, type the **motif** and tick the **sequences**; no map is needed. A motif the search cannot read is refused, with the reason beside **run**.
 
-The sites are a track on the **Tracks** card named after the search, such as `GATC (both strands)`, and the sites per bin a second, the same name followed by `density`. With no map open there are no bins, so only the sites are made.
+The sites are a track on the **Tracks** card named after the search, such as `GATC (both strands)`, and the sites per bin a second, named with its bin, such as `GATC (both strands) · sites per 1 kb`. The bins are the map's; with no map open they are the browser's own, sized to the genome, 1 kb for yeast.
 
 ![The yeast Micro-C map of IV between 1.0 and 1.4 Mb with two new lanes along its left edge: the GATC sites on both strands, 1,277 of them in view, and the number of sites in each 1 kb bin.](../../../assets/screens/analyses/motif-gatc.webp)
 
@@ -38,7 +38,7 @@ Case and spaces in the motif are ignored, so `GGTCA NNN TGACC` copied from a pap
 
 The sites are one interval per match, as long as the motif, named by the pattern and the strand; a palindrome searched on both strands is one site with no strand. With mismatches allowed, the score column holds how many positions each site differs by: filter on it to keep the exact matches.
 
-The density is the number of sites in each bin, and a bin with no site is a zero, not a gap. Read the density at the scale of a chromosome, and the sites at a few kilobases.
+The density is the number of sites in each bin, and a bin with no site is a zero, not a gap. A site is counted in the bin that holds its first base, and the bins start at each sequence's first base, so a bar covers its whole bin wherever in it the site is: zoomed in to a few kilobases, a bar and the site beside it do not line up, and are not meant to. Read the density at the scale of a chromosome, and the sites at a few kilobases.
 
 ### What to watch for
 

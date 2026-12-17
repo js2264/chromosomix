@@ -200,6 +200,12 @@ export function openLaneMenu(
    * effect, and an edge beside the map a place the picture does not have.
    */
   turned = false,
+  /**
+   * The edit of the letters (§8.8), on a sequence lane in a browser that may
+   * edit them: begin and stop, find, undo, redo, revert, and the FASTA they
+   * make. After the copy, since both are about the bases. Absent elsewhere.
+   */
+  edits: readonly MenuItem[] = [],
 ): void {
   const limits = entry.style.limits
   const items: MenuItem[] = []
@@ -231,6 +237,7 @@ export function openLaneMenu(
           },
         ]),
     ...(sequence === null ? [] : [sequenceRow(sequence.stretch, sequence.run)]),
+    ...edits,
     {
       label: 'Colour…',
       hint: entry.style.colour,

@@ -124,6 +124,7 @@ node scripts/ui-loci.mjs gallery             # every locus a reader sees or type
 node scripts/ui-fixes.mjs gallery            # the shortcuts' gestures, the circular column, a cis block slid along its diagonal, a thirteenth rung refused, a picker tab's status bar, a variant lane's menu, a .hic's normalisation, a map closed into the browser, what Pattern detection, APA under chromosight and Compartments say they will read, the palette's Annotations row on a metacool, an embed's landing page and palette: fx01 … fx17
 node scripts/ui-structure-names.mjs gallery  # a BED's names on the model (§25.5): the colour-by menu with `· names`, the model A/B with its key, A recoloured from the key and the lane by name taking it, thirty names folding into `other`, the dark theme: sn1 … sn6
 node scripts/ui-orfs.mjs gallery              # a FASTA's six reading frames: the setting off and on, UTP5's start with an amino acid in every codon, the readout over it, bare codons, start/stop ticks at 20 kb, the whole chromosome's "zoom in", one window in table 1 and in table 4 (TGA → W), a reload, dark: o01 … o13
+node scripts/ui-sequence-edit.mjs gallery     # ⌘F and the edit of a sequence's letters (§8.8) on the 1D browser demo: gattac found, its lane and the first hit selected, Enter to the next, Escape and Enter to edit it, a G typed over it, ATTA after, two ⌫, the readout over an inserted base, the lane's menu, the edits' ticks at 16 kb, the FASTA saved (files/) and checked base for base, seven undos and redos, a reload; a line track in its colour with track outline on; Find a motif's lane named per 1 kb on II; dark: se01 … se16
 node scripts/ui-motif-range.mjs gallery       # Find a motif over references read by range (§8.8, §8.21, §18.8): an 80 Mb FASTA with its .fai written under out/motif-range/ and opened alone, its row, the form with every sequence ticked and the scan's price, a run mid-way, the sites, one sequence ticked and its own row, then the yeast demo's .2bit priced and searched, and the FASTA held whole: mr01 … mr10
 node scripts/ui-composition-range.mjs gallery # Base composition over a FASTA dropped with its .fai on a new tab (§8.8, §18.8): an 80 Mb genome of GC waves and a skew changing sign mid-sequence written under out/composition-range/, its row read by range, the form priced as a scan in bytes, the run, the four lanes; the drawer's GC-skew TSV saved, its size and head printed: cr01 … cr04
 node scripts/ui-paper-store.mjs gallery      # the lab store's paper card, staged first (`python3 scripts/make_rsg_store.py stage --out gallery/stage --local http://127.0.0.1:5173`): Fig. 1a's three cells — GM12878 at 5 kb with ENCODE's ChIA-PET .hic in the lower triangle, its lanes and marks, the tracks cell its workspace fills, the model coloured by distance to its pinned bead — the tab strip, the same tab after a reload, Fig. 2 on chr19 with nothing computed, Fig. S3c: ps01 … ps05
@@ -551,6 +552,20 @@ zoom in. Then one window in the standard code and in table 4, printing where its
 reds that turn to `W` can be checked against them, a reload that must bring the frames and table 4
 back, and the dark theme (the whole page, then the ticks). Run it after any change to
 `render/frames.ts`, `annotations/codons.ts`, or how the browser lays out a sequence lane.
+`scripts/ui-sequence-edit.mjs` drives **⌘F's find and the edit of a sequence's letters** (§8.8) on
+the 1D browser demo, its columns folded: Ctrl+F and `gattac` typed, the find's lane under the sequence
+with its box, count and arrows at the right end, and the first hit at or after the view selected;
+Enter to the next and ⇧Enter back; Escape back to the tracks and Enter to edit the hit; a G typed over
+its six bases, ATTA after it and two of those taken back with ⌫ — the other tracks drawn through the
+edit, a peak cut by the insertion, the find run again, the badge at the caret; the readout over an
+inserted base, found by pointing along the letters; the lane's menu; the edits' ticks over the GC trace
+at 16 kb; the FASTA saved through the download a browser without a save dialog makes, under `files/`,
+and checked against the demo's own base for base — chromosome IV three bases shorter, the rest of it and
+every other sequence the same; seven Ctrl+Z and seven Ctrl+Shift+Z; a reload that brings the edit back.
+Then MNase and ATAC set to `line` under *track outline*, in their own colours; *Find a motif* run for
+`ATATATGAANA` and II at 719–766 kb, its second lane named *sites per 1 kb*; and the find and the editing
+in the dark theme. Run it after any change to `ui/sequenceFind.ts`, `ui/sequenceEditing.ts`,
+`genome/sequenceEdit.ts`, the worker's `find` and `edit`, or how the browser draws a sequence lane.
 `scripts/ui-basemods.mjs` drives **base modifications from `MM`/`ML`** (§8.13) on the yeast demo's
 chromosome IV, from a session with its sequence and genes that it writes to `demo/yeast/` and removes,
 with the simulated nanopore BAM `scripts/make-basemods-demo.mjs` wrote dropped on it beside its index.

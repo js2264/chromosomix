@@ -78,6 +78,12 @@ A track of values — a bigWig, bedGraph, wig or bedMethyl, a BAM's depth — is
 | `heatmap` | the value as a colour, costing no height; several in one lane stack, each with its **colours** |
 | `ribbon` | the band between this track and the next in its lane, for a set of quantiles |
 
+The switches on the **Tracks** card of the **Aesthetics** panel apply to every lane: **track fill**
+shades the area under a line, **track floor** rules each lane's foot, and **track outline** draws a
+dark hairline along the top of a filled area and of bars, and round every feature, so stacked areas
+read as shapes. A `line` track, or an `area` with its fill off, has no shape to outline and keeps its
+own colour with the outline on.
+
 **scale** is linear or `log₂`, where a value at or below zero leaves a gap. **limits** sets the
 lane's foot, an optional centre the bars grow from (1 for a ratio) and its head; a head below the
 foot turns the track upside down, as **flip** does. On autoscale the two boxes, and the line under
@@ -171,6 +177,55 @@ a pixel. Beside a map it is always the GC content.
 
 A FASTA over 64 MB, read a window at a time through its `.fai`, draws its GC content only in windows
 under 4 Mb ([Reference sequences](/files/sequences/)).
+
+## Finding a sequence
+
+<kbd>⌘ F</kbd> (<kbd>Ctrl F</kbd>) opens the browser's own find in place of the page's: a **find**
+lane under the sequence, with a box at its right end. Type or paste a sequence and every place it reads
+is found as you type, exactly and on both strands, in one lane of hits:
+
+- the count says which hit you are on, `3 of 17`; the arrows beside it, or <kbd>Enter</kbd> and
+  <kbd>⇧ Enter</kbd> in the box, go to the next hit and the one before, and **select its letters**
+  on the sequence lane, ready to copy or to edit;
+- the ⇆ button searches the forward strand alone, and **×** closes the find and its lane;
+- the find is exact: `A`, `C`, `G`, `T` and `N` each find only themselves, case and spaces do not
+  matter, and a code such as `R` is refused — for a consensus with codes or mismatches, use
+  [Find a motif](/analyses/motif/), which also counts the sites per bin;
+- it searches the sequence as it reads now, your edits included, and searches again after every edit.
+
+With no sequence loaded, <kbd>⌘ F</kbd> puts the caret in the locus box, which finds a place or a gene.
+
+## Editing the sequence
+
+With no map open, the letters of a sequence can be edited: substituted, deleted, inserted or pasted
+over. Select letters and press **edit**, beside **copy** at the end of the selection, or
+<kbd>Enter</kbd>; or right-click the letters, **Edit the letters here**. The letters are ringed in
+blue, and a badge under the caret says where you are.
+
+| Key | While editing |
+| --- | --- |
+| a base: <kbd>A</kbd> <kbd>C</kbd> <kbd>G</kbd> <kbd>T</kbd> <kbd>N</kbd> or a IUPAC code | Replaces the selection, or goes in at the caret: one base over one is a substitution |
+| <kbd>⌫</kbd> / <kbd>⌦</kbd> | Deletes the selection, or the base before / after the caret |
+| <kbd>←</kbd> <kbd>→</kbd>, with <kbd>⇧</kbd> | Move the caret a base; with <kbd>⇧</kbd>, select |
+| a click, a drag | Puts the caret between two bases; selects a stretch |
+| <kbd>⌘ V</kbd> / <kbd>⌘ X</kbd> / <kbd>⌘ A</kbd> | Pastes a sequence over the selection, numbers and a FASTA header dropped; cuts; selects the whole sequence |
+| <kbd>⌘ Z</kbd> / <kbd>⇧ ⌘ Z</kbd> | Undoes and redoes an edit, also when not editing |
+| <kbd>Esc</kbd> or <kbd>Enter</kbd> | Stops editing; so does a click on another track |
+
+While editing, the letter keys type bases and no shortcut. The edits are marked on the lane in
+purple: a bar over and under the bases you typed, with ends where they were inserted, and a notch
+where bases were taken out; zoomed out, a tick on the GC trace. The ruler, the locus box and the
+readout are in the edited sequence's coordinates, and the card beside the pointer says when a base
+was typed over the file's, inserted, or moved from where the file has it. Every other track is
+drawn through your edits: a gene after a deletion moves up with it, and an inserted stretch is a gap
+in the other tracks.
+
+The sequence lane's menu also has **Undo the last edit**, **Redo**, **Revert every edit**, which
+undoes them all and keeps them to redo, and **Save the edited sequence as FASTA…**, which writes
+every sequence of the reference, the edited ones as they now read, to `<name>.edited.fa`. The edits
+are kept with the session and in a saved session file. One sequence file is edited at a time, and the
+tasks of the **Analysis** panel read the file as it was opened: to analyse the edited sequence, save
+it and open the FASTA.
 
 ## Tracks beside a map
 

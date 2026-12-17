@@ -116,6 +116,8 @@ const BROWSER_KEYS: Array<[string, string]> = [
   ['click a chromosome’s name', 'Go to that chromosome'],
   ['click a feature', 'Open its card — names, attributes, exons, and a zoom'],
   ['click a track’s range', 'Type a limit'],
+  ['drag across the letters', `Select them: ${isMac() ? '⌘C' : 'Ctrl+C'} copies them, Enter edits them`],
+  ['a base, while editing', 'Replaces the selection, or goes in at the caret; ⌫ ⌦ delete, Esc stops'],
   ['drop a file on the tracks', 'Load it — a .cool opens the map on this genome'],
   ['← →', 'Pan by a fifth of the window'],
   ['+ / −', 'Zoom about the centre'],

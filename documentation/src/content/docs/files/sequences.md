@@ -6,9 +6,11 @@ description: "chromosomix reads FASTA and .2bit reference sequences, matches chr
 Beside a map, a FASTA or a `.2bit` draws a lane of GC content; in the 1D browser, the bases once
 each has a pixel, and the six reading frames on request
 ([The genome browser](/browse/genome-browser/)). With no map, it opens the 1D browser over its
-genome. It feeds the sequence tasks, such as [Find a motif](/analyses/motif/),
-[Base composition](/analyses/composition/) and [Restriction sites](/analyses/restriction/), and
-colours a BAM's mismatches.
+genome, where <kbd>⌘ F</kbd> finds a sequence in it and its letters can be edited and saved as a new
+FASTA ([Editing the sequence](/browse/genome-browser/#editing-the-sequence)). It feeds the sequence
+tasks, such as [Find a motif](/analyses/motif/), [Base composition](/analyses/composition/) and
+[Restriction sites](/analyses/restriction/), which read the file as it was opened, and colours a
+BAM's mismatches.
 
 ## FASTA
 

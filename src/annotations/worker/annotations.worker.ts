@@ -64,6 +64,9 @@ import type { TrackJobContext } from '../../analysis/job'
 import type { TaskResult } from '../../analysis/types'
 import { COMMIT, VERSION } from '../../version'
 import { gcBins, looksLikeFasta, parseFasta, type SequenceStore } from '../fasta'
+import { fileSpan, readEdited, seqPartLength, type SeqPart } from '../../genome/sequenceEdit'
+import { FIND_HIT_LIMIT, compileFind, findExact, findOverlap, isFindRefusal, type FindQuery } from '../find'
+import { FeatureBuilder } from '../featureset'
 import { byteRange, contigsOf as contigsOfIndex, parseFai, residuesIn, type FaiRecord } from '../fai'
 import { FASTA_NAME, guessedIndexUrl } from '../sidecar'
 import { interactSummary, isInteractSchema, parseInteract, sniffInteract } from '../interact'
@@ -117,6 +120,7 @@ import {
   type AssemblyResult,
   type BaseResult,
   type DetectedFormat,
+  type FindResult,
   type LoadResult,
   type WireSource,
 } from './protocol'
@@ -444,6 +448,95 @@ const sequences = new Map<string, Sequences>()
 const vectors = new Map<string, BinVector>()
 
 /**
+ * A reference's bases as the reader has edited them (§8.8), by the entry it
+ * edits: the parts of every sequence a step touched, and — for a reference held
+ * whole — each edited sequence built once and kept, so a pan, a GC window and
+ * a find read it as they read the file's.
+ *
+ * What reads through it: the letters (`bases`), their GC (`sample`) and a
+ * `find`. What does not: an analysis task, which reads the file as it was
+ * opened, and an alignment's mismatches, which are against the reference its
+ * reads were aligned to.
+ */
+interface HeldEdit {
+  key: string
+  parts: Map<string, SeqPart[]>
+  whole: Map<string, Uint8Array>
+}
+
+const edits = new Map<string, HeldEdit>()
+
+/** Hold an entry's edit, or let it go where it has none. */
+function setEdit(entry: string, key: string, parts: Record<string, SeqPart[]>): null {
+  const named = Object.entries(parts)
+  if (key === '' || named.length === 0) {
+    edits.delete(entry)
+    return null
+  }
+  if (edits.get(entry)?.key === key) return null
+  edits.set(entry, { key, parts: new Map(named), whole: new Map() })
+  return null
+}
+
+/**
+ * A sequence of a held reference, through its edit where it has one: built
+ * once per edit and kept, since a lane asks for window after window of it.
+ */
+function editedWhole(store: SequenceStore, held: HeldEdit | undefined, contig: string): Uint8Array | undefined {
+  const parts = held?.parts.get(contig)
+  if (held === undefined || parts === undefined) return basesOf(store, contig)
+  const built = held.whole.get(contig)
+  if (built !== undefined) return built
+  const seq = basesOf(store, contig)
+  if (seq === undefined) return undefined
+  const out = readEdited(parts, 0, Number.POSITIVE_INFINITY, (start, end) =>
+    seq.subarray(Math.max(0, start), Math.max(0, Math.min(seq.length, end))),
+  )
+  if (out !== undefined) held.whole.set(contig, out)
+  return out
+}
+
+/**
+ * How much more of the file than the window itself one read may take to answer
+ * an edited window of a reference read by range: a window across a deletion
+ * reads the deleted stretch too, which up to this is one read rather than two.
+ */
+const EDITED_READ_SLACK = 1_000_000
+
+/**
+ * The edited window `[from, to)` of a sequence of a reference read by range:
+ * the file's stretches it is made of, read — in one read through the slab where
+ * they lie close together, one read each where an edit took a long stretch out
+ * between them — and the typed bases between them.
+ */
+async function editedWindow(
+  store: RangedSequences,
+  parts: readonly SeqPart[],
+  contig: string,
+  from: number,
+  to: number,
+  report?: Report,
+): Promise<Uint8Array | undefined> {
+  const span = fileSpan(parts, from, to)
+  if (span === null) return readEdited(parts, from, to, () => new Uint8Array(0))
+  const [low, high] = span
+  if (high - low <= to - from + EDITED_READ_SLACK) {
+    const cover = await residuesOf(store, contig, low, high, report)
+    if (cover === undefined) return undefined
+    return readEdited(parts, from, to, (start, end) =>
+      cover.subarray(Math.max(0, start - low), Math.max(0, Math.min(cover.length, end - low))),
+    )
+  }
+  const record = recordOf<FaiRecord | TwoBitRecord>(store, contig)
+  if (record === undefined) return undefined
+  return readEdited(parts, from, to, async (start, end) => {
+    const a = Math.max(0, Math.min(record.length, start))
+    const b = Math.max(a, Math.min(record.length, end))
+    return b > a ? readResidues(store, record, a, b) : new Uint8Array(0)
+  })
+}
+
+/**
  * An open BAM, and everything about it that is worth not reading twice.
  *
  * The fifth store, and it is a *handle* store like the bigWigs rather than a
@@ -732,6 +825,10 @@ async function dispatch(request: AnnotationRequest): Promise<unknown> {
       return runTask(request)
     case 'bases':
       return bases(request.entry, request.regions, reporter(request.id))
+    case 'edit':
+      return setEdit(request.entry, request.key, request.parts)
+    case 'find':
+      return find(request)
     case 'assembly':
       return assemblyOf(request.source, reporter(request.id))
     case 'reads':
@@ -762,6 +859,7 @@ async function dispatch(request: AnnotationRequest): Promise<unknown> {
       const store = sequences.get(request.entry)
       if (store !== undefined && recentFasta?.store === store) recentFasta = null
       sequences.delete(request.entry)
+      edits.delete(request.entry)
       vectors.delete(request.entry)
       signals.delete(request.entry)
       // A BAI for a human WGS file is single-digit megabytes and the handle
@@ -839,8 +937,11 @@ async function runTask(
     // would otherwise inherit are a property of a *view*. An analysis over a
     // BAM therefore reads the default filter, which is the one `bam/pile.ts`
     // defends and the only one reproducible from the recorded provenance.
+    // `false`: a task reads a reference as the file has it, never as the
+    // reader has edited it in the browser (§8.8) — the file is what its
+    // provenance and its command line can name.
     sample: (entry, regions, basesPerPixel) =>
-      sample(entry, regions, basesPerPixel, undefined, request.id),
+      sample(entry, regions, basesPerPixel, undefined, request.id, false, false),
     lengthOf: (contig) => request.inputs.contigLengths?.[contig],
     // The second capability this venue exists for, beside `sample`, and the
     // reason a motif search is a task here rather than a request of its own
@@ -2275,6 +2376,8 @@ async function gcSamples(
   regions: Region[],
   basesPerPixel: number,
   report: Report,
+  /** The reader's edit of the reference, whose windows are in its coordinates (§8.8). */
+  edit?: HeldEdit,
 ): Promise<TrackSampleSet> {
   const out: TrackSamples[] = []
   let min = Number.POSITIVE_INFINITY
@@ -2301,7 +2404,11 @@ async function gcSamples(
     let bins
     if (isRanged(store)) {
       const from = Math.max(0, Math.floor(region.start))
-      const window = await residuesOf(store, region.contig, from, region.end, report)
+      const parts = edit?.parts.get(region.contig)
+      const window =
+        parts === undefined
+          ? await residuesOf(store, region.contig, from, region.end, report)
+          : await editedWindow(store, parts, region.contig, from, Math.ceil(region.end), report)
       if (window === undefined || window.length === 0) continue
       bins = gcBins(window, 0, window.length, basesPerPixel)
       // The window's own coordinates, put back on the sequence's.
@@ -2310,7 +2417,7 @@ async function gcSamples(
         bins.ends[i] += from
       }
     } else {
-      const seq = basesOf(store, region.contig)
+      const seq = editedWhole(store, edit, region.contig)
       if (seq === undefined) continue
       bins = gcBins(seq, region.start, region.end, basesPerPixel)
     }
@@ -2353,16 +2460,18 @@ async function bases(entry: string, regions: Region[], report: Report): Promise<
   }
   const out: BaseRegion[] = []
   let budget = BASES_PER_REQUEST
+  // The reader's edit of this reference, whose regions are asked in its
+  // coordinates and answered with its bases (§8.8).
+  const edit = edits.get(entry)
   for (const region of regions) {
     const start = Math.max(0, Math.floor(region.start))
     if (isRanged(store)) {
-      const window = await residuesOf(
-        store,
-        region.contig,
-        start,
-        Math.min(Math.ceil(region.end), start + budget),
-        report,
-      )
+      const parts = edit?.parts.get(region.contig)
+      const end = Math.min(Math.ceil(region.end), start + budget)
+      const window =
+        parts === undefined
+          ? await residuesOf(store, region.contig, start, end, report)
+          : await editedWindow(store, parts, region.contig, start, end, report)
       if (window === undefined || window.length === 0) continue
       budget -= window.length
       // `slice` here too: the slab behind `window` is the store's cache.
@@ -2370,7 +2479,7 @@ async function bases(entry: string, regions: Region[], report: Report): Promise<
       if (budget <= 0) break
       continue
     }
-    const seq = basesOf(store, region.contig)
+    const seq = editedWhole(store, edit, region.contig)
     if (seq === undefined) continue
     const end = Math.min(seq.length, Math.ceil(region.end), start + budget)
     if (!(end > start)) continue
@@ -2383,6 +2492,102 @@ async function bases(entry: string, regions: Region[], report: Report): Promise<
     if (budget <= 0) break
   }
   return { regions: out }
+}
+
+/**
+ * How many residues of a reference read by range a find reads at a time: the
+ * motif search's piece (`analysis/tasks/motif.ts`), for its reason — a read,
+ * a scan, and nothing kept.
+ */
+const FIND_PIECE = 16_000_000
+
+/**
+ * Where a sequence reads exactly, on one strand or both, in a reference as the
+ * reader has edited it (§8.8): ⌘F's search, in the edited coordinates the
+ * browser's axis is in.
+ *
+ * Every sequence asked for, in the reference's own order; a held reference is
+ * scanned whole, one read by range a piece at a time, each piece carrying the
+ * query's length less one past its end so a hit across a seam is found once.
+ */
+async function find(request: Extract<AnnotationRequest, { kind: 'find' }>): Promise<FindResult> {
+  const store = sequences.get(request.entry)
+  if (store === undefined) throw new Error('This sequence is no longer open. Drop the file again.')
+  const compiled = compileFind(request.query)
+  const empty = new FeatureBuilder().finish()
+  if (isFindRefusal(compiled)) {
+    return { query: request.query, reason: compiled.reason, hits: empty, total: 0, truncated: false, searched: [] }
+  }
+  const query: FindQuery = compiled
+  const edit = edits.get(request.entry)
+  const limit = Math.max(1, Math.min(FIND_HIT_LIMIT, Math.floor(request.limit ?? FIND_HIT_LIMIT)))
+  const asked = request.contigs === undefined ? null : new Set(request.contigs)
+  const build = new FeatureBuilder()
+  const searched: string[] = []
+  let total = 0
+  let truncated = false
+  const mark = (strand: number): string => (strand > 0 ? '+' : strand < 0 ? '−' : '±')
+  const take = (contig: string, hits: ReturnType<typeof findExact>['hits']): void => {
+    for (const hit of hits) build.add(contig, hit.start, hit.end, { strand: hit.strand, name: `${query.text} ${mark(hit.strand)}` })
+    total += hits.length
+  }
+  for (const contig of store.contigs) {
+    if (asked !== null && !asked.has(contig.name)) continue
+    const parts = edit?.parts.get(contig.name)
+    if (!isRanged(store)) {
+      const seq = editedWhole(store, edit, contig.name)
+      if (seq === undefined) continue
+      searched.push(contig.name)
+      // With no room left this is a look for one more, which is what tells a
+      // limit that fell on the last hit there is from one that cut the answer.
+      const found = findExact(seq, query, { bothStrands: request.bothStrands, limit: limit - total })
+      take(contig.name, found.hits)
+      if (found.truncated) {
+        truncated = true
+        break
+      }
+      continue
+    }
+    // Read by range, another sequence is a read: past the limit it is not made,
+    // and the answer says there may be more.
+    if (total >= limit) {
+      truncated = true
+      break
+    }
+    searched.push(contig.name)
+    const record = recordOf<FaiRecord | TwoBitRecord>(store, contig.name)
+    if (record === undefined) continue
+    const length = parts === undefined ? record.length : parts.reduce((sum, part) => sum + seqPartLength(part), 0)
+    const overlap = findOverlap(query)
+    for (let from = 0; from < length; from += FIND_PIECE) {
+      if (isCancelled(request.id)) throw abortError()
+      const to = Math.min(length, from + FIND_PIECE + overlap)
+      const window =
+        parts === undefined
+          ? await readResidues(store, record, from, Math.min(record.length, to))
+          : await readEdited(parts, from, to, async (start, end) => {
+              const a = Math.max(0, Math.min(record.length, start))
+              const b = Math.max(a, Math.min(record.length, end))
+              return b > a ? readResidues(store, record, a, b) : new Uint8Array(0)
+            })
+      if (window === undefined) break
+      // Only the hits that start in this piece's own stretch: one starting in
+      // the overlap is the next piece's. One more than there is room for, so a
+      // limit that falls on the last hit there is is not called a truncation —
+      // and since hits come in order of position, every hit of this piece's
+      // own stretch is in hand unless that one more is among them.
+      const room = limit - total
+      const found = findExact(window, query, { bothStrands: request.bothStrands, limit: room + 1, offset: from })
+      const own = found.hits.filter((hit) => hit.start < from + FIND_PIECE)
+      take(contig.name, own.slice(0, room))
+      if (own.length > room) {
+        truncated = true
+        break
+      }
+      await yieldToEventLoop()
+    }
+  }
+  return { query: query.text, hits: build.finish(), total, truncated, searched }
 }
 
 /**
@@ -2638,6 +2843,8 @@ async function sample(
   id: number,
   /** Answer at the data's own resolution; see {@link AnnotationRequest}. */
   exact = false,
+  /** A reference's GC through the reader's edit of it (§8.8): a lane's, never a task's. */
+  throughEdit = true,
 ): Promise<TrackSampleSet> {
   // Asked first, because it is the only probe that can decline and the only one
   // that can be called off — and because an alignment entry is in no other
@@ -2649,7 +2856,9 @@ async function sample(
   // is where the two formats part company: one has zoom levels on disk, the
   // other computes its summary from the residues it is holding.
   const sequence = sequences.get(entry)
-  if (sequence !== undefined) return gcSamples(sequence, regions, basesPerPixel, reporter(id))
+  if (sequence !== undefined) {
+    return gcSamples(sequence, regions, basesPerPixel, reporter(id), throughEdit ? edits.get(entry) : undefined)
+  }
 
   // A text signal file is the fourth, and the closest of them to a bigWig: the
   // same intervals-and-values answer, summarised here rather than on disk.
