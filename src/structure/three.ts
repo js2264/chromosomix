@@ -69,6 +69,7 @@ import { hexOf } from './colour'
 import { MARKED_BEAD, drawStructureLabels } from './painter'
 import type { StructureView } from './painter'
 import { centroidOf } from './scene'
+import { srgbToLinear } from './shading'
 import type { Structure } from './scene'
 import type { BeadColours } from './colour'
 
@@ -768,8 +769,15 @@ export class StructureRenderer {
     // (`ghostable`), not a mix towards the page: a ghosted bead keeps its hue,
     // lets the model behind it through rather than painting over it, and at an
     // opacity of zero is gone rather than page-coloured and still in the way.
+    //
+    // **Read as the sRGB it is.** `rgb` is the CSS colour the key shows, to the
+    // byte, and three.js takes a colour handed to it as numbers as *linear*
+    // light; handed the CSS bytes, every bead was encoded to sRGB a second time
+    // on its way to the screen, so it came out lighter and shifted — the key's
+    // vermillion as amber, its blue as cyan — and the model disagreed with its
+    // own key and with its PDF, which takes the colour as a colour (§25.5).
     const colourOf = (i: number, out: Color): void => {
-      out.setRGB(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2])
+      out.setRGB(srgbToLinear(rgb[i * 3]), srgbToLinear(rgb[i * 3 + 1]), srgbToLinear(rgb[i * 3 + 2]))
     }
     const alphaOf = (i: number): number => (view.lit !== null && view.lit[i] === 0 ? view.style.opacity : 1)
     const colour = new Color()
@@ -1132,12 +1140,13 @@ export class StructureRenderer {
       if (owner === undefined || radial === undefined || attribute === undefined) continue
       const array = attribute.array as Float32Array
       const perRing = radial + 1
+      // The CSS colour as the sRGB it is, as `recolour` reads this model's.
       for (let v = 0; v < attribute.count; v++) {
         const ring = Math.min(owner.length - 1, Math.floor(v / perRing))
         const i = owner[ring]
-        array[v * 3] = rgb[i * 3]
-        array[v * 3 + 1] = rgb[i * 3 + 1]
-        array[v * 3 + 2] = rgb[i * 3 + 2]
+        array[v * 3] = srgbToLinear(rgb[i * 3])
+        array[v * 3 + 1] = srgbToLinear(rgb[i * 3 + 1])
+        array[v * 3 + 2] = srgbToLinear(rgb[i * 3 + 2])
       }
       attribute.needsUpdate = true
     }

@@ -16475,6 +16475,13 @@ as a track's does.
 
 ### 25.5 Colour, chords, names
 
+**The model is in the key's colours, to the byte.** A colouring is CSS colours — the key's swatches,
+the PDF's fills — and a CSS colour is sRGB; three.js reads a colour handed to it as numbers as
+linear light and encodes every pixel to sRGB on its way out, so the cell decodes each bead's colour
+first (`structure/shading.ts`, the curve three.js's own colour management applies). Handed the CSS
+bytes as they were, every bead was encoded twice — lighter and shifted, the key's vermillion amber
+and its blue cyan — and the model disagreed with its own key and with its PDF.
+
 **The key is a control.** Under *colour by sequence*, each sequence's row carries its swatch as a
 colour picker — click it to choose the sequence's colour, kept with the row by name over the
 palette's — and its name as a button: a **click ghosts** that sequence (drawn as the beads outside

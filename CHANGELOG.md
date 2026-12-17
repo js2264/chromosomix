@@ -138,6 +138,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A 3D model is drawn in its key's colours (§25.5).** The cell handed three.js each bead's CSS
+  colour as it is written, and three.js reads three numbers as linear light, so every colour was
+  encoded for the screen twice: lighter and shifted, the key's vermillion drawn amber and its blue
+  cyan, so two sequences the key told apart could look alike on the model, and the PNG disagreed with
+  the PDF. The colours are now read as the sRGB they are, on the model, on the compared model and in
+  the PNG.
 - **Reproducibility runs on a deck that holds one file twice (§18.8).** With the same file open in
   two cells of a deck, the run ended with `[object Object]` where its result should have been, and its
   line counted one map fewer than the deck held. Every cell is now compared, the copy at 1 with its
