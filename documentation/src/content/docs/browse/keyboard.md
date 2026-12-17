@@ -56,7 +56,9 @@ browser list a few keys differently.
 - **While you type in a box**, keys type. Only the chords with Ctrl or ⌘ still act: the palette,
   saving, moving between tabs, the console and the find; Ctrl+Z undoes the box's own typing.
 - **While you edit a sequence**, the letter keys type bases, and no shortcut acts until
-  <kbd>Esc</kbd> ([Editing the sequence](/browse/genome-browser/#editing-the-sequence)).
+  <kbd>Esc</kbd>. Letters selected, or a caret clicked between two, are being edited, so
+  <kbd>A</kbd>, <kbd>C</kbd>, <kbd>G</kbd> and <kbd>T</kbd> type rather than act
+  ([Editing the sequence](/browse/genome-browser/#editing-the-sequence)).
 - **Ctrl+C and Space give way.** With text selected or the caret in a box, <kbd>Ctrl</kbd>+<kbd>C</kbd>
   copies the text. Space presses a focused button or tickbox rather than locking the diagonal.
 

@@ -13,6 +13,8 @@
  * place would be a sequence nobody sequenced.
  */
 
+import type { AnnotationEntry } from '../annotations/types'
+
 /** What one `bases` request answers whole (`annotations.worker.ts`'s `BASES_PER_REQUEST`). */
 const CHUNK = 400_000
 
@@ -84,4 +86,17 @@ export async function editedFasta(
     written.push(sequence.name)
   }
   return { parts, written, missing, bases }
+}
+
+/**
+ * The names, lower-cased, of the files a row was opened from on this machine —
+ * its own and its index's — which the edited FASTA is never saved over
+ * (§8.8). Compared without case, as the file systems most readers have do;
+ * none for a URL, which no save of this page can reach.
+ */
+export function openedNames(source: AnnotationEntry['source']): string[] {
+  if (source.kind !== 'local') return []
+  // A row read back from a workspace may name its file and not hold it.
+  const names = [(source.file as File | undefined)?.name ?? source.name, source.index?.name]
+  return names.filter((name): name is string => typeof name === 'string' && name !== '').map((name) => name.toLowerCase())
 }

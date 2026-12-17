@@ -186,7 +186,7 @@ is found as you type, exactly and on both strands, in one lane of hits:
 
 - the count says which hit you are on, `3 of 17`; the arrows beside it, or <kbd>Enter</kbd> and
   <kbd>⇧ Enter</kbd> in the box, go to the next hit and the one before, and **select its letters**
-  on the sequence lane, ready to copy or to edit;
+  on the sequence lane, ready to copy, or to type over once <kbd>Esc</kbd> has left the box;
 - the ⇆ button searches the forward strand alone, and **×** closes the find and its lane;
 - the find is exact: `A`, `C`, `G`, `T` and `N` each find only themselves, case and spaces do not
   matter, and a code such as `R` is refused — for a consensus with codes or mismatches, use
@@ -198,21 +198,32 @@ With no sequence loaded, <kbd>⌘ F</kbd> puts the caret in the locus box, which
 ## Editing the sequence
 
 With no map open, the letters of a sequence can be edited: substituted, deleted, inserted or pasted
-over. Select letters and press **edit**, beside **copy** at the end of the selection, or
-<kbd>Enter</kbd>; or right-click the letters, **Edit the letters here**. The letters are ringed in
-blue, and a badge under the caret says where you are.
+over. Drag across the letters to select a stretch, or click between two of them to put the caret
+there: either is editing them, so a base you type replaces the selection or goes in at the caret, and
+<kbd>A</kbd>, <kbd>C</kbd>, <kbd>G</kbd> and <kbd>T</kbd> type bases rather than run their
+shortcuts. The letters are ringed in blue, and a badge under the caret says where you are.
+
+<kbd>Esc</kbd> stops editing. A stretch stays selected, to copy, and the keys are the app's again;
+**edit**, beside **copy** at the end of the selection, or <kbd>Enter</kbd>, edits it again, as does
+**Edit the letters selected** on the lane's right-click menu. Where the letters cannot be edited — with a
+map open, in a cell of the deck, or on a second sequence while another has edits — a selection is
+only for copying, and a base key on it says why nothing was typed.
+
+Editing never changes a file. The FASTA you opened is only read: the edits are kept beside it, with
+the session, and leave as a new file when you save them (below).
 
 | Key | While editing |
 | --- | --- |
 | a base: <kbd>A</kbd> <kbd>C</kbd> <kbd>G</kbd> <kbd>T</kbd> <kbd>N</kbd> or a IUPAC code | Replaces the selection, or goes in at the caret: one base over one is a substitution |
 | <kbd>⌫</kbd> / <kbd>⌦</kbd> | Deletes the selection, or the base before / after the caret |
 | <kbd>←</kbd> <kbd>→</kbd>, with <kbd>⇧</kbd> | Move the caret a base; with <kbd>⇧</kbd>, select |
-| a click, a drag | Puts the caret between two bases; selects a stretch |
+| a click, a drag | Puts the caret between two bases; selects a stretch. Also how editing begins |
 | <kbd>⌘ V</kbd> / <kbd>⌘ X</kbd> / <kbd>⌘ A</kbd> | Pastes a sequence over the selection, numbers and a FASTA header dropped; cuts; selects the whole sequence |
 | <kbd>⌘ Z</kbd> / <kbd>⇧ ⌘ Z</kbd> | Undoes and redoes an edit, also when not editing |
 | <kbd>Esc</kbd> or <kbd>Enter</kbd> | Stops editing; so does a click on another track |
 
-While editing, the letter keys type bases and no shortcut. The edits are marked on the lane in
+While editing, the letter keys type bases and no shortcut: a key that is no base types nothing, and
+says that <kbd>Esc</kbd> gives the keys back. The edits are marked on the lane in
 purple: a bar over and under the bases you typed, with ends where they were inserted, and a notch
 where bases were taken out; zoomed out, a tick on the GC trace. The ruler, the locus box and the
 readout are in the edited sequence's coordinates, and the card beside the pointer says when a base
@@ -222,7 +233,8 @@ in the other tracks.
 
 The sequence lane's menu also has **Undo the last edit**, **Redo**, **Revert every edit**, which
 undoes them all and keeps them to redo, and **Save the edited sequence as FASTA…**, which writes
-every sequence of the reference, the edited ones as they now read, to `<name>.edited.fa`. The edits
+every sequence of the reference, the edited ones as they now read, to a new file, `<name>.edited.fa`;
+it refuses the name of the file you opened, which it never writes over. The edits
 are kept with the session and in a saved session file. One sequence file is edited at a time, and the
 tasks of the **Analysis** panel read the file as it was opened: to analyse the edited sequence, save
 it and open the FASTA.

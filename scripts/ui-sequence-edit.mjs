@@ -4,10 +4,13 @@
  *
  * The yeast tracks demo, its FASTA's letters on chromosome IV: ⌘F and a typed
  * `gattac`, its one lane under the sequence and the first hit selected; Enter
- * to the next; Escape back to the tracks and Enter to edit the hit; a G typed
- * over it, ATTA after it and two of those taken back with ⌫ — the tracks drawn
- * through the edit, a peak cut by the insertion, the find run again; the
- * readout over a typed base; the lane's menu; the edits' ticks at 20 kb; the
+ * to the next; Escape back to the tracks, the hit being edited as any letters
+ * selected are; a G typed over it, ATTA after it and two of those taken back
+ * with ⌫ — the tracks drawn through the edit, a peak cut by the insertion, the
+ * find run again; the readout over a typed base; a drag across the letters,
+ * editing from that moment, a key that is no base kept from the app and said
+ * so, Escape leaving the stretch selected with *edit* beside *copy*, and a
+ * click that is a caret; the lane's menu; the edits' ticks at 20 kb; the
  * FASTA saved and checked against the demo's own, base for base; every step
  * undone with Ctrl+Z and redone; a reload that brings the edit back. Then the
  * two smaller changes beside it: a line track drawn in its own colour with
@@ -166,11 +169,9 @@ try {
   await page.keyboard.press('Enter')
   await sleep(1000)
 
-  // Escape gives the keys back to the tracks, the hit still selected; Enter
-  // edits it.
+  // Escape leaves the box for the tracks: the hit is selected, and being
+  // edited already, as any letters selected are.
   await page.keyboard.press('Escape')
-  await sleep(300)
-  await page.keyboard.press('Enter')
   await sleep(600)
   await say('editing the hit')
   await shot('se04-editing-the-hit')
@@ -218,6 +219,48 @@ try {
   await sleep(300)
   await say('stopped')
   await shot('se09-edited')
+
+  // A drag across the letters: a stretch selected, and being edited from that
+  // moment — no Enter, no button.
+  {
+    const from = await lettersAt(0.62)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 96, from.y, { steps: 8 })
+    await page.mouse.up()
+    await sleep(600)
+    await say('dragged across the letters')
+    await shot('se09a-drag-is-editing')
+    // A key that is no base: kept from the app, and said so — the whole
+    // window, for the toast at its foot.
+    await page.keyboard.press('e')
+    await sleep(500)
+    console.log('toast:', await page.locator('.toast').last().textContent().catch(() => ''))
+    await page.screenshot({ path: `${OUT}/se09b-no-base-key.png` })
+    console.log('shot se09b-no-base-key')
+    // Escape: the stretch stays selected, the keys are the app's again, and
+    // *edit* beside *copy* begins again — the pointer on *edit*.
+    await page.keyboard.press('Escape')
+    await sleep(300)
+    await page.mouse.move(from.x + 60, from.y)
+    await sleep(300)
+    await page.mouse.move(from.x + 60, from.y + 14)
+    await sleep(400)
+    const chip = page.locator('.residue-edit:not(.hidden)').first()
+    if (await chip.isVisible().catch(() => false)) await chip.hover()
+    await sleep(500)
+    await say('Escape, the stretch kept')
+    console.log('chips:', (await page.$$eval('.residue-copy:not(.hidden)', (chips) => chips.map((chip) => chip.textContent))).join(' + '))
+    await shot('se09c-stopped-stretch-kept')
+    // A click between two letters: the caret, editing.
+    await page.mouse.click(from.x + 30, from.y)
+    await sleep(600)
+    await say('a click on the letters')
+    await shot('se09d-click-is-caret')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await sleep(300)
+  }
 
   // The sequence lane's menu.
   const at = await lettersAt(0.3)
@@ -339,10 +382,9 @@ try {
   console.log('rows:', rows.join(' | '))
   await shot('se15-motif-density-named', 980)
 
-  // Dark: the find and the edit.
-  const state = await context.storageState()
-  void state
-  page = await fresh('dark', context)
+  // Dark: the find and the edit, in a context of its own whose system
+  // scheme is dark from the first frame.
+  page = await fresh('dark')
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto(TRACKS)
   await page.waitForSelector('.browser-canvas', { timeout: 120000 })
@@ -358,7 +400,6 @@ try {
   await page.keyboard.type('gattac')
   await sleep(1500)
   await page.keyboard.press('Escape')
-  await page.keyboard.press('Enter')
   await sleep(600)
   await say('dark, editing')
   await shot('se16-dark-find-and-edit')

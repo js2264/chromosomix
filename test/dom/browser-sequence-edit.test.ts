@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * A reference's letters edited in the 1D browser, and ⌘F's find, through the
- * view itself (§8.8).
+ * A reference's letters edited in the 1D browser — from the moment they are
+ * selected or a caret is put in them — and ⌘F's find, through the view itself
+ * (§8.8).
  *
  * jsdom draws nothing, so what is asked of the view is what it *does*: the
  * steps a key makes on the edit, the keys it keeps from the app's shortcuts
@@ -59,8 +60,12 @@ interface Mounted {
   canvas: HTMLCanvasElement
 }
 
-/** A browser over a two-sequence reference, its FASTA a row, a worker that records what it is asked. */
-function mount(): Mounted {
+/**
+ * A browser over a two-sequence reference, its FASTA a row, a worker that
+ * records what it is asked — and, `editable: false`, no edit to make, as in a
+ * session with a map open or a cell of the deck.
+ */
+function mount({ editable = true }: { editable?: boolean } = {}): Mounted {
   const key = `edit-${Math.random()}`
   const store = new AnnotationStore(key, { persist: false })
   const row = store.begin({ card: 'linear', kind: 'sequence', source: { kind: 'local', name: 'ref.fa' } as never, label: 'reference' })
@@ -82,7 +87,7 @@ function mount(): Mounted {
     assembly: ASSEMBLY,
     store,
     client,
-    sequenceEdit: edits,
+    sequenceEdit: editable ? edits : null,
     selection: new SequenceSelection(),
     groups: new GroupSettings(key),
     onLocusChange: () => {},
@@ -122,6 +127,42 @@ function press(canvas: HTMLCanvasElement, key: string, init: KeyboardEventInit =
 }
 
 const axisOf = (view: BrowserView): LocusAxis => (view as unknown as { axis: LocusAxis }).axis
+
+interface Strip {
+  acrossFrom: number
+  thickness: number
+}
+
+/** The middle of a reference's row of letters, in the canvas's pixels, as the last frame laid it out. */
+function lettersY(view: BrowserView, entry: string): number {
+  const lanes = (view as unknown as { lanes: Array<{ entry: { id: string }; frame: Strip; translation: { sequence: Strip } | null }> }).lanes
+  const lane = lanes.find((each) => each.entry.id === entry)
+  if (lane === undefined) throw new Error('no lane for the reference')
+  const strip = lane.translation?.sequence ?? lane.frame
+  return strip.acrossFrom + strip.thickness / 2
+}
+
+/**
+ * A press on the canvas at `from`, moved to `to` and let go there — a click
+ * where they are one. jsdom has no pointer capture, and puts the canvas at the
+ * page's corner, so a client coordinate is a canvas one.
+ */
+function gesture(canvas: HTMLCanvasElement, y: number, from: number, to = from): void {
+  canvas.setPointerCapture = () => {}
+  canvas.releasePointerCapture = () => {}
+  canvas.hasPointerCapture = () => false
+  const at = (type: string, x: number): MouseEvent =>
+    new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y })
+  canvas.dispatchEvent(at('pointerdown', from))
+  if (to !== from) canvas.dispatchEvent(at('pointermove', to))
+  canvas.dispatchEvent(at('pointerup', to))
+}
+
+type Held = { entry: string; stretch: { contig: string; start: number; end: number } } | null
+const heldOf = (view: BrowserView): Held => (view as unknown as { residueSelection: Held }).residueSelection
+
+/** The note the app last put up, if any. */
+const toastText = (): string => Array.from(document.querySelectorAll('.toast')).map((node) => node.textContent ?? '').join(' ')
 
 describe('editing the letters', () => {
   it('types a base in at the caret, and a second after it', () => {
@@ -202,6 +243,111 @@ describe('editing the letters', () => {
   })
 })
 
+describe('selecting the letters is editing them', () => {
+  it('a drag across them selects a stretch, and a base typed replaces it rather than run its shortcut', () => {
+    const { view, edits, reference, canvas } = mount()
+    frame(view)
+    gesture(canvas, lettersY(view, reference), 400, 600)
+    expect(view.isEditing).toBe(true)
+    const held = heldOf(view)
+    expect(held?.entry).toBe(reference)
+    expect((held?.stretch.end ?? 0) - (held?.stretch.start ?? 0)).toBeGreaterThan(10)
+    // `c` is the contigs' key elsewhere: here a C, over the stretch.
+    expect(press(canvas, 'c')).toBe(false)
+    expect(edits.edit()?.history.map((entry) => entry.step)).toEqual([
+      expect.objectContaining({ op: 'replace', contig: 'I', start: held?.stretch.start, end: held?.stretch.end, bases: 'C' }),
+    ])
+  })
+
+  it('a click between two of them puts the caret there, and a base goes in at it', () => {
+    const { view, edits, reference, canvas } = mount()
+    frame(view)
+    gesture(canvas, lettersY(view, reference), 500)
+    expect(view.isEditing).toBe(true)
+    const held = heldOf(view)
+    expect(held?.stretch.start).toBe(held?.stretch.end)
+    // `g` and `t` are the genomes' and the theme's keys elsewhere.
+    expect(press(canvas, 'g')).toBe(false)
+    expect(press(canvas, 't')).toBe(false)
+    const at = held?.stretch.start ?? -1
+    expect(edits.edit()?.history.map((entry) => entry.step)).toEqual([
+      { op: 'replace', contig: 'I', start: at, end: at, bases: 'G' },
+      { op: 'replace', contig: 'I', start: at + 1, end: at + 1, bases: 'T' },
+    ])
+  })
+
+  it('Esc stops: the stretch stays selected, the keys are the app’s again, and Enter edits it again', () => {
+    const { view, edits, reference, canvas } = mount()
+    frame(view)
+    gesture(canvas, lettersY(view, reference), 400, 600)
+    expect(press(canvas, 'Escape')).toBe(false)
+    expect(view.isEditing).toBe(false)
+    expect(heldOf(view)).not.toBeNull()
+    // `a` is the marks' key again, and makes no base.
+    expect(press(canvas, 'a')).toBe(true)
+    expect(edits.applied()).toBe(0)
+    expect(press(canvas, 'Enter')).toBe(false)
+    expect(view.isEditing).toBe(true)
+    // A second Esc stops, a third puts the selection away.
+    press(canvas, 'Escape')
+    press(canvas, 'Escape')
+    expect(heldOf(view)).toBeNull()
+  })
+
+  it('a key that is no base types nothing, and says how to have the keys back', () => {
+    const { view, edits, reference, canvas } = mount()
+    frame(view)
+    gesture(canvas, lettersY(view, reference), 500)
+    // `e` is the expected-contacts key elsewhere, and no base or IUPAC code.
+    expect(press(canvas, 'e')).toBe(false)
+    expect(edits.applied()).toBe(0)
+    expect(view.isEditing).toBe(true)
+    expect(toastText()).toContain('Esc stops editing')
+  })
+
+  it('where the letters may not be edited, a drag only selects, and a base key says why rather than act', () => {
+    const { view, edits, reference, canvas } = mount({ editable: false })
+    frame(view)
+    gesture(canvas, lettersY(view, reference), 400, 600)
+    expect(view.isEditing).toBe(false)
+    expect(heldOf(view)).not.toBeNull()
+    expect(press(canvas, 'g')).toBe(false)
+    expect(toastText()).toContain('with no map open')
+    expect(edits.applied()).toBe(0)
+    // A key that is no base is the app's, as ever; Esc puts the selection away, and `g` is the app's again.
+    expect(press(canvas, 'e')).toBe(true)
+    press(canvas, 'Escape')
+    expect(heldOf(view)).toBeNull()
+    expect(press(canvas, 'g')).toBe(true)
+  })
+})
+
+describe('saving the edited sequence', () => {
+  it('never writes over the file the sequence was opened from', async () => {
+    const { view, edits, reference, canvas } = mount()
+    frame(view)
+    view.startEditing({ entry: reference, spot: caretAt('I', 0) })
+    press(canvas, 'A')
+    expect(edits.applied()).toBe(1)
+    let opened = false
+    const picker = async (): Promise<unknown> => ({
+      name: 'REF.fa',
+      createWritable: async () => {
+        opened = true
+        throw new Error('written')
+      },
+    })
+    Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: picker })
+    try {
+      await view.saveEditedFasta()
+    } finally {
+      delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker
+    }
+    expect(opened).toBe(false)
+    expect(toastText()).toContain('REF.fa is the file the sequence was opened from')
+  })
+})
+
 describe('⌘F', () => {
   it('opens a find row under the reference, searches as typed, and selects the hit it goes to', async () => {
     const { view, store, reference, asked, answer } = mount()
@@ -227,6 +373,8 @@ describe('⌘F', () => {
       .residueSelection
     expect(held?.entry).toBe(reference)
     expect(held?.stretch).toMatchObject({ contig: 'I', start: 400, end: 406 })
+    // …and being edited, as letters selected by hand are.
+    expect(view.isEditing).toBe(true)
     expect(view.el.querySelector('.find-count')?.textContent).toBe('1 of 2')
     expect(store.entries.find((entry) => entry.label.startsWith('find'))?.label).toBe('find GATTAC')
     view.findStep(1)

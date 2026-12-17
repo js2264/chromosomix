@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { caretAt, editForKey, pasteAt, spotStretch, type EditSpot } from '@/ui/sequenceEditing'
+import { caretAt, editForKey, isBaseKey, pasteAt, spotStretch, type EditSpot } from '@/ui/sequenceEditing'
 import type { SequenceStep } from '@/genome/sequenceEdit'
 
 /** The letters after a step, by the plainest splice there is. */
@@ -93,5 +93,12 @@ describe('pasting', () => {
     const done = pasteAt(sel(2, 4), 'TTTT')
     expect(applied(TEXT, done.step)).toBe('ACTTTTACGT')
     expect(done.spot).toEqual(caretAt('I', 6))
+  })
+})
+
+describe('the bases’ keys', () => {
+  it('are the four bases, U and N, either case — not the other IUPAC codes, nor a key with a name', () => {
+    expect(['a', 'C', 'g', 'T', 'u', 'N'].every(isBaseKey)).toBe(true)
+    expect(['w', 'R', 'e', 'x', 'Enter', ' ', 'AC'].some(isBaseKey)).toBe(false)
   })
 })

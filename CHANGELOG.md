@@ -14,12 +14,14 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
-- **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, select letters
-  on a sequence lane and press **edit** beside **copy** — or Enter, or *Edit the letters here* on the
-  lane's menu — and the letters are a text: a base typed (A, C, G, T, N or a IUPAC code) replaces the
-  selection or goes in at the caret, ⌫ and ⌦ delete, the arrows move the caret and ⇧ selects, ⌘V
-  pastes a sequence — a GenBank record's numbers and a FASTA header dropped — ⌘X cuts, and Escape
-  stops; while editing, no letter reaches a shortcut. Every edit is a step that ⌘Z and ⇧⌘Z undo and
+- **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
+  sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T, N
+  or a IUPAC code) replaces the selection or goes in at the caret instead of running the A, C, G or T
+  shortcut, ⌫ and ⌦ delete, the arrows move the caret and ⇧ selects, ⌘V pastes a sequence — a GenBank
+  record's numbers and a FASTA header dropped — and ⌘X cuts. Escape stops: a stretch stays selected to
+  copy, with the keys the app's again, and **edit** beside **copy**, Enter or *Edit the letters
+  selected* on the lane's menu edits it again. Where letters may not be edited, a base key on them says
+  why. Editing never writes a file: the FASTA is only read. Every edit is a step that ⌘Z and ⇧⌘Z undo and
   redo, in the mode and out of it, and *Revert every edit* undoes them all, kept to be redone. The
   browser's axis is the edited sequence — its ruler, locus box and readout in its coordinates — and
   every other track is drawn through the edit, so a gene after a deletion moves up with it and an
@@ -34,12 +36,13 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   after at its right end. It finds what is typed or pasted exactly — every letter itself, an `N` an `N`
   — as it is typed, on both strands unless switched to the forward one, over the sequence as it now
   reads, edits included, and again after every edit; one lane of hits, no density. The arrows, Enter
-  and ⇧Enter go from hit to hit and **select each one's letters**, ready to copy or to type over:
-  Escape, then Enter, edits it. A code for several bases is refused with the place to search one —
+  and ⇧Enter go from hit to hit and **select each one's letters**, ready to copy or to type over once
+  Escape leaves the box. A code for several bases is refused with the place to search one —
   *Find a motif*. With no sequence loaded, ⌘F puts the caret in the locus box.
 - **The edited reference saves as FASTA (§8.8).** *Save the edited sequence as FASTA* on the sequence
   lane's menu and in the palette writes every sequence of the reference, the edited ones as they now
-  read, sixty bases a line, the file's case kept: `S288C sequence.edited.fa`.
+  read, sixty bases a line, the file's case kept: `S288C sequence.edited.fa` — a new file, never the
+  one the sequence was opened from, whose name the save refuses.
 
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen

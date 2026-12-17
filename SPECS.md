@@ -5165,8 +5165,9 @@ rungs — **a drag across them selects**, with the caret every text shows over t
 look (§8.9), a wash over the one row and its chips — both ends to the base, 1-based, and the length
 between, in bases or, on a frame, in amino acids — snapped to whole bases, or to whole codons of the
 frame dragged. On release the selection stays; **⌘C** (Ctrl+C) copies it ahead of the window's own
-binding, which would copy the figure, and a *copy* button stands at its far end while the pointer is
-over it. A frame's selection copies as its protein, read the way the strand runs. A click elsewhere on
+binding, which would copy the figure, and a *copy* button stands under its far end while the pointer
+is over it — under its near end where the find's box (below) is over the far one; while the letters are
+being edited the badge names the copy key instead, and nothing else stands under the row. A frame's selection copies as its protein, read the way the strand runs. A click elsewhere on
 the tracks or Escape puts it away. A plain drag on the letters therefore selects rather than pans; the
 view still pans from every other lane, the ruler, the wheel and the arrows, and ⌥ or ⇧ with the drag is
 still a zoom. Beside a map there are no letters to drag (the lane is its GC trace there), so only the
@@ -5175,20 +5176,31 @@ menu's copy is offered.
 **A reference's letters can be edited, in the 1D browser.** With no map open, the letters of a
 sequence lane are a text the reader can change: a substitution, a deletion, an insertion, a paste —
 the edits a construct, a synthetic chromosome or a site to be destroyed are made of
-(`genome/sequenceEdit.ts`). Editing is a **mode**, because nearly every letter on the keyboard is a
-command here (§26) and `A`, `C`, `G` and `T` among them: it begins from the letters selected — *edit*
-beside *copy* at the selection's far end, or Enter — or at a place on the lane's right-click menu,
-*Edit the letters here*, and while it lasts the letters are ringed in the selection's blue, a caret
-stands between two bases where nothing is selected, and a badge under it says where it is and that
-Escape stops. A letter typed — A, C, G, T, N or a IUPAC code, upper-cased, `U` as `T` — replaces the
-selection or goes in at the caret, ⌫ and ⌦ take out the selection or the base before or after the
-caret, ← → move the caret and ⇧ with them stretches the selection from where it began, a click puts
-the caret between the two bases nearest it and a drag selects, ⌘A selects the sequence, ⌘V pastes —
-a GenBank record's digits and spaces and a FASTA's header dropped, anything else that is no base
-refused in a toast — ⌘X cuts and ⌘C copies; Escape or Enter stops, and so does a click on any other
-lane. While it lasts no letter reaches the app's commands: one that is no base is swallowed rather
-than let through to fold a panel under the reader's hands. Beside a map there are no letters to edit
-— the lane is its GC there — and a map's reference is edited on §27's stage, through the map.
+(`genome/sequenceEdit.ts`). **Selecting the letters is editing them**: a drag across them selects a
+stretch and a click puts a caret between the two bases nearest it, and either begins editing there
+and then, as a hit ⌘F goes to does (below). Nearly every letter on the keyboard is a command here
+(§26), `A`, `C`, `G` and `T` among them, and a reader who has put a caret in a sequence means the next
+base they type as a base, not as a fold of the Annotations panel. While editing lasts the letters are
+ringed in the selection's blue, a caret stands between two bases where nothing is selected, and a
+badge under it says where it is and that Escape stops. A letter typed — A, C, G, T, N or a IUPAC code,
+upper-cased, `U` as `T` — replaces the selection or goes in at the caret, ⌫ and ⌦ take out the
+selection or the base before or after the caret, ← → move the caret and ⇧ with them stretches the
+selection from where it began, a click puts the caret between the two bases nearest it and a drag
+selects, ⌘A selects the sequence, ⌘V pastes — a GenBank record's digits and spaces and a FASTA's
+header dropped, anything else that is no base refused in a toast — ⌘X cuts and ⌘C copies. No letter
+reaches the app's commands while it lasts: one that is no base is swallowed rather than let through to
+fold a panel under the reader's hands, and a toast says so and that Escape gives the keys back.
+**Escape or Enter stops**, and so does a click on any other lane: a stretch stays selected, to be
+copied, with the keys the app's again — *edit* beside *copy* at its far end, Enter, or the lane's
+right-click menu (*Edit the letters selected*, *Edit the letters here*) begins again — and a caret
+goes. Letters selected where they may not be edited — in a session with a map open, in a deck's
+tracks cell, or on a second reference while another holds edits — are a selection to copy, and on
+them the four bases' keys, `U` and `N` say why nothing was typed rather than run the shortcuts they
+are elsewhere, until Escape puts the selection away. Beside a map there are no letters to edit — the
+lane is its GC there — and a map's reference is edited on §27's stage, through the map. **No file is
+ever written by an edit**: the file the letters came from is read as it was opened, the edit is kept
+beside it (below), and the sequence it makes leaves only as a new FASTA, never over the file it was
+read from.
 
 **Every edit is one step: a stretch replaced by bases**, in the coordinates the sequence read in
 when it was made — a substitution is a stretch replaced by as many, a deletion by none, an insertion
@@ -5226,7 +5238,8 @@ worker that holds it — and searched again after every edit. **One lane**, the 
 the query and their strand, a palindrome once; no density. Both strands by default, the forward alone
 a press of the strands away. The count says which hit the arrows stand on, `3 of 17`; **the arrows, and
 Enter and ⇧Enter in the box, go to the hit before or after and select its letters** on the sequence
-lane — so a hit found is a hit copied, or typed over: Escape back to the tracks and Enter edits it. The
+lane — so a hit found is a hit copied, or typed over: where its reference may be edited, a hit gone
+to is being edited, and once Escape leaves the box a base typed replaces it. The
 first hit gone to as the query is typed is the first at or after the letters selected, or the view's
 left edge; a hit already on screen with its letters legible is selected where it is, and one that is
 not is brought to the middle of a window where they are. A held reference is searched whole and one
@@ -5239,7 +5252,10 @@ or a gene.
 sequence as FASTA*: every sequence of the reference in its order, the edited ones as they now read,
 sixty bases a line, the file's case kept and the bases typed in upper case, through the save dialog
 as `<reference>.edited.fa` (`ui/sequenceExport.ts`). A sequence of the axis the FASTA does not have is
-left out and named; one it holds shorter than the axis says ends where it ends.
+left out and named; one it holds shorter than the axis says ends where it ends. A name given in the
+dialog that is the opened file's own, or its index's, is refused in a toast and nothing is written:
+saved over it, the edit would be in the file, and every read the reference still makes of it by range
+would land on other bytes.
 
 **How the worker holds a FASTA is decided by its size, and the line is 64 MB.** Under it the file is
 read whole and held whole, `.fai` or no `.fai`: a yeast genome is twelve megabytes, a fly's a hundred

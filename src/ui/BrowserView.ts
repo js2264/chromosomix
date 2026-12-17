@@ -183,9 +183,9 @@ import { stretchInFile } from '../edit/places'
 import type { EditedAssembly } from '../genome/edit'
 import { WAS_MAX, basesFromText, type EditMark, type EditedReference, type SequenceStep } from '../genome/sequenceEdit'
 import type { SequenceEditHost } from '../state/sequenceEdit'
-import { caretAt, editForKey, pasteAt, spotStretch, type EditSpot } from './sequenceEditing'
+import { caretAt, editForKey, isBaseKey, pasteAt, spotStretch, type EditSpot } from './sequenceEditing'
 import { SequenceFind, type FoundHit } from './sequenceFind'
-import { editedFasta } from './sequenceExport'
+import { editedFasta, openedNames } from './sequenceExport'
 import type { MapId } from '../annotations/placement'
 import { setHoverPlace } from './hoverLocus'
 import { Scale } from '../render/scale'
@@ -2059,7 +2059,7 @@ export class BrowserView {
         ? null
         : { entry: held.entry, spot: { contig: held.stretch.contig, anchor: held.stretch.start, head: held.stretch.end } })
     if (from === null) {
-      messageToast('Select letters on a sequence lane, or right-click one, to edit it.')
+      messageToast('Drag across a sequence’s letters, or click between two of them, to edit them.')
       return
     }
     if (!this.mayEdit(from.entry)) {
@@ -2098,6 +2098,12 @@ export class BrowserView {
     return 'Another sequence is being edited: revert its edits, or close it, to edit this one.'
   }
 
+  /** Whether a reference's letters are drawn on its lane now: where they are not, nothing is typed into them. */
+  private lettersDrawn(entry: string): boolean {
+    const lane = this.lanes.find((each) => each.entry.id === entry)
+    return lane !== undefined && this.residueRowFrame(lane, 'bases') !== null
+  }
+
   /** The letters' selection, and the badge, as {@link editing} says. */
   private syncEditing(): void {
     const editing = this.editing
@@ -2110,7 +2116,7 @@ export class BrowserView {
     const { start, end } = spotStretch(editing.spot)
     const where =
       end > start
-        ? `${fmt.bp(end - start)} selected`
+        ? `${fmt.bp(end - start)} selected · ${keyLabel(KEYS.copyPlot)} copies`
         : start === 0
           ? `before ${formatPosition(editing.spot.contig, 0)}`
           : `after ${formatPosition(editing.spot.contig, start - 1)}`
@@ -2199,8 +2205,7 @@ export class BrowserView {
     // Zoomed out past the letters, or the lane put away: the editing is over,
     // and the key is the app's — a base typed where none can be seen is a base
     // nobody meant to type.
-    const lane = this.lanes.find((each) => each.entry.id === editing.entry)
-    if (lane === undefined || this.residueRowFrame(lane, 'bases') === null) {
+    if (!this.lettersDrawn(editing.entry)) {
       this.stopEditing()
       return false
     }
@@ -2243,7 +2248,15 @@ export class BrowserView {
     }
     const length = this.genome().contigs.find((contig) => contig.name === editing.spot.contig)?.length ?? 0
     const done = editForKey(event, editing.spot, length, this.selectedLetters(editing.entry, editing.spot))
-    if (done === null) return event.key.length === 1
+    if (done === null) {
+      if (event.key.length !== 1) return false
+      // Any other key that would type is kept from the app — a slip of the
+      // finger between two bases must not open a dialog or leave the view —
+      // and says what it would take to have it back.
+      const shown = event.key === ' ' ? 'Space' : `“${event.key}”`
+      messageToast(`${shown} types no base: A, C, G, T, N and the IUPAC codes do. Esc stops editing, and gives the keys back to the app.`)
+      return true
+    }
     if ('step' in done && !this.makeStep(editing.entry, done.step)) return true
     if (this.editing === null) return true
     this.editing = { entry: editing.entry, spot: done.spot }
@@ -2385,6 +2398,14 @@ export class BrowserView {
     }
     const target = await chooseSaveTarget(`${exportBaseName(entry.label)}.edited.fa`, 'text/plain')
     if (target === null) return
+    // The file the letters were read from is never written (§8.8): saved over
+    // it, the edit would be in the file, and every read the reference still
+    // makes of it by range would land on other bytes.
+    const opened = openedNames(entry.source)
+    if (opened.includes(target.name.toLowerCase())) {
+      messageToast(`Nothing written: ${target.name} is the file the sequence was opened from, which an edit never changes. Save it under another name.`)
+      return
+    }
     const client = this.props.client
     try {
       const out = await editedFasta(this.genome().contigs, async (contig, start, end) => {
@@ -2463,7 +2484,7 @@ export class BrowserView {
   /**
    * Go to a hit and select its letters (§8.8): left where it is if it is on
    * screen with its letters legible, else the window moved to it at a zoom
-   * where they are, the hit in its middle. While its reference is being
+   * where they are, the hit in its middle. Where its reference may be
    * edited, the hit is the edit's selection, so a base typed replaces it.
    */
   private showHit(hit: FoundHit): void {
@@ -2484,10 +2505,13 @@ export class BrowserView {
     }
     const stretch = { contig: hit.contig, start: hit.start, end: hit.end, reversed: false }
     this.residueSelection = { entry: reference, row: 'bases', stretch }
-    if (this.editing !== null) {
-      if (this.editing.entry === reference) this.editing = { entry: reference, spot: { contig: hit.contig, anchor: hit.start, head: hit.end } }
-      else this.stopEditing()
+    // Selected as letters selected by hand are: being edited, where they may
+    // be, so once the box is left a base typed replaces the hit.
+    if (this.mayEdit(reference)) {
+      this.editing = { entry: reference, spot: { contig: hit.contig, anchor: hit.start, head: hit.end } }
       this.syncEditing()
+    } else if (this.editing !== null) {
+      this.stopEditing()
     }
     this.schedule()
   }
@@ -3701,22 +3725,39 @@ export class BrowserView {
   private showResidueCopy(x: number, y: number): void {
     const box = this.residueBox()
     const held = this.residueSelection
-    // The button's own strip under the row counts as over it, so the hand can reach it.
+    // While the letters are being edited the badge says what the keys do, the
+    // copy key among them, and nothing else stands under the row (§8.8).
+    const some = this.editing === null && box !== null && held !== null && held.stretch.end > held.stretch.start
+    // *edit* beside *copy* where the letters may be edited: the bases row of a
+    // reference this browser may edit, once Escape stopped the editing of it.
+    const editable = some && held !== null && held.row === 'bases' && this.mayEdit(held.entry)
+    const width = editable ? 104 : 56
+    // Under the row, at the far end: over it, the chips name the two ends. At
+    // the near end where the find's box is over the far one.
+    const top = (box?.bottom ?? 0) + 2
+    let left = box === null ? 0 : Math.max(0, Math.min(box.right - 24, this.canvasWidth - width))
+    if (box !== null && this.underFindBar(left, top, width, 24)) left = Math.max(this.gutter, box.left - width - 4)
+    // The chips' own strip under the row counts as over it, so the hand can reach them.
     const over =
-      box !== null && held !== null && held.stretch.end > held.stretch.start &&
-      x >= box.left && x <= box.right + 64 && y >= box.top && y <= box.bottom + 24
-    // *edit* beside *copy* where the letters may be edited and are not being
-    // already: the bases row of a reference this browser may edit (§8.8).
-    const editable = over && held !== null && held.row === 'bases' && this.editing === null && this.mayEdit(held.entry)
+      some && box !== null && x >= Math.min(box.left, left) && x <= Math.max(box.right, left + width) &&
+      y >= box.top && y <= box.bottom + 24
     this.residueCopy.classList.toggle('hidden', !over)
-    this.residueEdit.classList.toggle('hidden', !editable)
-    if (!over || box === null) return
-    // Under the row, at the far end: over it, the chips name the two ends.
-    const left = Math.max(0, Math.min(box.right - 24, this.canvasWidth - (editable ? 104 : 56)))
+    this.residueEdit.classList.toggle('hidden', !(over && editable))
+    if (!over) return
     this.residueCopy.style.left = `${left}px`
-    this.residueCopy.style.top = `${box.bottom + 2}px`
+    this.residueCopy.style.top = `${top}px`
     this.residueEdit.style.left = `${left + 48}px`
-    this.residueEdit.style.top = `${box.bottom + 2}px`
+    this.residueEdit.style.top = `${top}px`
+  }
+
+  /** Whether a box laid over the lanes, in canvas pixels, would be under the find's while it is shown. */
+  private underFindBar(left: number, top: number, width: number, height: number): boolean {
+    const bar = this.find.bar
+    return (
+      this.find.rowId !== null && bar.style.visibility !== 'hidden' && !bar.classList.contains('hidden') &&
+      left < bar.offsetLeft + bar.offsetWidth && left + width > bar.offsetLeft &&
+      top < bar.offsetTop + bar.offsetHeight && top + height > bar.offsetTop
+    )
   }
 
   /** Where the held selection is drawn, in canvas pixels, or `null` where it is not on screen. */
@@ -4443,11 +4484,7 @@ export class BrowserView {
     const width = this.editBadge.offsetWidth || 220
     const height = this.editBadge.offsetHeight || 20
     const top = strip.acrossFrom + strip.thickness + 3
-    const bar = this.find.bar
-    const clash = (left: number): boolean =>
-      bar.style.visibility !== 'hidden' && !bar.classList.contains('hidden') &&
-      left < bar.offsetLeft + bar.offsetWidth && left + width > bar.offsetLeft &&
-      top < bar.offsetTop + bar.offsetHeight && top + height > bar.offsetTop
+    const clash = (left: number): boolean => this.underFindBar(left, top, width, height)
     let left = strip.toPixel(b) + 6
     if (left + width > this.canvasWidth - 4 || clash(left)) left = strip.toPixel(a) - width - 6
     this.editBadge.style.left = `${Math.max(this.gutter, Math.min(this.canvasWidth - width - 4, left))}px`
@@ -5715,14 +5752,22 @@ export class BrowserView {
       const { x, y } = at(event)
       if (drag.mode === 'residues') {
         const travelled = Math.abs(x - drag.x0) > 2
-        // On the letters being edited a click is the caret, between the two
-        // bases nearest it, and a drag the stretch from where it began (§8.8).
-        if (this.editing !== null && this.editing.entry === drag.entry && drag.row === 'bases') {
+        // On a reference's letters that may be edited, a drag is the stretch
+        // from where it began and a click the caret between the two bases
+        // nearest it — and either is editing them from that moment, so a base
+        // typed there is a base, never the shortcut its key is elsewhere
+        // (§8.8). Esc stops; a stretch stays selected, a caret goes.
+        if (drag.row === 'bases' && this.mayEdit(drag.entry)) {
           const spot = travelled ? this.spotBetween(drag.entry, drag.x0, x) : this.caretAtX(drag.entry, x)
-          if (spot !== null) this.editing = { entry: drag.entry, spot }
-          this.syncEditing()
-          this.schedule()
-          return
+          if (spot !== null) {
+            if (this.clickTimer !== null) clearTimeout(this.clickTimer)
+            this.clickTimer = null
+            this.editing = { entry: drag.entry, spot }
+            this.syncEditing()
+            this.showResidueCopy(x, y)
+            this.schedule()
+            return
+          }
         }
         if (this.editing !== null) this.stopEditing()
         // A press that did not travel puts the selection away, and is a click.
@@ -5993,7 +6038,7 @@ export class BrowserView {
         return
       }
       // Enter on letters selected — from the tracks, not a box or a button —
-      // begins editing them, where they may be edited.
+      // begins editing them again once Esc stopped it, where they may be edited.
       const fromTracks = event.target === canvas || event.target === document.body
       const held = this.residueSelection
       if (
@@ -6003,6 +6048,20 @@ export class BrowserView {
         event.preventDefault()
         event.stopPropagation()
         this.startEditing()
+        return
+      }
+      // Letters selected that may not be edited here — beside a map, or a
+      // second reference while another holds edits — still keep the bases'
+      // keys from the shortcuts A, C, G and T are elsewhere: the key says why
+      // nothing was typed (§8.8). Esc puts the selection away, and the keys
+      // with it.
+      if (
+        this.editing === null && held !== null && held.row === 'bases' && fromTracks && isBaseKey(event.key) &&
+        !event.metaKey && !event.ctrlKey && !event.altKey && !this.mayEdit(held.entry) && this.lettersDrawn(held.entry)
+      ) {
+        event.preventDefault()
+        event.stopPropagation()
+        messageToast(`${this.whyNotEdit(held.entry)} Esc puts the selection away.`)
         return
       }
       // The copy key copies the letters selected, where there are any and the
