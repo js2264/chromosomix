@@ -234,7 +234,18 @@ in the other tracks.
 The sequence lane's menu also has **Undo the last edit**, **Redo**, **Revert every edit**, which
 undoes them all and keeps them to redo, and **Save the edited sequence as FASTA…**, which writes
 every sequence of the reference, the edited ones as they now read, to a new file, `<name>.edited.fa`;
-it refuses the name of the file you opened, which it never writes over. The edits
+it refuses the name of the file you opened, which it never writes over.
+
+**Save the list of edits as VCF…**, beside it, writes what you changed as a VCF, `<name>.edits.vcf`:
+one record per change, against the file you opened and in its coordinates. A substitution is its
+bases, `T` → `G`; an insertion or a deletion carries the base before it, as VCF does; bases you
+typed over the same bases are no change. `INFO/EDIT` names each change — *substitution*,
+*insertion*, *deletion* or *replacement* — and `INFO/EPOS` says where it is in the edited sequence.
+`bcftools consensus -f <your FASTA> <name>.edits.vcf.gz` rebuilds the edited sequence from the two,
+a genome browser draws the list over the original, and chromosomix opens it as a variant track. A
+sequence you deleted whole has no VCF record and is named in the file's header instead.
+
+The edits
 are kept with the session and in a saved session file. One sequence file is edited at a time, and the
 tasks of the **Analysis** panel read the file as it was opened: to analyse the edited sequence, save
 it and open the FASTA.

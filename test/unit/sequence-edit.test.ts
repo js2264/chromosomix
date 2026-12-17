@@ -20,6 +20,7 @@ import { assemblyAxis } from '@/genome/assembly'
 import {
   EditedReference,
   basesFromText,
+  changesOf,
   emptySequenceEdit,
   readEdited,
   readSequenceEdit,
@@ -185,6 +186,65 @@ describe('the parts, against the reference splice', () => {
       // A lens only where something moved: a history of substitutions moves nothing.
       const moved = cells.length !== FILE.length || cells.some((cell, i) => cell.origin !== i)
       expect(lens !== null, `seed ${seed}`).toBe(moved)
+    }
+  })
+})
+
+describe('changesOf', () => {
+  /** The file with every change put in, from the last back, so each is where the file has it. */
+  const applied = (file: string, changes: ReturnType<typeof changesOf>): string =>
+    [...changes].reverse().reduce((out, change) => out.slice(0, change.start) + change.bases + out.slice(change.end), file)
+
+  it('names a substitution, an insertion and a deletion where the file has them', () => {
+    const edited = EditedReference.of(editOf([step('I', 3, 4, 'G'), step('I', 10, 10, 'TTT'), step('I', 20, 24, '')]))
+    expect(changesOf(edited.partsOf('I') ?? [], 40)).toEqual([
+      { start: 3, end: 4, bases: 'G', at: 3 },
+      { start: 10, end: 10, bases: 'TTT', at: 10 },
+      // Where the deletion is in the file: three bases on, past the insertion.
+      { start: 17, end: 21, bases: '', at: 20 },
+    ])
+  })
+
+  it('makes one change of a deletion and the bases typed in its place, and finds one at the end', () => {
+    // Two bases shorter after the first step, so the last four are 34–38 of the edit, 36–40 of the file.
+    const edited = EditedReference.of(editOf([step('I', 5, 9, 'CC'), step('I', 34, 38, '')]))
+    expect(changesOf(edited.partsOf('I') ?? [], 40)).toEqual([
+      { start: 5, end: 9, bases: 'CC', at: 5 },
+      { start: 36, end: 40, bases: '', at: 34 },
+    ])
+  })
+
+  it('puts the file back as the edit reads, over random histories, and says where in the edit each change is', () => {
+    function random(seed: number): () => number {
+      let state = seed >>> 0
+      return () => {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+        return state / 2 ** 32
+      }
+    }
+    for (let seed = 1; seed <= 300; seed++) {
+      const next = random(seed)
+      let cells = model(FILE)
+      const steps: SequenceStep[] = []
+      const count = 1 + Math.floor(next() * 8)
+      for (let k = 0; k < count; k++) {
+        const start = Math.floor(next() * (cells.length + 1))
+        const end = Math.min(cells.length, start + Math.floor(next() * 6))
+        const bases = 'ACGTN'.slice(0, Math.floor(next() * 5))
+        steps.push(step('I', start, end, bases))
+        cells = splice(cells, start, end, bases)
+      }
+      const want = cells.map((cell) => cell.letter).join('')
+      const changes = changesOf(EditedReference.of(editOf(steps)).partsOf('I') ?? [], FILE.length)
+      expect(applied(FILE, changes), `seed ${seed}`).toBe(want)
+      for (const change of changes) {
+        expect(want.slice(change.at, change.at + change.bases.length), `seed ${seed}`).toBe(change.bases)
+        // Changes stand apart: a base of the file, kept, between any two.
+        expect(change.end >= change.start, `seed ${seed}`).toBe(true)
+      }
+      for (const [i, change] of changes.entries()) {
+        if (i > 0) expect(change.start > changes[i - 1].end, `seed ${seed}`).toBe(true)
+      }
     }
   })
 })

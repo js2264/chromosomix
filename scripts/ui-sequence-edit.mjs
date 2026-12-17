@@ -11,7 +11,9 @@
  * editing from that moment, a key that is no base kept from the app and said
  * so, Escape leaving the stretch selected with *edit* beside *copy*, and a
  * click that is a caret; the lane's menu; the edits' ticks at 20 kb; the
- * FASTA saved and checked against the demo's own, base for base; every step
+ * FASTA saved and checked against the demo's own, base for base; the list of
+ * edits saved as a VCF and checked by putting every record into the demo's
+ * FASTA, as bcftools consensus would, against the FASTA saved; every step
  * undone with Ctrl+Z and redone; a reload that brings the edit back. Then the
  * two smaller changes beside it: a line track drawn in its own colour with
  * *track outline* on, and *Find a motif*'s density lane on II named by its bin.
@@ -304,6 +306,38 @@ try {
   const toast = await page.locator('.toast').last().textContent().catch(() => '')
   console.log('toast:', toast)
 
+  // The list of edits, through the same download: every record put into the
+  // demo's FASTA, as bcftools consensus would put it, must read as the edited
+  // FASTA saved above.
+  const listAt = await lettersAt(0.3)
+  await page.mouse.click(listAt.x, listAt.y, { button: 'right' })
+  await sleep(500)
+  const [listed] = await Promise.all([
+    page.waitForEvent('download', { timeout: 120000 }),
+    page.locator('text=Save the list of edits as VCF…').first().click(),
+  ])
+  const vcfPath = join(FILES, listed.suggestedFilename())
+  await listed.saveAs(vcfPath)
+  await sleep(800)
+  const vcf = readFileSync(vcfPath, 'utf8')
+  console.log(`VCF ${listed.suggestedFilename()}:\n` + vcf.split('\n').filter((line) => line !== '' && !line.startsWith('##contig')).join('\n'))
+  {
+    const put = records(readFileSync('demo/yeast/S288c_syn40-XIII.fa', 'utf8'))
+    const rows = vcf.split('\n').filter((line) => line !== '' && !line.startsWith('#')).map((line) => line.split('\t'))
+    let refs = true
+    for (const [chrom, pos, , ref, alt] of [...rows].reverse()) {
+      const seq = put.get(chrom) ?? ''
+      const at = Number(pos) - 1
+      if (seq.slice(at, at + ref.length).toUpperCase() !== ref) refs = false
+      put.set(chrom, seq.slice(0, at) + alt + seq.slice(at + ref.length))
+    }
+    const same = [...written.keys()].every((name) => (put.get(name) ?? '').toUpperCase() === (written.get(name) ?? '').toUpperCase())
+    console.log(`list: ${rows.length} records, every REF the file's: ${refs}; put into the demo's FASTA it reads as the edited FASTA: ${same}`)
+  }
+  console.log('toast:', await page.locator('.toast').last().textContent().catch(() => ''))
+  await page.screenshot({ path: `${OUT}/se11b-list-saved.png` })
+  console.log('shot se11b-list-saved')
+
   // Every step undone, from the tracks: Ctrl+Z, seven times.
   await goTo('IV:1,269,951-1,270,070')
   await page.locator('.browser-canvas').first().click({ position: { x: 5, y: 5 } })
@@ -403,6 +437,37 @@ try {
   await sleep(600)
   await say('dark, editing')
   await shot('se16-dark-find-and-edit')
+
+  // The list opened as a track on a fresh tab with no edit: its records over
+  // the demo's own letters, where the edit was made.
+  page = await fresh()
+  await page.goto(TRACKS)
+  await page.waitForSelector('.browser-canvas', { timeout: 120000 })
+  await fold('Fold the General panel')
+  await fold('Fold the Aesthetics panel')
+  await allReady(5)
+  await page.evaluate(
+    ({ text, name }) => {
+      const zone = [...document.querySelectorAll('.ann-drop')].find((el) => /Load a track/.test(el.textContent ?? ''))
+      if (zone === undefined) throw new Error('no drop zone for a track')
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([text], name))
+      for (const kind of ['dragenter', 'dragover', 'drop']) zone.dispatchEvent(new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer: transfer }))
+    },
+    { text: vcf, name: listed.suggestedFilename() },
+  )
+  await sleep(2500)
+  await fold('Fold the Annotations panel')
+  await sleep(800)
+  await goTo('IV:1,269,991-1,270,030')
+  // Every track one height, so the list's lane, at the foot of the stack, is on screen.
+  await page.locator('.browser-canvas').first().click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('h')
+  await sleep(1500)
+  await page.mouse.move(5, 5)
+  const rowNames = await page.$$eval('.annotation-card .ann-row', (rows) => rows.map((row) => row.querySelector('input.ann-name')?.value ?? ''))
+  console.log('rows with the list:', rowNames.join(' | '))
+  await shot('se17-list-over-the-original', 980)
 } catch (err) {
   console.log('FAILED', err)
 } finally {

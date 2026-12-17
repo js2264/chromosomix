@@ -283,7 +283,9 @@ export type AnnotationRequest =
   // because it is a different *kind* of answer — letters rather than a value per
   // pixel — and because the window it is asked over is the one a screen of
   // single bases covers, never a chromosome.
-  | { id: number; kind: 'bases'; entry: string; regions: Region[] }
+  // `original`: the file's own bases, as opened, not through the reader's
+  // edit of them — what the list of edits is written against (§8.8).
+  | { id: number; kind: 'bases'; entry: string; regions: Region[]; original?: boolean }
   // A lane whose values were computed rather than read (§18.5). Registered
   // once, and answered by `sample` from then on exactly as a bigWig is —
   // which is the whole of what makes a synthetic track a track. See

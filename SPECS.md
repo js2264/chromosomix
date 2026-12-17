@@ -5259,6 +5259,28 @@ dialog that is the opened file's own, or its index's, is refused in a toast and 
 saved over it, the edit would be in the file, and every read the reference still makes of it by range
 would land on other bytes.
 
+**The list of edits is saved as a VCF**, *Save the list of edits as VCF* beside it: what the edit
+changed, against the file as it was opened and in the file's coordinates, as `<reference>.edits.vcf`
+— a format every tool that applies or draws variants reads, and one this app opens as a variant lane
+(§8.14). The edit's parts are walked once, the file's cursor behind them (`changesOf`,
+`genome/sequenceEdit.ts`): a jump of the cursor is a deletion, bases standing in for the file's a
+substitution, bases standing in for nothing an insertion, and each run with no base of the file kept
+inside it is one change — so the list is of what the edit *is*, not of the steps that made it, and a
+base typed and typed back is no change. Each change is compared with the file's bases, read through
+the worker as the file has them (`bases` with `original`), case aside, and cut to where they differ
+— from its end first, so a run of one letter loses its leftmost base, as `bcftools norm` has it.
+A substitution of one base or several and a replacement by a different number of bases are written as
+they are; an insertion or a deletion carries VCF's padding base, the base before it, or at a
+sequence's start the base after (VCF 4.2 §1.6.1), and two changes at a start that would share that
+base are one replacement. Bases are upper case. The header names the date, the app and its version,
+the file (`##reference`) and every sequence as a `##contig`; `INFO/EDIT` names each change
+(*substitution*, *insertion*, *deletion*, *replacement*) and `INFO/EPOS` is where its `ALT` begins in
+the edited sequence, so a record reads both ways. A sequence taken out whole leaves no base to pad
+with, so no record can say it: it is named in a `##comment` and in the toast. **`bcftools consensus`
+of the file and the list is the edited sequence**, which is how it is tested
+(`scripts/make_sequence_edits_golden.py`). The save refuses the opened file's names as the FASTA's
+does.
+
 **How the worker holds a FASTA is decided by its size, and the line is 64 MB.** Under it the file is
 read whole and held whole, `.fai` or no `.fai`: a yeast genome is twelve megabytes, a fly's a hundred
 and forty, and holding one is what makes every zoom draw GC content, every pan free and the motif

@@ -181,11 +181,12 @@ import { bpAt, strandOf, type LocusAxis, type LocusWindow } from '../render/locu
 import { axisThroughEdit } from '../edit/axis'
 import { stretchInFile } from '../edit/places'
 import type { EditedAssembly } from '../genome/edit'
-import { WAS_MAX, basesFromText, type EditMark, type EditedReference, type SequenceStep } from '../genome/sequenceEdit'
+import { WAS_MAX, basesFromText, changesOf, type EditMark, type EditedReference, type SequenceStep } from '../genome/sequenceEdit'
 import type { SequenceEditHost } from '../state/sequenceEdit'
 import { caretAt, editForKey, isBaseKey, pasteAt, spotStretch, type EditSpot } from './sequenceEditing'
 import { SequenceFind, type FoundHit } from './sequenceFind'
-import { editedFasta, openedNames } from './sequenceExport'
+import { editedFasta, editsVcf, openedNames } from './sequenceExport'
+import { VERSION } from '../version'
 import type { MapId } from '../annotations/placement'
 import { setHoverPlace } from './hoverLocus'
 import { Scale } from '../render/scale'
@@ -263,6 +264,7 @@ import {
   largestDpiThatFits,
   scaleForDpi,
   type ExportFormat,
+  type SaveTarget,
 } from './export'
 import { locusText, type PickHandlers } from './mapPick'
 import { VectorPage } from './vector'
@@ -2379,6 +2381,14 @@ export class BrowserView {
         title: applied > 0 ? 'Every sequence of the reference, with the edits in' : 'Nothing is edited yet: the file is its own FASTA',
         ...(applied > 0 ? { run: () => void this.saveEditedFasta() } : { disabled: true, run: () => {} }),
       },
+      {
+        label: 'Save the list of edits as VCF…',
+        title:
+          applied > 0
+            ? 'Every change against the file it was opened from, for bcftools consensus, a genome browser or this app'
+            : 'Nothing is edited yet: there is no change to list',
+        ...(applied > 0 ? { run: () => void this.saveEditsVcf() } : { disabled: true, run: () => {} }),
+      },
     ]
   }
 
@@ -2396,16 +2406,8 @@ export class BrowserView {
       messageToast('Nothing is edited yet: the file is its own FASTA.')
       return
     }
-    const target = await chooseSaveTarget(`${exportBaseName(entry.label)}.edited.fa`, 'text/plain')
+    const target = await this.editSaveTarget(entry, `${exportBaseName(entry.label)}.edited.fa`)
     if (target === null) return
-    // The file the letters were read from is never written (§8.8): saved over
-    // it, the edit would be in the file, and every read the reference still
-    // makes of it by range would land on other bytes.
-    const opened = openedNames(entry.source)
-    if (opened.includes(target.name.toLowerCase())) {
-      messageToast(`Nothing written: ${target.name} is the file the sequence was opened from, which an edit never changes. Save it under another name.`)
-      return
-    }
     const client = this.props.client
     try {
       const out = await editedFasta(this.genome().contigs, async (contig, start, end) => {
@@ -2424,6 +2426,76 @@ export class BrowserView {
     } catch (err) {
       messageToast(`Could not write ${target.name}: ${err instanceof Error ? err.message : String(err)}`)
     }
+  }
+
+  /**
+   * The list of edits as a VCF, through the save dialog (§8.8): one record per
+   * change against the file the reference was opened from — its bases read as
+   * the file has them — named after the reference, `S288C sequence.edits.vcf`.
+   * Said in a toast, with what was left out.
+   */
+  async saveEditsVcf(): Promise<void> {
+    const host = this.props.sequenceEdit
+    const edited = host?.reference() ?? null
+    const entry = edited === null ? undefined : this.props.store.byId(edited.edit.entry)
+    if (host == null || edited === null || entry === undefined) {
+      messageToast('Nothing is edited yet: there is no change to list.')
+      return
+    }
+    const target = await this.editSaveTarget(entry, `${exportBaseName(entry.label)}.edits.vcf`)
+    if (target === null) return
+    const client = this.props.client
+    const { names, lengths } = edited.edit.original
+    const sequences = names.map((name, i) => ({ name, length: lengths[i] ?? 0 }))
+    // The file the list is against: its address in the header, its name in the toast.
+    const source = entry.source
+    const reference = source.kind === 'local' ? source.name : source.kind === 'remote' ? source.url : entry.label
+    const fileName = source.kind === 'local' || source.kind === 'remote' ? source.name : entry.label
+    const latin1 = new TextDecoder('latin1')
+    try {
+      const out = await editsVcf(
+        sequences,
+        (name) => {
+          const parts = edited.partsOf(name)
+          return parts === null ? [] : changesOf(parts, sequences.find((each) => each.name === name)?.length ?? 0)
+        },
+        async (contig, start, end) => {
+          const got = await client.request<'bases'>({ kind: 'bases', entry: entry.id, regions: [{ contig, start, end }], original: true })
+          const region = got.regions[0]
+          return region === undefined ? null : latin1.decode(region.bases)
+        },
+        { reference, source: `chromosomix ${VERSION}`, date: new Date() },
+      )
+      await target.write(new Blob([out.text], { type: 'text/plain' }))
+      const count = out.records.length
+      const left = [
+        ...out.whole.map((name) => `${name} taken out whole, which no record can say`),
+        ...out.missing.map((name) => `${name}, which ${entry.label} could not read`),
+      ]
+      messageToast(
+        `Wrote ${target.name}: ${fmt.int(count)} ${count === 1 ? 'change' : 'changes'} on ` +
+          `${fmt.int(out.sequences.length)} ${out.sequences.length === 1 ? 'sequence' : 'sequences'}, against ${fileName}` +
+          (left.length === 0 ? '.' : `; left out: ${left.slice(0, 3).join('; ')}${left.length > 3 ? ' and others' : ''}.`),
+      )
+    } catch (err) {
+      messageToast(`Could not write ${target.name}: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
+  /**
+   * Where a file the edit makes goes, from the save dialog — never the file
+   * the letters were read from (§8.8): saved over it, the edit would be in the
+   * file, and every read the reference still makes of it by range would land
+   * on other bytes. `null` where the reader cancelled, or chose that file.
+   */
+  private async editSaveTarget(entry: AnnotationEntry, name: string): Promise<SaveTarget | null> {
+    const target = await chooseSaveTarget(name, 'text/plain')
+    if (target === null) return null
+    if (openedNames(entry.source).includes(target.name.toLowerCase())) {
+      messageToast(`Nothing written: ${target.name} is the file the sequence was opened from, which an edit never changes. Save it under another name.`)
+      return null
+    }
+    return target
   }
 
   // -- ⌘F -------------------------------------------------------------------

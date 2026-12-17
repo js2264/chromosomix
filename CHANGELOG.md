@@ -39,10 +39,14 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   and ⇧Enter go from hit to hit and **select each one's letters**, ready to copy or to type over once
   Escape leaves the box. A code for several bases is refused with the place to search one —
   *Find a motif*. With no sequence loaded, ⌘F puts the caret in the locus box.
-- **The edited reference saves as FASTA (§8.8).** *Save the edited sequence as FASTA* on the sequence
-  lane's menu and in the palette writes every sequence of the reference, the edited ones as they now
-  read, sixty bases a line, the file's case kept: `S288C sequence.edited.fa` — a new file, never the
-  one the sequence was opened from, whose name the save refuses.
+- **The edited reference saves as FASTA, and its edits as a VCF (§8.8).** *Save the edited sequence as
+  FASTA* on the sequence lane's menu and in the palette writes every sequence of the reference, the
+  edited ones as they now read, sixty bases a line, the file's case kept: `S288C sequence.edited.fa` —
+  a new file, never the one the sequence was opened from, whose name the save refuses. *Save the list
+  of edits as VCF* writes every change against the file as it was opened, one record each — indels
+  padded as VCF pads them, a base typed over itself no change — with `INFO/EDIT` naming it and
+  `INFO/EPOS` placing it in the edited sequence: `S288C sequence.edits.vcf`, which `bcftools
+  consensus` turns back into the edited sequence and the app opens as a variant track.
 
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen

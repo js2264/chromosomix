@@ -1,0 +1,310 @@
+{
+ "tool": "bcftools 1.24 consensus, through pysam 0.24.1",
+ "reference": {
+  "chrA": "AGTAGTCAGAAGTTGCATTAGCCCGACAATCAGTATAGTAttttatctgggtgtcactgaATCAAACAATTGTCCGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+  "chrB": "GAACCATAGCTCCATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGACCGT",
+  "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+ },
+ "cases": [
+  {
+   "name": "snv",
+   "records": [
+    {
+     "chrom": "chrA",
+     "pos": 10,
+     "ref": "A",
+     "alt": "C"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGCAGTTGCATTAGCCCGACAATCAGTATAGTAttttatctgggtgtcactgaATCAAACAATTGTCCGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+    "chrB": "GAACCATAGCTCCATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGACCGT",
+    "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "mnv",
+   "records": [
+    {
+     "chrom": "chrA",
+     "pos": 20,
+     "ref": "AGC",
+     "alt": "CGG"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGAAGTTGCATTCGGCCGACAATCAGTATAGTAttttatctgggtgtcactgaATCAAACAATTGTCCGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+    "chrB": "GAACCATAGCTCCATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGACCGT",
+    "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "insertion",
+   "records": [
+    {
+     "chrom": "chrA",
+     "pos": 30,
+     "ref": "T",
+     "alt": "TGATTACA"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGAAGTTGCATTAGCCCGACAATGATTACACAGTATAGTAttttatctgggtgtcactgaATCAAACAATTGTCCGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+    "chrB": "GAACCATAGCTCCATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGACCGT",
+    "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "deletion",
+   "records": [
+    {
+     "chrom": "chrA",
+     "pos": 70,
+     "ref": "TTGTCC",
+     "alt": "T"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGAAGTTGCATTAGCCCGACAATCAGTATAGTAttttatctgggtgtcactgaATCAAACAATGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+    "chrB": "GAACCATAGCTCCATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGACCGT",
+    "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "replacement",
+   "records": [
+    {
+     "chrom": "chrB",
+     "pos": 10,
+     "ref": "CTCC",
+     "alt": "TA"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGAAGTTGCATTAGCCCGACAATCAGTATAGTAttttatctgggtgtcactgaATCAAACAATTGTCCGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+    "chrB": "GAACCATAGTAATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGACCGT",
+    "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "insertion at a start",
+   "records": [
+    {
+     "chrom": "chrB",
+     "pos": 1,
+     "ref": "G",
+     "alt": "GGG"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGAAGTTGCATTAGCCCGACAATCAGTATAGTAttttatctgggtgtcactgaATCAAACAATTGTCCGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+    "chrB": "GGGAACCATAGCTCCATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGACCGT",
+    "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "deletion at a start",
+   "records": [
+    {
+     "chrom": "chrC",
+     "pos": 1,
+     "ref": "AGCG",
+     "alt": "G"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGAAGTTGCATTAGCCCGACAATCAGTATAGTAttttatctgggtgtcactgaATCAAACAATTGTCCGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+    "chrB": "GAACCATAGCTCCATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGACCGT",
+    "chrC": "GTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "at the ends",
+   "records": [
+    {
+     "chrom": "chrA",
+     "pos": 120,
+     "ref": "T",
+     "alt": "C"
+    },
+    {
+     "chrom": "chrB",
+     "pos": 56,
+     "ref": "ACCG",
+     "alt": "A"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGAAGTTGCATTAGCCCGACAATCAGTATAGTAttttatctgggtgtcactgaATCAAACAATTGTCCGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCC",
+    "chrB": "GAACCATAGCTCCATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGAT",
+    "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "soft-masked",
+   "records": [
+    {
+     "chrom": "chrA",
+     "pos": 45,
+     "ref": "A",
+     "alt": "C"
+    },
+    {
+     "chrom": "chrA",
+     "pos": 50,
+     "ref": "G",
+     "alt": "GCC"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGAAGTTGCATTAGCCCGACAATCAGTATAGTAttttctctggccgtgtcactgaATCAAACAATTGTCCGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+    "chrB": "GAACCATAGCTCCATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGACCGT",
+    "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "over a run of N",
+   "records": [
+    {
+     "chrom": "chrA",
+     "pos": 80,
+     "ref": "TNNNNNG",
+     "alt": "GGC"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGAAGTTGCATTAGCCCGACAATCAGTATAGTAttttatctgggtgtcactgaATCAAACAATTGTCCGGGAGGCCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+    "chrB": "GAACCATAGCTCCATTAAACGGCTCTGGCTCTGTATTGTGCCGACAGGGATTCGGACCGT",
+    "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "one base apart",
+   "records": [
+    {
+     "chrom": "chrB",
+     "pos": 30,
+     "ref": "T",
+     "alt": "C"
+    },
+    {
+     "chrom": "chrB",
+     "pos": 32,
+     "ref": "T",
+     "alt": "TTC"
+    },
+    {
+     "chrom": "chrB",
+     "pos": 34,
+     "ref": "TATTG",
+     "alt": "T"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGAAGTTGCATTAGCCCGACAATCAGTATAGTAttttatctgggtgtcactgaATCAAACAATTGTCCGGGATNNNNNGCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCT",
+    "chrB": "GAACCATAGCTCCATTAAACGGCTCTGGCCCTTCGTTGCCGACAGGGATTCGGACCGT",
+    "chrC": "AGCGTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  },
+  {
+   "name": "everything",
+   "records": [
+    {
+     "chrom": "chrA",
+     "pos": 10,
+     "ref": "A",
+     "alt": "C"
+    },
+    {
+     "chrom": "chrA",
+     "pos": 20,
+     "ref": "AGC",
+     "alt": "CGG"
+    },
+    {
+     "chrom": "chrA",
+     "pos": 30,
+     "ref": "T",
+     "alt": "TGATTACA"
+    },
+    {
+     "chrom": "chrA",
+     "pos": 45,
+     "ref": "A",
+     "alt": "C"
+    },
+    {
+     "chrom": "chrA",
+     "pos": 50,
+     "ref": "G",
+     "alt": "GCC"
+    },
+    {
+     "chrom": "chrA",
+     "pos": 70,
+     "ref": "TTGTCC",
+     "alt": "T"
+    },
+    {
+     "chrom": "chrA",
+     "pos": 80,
+     "ref": "TNNNNNG",
+     "alt": "GGC"
+    },
+    {
+     "chrom": "chrA",
+     "pos": 120,
+     "ref": "T",
+     "alt": "C"
+    },
+    {
+     "chrom": "chrB",
+     "pos": 1,
+     "ref": "G",
+     "alt": "GGG"
+    },
+    {
+     "chrom": "chrB",
+     "pos": 10,
+     "ref": "CTCC",
+     "alt": "TA"
+    },
+    {
+     "chrom": "chrB",
+     "pos": 30,
+     "ref": "T",
+     "alt": "C"
+    },
+    {
+     "chrom": "chrB",
+     "pos": 32,
+     "ref": "T",
+     "alt": "TTC"
+    },
+    {
+     "chrom": "chrB",
+     "pos": 34,
+     "ref": "TATTG",
+     "alt": "T"
+    },
+    {
+     "chrom": "chrB",
+     "pos": 56,
+     "ref": "ACCG",
+     "alt": "A"
+    },
+    {
+     "chrom": "chrC",
+     "pos": 1,
+     "ref": "AGCG",
+     "alt": "G"
+    }
+   ],
+   "consensus": {
+    "chrA": "AGTAGTCAGCAGTTGCATTCGGCCGACAATGATTACACAGTATAGTAttttctctggccgtgtcactgaATCAAACAATGGGAGGCCTCGAAGCAGAAATGATGGCAGTATTTCTGGGCC",
+    "chrB": "GGGAACCATAGTAATTAAACGGCTCTGGCCCTTCGTTGCCGACAGGGATTCGGAT",
+    "chrC": "GTCTCGTCACAACCTTAGCGCTTCCTC"
+   }
+  }
+ ]
+}

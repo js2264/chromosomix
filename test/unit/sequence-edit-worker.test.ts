@@ -120,6 +120,13 @@ describe('a FASTA held whole, edited', () => {
     expect(String.fromCharCode(...window.regions[0].bases)).toBe(want.slice(30, 45))
   })
 
+  it('answers the file’s own letters, in its coordinates, where they are asked for as opened', async () => {
+    await edit('held', EDIT)
+    const got = await ask<BaseResult>({ kind: 'bases', entry: 'held', regions: [{ contig: 'I', start: 0, end: 200 }, { contig: 'I', start: 20, end: 30 }], original: true })
+    expect(String.fromCharCode(...got.regions[0].bases)).toBe(I)
+    expect(String.fromCharCode(...got.regions[1].bases)).toBe(I.slice(20, 30))
+  })
+
   it('draws GC from the edited bases', async () => {
     await edit('held', editOf([step('II', 0, 10, 'GGGGGGGGGG')]))
     const gc = await ask<TrackSampleSet>({ kind: 'sample', entry: 'held', regions: [{ contig: 'II', start: 0, end: 20 }], basesPerPixel: 20 })
@@ -216,6 +223,9 @@ describe('a FASTA read by range, edited', () => {
       const got = await ask<BaseResult>({ kind: 'bases', entry: 'ranged', regions: [{ contig: 'I', start: from, end: to }] })
       expect(String.fromCharCode(...got.regions[0].bases), `[${from}, ${to})`).toBe(want.slice(from, to))
     }
+    // …and the file's own, asked for as opened.
+    const file = await ask<BaseResult>({ kind: 'bases', entry: 'ranged', regions: [{ contig: 'I', start: 2, end: 30 }], original: true })
+    expect(String.fromCharCode(...file.regions[0].bases)).toBe(I.slice(2, 30))
   })
 
   it('finds through the edit, as the held one does', async () => {

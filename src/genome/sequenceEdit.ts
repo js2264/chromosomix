@@ -690,6 +690,67 @@ export function fileSpan(parts: readonly SeqPart[], from: number, to: number): [
   return high > low ? [low, high] : null
 }
 
+/**
+ * One change the edit makes to the file's sequence, net of every step that
+ * made it: the file's stretch `[start, end)` reads `bases` instead — empty for
+ * a deletion, `start === end` for an insertion. `at` is where `bases` begin in
+ * the edited sequence.
+ */
+export interface EditedChange {
+  start: number
+  end: number
+  bases: string
+  at: number
+}
+
+/**
+ * What an edit changed in one sequence, as the file has it (§8.8): every
+ * stretch where the edited sequence does not read the file's own bases, in
+ * order, each the widest run with no base of the file kept unchanged inside it
+ * — a deletion and the bases typed in its place are one change. Bases typed
+ * over the file's are a change here even where they are the same letters; the
+ * writer of the list (`ui/sequenceExport.ts`) compares them with the file's.
+ *
+ * The file's positions only rise along the parts — a step replaces a stretch
+ * by bases and never moves one — so one walk, the file's cursor behind it,
+ * finds every change: a jump of the cursor is a deletion, bases standing in
+ * for the file's are a substitution, and bases standing in for nothing are an
+ * insertion. `length` is the sequence's length in the file, so a deletion at
+ * its end is found.
+ */
+export function changesOf(parts: readonly SeqPart[], length: number): EditedChange[] {
+  const out: EditedChange[] = []
+  let open: EditedChange | null = null
+  let file = 0
+  let edited = 0
+  const grow = (to: number, bases: string): void => {
+    open ??= { start: file, end: file, bases: '', at: edited }
+    open.end = Math.max(open.end, to)
+    open.bases += bases
+  }
+  for (const part of parts) {
+    if (part.kind === 'file') {
+      if (part.start > file) grow(part.start, '')
+      if (open !== null) out.push(open)
+      open = null
+      file = part.end
+      edited += part.end - part.start
+      continue
+    }
+    if (part.over !== undefined) {
+      if (part.over > file) grow(part.over, '')
+      grow(part.over + part.bases.length, part.bases)
+      file = part.over + part.bases.length
+    } else {
+      grow(file, part.bases)
+    }
+    edited += part.bases.length
+  }
+  if (length > file) grow(length, '')
+  if (open !== null) out.push(open)
+  return out
+}
+
 /** A string of ASCII letters as bytes. */
 function asciiBytes(text: string): Uint8Array {
   const out = new Uint8Array(text.length)

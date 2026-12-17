@@ -351,6 +351,61 @@ describe('saving the edited sequence', () => {
   })
 })
 
+describe('saving the list of edits', () => {
+  /** The reference's own bases: ACGT over and over, so file position `i` reads `ACGT[i % 4]`. */
+  const fileBase = (i: number): string => 'ACGT'[i % 4]
+
+  it('writes a VCF against the file, reading its bases as the file has them', async () => {
+    const { view, reference, canvas, asked, answer } = mount()
+    frame(view)
+    view.startEditing({ entry: reference, spot: caretAt('I', 10) })
+    press(canvas, 'G')
+    let written = ''
+    const picker = async (): Promise<unknown> => ({
+      name: 'reference.edits.vcf',
+      createWritable: async () => ({
+        write: async (blob: Blob) => {
+          written = await blob.text()
+        },
+        close: async () => {},
+      }),
+    })
+    Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: picker })
+    try {
+      const saving = view.saveEditsVcf()
+      // The stand-in worker answers every read of the file's own bases as it is asked.
+      let settled = false
+      void saving.then(() => {
+        settled = true
+      })
+      const answered = new Set<number>()
+      for (let turn = 0; turn < 200 && !settled; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        for (const message of asked) {
+          // The file's own bases, which the list is written against — not the
+          // edited letters the lane itself asks for, which are left unanswered.
+          if (message.kind !== 'bases' || message.original !== true || answered.has(message.id)) continue
+          answered.add(message.id)
+          const region = message.regions[0]
+          const bases = Uint8Array.from({ length: region.end - region.start }, (_, i) => fileBase(region.start + i).charCodeAt(0))
+          answer(message.id, { regions: [{ contig: region.contig, start: region.start, end: region.end, bases }] })
+        }
+      }
+      await saving
+      expect(answered.size).toBeGreaterThan(0)
+    } finally {
+      delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker
+    }
+    const lines = written.split('\n')
+    expect(lines[0]).toBe('##fileformat=VCFv4.2')
+    expect(lines).toContain('##reference=ref.fa')
+    expect(lines).toContain('##contig=<ID=I,length=1000>')
+    // A G after the file's tenth base, a C: padded with it.
+    expect(lines).toContain('I\t10\t.\tC\tCG\t.\t.\tEDIT=insertion;EPOS=10')
+    expect(toastText()).toContain('1 change on 1 sequence')
+  })
+})
+
 describe('⌘F', () => {
   it('opens a find row under the reference, searches as typed, and selects the hit it goes to', async () => {
     const { view, store, reference, asked, answer } = mount()

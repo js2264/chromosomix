@@ -121,6 +121,14 @@ export class SessionCommands {
               enabled: edited,
               run: () => void this.session.browser?.saveEditedFasta(),
             },
+            {
+              id: 'edit-vcf',
+              group: 'File',
+              title: 'Save the list of edits as VCF',
+              hint: 'Every change against the file it was opened from: bcftools consensus rebuilds the edited sequence from it.',
+              enabled: edited,
+              run: () => void this.session.browser?.saveEditsVcf(),
+            },
           ]),
     ]
   }

@@ -824,7 +824,7 @@ async function dispatch(request: AnnotationRequest): Promise<unknown> {
     case 'run':
       return runTask(request)
     case 'bases':
-      return bases(request.entry, request.regions, reporter(request.id))
+      return bases(request.entry, request.regions, reporter(request.id), request.original === true)
     case 'edit':
       return setEdit(request.entry, request.key, request.parts)
     case 'find':
@@ -2452,8 +2452,11 @@ async function gcSamples(
  */
 const BASES_PER_REQUEST = 400_000
 
-/** The residues of each visible window, for a view drawing them one by one. */
-async function bases(entry: string, regions: Region[], report: Report): Promise<BaseResult> {
+/**
+ * The residues of each visible window, for a view drawing them one by one —
+ * through the reader's edit of them, or, `original`, as the file has them.
+ */
+async function bases(entry: string, regions: Region[], report: Report, original = false): Promise<BaseResult> {
   const store = sequences.get(entry)
   if (store === undefined) {
     throw new Error('This sequence is no longer open. Drop the file again.')
@@ -2461,8 +2464,9 @@ async function bases(entry: string, regions: Region[], report: Report): Promise<
   const out: BaseRegion[] = []
   let budget = BASES_PER_REQUEST
   // The reader's edit of this reference, whose regions are asked in its
-  // coordinates and answered with its bases (§8.8).
-  const edit = edits.get(entry)
+  // coordinates and answered with its bases (§8.8) — unless the file's own
+  // are asked for, in the file's coordinates.
+  const edit = original ? undefined : edits.get(entry)
   for (const region of regions) {
     const start = Math.max(0, Math.floor(region.start))
     if (isRanged(store)) {

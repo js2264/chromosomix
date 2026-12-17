@@ -25,7 +25,7 @@ Some commands have no key:
 
 | Group | Commands with no key |
 | --- | --- |
-| File | **Add a file to this tab**, **Connect a local or remote folder** (**Connect a folder** in the single-file version), **Open a different file**, **Move this tab left**, **Move this tab right**, **Close this tab**, **Share this tab as a link**, **Add a map beside this one**, and in the 1D browser **Open a contact map on this genome** and **Save the edited sequence as FASTA** |
+| File | **Add a file to this tab**, **Connect a local or remote folder** (**Connect a folder** in the single-file version), **Open a different file**, **Move this tab left**, **Move this tab right**, **Close this tab**, **Share this tab as a link**, **Add a map beside this one**, and in the 1D browser **Open a contact map on this genome**, **Save the edited sequence as FASTA** and **Save the list of edits as VCF** |
 | Edit | **Revert every edit of the sequence**, in the 1D browser |
 | View | **Shrink the tracks to the shortest of them**, **Legend**, **Refine on zoom**, **Put every card back in its own panel** |
 | Help | **What this browser is remembering**, **Guided tutorial** (not in the single-file version), **About this viewer**, **Documentation**, **Source on GitHub** |
