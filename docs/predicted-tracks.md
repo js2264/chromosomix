@@ -51,6 +51,13 @@ measured, and ends with a phased plan and the questions only the author can answ
 Both need the same three things: a model the app can run, a worker to run it in, and a rule for
 which windows of the sequence go through the model. §4 makes that rule the same for both.
 
+A third reading needs none of this and works today: **precomputed** — `gcp-predict` on a GPU
+(or `--stride 2000` on a CPU: 17 minutes for the yeast genome on four cores) writes a bigWig per
+track, which the app opens like any other and a store can list beside the genome. It is the right
+answer for the one genome a model was trained on, and the wrong one for everything the browser is
+for: a reader's own assembly, a designed or edited chromosome (§27), a variant, a model nobody has
+run over the reader's sequence yet.
+
 ### 1.2 What the app already has
 
 | Need | Already there | Where |
