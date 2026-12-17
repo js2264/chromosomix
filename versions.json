@@ -278,10 +278,10 @@
     },
     {
       "number": 215,
-      "commit": "920c1fe",
+      "commit": "8bceeb2",
       "title": "feat(structure): draw a 3D model as webgraal does, in its key's colours, on a backdrop it fades into (§25.3, §25.5, §25.7)",
       "branch": "js/brave-knuth-4sg010",
-      "date": "2026-12-17T16:24:14Z"
+      "date": "2026-12-17T23:01:16Z"
     },
     {
       "number": 214,
