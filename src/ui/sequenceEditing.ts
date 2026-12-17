@@ -34,19 +34,21 @@ export function caretAt(contig: string, at: number): EditSpot {
   return { contig, anchor: at, head: at }
 }
 
-/** The letters a key types: the four bases, `N`, and the IUPAC codes — `U` as `T`. */
-const TYPED = /^[ACGTUNRYSWKMBDHV]$/i
-
-/** The four bases' keys, `U` and `N`: what a reader typing a sequence reaches for. */
-const BASES = /^[ACGTUN]$/i
+/**
+ * The letters a key types: the four bases and `N`, `U` as `T`. Not the other
+ * IUPAC codes, which go in pasted: W, H, S, V, Y and B are commands here, and
+ * a reader who pressed one with a caret in the letters meant the command, not
+ * a base nobody would see go in (§8.8).
+ */
+const TYPED = /^[ACGTUN]$/i
 
 /**
- * Whether a key is one of the four bases, `U` or `N` — the keys that, on
+ * Whether a key types a base — the four bases, `U` or `N`: the keys that, on
  * letters selected that may not be edited, say why rather than run the
  * shortcut they are elsewhere (§8.8).
  */
 export function isBaseKey(key: string): boolean {
-  return BASES.test(key)
+  return TYPED.test(key)
 }
 
 /** What a key does: a step and the caret after it, a move of the caret, or nothing it knows. */

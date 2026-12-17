@@ -15,10 +15,10 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 ### Added
 
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
-  sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T, N
-  or a IUPAC code) replaces the selection or goes in at the caret instead of running the A, C, G or T
-  shortcut, ⌫ and ⌦ delete, the arrows move the caret and ⇧ selects, ⌘V pastes a sequence — a GenBank
-  record's numbers and a FASTA header dropped — and ⌘X cuts. Escape stops: a stretch stays selected to
+  sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
+  N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫
+  and ⌦ delete, the arrows move the caret and ⇧ selects, ⌘V pastes a sequence — any IUPAC code, a
+  GenBank record's numbers and a FASTA header dropped — and ⌘X cuts. Escape stops: a stretch stays selected to
   copy, with the keys the app's again, and **edit** beside **copy**, Enter or *Edit the letters
   selected* on the lane's menu edits it again. Where letters may not be edited, a base key on them says
   why. Editing never writes a file: the FASTA is only read. Every edit is a step that ⌘Z and ⇧⌘Z undo and

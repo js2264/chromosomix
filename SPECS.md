@@ -5182,14 +5182,16 @@ and then, as a hit ⌘F goes to does (below). Nearly every letter on the keyboar
 (§26), `A`, `C`, `G` and `T` among them, and a reader who has put a caret in a sequence means the next
 base they type as a base, not as a fold of the Annotations panel. While editing lasts the letters are
 ringed in the selection's blue, a caret stands between two bases where nothing is selected, and a
-badge under it says where it is and that Escape stops. A letter typed — A, C, G, T, N or a IUPAC code,
-upper-cased, `U` as `T` — replaces the selection or goes in at the caret, ⌫ and ⌦ take out the
+badge under it says where it is and that Escape stops. A letter typed — A, C, G, T or N, upper-cased,
+`U` as `T` — replaces the selection or goes in at the caret, ⌫ and ⌦ take out the
 selection or the base before or after the caret, ← → move the caret and ⇧ with them stretches the
 selection from where it began, a click puts the caret between the two bases nearest it and a drag
-selects, ⌘A selects the sequence, ⌘V pastes — a GenBank record's digits and spaces and a FASTA's
-header dropped, anything else that is no base refused in a toast — ⌘X cuts and ⌘C copies. No letter
-reaches the app's commands while it lasts: one that is no base is swallowed rather than let through to
-fold a panel under the reader's hands, and a toast says so and that Escape gives the keys back.
+selects, ⌘A selects the sequence, ⌘V pastes — any IUPAC code, a GenBank record's digits and spaces
+and a FASTA's header dropped, anything else that is no base refused in a toast — ⌘X cuts and ⌘C
+copies. No letter reaches the app's commands while it lasts: one that is not typed is swallowed rather
+than let through to fold a panel under the reader's hands, and a toast says so and that Escape gives
+the keys back. **The other IUPAC codes are pasted, never typed**: W, H, S, V, Y and B are commands
+here, and one pressed out of habit with a caret in the letters must not go in as a base nobody saw.
 **Escape or Enter stops**, and so does a click on any other lane: a stretch stays selected, to be
 copied, with the keys the app's again — *edit* beside *copy* at its far end, Enter, or the lane's
 right-click menu (*Edit the letters selected*, *Edit the letters here*) begins again — and a caret

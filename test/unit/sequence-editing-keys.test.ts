@@ -38,14 +38,18 @@ describe('a base typed', () => {
     expect(press('A', sel(4, 3)).text).toBe('ACGAACGT')
   })
 
-  it('reads U as T and a code for several bases as itself, upper case', () => {
+  it('reads U as T and N as N, upper case', () => {
     expect(press('u', caretAt('I', 0)).text).toBe('TACGTACGT')
-    expect(press('r', caretAt('I', 0)).text).toBe('RACGTACGT')
+    expect(press('n', caretAt('I', 0)).text).toBe('NACGTACGT')
   })
 
-  it('is not a letter that is not a base', () => {
+  it('is not a letter that is not a base, nor a code for several — those are pasted', () => {
     expect(editForKey({ key: 'x' }, caretAt('I', 1), TEXT.length)).toBeNull()
     expect(editForKey({ key: 'q' }, caretAt('I', 1), TEXT.length)).toBeNull()
+    // W, H, S, V, Y and B are commands elsewhere; R and the rest go with them.
+    for (const code of ['w', 'h', 's', 'v', 'y', 'b', 'R', 'K', 'M', 'D']) {
+      expect(editForKey({ key: code }, caretAt('I', 1), TEXT.length)).toBeNull()
+    }
   })
 })
 
@@ -97,7 +101,7 @@ describe('pasting', () => {
 })
 
 describe('the bases’ keys', () => {
-  it('are the four bases, U and N, either case — not the other IUPAC codes, nor a key with a name', () => {
+  it('are the four bases, U and N, either case — the keys that type — not the other IUPAC codes, nor a key with a name', () => {
     expect(['a', 'C', 'g', 'T', 'u', 'N'].every(isBaseKey)).toBe(true)
     expect(['w', 'R', 'e', 'x', 'Enter', ' ', 'AC'].some(isBaseKey)).toBe(false)
   })

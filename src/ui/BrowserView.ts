@@ -2122,7 +2122,7 @@ export class BrowserView {
           : `after ${formatPosition(editing.spot.contig, start - 1)}`
     this.editBadge.replaceChildren(el('strong', { text: 'editing' }), el('span', { text: ` · ${where} · Esc stops` }))
     this.editBadge.title =
-      'Type A, C, G, T or N over the selection or at the caret; ⌫ and ⌦ delete; ← → move, with ⇧ to select; ' +
+      'Type A, C, G, T or N over the selection or at the caret, or paste any IUPAC code; ⌫ and ⌦ delete; ← → move, with ⇧ to select; ' +
       `${keyLabel('mod+v')} pastes, ${keyLabel('mod+x')} cuts, ${keyLabel(KEYS.undo)} undoes, ` +
       `${keyLabel(KEYS.redo)} redoes; Esc or Enter stops.`
   }
@@ -2254,7 +2254,7 @@ export class BrowserView {
       // finger between two bases must not open a dialog or leave the view —
       // and says what it would take to have it back.
       const shown = event.key === ' ' ? 'Space' : `“${event.key}”`
-      messageToast(`${shown} types no base: A, C, G, T, N and the IUPAC codes do. Esc stops editing, and gives the keys back to the app.`)
+      messageToast(`${shown} types nothing: only A, C, G, T and N are typed, and another IUPAC code is pasted. Esc stops editing, and gives the keys back to the app.`)
       return true
     }
     if ('step' in done && !this.makeStep(editing.entry, done.step)) return true

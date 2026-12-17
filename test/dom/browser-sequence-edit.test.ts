@@ -298,8 +298,11 @@ describe('selecting the letters is editing them', () => {
     const { view, edits, reference, canvas } = mount()
     frame(view)
     gesture(canvas, lettersY(view, reference), 500)
-    // `e` is the expected-contacts key elsewhere, and no base or IUPAC code.
+    // `e` is the expected-contacts key elsewhere, and no base.
     expect(press(canvas, 'e')).toBe(false)
+    // `w`, the whole genome's key, is IUPAC's W: pasted, never typed — a
+    // reader pressing it out of habit meant the command.
+    expect(press(canvas, 'w')).toBe(false)
     expect(edits.applied()).toBe(0)
     expect(view.isEditing).toBe(true)
     expect(toastText()).toContain('Esc stops editing')

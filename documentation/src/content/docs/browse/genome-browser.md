@@ -214,7 +214,7 @@ the session, and leave as a new file when you save them (below).
 
 | Key | While editing |
 | --- | --- |
-| a base: <kbd>A</kbd> <kbd>C</kbd> <kbd>G</kbd> <kbd>T</kbd> <kbd>N</kbd> or a IUPAC code | Replaces the selection, or goes in at the caret: one base over one is a substitution |
+| a base: <kbd>A</kbd> <kbd>C</kbd> <kbd>G</kbd> <kbd>T</kbd> <kbd>N</kbd> | Replaces the selection, or goes in at the caret: one base over one is a substitution. Another IUPAC code goes in by pasting it |
 | <kbd>⌫</kbd> / <kbd>⌦</kbd> | Deletes the selection, or the base before / after the caret |
 | <kbd>←</kbd> <kbd>→</kbd>, with <kbd>⇧</kbd> | Move the caret a base; with <kbd>⇧</kbd>, select |
 | a click, a drag | Puts the caret between two bases; selects a stretch. Also how editing begins |
