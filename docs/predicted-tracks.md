@@ -1,20 +1,27 @@
 # Tracks predicted from the sequence — survey and design
 
-> **Status: proposed.** Nothing here is built in this repository. A prototype outside it —
-> the 26-track yeastNN model exported to ONNX and run in onnxruntime-web, in headless Chromium,
-> on WebAssembly and WebGPU — is what the numbers below come from; the export tool, its tests and
-> a benchmark page are on yeastNN's branch `js/festive-newton-1axun0` (`gcp-export`,
+> **Status: proposed.** Nothing here is built in this repository. The numbers come from prototypes
+> outside it: first the 26-track model's architecture with random weights (§2.1–2.4), then **the
+> 29-track checkpoint** on real yeast sequence (§2.5) — exported to ONNX and run in onnxruntime-web
+> in headless Chromium on WebAssembly, and on WebGPU both on a software adapter and on **a real GPU**,
+> an NVIDIA RTX A4000 rented for twenty minutes. The export tool, its tests, a benchmark page and the
+> tiling study are on yeastNN's branch `js/festive-newton-1axun0` (`gcp-export`,
 > `scripts/browser_bench/`). When the decision is taken the design becomes a numbered `SPECS.md`
 > section in the usual way, with its own refusals.
+>
+> **Revision 2** adds §2.5, measured with the real weights, and changes one decision because of it:
+> §4.1's grid is now 1.8 kb tiles whose 2 kb outputs are cross-faded with their neighbours', since
+> plain 2 kb tiles leave visible seams.
 
 Working document for a feature that does not exist yet: coverage tracks — ATAC, MNase, Pol II,
 histone marks, factors, cohesin — **predicted from the reference sequence by a neural network, in
 the browser**, either once over a chosen extent (*one-time*) or tile by tile as the reader browses
 (*dynamic*). The model is yeastNN's Genomic Coverage Predictor (GCP): a 1D U-Net with a dilated,
 self-attending bottleneck that reads 16 kb of one-hot DNA and predicts every track over the central
-2 kb at single-base resolution. The first target is its 26-track *S. cerevisiae* model
-(`conf/experiment/26-tracks.yaml`, run `2026-09-07_13-24-42`: 22.3 M parameters, 21.3 GMAC a
-window, mean validation Pearson 0.64).
+2 kb at single-base resolution. The model measured is its 29-track *S. cerevisiae* checkpoint
+(run `29-tracks/2026-09-07_19-56-27`: 29.6 M parameters, 23.4 GMAC a window, mean validation
+Pearson 0.63); the first sketches used the 26-track configuration (`2026-09-07_13-24-42`: 22.3 M
+parameters, 21.3 GMAC), whose trunk is the same.
 
 It reads the code as it is today, says where such a feature plugs in and why, reports what was
 measured, and ends with a phased plan and the questions only the author can answer.
@@ -28,12 +35,13 @@ measured, and ends with a phased plan and the questions only the author can answ
 | Can the model run in a browser at all? | **Yes, exactly** | Exported to ONNX it is 1,151 standard nodes (1D convolutions, grouped and dilated, GELU, LayerNorm, attention, nearest resize, softplus); onnxruntime reproduces PyTorch to 4 × 10⁻⁶ relative, and onnxruntime-web's WebAssembly and WebGPU agree with it to ~10⁻⁴ |
 | Without a server? | **Yes, and it has to be** | C1 and §13 refuse server-side computation of any kind; the model is a file like any other, read where it lives, and the sequence never leaves the machine |
 | How fast on a CPU? | **~2 s a window on one core, ~0.5 s on four** | Measured in Chromium on a 2.1 GHz server core (a recent laptop's are faster): onnxruntime-web's WebAssembly is ~4× slower than native per core. The app sends no COOP/COEP (§21), so one session gets one thread; **a pool of single-threaded sessions in separate workers** scales almost linearly and beats onnxruntime's own threads |
-| How fast on a GPU? | **Not measured here — estimated 20–150 ms a window** | No GPU in the container; WebGPU was proven *correct* on a software adapter only. `scripts/browser_bench/` measures it on a real machine in a minute — Phase 0 |
-| One-time or dynamic? | **Both, on one design**: tiles anchored to the genome, computed by a model worker, kept in one cache | A tile `[k·2 kb, (k+1)·2 kb)` is a function of the sequence alone, so a predicted lane is a lazily read file, not a view-dependent derivation — which is what §18.4 holds a lane to |
-| Whole yeast genome, once? | **~6,100 windows: ~1 h on a 4-worker CPU pool, minutes on a GPU** | Stride = output length (no overlap); a *scan* task with a pre-flight figure, progress and a cancel (§18.6) |
-| While browsing? | **A gene-sized window (≤ 6 tiles) in ~1–3 s on CPU, sub-second on GPU** | Visible tiles first, centre out, one tile of margin; a cap on tiles per view beyond which the lane says *zoom in, or run the task* |
-| What does it cost to ship? | **7 MB (gzip) of runtime, loaded on first use; 45 MB of model, read from where it lives** | onnxruntime-web's WebGPU build carries its WebAssembly EP; fp16-stored weights halve the model at no measurable cost |
-| Is there a trap? | **One, found and avoided** | onnxruntime-web 1.31's WebGPU EP drops the GELU of a `Conv → GELU → Clip` chain at optimisation level ≥ `extended`; the trained model clamps every GELU, so its graph as trained is wrong on WebGPU and right on WASM. `gcp-export` drops the clamp, a no-op at fp32 |
+| How fast on a GPU? | **25–30 ms a window at batch 1, 16 ms at batch 8, on an RTX A4000** | Measured in headless Chrome on WebGPU with the 29-track checkpoint, within 2.5× of PyTorch CUDA on the same card (6.3 ms at batch 32). A laptop's integrated GPU is the number still to measure; `scripts/browser_bench/` does it in a minute |
+| One-time or dynamic? | **Both, on one design**: tiles anchored to the genome, computed by a model worker, kept in one cache | A tile — 1.8 kb, its 2 kb output cross-faded with its neighbours' (§4.1) — is a function of the sequence alone, so a predicted lane is a lazily read file, not a view-dependent derivation, which is what §18.4 holds a lane to |
+| Whole yeast genome, once? | **6,762 windows: under 2 min on the A4000, ~1 h on a 4-worker CPU pool** | A *scan* task with a pre-flight figure, progress and a cancel (§18.6) |
+| Are the tracks any good? | **As good as `gcp-predict`'s, from a 36th of the windows** | On the held-out chromosomes XV and XVI, against the demo's own bigWigs: per-base Pearson ATAC 0.65, MNase 0.67–0.69, RNA 0.62–0.65, Pol II 0.41–0.45; cross-faded tiles come within 0.003 of the 50 bp stride, with no seams (§2.5) |
+| While browsing? | **A gene-sized window (≤ 6 tiles) in ~0.1–0.2 s on the A4000, ~1–3 s on a CPU pool** | Visible tiles first, centre out, one tile of margin; a cap on tiles per view beyond which the lane says *zoom in, or run the task* |
+| What does it cost to ship? | **7 MB (gzip) of runtime, loaded on first use; 45–60 MB of model (26 or 29 tracks), read from where it lives** | onnxruntime-web's WebGPU build carries its WebAssembly EP; fp16-stored weights halve the model at no measurable cost |
+| Is there a trap? | **One, found and avoided** | onnxruntime-web 1.31's WebGPU EP drops the GELU of a `Conv → GELU → Clip` chain at optimisation level ≥ `extended`; the trained model clamps every GELU, so its graph as trained is wrong on WebGPU and right on WASM — confirmed with the real weights on the A4000, where its tracks are garbage. `gcp-export` drops the clamp, a no-op at fp32 |
 | Where does it start? | **Behind a dev feature, `predict` (§29)**, as a 1D task first | The catalogue already has the shape: base composition is a task that reads the reference and returns tracks (§18.5, `run/composition.ts`) |
 
 ---
@@ -86,19 +94,23 @@ What it does not have: a runtime for neural networks, a fourth worker, and a fil
 | Larger siblings | 93 tracks 32 GMAC, 345 tracks 59, 532 tracks 86 — the heads grow with the tracks |
 | Trained with | windows at a 50 bp stride, ≤ 5 % `N`, reverse-complement augmentation; the attention's learned positions fix the input at 16 kb |
 
+The 29-track checkpoint measured in §2.5 has the same trunk with four attention layers instead of one,
+and six groups: 29.6 M parameters, 23.4 GMAC a window.
+
 The architecture fixes the arithmetic: **every 2 kb of output costs one full 16 kb pass**, and
 nothing can be shared between neighbouring windows past the attention, which mixes the whole
-window. So the cost of a view is the number of 2 kb tiles in it, and the only levers are fewer
+window. So the cost of a view is the number of windows in it — one per tile — and the only levers are fewer
 tiles, faster passes, or a model trained to emit a longer output per pass (§10, Q5).
 
 ---
 
 ## 2. What was measured
 
-Everything in this section was run in this container (4 vCPU Xeon at 2.1 GHz, no GPU) on the
-26-track model's architecture and the run's own configuration, with **random weights** — the
-checkpoints are not in either repository. Speed and correctness do not depend on the weights; the
-quality of the tracks, and the effect of tiling on it, do (§2.4).
+§2.1–2.4 were run in this container (4 vCPU Xeon at 2.1 GHz, no GPU) on the 26-track model's
+architecture and the run's own configuration, with **random weights**: speed and correctness do not
+depend on the weights. §2.5 repeats what matters with the 29-track checkpoint, on real sequence, on a
+real GPU, and adds what does depend on the weights — the quality of the tracks and what tiling does to
+it.
 
 ### 2.1 Export
 
@@ -183,10 +195,58 @@ copies it folds them into. A fully fp16 graph (for WebGPU's `shader-f16`) conver
 run here. Dynamic int8 quantisation is a dead end: 3.3× **slower** on CPU (`ConvInteger`) and visibly
 less faithful.
 
-What could not be measured, and matters most: **what tiling does to the tracks**. Training saw
-windows at a 50 bp stride and `gcp-predict` averages ~40 overlapping predictions per base; a browser
-can afford one (stride 2 kb) or two (1 kb). Whether seams show at tile edges, and how much the
-Pearson against the observed tracks drops from stride 50 to 2 kb, needs the checkpoint (§9, Phase 0).
+What tiling does to the tracks needs the weights: §2.5.
+
+### 2.5 With the real weights
+
+The 29-track checkpoint (`29-tracks/2026-09-07_19-56-27`, epoch 10, validation Pearson 0.626; its
+config says `necks` and its weights carry DDP's `module.`, both of which `gcp-export` reads) on the
+demo's own FASTA, `S288c_syn40-XIII.fa`, whose chromosomes XV and XVI are the training's held-out
+test chromosomes, base for base.
+
+**Export and parity.** 118.9 MB fp32, 59.6 MB with fp16-stored weights. onnxruntime reproduces
+PyTorch to 9.5 × 10⁻⁷ (fp32) and every track to r ≥ 0.9999993 (fp16-stored). On eight real windows
+in Chromium, onnxruntime-web's WASM gives PyTorch's numbers to 9.9 × 10⁻⁶ (0.0002 % of the range;
+0.09 % with fp16-stored weights), the WebGPU EP to 2.9 × 10⁻⁶ on the software adapter and 1.7 × 10⁻⁵
+on the A4000. The graph exported with the clamp is garbage on the native WebGPU EP (largest error
+1.4 × 10⁵ on outputs that reach 4.2) and right at optimisation level `basic`, on both adapters.
+
+**On a real GPU** (RTX A4000, headless Google Chrome, Vulkan; reaching WebGPU in a container needed
+the driver's whole user space and a page on `127.0.0.1`, as yeastNN's `scripts/browser_bench/README.md`
+records):
+
+| Runtime | ms / window |
+| --- | --- |
+| WebGPU, native EP (`onnxruntime-web/webgpu`), batch 1 / 2 / 4 / 8 | 25–30 / 18–19 / 17–18 / 16 |
+| WebGPU, JSEP (`onnxruntime-web/all`), batch 1 / 8 | 105 / 28 |
+| WebGPU, fully fp16 graph | refused: the adapter exposed no `shader-f16` |
+| PyTorch CUDA (reference), batch 1 / 32, fp32 · batch 32, bf16 | 20 / 6.3 · 5.3 |
+| WASM, 1 thread, the pod's CPU · this container's | 3,141 · 2,212 |
+
+**The tracks.** Per-base Pearson with the demo's observed tracks, arcsinh-transformed by the model's
+own scale, over XV and XVI less 8 kb at each end — ATAC 0.65, MNase 0.67–0.69, RNA (forward plus
+reverse) 0.62–0.65, and RPB2/RPB11 against the Pol II ChIP-over-input 0.41–0.45 — in line with the
+model's validation figure: these are predictions of the biology, not of noise.
+
+**Tiling**, over XV:100–300 kb, where `gcp-predict`'s own 50 bp stride was run as the reference:
+
+| Tiling | Windows | Step at a tile edge ÷ elsewhere (median, worst) | r with the 50 bp stride (median) | Pearson with observed: ATAC · MNase · RNA · Pol II |
+| --- | --- | --- | --- | --- |
+| 2 kb tiles, no overlap | 102 | 3.9, 19.6 (SCC1) | 0.9978 | 0.671 · 0.716 · 0.571 · 0.532 |
+| **1.8 kb tiles, 100 bp cross-fade** | **113** | **0.98, 1.24** | **0.9984** | **0.672 · 0.716 · 0.576 · 0.530** |
+| 1 kb stride, triangular weights | 204 | 0.99, 1.10 | 0.9995 | 0.673 · 0.716 · 0.576 · 0.528 |
+| 50 bp stride (`gcp-predict`) | 4,080 | 1.03, 1.13 | 1 | 0.674 · 0.718 · 0.578 · 0.529 |
+
+Tiling costs no accuracy worth the name, but plain tiles leave a step at every edge — four times the
+usual base-to-base change, twenty for cohesin — that a zoomed lane would show. Cross-faded 1.8 kb
+tiles remove it for 11 % more windows. Averaging each window with its reverse complement adds
+0.007–0.018 for ATAC, MNase and RNA and takes 0.004 from Pol II, at twice the cost: an option, off by
+default.
+
+**In the app.** The predictions over XV, written as bigWigs and opened beside the observed tracks in
+the 1D browser — what the one-time task would produce, made outside the app — show predicted ATAC
+peaks on the observed ones at 50 kb, and at 6 kb a predicted MNase nucleosome ladder that matches the
+observed one peak for peak.
 
 ---
 
@@ -218,10 +278,13 @@ Pearson against the observed tracks drops from stride 50 to 2 kb, needs the chec
 
 ### 4.1 Tiles anchored to the genome
 
-Every sequence is cut into **tiles of the model's output length**, `[k·2000, (k+1)·2000)`, the last
-one clipped. Tile *k*'s input is `[k·2000 − 7000, k·2000 + 9000)`. A tile's values are a function of
-the model, the reference's residues under that input, and two settings (reverse-complement
-averaging, output space) — never of the window being looked at. So:
+Every sequence is cut into **tiles of 1.8 kb**, `[k·1800, (k+1)·1800)`, the last one clipped. Tile
+*k*'s window reads `[k·1800 − 7100, k·1800 + 8900)`, and its 2 kb output covers
+`[k·1800 − 100, k·1800 + 1900)`: 100 bp past the tile on either side, where it is cross-faded
+linearly with its neighbour's. Plain 2 kb tiles were the first design and leave a step at every edge
+(§2.5); this costs 11 % more windows and leaves none. A base's value is a function of at most two
+windows, both fixed by the grid, of the model, the reference's residues under them, and two settings
+(reverse-complement averaging, output space) — never of the window being looked at. So:
 
 - the dynamic lane is **a lazily read file**: two readers looking at the same place see the same
   numbers whatever they did before, which is §18.4's discipline;
@@ -231,22 +294,23 @@ averaging, output space) — never of the window being looked at. So:
   window shows*.
 
 Where the input runs off a sequence it reads as `N`, and the model was trained on windows with at
-most 5 % `N` (800 bp of 16 kb): so the first and last four tiles of a linear chromosome — the 8 kb
+most 5 % `N` (800 bp of 16 kb): so the first and last four tiles of a linear chromosome — the ~7 kb
 whose inputs run more than 800 bp past an end, give or take the clipped last tile — are **gaps**,
 `NaN`, as the 7 kb `gcp-predict` does not predict either; and a tile whose input is more than 5 %
 `N` anywhere is a gap too — a gap and a zero are not the same thing (§18.5). A **declared-circular** sequence (§8.15) has
 no ends: its inputs wrap round the origin, so a mitochondrion or a plasmid is predicted everywhere.
 
-Overlap is a setting, not a grid: a stride of 1 kb computes the half-tiles between and averages
-two predictions a base, at twice the cost; reverse-complement averaging doubles it again. Their
-defaults wait for §2.4's measurement.
+Finer averaging is a setting, not a grid: a 1 kb stride with triangular weights agrees with the 50 bp
+stride to r 0.9995 rather than 0.9984, for twice the windows; reverse-complement averaging adds
+0.01–0.02 to accessibility, MNase and RNA, for twice again. Both off by default (§2.5).
 
 ### 4.2 The model worker
 
 A fourth worker kind, opened on the first need and closed with the session, as the analysis mount
 is (§18.3):
 
-- **On WebGPU, one worker** holds one session and runs windows in small batches.
+- **On WebGPU, one worker** holds one session and runs windows in batches of four to eight — 16–17 ms
+  a window on the A4000, against 25–30 ms one at a time (§2.5).
 - **On CPU, a pool**: `min(cores − 1, 4, memory ÷ 400 MB)` workers, each a single-threaded session
   on its own windows, sent each window's residues as bytes (16 KB; one-hot encoding them is the
   worker's business) — the `pearsonThreads` pattern of copies rather than shared memory. Fewer where memory is short, one where nothing else fits.
@@ -258,8 +322,9 @@ is (§18.3):
 - **Residues come from the annotations worker**, which holds the reference, by range — a window's
   16 kb is one `read` — so the model worker never mounts the FASTA.
 
-The **tile cache** holds finished tiles at full resolution, `26 × 2000` float32s (208 KB) a tile,
-least recently used out first, under a budget (say 256 MB ≈ 1,200 tiles ≈ 2.4 Mb of genome); a task
+The **tile cache** holds finished windows' outputs at full resolution, `tracks × 2000` float32s a
+window (232 KB for 29 tracks), least recently used out first, under a budget (say 256 MB ≈ 1,100
+windows ≈ 2 Mb of genome); a task
 that covers more than the budget keeps its result as a profile at its own bin size instead (§4.3).
 Tiles are not persisted (§18.5: the recipe is, the values are not) — Q4 asks whether predictions
 should be the exception.
@@ -270,13 +335,13 @@ A 1D task beside base composition, in the same shape:
 
 - **Parameters**: the reference; the model; the tracks to make, by group; the extent (the window on
   screen, the sequences ticked, or the genome); the bin size of the result (1 bp up to a few Mb,
-  10 bp by default above a megabase — 26 genome-wide tracks at 1 bp are 1.3 GB); overlap and
+  10 bp by default above a megabase — 29 genome-wide tracks at 1 bp are 1.4 GB); finer and
   reverse-complement averaging; and the output space, CPM or arcsinh.
-- **Estimate**: *scan* above a few tiles — *6,088 windows of 16 kb, about 54 min on 4 CPU workers*
-  or *about 6 min on this GPU*, the rate measured by the worker's first window on this machine, not
-  assumed.
+- **Estimate**: *scan* above a few tiles — *6,762 windows of 16 kb, about 2 min on this GPU* or
+  *about an hour on 4 CPU workers*, the rate measured by the worker's first windows on this machine,
+  not assumed.
 - **Output**: one `ProfileOutput` per track, grouped by the model's groups (`group`), coloured by
-  group, labelled with the model and the track (*ATAC · gcp 26-tracks*), with the model's
+  group, labelled with the model and the track (*ATAC · gcp 29-tracks*), with the model's
   description of the track as its summary line.
 - **Provenance**: the model's file and its `gcp-onnx/1` metadata (experiment, run, epoch, the metric
   it was chosen on), the reference, the grid, the runtime (WebGPU or WASM), and the agreement check.
@@ -293,7 +358,7 @@ pending, and asks the model worker for the tiles it lacks; each tile that lands 
 `revision`, and the lane fetches again on its next frame (§18.5's mechanism, unchanged). The pending
 stretch is drawn as pending — hatched, as a read in flight is — not as a gap.
 
-**A cap on tiles per view** keeps the lane bounded (§18.6): past it (say 48 tiles, ~100 kb), the
+**A cap on tiles per view** keeps the lane bounded (§18.6): past it (say 56 tiles, ~100 kb), the
 lane draws the tiles it already has and says once, in its row, *zoom in to predict here, or run
 Predicted coverage over this sequence*. A whole chromosome is the task's job, priced and cancellable,
 never a side effect of a zoom.
@@ -351,7 +416,7 @@ reads, by range on a remote file.
 - **Safe to open from anywhere**: an ONNX graph is data, run by a fixed set of kernels; unlike a
   pickled PyTorch checkpoint it cannot carry code. The worst a hostile model can do is be large,
   which a size limit refuses before reading.
-- **Published like the demo data**: the lab's 26-track model on the bucket, offered by the
+- **Published like the demo data**: the lab's 29-track model on the bucket, offered by the
   *Example datasets* store beside the yeast FASTA, its ATAC, MNase and Pol II bigWigs — the observed
   tracks the predictions can be compared with (§8.1).
 
@@ -369,10 +434,11 @@ time — applies whole. **The reference is `gcp-predict`.**
 - **Grid**: the tiling (offsets, clipping, the 7 kb gaps, the `N` rule, the wrap round a circle) is
   pure arithmetic and tested as such, against hand-computed windows.
 - **Accelerator**: the agreement check of §4.2 is itself tested, with a stub session that disagrees.
-- **Validation notebook**: a section comparing the browser's tracks with `gcp-predict --stride 2000`
-  base for base (they should agree to fp32 rounding), and both with the observed bigWigs at strides
-  2000, 1000 and 50 — the number that decides the defaults. **Timing notebook**: windows per second on
-  WASM and WebGPU, from `scripts/browser_bench/`'s measurements.
+- **Validation notebook**: a section comparing the browser's tracks base for base with the same
+  cross-faded tiling computed in Python by yeastNN's `tiling_study.py` (they should agree to fp32
+  rounding), and both with `gcp-predict`'s 50 bp stride and the observed bigWigs, as §2.5 did.
+  **Timing notebook**: windows per second on WASM and WebGPU, from `scripts/browser_bench/`'s
+  measurements.
 - **UI rule**: the lane, the card and the task's drawer are screenshots before they are done
   (`scripts/ui-gallery.mjs`), pending tiles included.
 
@@ -398,18 +464,20 @@ Each with its mechanism and its way out, in the §13 style:
 
 **Phase 0 — measure what could not be measured here** (yeastNN side; days, no app code)
 
-1. `gcp-export` the real 26-track checkpoint (`--space cpm --fp16-weights`). *Built on yeastNN's
-   branch, with tests.*
-2. Run `scripts/browser_bench/` on the machines readers have — a recent MacBook, a Windows laptop
-   with an integrated GPU, a workstation with a discrete one: ms a window on WebGPU and on the pool,
-   and the WebGPU-against-WASM check. *Built.*
-3. Tiling's effect on quality: Pearson against the observed tracks on the validation chromosomes
-   (XIII, XIV) at strides 2000, 1000 and 50, with and without reverse-complement averaging, and a
-   look at the seams. This sets §4.1's defaults.
-4. Report the WebGPU EP bug upstream with the two-node reproduction, after confirming it on a GPU.
+1. `gcp-export` a real checkpoint (`--space cpm --fp16-weights`). *Done for the 29-track checkpoint,
+   with tests (§2.5).*
+2. Run `scripts/browser_bench/` on the machines readers have: ms a window on WebGPU and on the pool,
+   and the WebGPU-against-WASM check. *Done on one workstation GPU (RTX A4000: 16–30 ms a window);
+   a recent MacBook and a Windows laptop with an integrated GPU are still to run.*
+3. Tiling's effect on quality, against the observed tracks on held-out chromosomes, at several
+   tilings, with and without reverse-complement averaging, and the seams. *Done (§2.5, yeastNN's
+   `scripts/browser_bench/tiling_study.py`): 1.8 kb cross-faded tiles, §4.1's default.*
+4. Report the WebGPU EP bug upstream with the two-node reproduction. *Confirmed on the A4000 with the
+   real weights; the report is still to file.*
 
-*Go/no-go*: if WebGPU is ≤ 100 ms a window on a typical laptop and stride 2000 loses little against
-stride 50, both modes are worth building; if only the pool is fast enough, the one-time task alone is.
+*Go/no-go*: on the A4000, WebGPU is three to six times under the 100 ms a window the plan asked of a
+laptop, and tiling costs nothing measurable: both modes are worth building. The laptops decide how
+large the dynamic lane's cap can be, not whether it exists.
 
 **Phase 1 — the one-time task, behind `predict`**
 
@@ -448,8 +516,9 @@ both); and, if the browser is a target, consider a model whose output is longer 
 
 ## 10. Questions only the author can answer
 
-1. **Where do the checkpoints live**, and which model should be the first published one — the
-   26-track run of 2026-09-07 (validation Pearson 0.64), or a larger one with per-group outputs?
+1. **Which model is the first published one?** The checkpoint available is the 29-track run of
+   2026-09-07 (validation Pearson 0.626), and everything in §2.5 is measured on it; a larger one would
+   want per-group outputs (§2.2) and a laptop measurement of its own.
 2. **The archived builds**: the runtime once at a shared, versioned path (and the feature everywhere),
    or the feature left out of `/v/<commit>/` and `/pr/<n>/` (§5)?
 3. **The standalone file**: inline the runtime (≈ +20 MB of base64), or the task waits there for a
