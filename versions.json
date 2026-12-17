@@ -270,6 +270,13 @@
   ],
   "pulls": [
     {
+      "number": 216,
+      "commit": "eee4a40",
+      "title": "feat(browser): edit a sequence's letters, and find a sequence exactly with ⌘F (§8.8)",
+      "branch": "js/loving-noether-gqikxf",
+      "date": "2026-12-17T16:33:37Z"
+    },
+    {
       "number": 215,
       "commit": "920c1fe",
       "title": "feat(structure): draw a 3D model as webgraal does, in its key's colours, on a backdrop it fades into (§25.3, §25.5, §25.7)",
