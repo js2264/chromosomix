@@ -1511,6 +1511,16 @@ export interface PredictContext {
   rateMs?: number
   /** Bases one window predicts, from the open model's geometry. */
   tile?: number
+  /**
+   * The stretch a `window`-scoped run would predict, and `null` where the view
+   * is not one stretch — the whole genome, or across a junction (§34.7).
+   *
+   * Carried rather than derived from {@link AnalysisContext.framing}, because
+   * the framing counts bins of a grid and says nothing about how many sequences
+   * it crosses. The run reads the same answer, so the estimate's number and the
+   * run's work are the same window or there is no run.
+   */
+  window?: { contig: string; start: number; end: number } | null
 }
 
 export interface AnalysisContext {

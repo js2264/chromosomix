@@ -31,9 +31,10 @@ import type { AnalysisContext, Params, TaskResult } from '../analysis/types'
 import { chosenTracks } from '../analysis/tasks/predicted'
 import { catalogueIndex, parseCatalogue, type Checkpoint } from './catalogue'
 import { PredictEngine } from './engine'
-import { gridOf, windowCount, windowsOver } from './grid'
+import { VIEW_CAP, gridOf, windowCount, windowsOver } from './grid'
 import { describeModel, modelLine, METADATA_KEY, type PredictModel, type PredictUnits } from './model'
 import { metadataByRange } from './onnx'
+import { fmt } from '../units'
 
 /** What the session must give the runner to do its work. */
 export interface PredictHost {
@@ -152,7 +153,15 @@ export function predictedNote(open: OpenPrediction | null): string | null {
   const info = open.engine.session
   const where =
     info === null ? '' : ` · ${info.info.provider === 'webgpu' ? (info.info.adapter ?? 'GPU') : 'processor'}`
-  return `${open.checkpoint.title} · ${modelLine(open.model)}${where}`
+  // …and what the rows do on their own, which is the question a reader asks
+  // first on seeing one half drawn (§34.4). Here rather than on the lane
+  // because this is a paragraph in a card and wraps; the lane's gutter is one
+  // line that gets cut in the middle, so it carries the count and no advice.
+  const span = fmt.bp(VIEW_CAP * open.engine.spec.grid.tile)
+  return (
+    `${open.checkpoint.title} · ${modelLine(open.model)}${where}. ` +
+    `Rows fill in as you browse, up to ${span} at a time; for a wider stretch, run the task over it.`
+  )
 }
 
 /** The tracks a run will make rows for, from the form's answer. */

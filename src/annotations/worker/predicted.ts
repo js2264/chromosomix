@@ -31,9 +31,10 @@
 
 import { contigIndexOf } from '../../genome/naming'
 import { halfAt } from '../../predict/f16'
-import { gridOf, offsetIn, weightAt, windowCount, windowsOver, type Grid } from '../../predict/grid'
+import { VIEW_CAP, gridOf, offsetIn, weightAt, windowCount, windowsOver, type Grid } from '../../predict/grid'
 import { toUnits, type PredictUnits } from '../../predict/model'
 import type { Region, TrackSampleSet, TrackSamples } from '../types'
+import { fmt } from '../../units'
 
 /** Means and maxima kept per track per window, over the window's own tile. */
 export const SUMMARY_BINS = 10
@@ -48,11 +49,8 @@ const SUMMARY_BPP = 200
 /** At most this many intervals per region in one answer, as `binVector.ts` caps them. */
 const MAX_INTERVALS = 4096
 
-/**
- * Windows a view may ask for while it is browsed: ~86 kb of a 1.8 kb grid, a
- * few seconds on a laptop's integrated GPU. Wider is the task's.
- */
-export const VIEW_CAP = 48
+/** Windows a view may ask for while it is browsed; stated in `predict/grid.ts`. */
+export { VIEW_CAP }
 
 /** Full-resolution windows held per set, in bytes, before the oldest-drawn are let go. */
 const DEFAULT_BUDGET = 160 * 1024 * 1024
@@ -109,6 +107,44 @@ interface Held {
 
 /** The page's ear: windows a lane needs and the set does not hold. */
 export type WantsListener = (set: string, contig: string, windows: number[]) => void
+
+/**
+ * What a predicted lane says about itself, or `undefined` where it has nothing
+ * to say because the whole view is drawn.
+ *
+ * Three states, and the reader needs to tell them apart (§34.4):
+ *
+ * - **filling in** — tiles are being made now, and the lane will finish by
+ *   itself. The count falls as they land, so the line is a progress readout
+ *   without a bar.
+ * - **capped** — the view is wider than browsing will fill (`VIEW_CAP`), so
+ *   nothing is happening and nothing will until the reader zooms in or runs
+ *   the task. Said with the count, because *41 of 401 tiles* tells a reader
+ *   what the blank stretches are far better than the word *wide* does.
+ * - **drawn** — nothing missing, no note, and the lane shows its value range
+ *   as every other lane does.
+ *
+ * **Short on purpose.** This is drawn on one line in the lane's gutter and is
+ * cut in the middle where there is no room (`laneLabel.ts`), so it carries the
+ * state and no advice; what to *do* about a capped view is a sentence on the
+ * Predicted card, which is HTML and wraps.
+ */
+export function laneState(counts: {
+  inView: number
+  missing: number
+  working: number
+  capped: boolean
+  asking: boolean
+}): string | undefined {
+  const { inView, missing, working, capped } = counts
+  if (missing <= 0 || inView <= 0) return undefined
+  const drawn = Math.max(0, inView - missing)
+  if (capped) return `${fmt.int(drawn)} of ${fmt.int(inView)} tiles · too wide to fill in`
+  if (working > 0) return `predicting — ${fmt.int(Math.min(working, missing))} tiles to go`
+  // Missing, not capped, and nothing in flight: an exact read that asks for
+  // nothing (a figure, an export), or a frame between the ask and the answer.
+  return `${fmt.int(drawn)} of ${fmt.int(inView)} tiles predicted`
+}
 
 export class PredictedSet {
   readonly grid: Grid
@@ -230,6 +266,12 @@ export class PredictedSet {
     const coarse = !exact && basesPerPixel > SUMMARY_BPP
     const missing = new Map<string, number[]>()
     let missingCount = 0
+    // What the note is written from: how many tiles the view covers, and how
+    // many of those are on their way (§34.4). A reader looking at a half-drawn
+    // lane cannot tell *nothing here* from *not computed yet* from *never will
+    // be*, and those are three different things to do next.
+    let inView = 0
+    let working = 0
     const out: TrackSamples[] = []
     let min = Number.POSITIVE_INFINITY
     let max = Number.NEGATIVE_INFINITY
@@ -243,13 +285,18 @@ export class PredictedSet {
       if (!(end > start)) continue
       const byContig = this.held.get(contig.name)
       for (const k of windowsOver(this.grid, contig.length, start, end, this.round.has(contig.name))) {
+        inView++
         const held = byContig?.get(k)
         const lacking = held === undefined || (!held.gap && !coarse && held.values === null)
         if (!lacking) continue
         const key = `${contig.name}:${k}`
         missingCount++
         const askedAt = this.asked.get(key)
-        if (askedAt !== undefined && now - askedAt < ASK_AGAIN_MS) continue
+        if (askedAt !== undefined && now - askedAt < ASK_AGAIN_MS) {
+          // Posted to the page and not back yet: being made, right now.
+          working++
+          continue
+        }
         const list = missing.get(contig.name) ?? []
         list.push(k)
         missing.set(contig.name, list)
@@ -266,15 +313,15 @@ export class PredictedSet {
       out.push(samples)
     }
 
-    let note: string | undefined
-    if (missingCount > VIEW_CAP) {
-      note = 'Too wide to predict as you browse — zoom in, or run Predicted coverage over it.'
-    } else if (wants !== null) {
+    const capped = missingCount > VIEW_CAP
+    if (!capped && wants !== null) {
       for (const [contig, windows] of missing) {
         for (const k of windows) this.asked.set(`${contig}:${k}`, now)
         wants(this.spec.set, contig, windows)
+        working += windows.length
       }
     }
+    const note = laneState({ inView, missing: missingCount, working, capped, asking: wants !== null })
     return {
       basesPerPixel,
       regions: out,

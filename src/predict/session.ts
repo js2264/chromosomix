@@ -23,6 +23,7 @@ import { PredictEngine } from './engine'
 import { gridOf } from './grid'
 import type { Checkpoint } from './catalogue'
 import type { PredictModel, PredictUnits } from './model'
+import { drain, WindowQueue } from './queue'
 import { predictedNote, rowIdOf, setIdOf } from './run'
 
 /** A run's progress, as the drawer shows it. */
@@ -43,8 +44,10 @@ interface Open {
 export class PredictSession {
   private open: Open | null = null
   private unsubscribe: (() => void) | null = null
-  /** Sets being filled for a lane right now, so two frames do not queue twice. */
+  /** Whether the drain loop below is running, so two wants do not start two. */
   private filling = false
+  /** Windows a lane has asked for and this session has not made yet (`queue.ts`). */
+  private readonly queue = new WindowQueue()
 
   constructor(
     private readonly annotations: () => AnnotationClient | null,
@@ -247,19 +250,35 @@ export class PredictSession {
   /**
    * A lane asked for windows the set has not got: make them, then redraw.
    *
-   * One at a time, so a drag across a chromosome does not queue a hundred
-   * batches; what the next frame asks for is asked again by that frame.
+   * **Queued, never dropped.** This used to return while another fill was in
+   * flight, on the argument that the next frame would ask again. It does not:
+   * the worker records a window the moment it posts it (`predicted.ts`'s
+   * `asked`) and will not post it again for a few seconds, so a batch
+   * refused here was a batch nobody asked for twice. Scrolling raises wants
+   * faster than a fill completes, so every refusal left a stretch of lane
+   * permanently blank between two that had filled — the gaps in a dragged
+   * view. Now the windows go into a queue and the drain runs until it is
+   * empty, which is also what lets the worker's record stay true: everything
+   * posted arrives, as values or as a gap, and clears itself.
+   *
+   * The queue is bounded (`queue.ts`), and it is the **oldest** that go when it
+   * is full: those are the windows furthest behind a moving view, and the
+   * worker asks again for any of them still on screen.
    */
   private async fill(contig: string, windows: number[]): Promise<void> {
-    const open = this.open
-    if (open === null || this.filling) return
+    if (this.open === null || windows.length === 0) return
+    this.queue.add(contig, windows)
+    if (this.filling) return
     this.filling = true
     try {
-      await open.engine.ensureWindows(contig, windows)
-      this.bump()
-    } catch {
-      // A window that could not be made is a gap the lane draws as a gap; a
-      // failure here must not take the session with it.
+      await drain(
+        this.queue,
+        async (next) => {
+          await this.open?.engine.ensureWindows(next.contig, next.windows)
+        },
+        // Re-read each turn: a close between batches must stop the drain.
+        { open: () => this.open !== null, after: () => this.bump() },
+      )
     } finally {
       this.filling = false
     }
@@ -298,6 +317,10 @@ export class PredictSession {
   async close(): Promise<void> {
     this.unsubscribe?.()
     this.unsubscribe = null
+    // Nothing queued survives the model that was going to make it: the drain
+    // loop re-reads `open` and stops, and a window left here would be asked of
+    // whichever model opened next (`queue.ts`).
+    this.queue.clear()
     const open = this.open
     if (open === null) return
     const store = this.store()

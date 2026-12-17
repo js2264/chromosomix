@@ -101,6 +101,7 @@ import {
   parseLocus,
   rangeToUnits,
   unitsToRange,
+  unitsWithinOneContig,
   type Assembly,
   type LocusRange,
 } from '../genome/assembly'
@@ -1647,6 +1648,20 @@ export class BrowserView {
    */
   framedRange(): LocusRange | null {
     return this.currentRange()
+  }
+
+  /**
+   * The stretch on screen **only where it is one** — `null` over the whole
+   * genome, or across a junction.
+   *
+   * {@link framedRange} names the view by the sequence under its midpoint and
+   * clips to it (`unitsToRange`), which is what a label and a deck's lock want.
+   * A caller that is going to *compute over* the answer wants the other
+   * question, and asking the first one got chromosome X predicted whole from a
+   * whole-genome view (§34.7, `unitsWithinOneContig`).
+   */
+  framedWindow(): LocusRange | null {
+    return unitsWithinOneContig(this.view, this.scale.domain as [number, number])
   }
 
   /**

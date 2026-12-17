@@ -16,6 +16,9 @@ import { describe, expect, it } from 'vitest'
 import { PredictedSet, VIEW_CAP, type PredictedWindow } from '../../src/annotations/worker/predicted'
 import { packHalf } from '../../src/predict/f16'
 import { outputOf, weightAt } from '../../src/predict/grid'
+import type { LaneFrame } from '../../src/render/lane'
+import { LocusAxis } from '../../src/render/locus'
+import { laneNote, profileOf } from '../../src/render/tracks'
 
 const TRACKS = 2
 const GEOMETRY = { input: 16000, output: 2000, offset: 7000 }
@@ -143,7 +146,10 @@ describe('a predicted lane', () => {
     const whole = [{ contig: 'I', start: 0, end: 100_000 }] // 56 windows, past the cap
     const answer = set.sample(row, whole, 1, false, (_s, _c, windows) => asked.push(windows))
     expect(asked).toEqual([])
-    expect(answer.note).toMatch(/zoom in/i)
+    // The state, and the count that makes the blank stretches legible; what to
+    // do about it is the card's sentence, which has room to wrap (§34.4).
+    expect(answer.note).toMatch(/too wide to fill in/i)
+    expect(answer.note).toMatch(/0 of 56 tiles/)
     // The cap is what decides it: a narrower view asks.
     const narrow = [{ contig: 'I', start: 0, end: VIEW_CAP * set.grid.tile - set.grid.tile }]
     set.sample(row, narrow, 1, false, (_s, _c, windows) => asked.push(windows))
@@ -255,6 +261,82 @@ describe('a predicted lane', () => {
     )
     expect(asked).toHaveLength(1)
     expect([...asked[0]].sort((a, b) => a - b)).toEqual([0, 19])
+  })
+
+  it('says how much of a wide view is predicted, rather than going quiet (§34.4)', () => {
+    // Screenshot of the real app: a 719.8 kb view with three predicted blocks
+    // in it. The lane drew data, so it kept its value range and said nothing —
+    // and the reader had no way to tell the blank stretches from flat signal.
+    const set = new PredictedSet({
+      set: 'set',
+      tracks: TRACKS,
+      geometry: GEOMETRY,
+      contigs: [{ name: 'XIII', length: 924_431 }],
+      space: 'arcsinh',
+      scale: [2, 4],
+    })
+    const landed: PredictedWindow[] = []
+    for (const [from, to] of [
+      [90, 180],
+      [230, 300],
+      [360, 410],
+    ]) {
+      for (let k = from; k < to; k++) landed.push({ ...flatWindow(set, k, [1.5, 2.5]), contig: 'XIII' })
+    }
+    set.add(landed)
+    const answer = set.sample(row, [{ contig: 'XIII', start: 155_347, end: 875_180 }], 360, false, () => {})
+    // Data on the lane *and* something to say about it.
+    expect(answer.extent).not.toBeNull()
+    expect(answer.note).toMatch(/of 401 tiles/)
+    expect(answer.note).toMatch(/too wide/)
+    // Short enough for a lane's gutter: the advice is the card's.
+    expect((answer.note ?? '').length).toBeLessThanOrEqual(42)
+    expect(answer.note).not.toMatch(/zoom|run Predicted/)
+  })
+
+  it('says it is predicting while the tiles it asked for are on their way', () => {
+    const set = makeSet()
+    const asked: number[][] = []
+    const first = set.sample(row, [{ contig: 'I', start: 18_000, end: 30_000 }], 1, false, (_s, _c, w) =>
+      asked.push(w),
+    )
+    expect(asked).toHaveLength(1)
+    expect(first.note).toMatch(/^predicting/)
+    // Asked again before they land: still predicting, not silent.
+    const again = set.sample(row, [{ contig: 'I', start: 18_000, end: 30_000 }], 1, false, () => {})
+    expect(again.note).toMatch(/^predicting/)
+    // They land, and the lane has nothing left to say.
+    set.add(asked[0].map((k) => flatWindow(set, k, [1.5, 2.5])))
+    const done = set.sample(row, [{ contig: 'I', start: 18_000, end: 30_000 }], 1, false, () => {})
+    expect(done.note).toBeUndefined()
+  })
+
+  it('keeps its note on the way to the lane, even having drawn something', () => {
+    // `profileOf` used to hang the note on the empty profile alone, on the rule
+    // that a note means a lane drew nothing. A predicted lane breaks that rule,
+    // and the note was silently dropped for every view that had any data in it.
+    const set = makeSet()
+    set.add([flatWindow(set, 10, [1.5, 2.5])])
+    const answer = set.sample(row, [{ contig: 'I', start: 0, end: 100_000 }], 1, false, null)
+    expect(answer.note).toBeDefined()
+    expect(answer.regions.length).toBeGreaterThan(0)
+    // One stretch of chromosome I across 400 pixels, at 250 bases a pixel.
+    const axis = new LocusAxis([
+      { contig: 'I', unitStart: 0, unitEnd: 400, bpStart: 0, bpPerUnit: 250, contigLength: 100_000 },
+    ])
+    const frame: LaneFrame = {
+      orientation: 'bottom',
+      toPixel: (unit) => unit,
+      toUnit: (pixel) => pixel,
+      domain: [0, 400],
+      alongFrom: 0,
+      alongTo: 400,
+      acrossFrom: 0,
+      thickness: 40,
+    }
+    const profile = profileOf(frame, axis, answer)
+    expect(profile.note).toBe(answer.note)
+    expect(laneNote([{ profile }])).toEqual({ kind: 'text', text: answer.note })
   })
 
   it('answers a name the reference spells differently, as every lane does (§5.9)', () => {

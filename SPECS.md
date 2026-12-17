@@ -17442,6 +17442,28 @@ nothing; on the stage it threw the typed name away, since a click away leaves a 
   keeps Tab among its own controls (`ui/Modal.ts`), leaves a field that walks Tab itself alone — the
   field carries `data-tab-walk` — so one key is answered once.
 
+### 26.9 The instruments say what the machine is, not only what it is spending
+
+The status bar's items are what this tab is using — bytes held, cores busy — and one that is not:
+the **graphics adapter**, as the browser describes it. It is there because the answer changes what
+a reader should expect of their own machine by a factor of forty (§34.5), and until it was written
+down it was the one resource a reader had no way to see. Three states, and they are three rather
+than two because the middle one is the one somebody can act on:
+
+- **a name** — `metal-3`, `rdna3`, `swiftshader` — the architecture where the adapter gives one,
+  else the vendor, else `GPU`: the shortest true form, as every item on this bar is written;
+- **`none`** — this browser has WebGPU and would not give this page an adapter. A blocklisted
+  driver, a battery-saving setting, a headless or remote session;
+- **`no WebGPU`** — the browser has none to give.
+
+The panel carries the vendor, the architecture, the device as reported, the largest buffer a shader
+may read, and whether half-precision shaders are offered. It is asked **once** per page: an adapter
+does not appear under a live page, and `requestAdapter` is not a question to ask per frame. Nothing
+is created by asking — no device, no shader, and never WebGL's debug-renderer extension, which is a
+fingerprinting surface and would say nothing this does not. The panel does not name what the page
+would *use* it for: the one thing that does is behind a switch (§29), and an item every reader sees
+must not name a feature most of them have not got.
+
 ## 27. Editing the reference
 
 A stage where the reader edits the reference a contact map was built against — cut, invert, move,
@@ -19826,13 +19848,32 @@ one reference — held in the annotations worker, and the rows are views of one 
   not is a gap on screen and is **asked for** — the worker sends the page an unsolicited *wants*
   message naming the set, the sequence and the windows, and asks again for the same window at most
   once every 4 s.
+- **What is asked for is queued, never dropped.** The page used to refuse a batch while another was
+  being made, on the argument that the next frame would ask again. It does not: the worker records a
+  window the moment it posts it, so a batch refused was a batch nobody asked for twice, and a reader
+  who scrolled got a lane with stretches permanently blank between stretches that had filled. The
+  overflow waits in a queue instead, in the order it was asked for, bounded at four views' worth
+  (192 windows); when it is full the **oldest** go, those being the windows furthest behind a moving
+  view, and the worker asks again for any of them still on screen.
 - **Wide views are drawn from summaries.** Each window carries ten bins over its own tile — mean and
   max, in both units — computed when it lands and kept when its full-resolution values are let go.
   Above 200 bases per pixel the lane draws those, so a whole chromosome draws from what is held
   without asking for anything.
 - **A view too wide to predict says so.** Beyond 48 windows of new work the lane draws what it has,
-  notes that the view is too wide to fill in as it is browsed, and asks for nothing: browsing must
-  not quietly start an hour of arithmetic.
+  says so, and asks for nothing: browsing must not quietly start an hour of arithmetic.
+- **The lane says which of three states it is in**, because a reader looking at a half-drawn lane
+  cannot otherwise tell *nothing here* from *not computed yet* from *never will be*, and those are
+  three different things to do next. `predicting — 12 tiles to go` while they are being made, the
+  count falling as they land; `41 of 401 tiles · too wide to fill in` where browsing has declined;
+  and **nothing at all** once the view is whole, when the lane shows its value range as every other
+  lane does. It is one line in the lane's gutter and is cut in the middle where there is no room, so
+  it carries the state and no advice — what to *do* about a capped view is a sentence on the
+  Predicted card, which is a paragraph and wraps (§34.8).
+
+  A note used to ride only on a profile that drew *nothing*, which is true of every other kind of
+  lane and was assumed of all of them; a predicted lane is the first that can have data and
+  something to say at the same time, and for every view with any data in it the something was
+  silently dropped.
 - **What is held is capped** at 160 MB of full-resolution windows per set, the least recently drawn
   let go first; their summaries stay.
 
@@ -19900,6 +19941,17 @@ has been measured at — and says it has not been measured yet where that is tru
 guessing. It refuses, before anything is fetched, a run with no reference loaded, no model chosen,
 or no track ticked.
 
+**What *this window* means is asked precisely.** The view is resolved to a stretch *only where it is
+one*: over the whole genome, or across a junction, there is no window and the run is refused in
+those words. Naming a view by the sequence under its midpoint and clipping to it — which is what a
+*label* wants, and what the browser's own locus does — made *this window* mean all 745 kb of
+chromosome X on a 12.16 Mb view of S288c, so pressing **Run** on a freshly opened FASTA quietly
+predicted a chromosome nobody had named, while the estimate beside it had costed the whole genome.
+A window **wider than a view fills in by itself** (48 tiles, 86.4 kb) is refused too, and points at
+*whole sequences*: below that line the rows arrive on their own, so a run is a way of asking for it
+now; above it, browsing declines, and a run started from a zoom level the reader happened to be at
+is not a scope they chose.
+
 Running it opens the model (fetch, digest, session, the check of §34.5), computes the windows the
 scope covers that the cache has not got, and makes a row per ticked track on the Predicted card. Its
 notes say which provider ran, how many windows were predicted, and that browsing past the extent
@@ -19914,6 +19966,9 @@ The predicted rows live on a card of their own in the Annotations panel, headed 
 every column the Tracks card appears in. It carries one line about the model — its label, its track
 count, its parameters and the provider that ran it — and then one row per track, each with the
 track's own name and the model's line about it.
+
+The card is also where the advice lives: *rows fill in as you browse, up to 86.4 kb at a time; for a
+wider stretch, run the task over it.* A paragraph wraps, and a lane's gutter does not (§34.4).
 
 A card of its own, and not rows in the Tracks card, because the two differ in what the reader needs
 to know: a track in the Tracks card came from a file somebody made, and a row here is this model's
@@ -19957,7 +20012,8 @@ the interior and across a fade, the command's numbers agree to the sixth digit a
 | The model | once per session, 59.6 MB for the 29-track checkpoint; the runtime, once, from an immutable path |
 | A window | one forward pass, 23.4 GMAC: 16–30 ms on a discrete GPU, 80–150 ms estimated on an integrated one, 530 ms on four WebAssembly workers, 2.0 s on one |
 | A window already computed | one Cache Storage read (§34.6) |
-| A frame of a lane | **0** reads and **0** passes for what is held; the windows it lacks are asked for once per 4 s |
+| A frame of a lane | **0** reads and **0** passes for what is held; the windows it lacks are asked for once per 4 s, and queued (§34.4) |
+| The graphics adapter | asked **once** per page, by name only; no device, no shader (§26.9) |
 | A whole yeast genome, 29 tracks | 6 728 windows: minutes on a GPU, about an hour on WebAssembly |
 
 ### 34.11 Refused, and not yet built
@@ -19973,6 +20029,10 @@ window for one, two and four) at a copy of the model each; predicting a *region*
 rather than a window or a sequence; a model whose output is anything but per-base coverage.
 
 ### 34.12 Validation
+
+The three states a lane reports, the queue between a lane and the model (order kept, duplicates
+asked once, the oldest dropped when it overflows), and what *this window* resolves to over a whole
+genome, across a junction and inside one sequence, are unit-tested with the rest.
 
 `gcp-export` is held to the checkpoint in yeastNN's own suite: parity with PyTorch, the track order,
 the clamp's removal as a no-op, the metadata, the inverse transform. Here, the grid's arithmetic

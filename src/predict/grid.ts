@@ -28,6 +28,17 @@
 /** Bases of overlap on each side of a window's output, cross-faded with the neighbour's. */
 export const FADE = 100
 
+/**
+ * Windows a view may ask for while it is browsed: ~86 kb of a 1.8 kb grid, a
+ * few seconds on a laptop's integrated GPU. Wider is the task's.
+ *
+ * Here rather than beside the lane that enforces it, because the task's form
+ * reads it too (§34.7) and the form runs on the page: a constant imported from
+ * the annotations worker would have pulled that module into the page's bundle
+ * to read one number.
+ */
+export const VIEW_CAP = 48
+
 /** The tiling of one model's windows. */
 export interface Grid {
   /** Bases the model reads. */

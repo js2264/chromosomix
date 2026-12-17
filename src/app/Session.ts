@@ -10529,7 +10529,11 @@ export class Session {
    * @internal `SessionAnalysis` asks through it.
    */
   predictWindow(): { contig: string; start: number; end: number } | null {
-    const range = this.browser?.framedRange() ?? null
+    // `framedWindow`, not `framedRange`: a model computes over the answer, and
+    // the whole genome is not a window (§34.7). Naming the view by the
+    // sequence under its midpoint, which is what the other one does, made
+    // *this window* mean all of chromosome X on a 12.16 Mb view of S288c.
+    const range = this.browser?.framedWindow() ?? null
     return range === null ? null : { contig: range.contig, start: range.start, end: range.end }
   }
 

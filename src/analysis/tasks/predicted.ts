@@ -17,6 +17,8 @@
  */
 
 import { DEFAULT_CATALOGUE } from '../../predict/catalogue'
+import { VIEW_CAP } from '../../predict/grid'
+import { fmt } from '../../units'
 import type { AnalysisContext, AnalysisTask, CostEstimate, Params, ParamSpec } from '../types'
 import { READY, waitingFor } from '../types'
 
@@ -35,6 +37,19 @@ const GUESS_MS_PER_WINDOW = 400
 
 /** Bases a window predicts, before a checkpoint is open to say otherwise. */
 const GUESS_TILE = 1800
+
+/**
+ * The widest window a `window`-scoped run will take, in tiles.
+ *
+ * The same number a view may fill in as it is browsed (`predicted.ts`'s
+ * `VIEW_CAP`), and deliberately the same: below it the rows fill in by
+ * themselves, so a run is a way of asking for it *now*; above it, browsing
+ * declines and so does this, rather than starting a long job from a gesture
+ * that was really about where to look. A run over more is *whole sequences*,
+ * which is a scope the reader chose rather than a zoom level they happened to
+ * be at.
+ */
+const WINDOW_CAP = VIEW_CAP
 
 const PARAMS: readonly ParamSpec[] = [
   {
@@ -126,11 +141,28 @@ function estimate(context: Parameters<AnalysisTask['estimate']>[0], params: Para
       if (names === null || names.has(contig.name)) bases += contig.length
     }
   } else {
-    const framing = context.framing
-    // The window on screen, in bases: the framing counts bins of the map's grid,
-    // and a 1D browser's grid is one base a bin (§5.8).
-    const span = framing === null ? 0 : (framing.cols[1] - framing.cols[0]) * Math.max(1, framing.binsize)
-    bases = span > 0 ? span : context.contigs.reduce((total, contig) => total + contig.length, 0)
+    // The window the run will actually predict, resolved once and read here
+    // (§34.7). Not the framing, which counts bins of a grid and cannot say how
+    // many sequences it crosses: asked that way, a whole-genome view answered
+    // with the sequence under its midpoint and a run predicted all of it.
+    const window = context.predict?.window ?? null
+    if (window === null) {
+      return {
+        ...free,
+        refusal:
+          'The view is the whole genome, so there is no window to predict. Zoom to one ' +
+          'sequence, or predict whole sequences.',
+      }
+    }
+    bases = Math.max(0, window.end - window.start)
+    if (bases > WINDOW_CAP * tile) {
+      return {
+        ...free,
+        refusal:
+          `The window on screen is ${fmt.bp(bases)}, more than the ${fmt.bp(WINDOW_CAP * tile)} a view ` +
+          'fills in as it is browsed. Zoom in, or predict whole sequences.',
+      }
+    }
   }
   const windows = Math.max(1, Math.ceil(bases / tile))
   const seconds = (windows * rate) / 1000

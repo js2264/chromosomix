@@ -112,6 +112,7 @@ export class SessionPredict {
       catalogue: address,
       checkpoints,
       tracks,
+      window: this.host.window(),
       ...(note === undefined ? {} : { note }),
       ...(open === null ? {} : { rateMs: open.rateMs, tile: open.tile }),
     }

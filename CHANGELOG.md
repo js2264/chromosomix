@@ -14,6 +14,13 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
+- **The status bar says what graphics hardware this machine has (§26.9).** A `gpu` item beside
+  `memory` and `cpu`: the adapter's own name — `metal-3`, `rdna3` — or `none` where the browser has
+  WebGPU and would not give this page an adapter, or `no WebGPU` where it has none. Hovering gives
+  the vendor, the architecture, the device as reported, the largest buffer a shader may read and
+  whether half-precision shaders are offered, with a line on what each state means. Asked once per
+  page, by name only: no device is created, no shader compiled, and WebGL's debug-renderer
+  extension — a fingerprinting surface — is never touched.
 - **Tracks a sequence model predicts from the reference, as rows of a Predicted card of their own (a
   dev feature, §29; §34).** A new 1D task, **Predicted coverage**, reads a checkpoint listed in a
   catalogue on a bucket — the address is a field, so any catalogue will do — lists the model's own
@@ -31,7 +38,11 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   page: a model is a file, read where it lives, and nothing is computed on a server. `chromosomix
   predicted` does the same from a shell and writes a bigWig per track, through `onnxruntime-node`
   where it is installed — an optional peer — and `onnxruntime-web` otherwise. Not in the
-  single-file build, which cannot fetch a model (§34.5).
+  single-file build, which cannot fetch a model (§34.5). A lane says which of three states it is in
+  — `predicting — 12 tiles to go`, `41 of 401 tiles · too wide to fill in`, or nothing once the
+  view is whole — and *this window* is refused over a whole genome, across a junction, or wider
+  than a view fills in by itself, rather than resolving to whichever sequence the view's midpoint
+  happened to land in.
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
   ones as a strip of slim coloured cells before the data, after the names when they stand in their

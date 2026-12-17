@@ -253,7 +253,12 @@ export function profileOf(
     }
   }
 
-  return { from, mean, low, high, envelope, variant, extent: { min, max } }
+  // The note goes on whether or not anything was drawn. It used to ride only
+  // on the `empty` profile above, on the assumption its own doc states — a
+  // note is set where a profile drew nothing — and a predicted lane broke it:
+  // half a view's tiles computed and half not is a lane with data *and*
+  // something to say, and what it had to say was dropped (§34.4).
+  return { from, mean, low, high, envelope, variant, extent: { min, max }, ...(note === undefined ? {} : { note }) }
 }
 
 // ---------------------------------------------------------------------------
@@ -1141,15 +1146,18 @@ function overlaps(
 /**
  * The one note a lane can show, or `null` when it should show its range instead.
  *
- * Only where **every** member is refused. A note is set where a profile drew
- * nothing (§8.13), and a lane holds one profile or an overlay group of them —
- * so reading it off the first member alone would let one refused alignment lane
- * take the value range away from the bigWig overlaid with it, which is drawing
- * fine and is the thing the reader is looking at.
+ * Only where **every** member has one. For most kinds a note is set where the
+ * profile drew nothing (§8.13), so reading it off the first member alone would
+ * let one refused alignment lane take the value range away from the bigWig
+ * overlaid with it, which is drawing fine and is the thing the reader is
+ * looking at. A predicted lane sets one while it is still filling in (§34.4),
+ * with data on the lane under it — the same rule serves both: the note wins
+ * only when every member of the lane is saying something.
  *
- * The first note rather than a joined list, for the same reason it is kept
- * short: it is drawn in the name column's gutter, and two sentences there widen
- * that column for every lane in the stack.
+ * The first note rather than a joined list, and kept short for the same reason:
+ * it is drawn on one line in the name column's gutter and is cut in the middle
+ * where the lane has no room, so a sentence of advice belongs on the card
+ * (`AnnotationCard`'s note) and a state belongs here.
  */
 export function laneNote(
   profiles: ReadonlyArray<{ profile: PixelProfile }>,
