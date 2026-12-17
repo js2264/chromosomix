@@ -285,10 +285,10 @@
     },
     {
       "number": 214,
-      "commit": "94ea8a5",
+      "commit": "3d9be6c",
       "title": "Tracks predicted from the sequence, as a Predicted card of their own (dev feature, §34)",
       "branch": "js/festive-newton-1axun0",
-      "date": "2026-12-17T12:41:43Z"
+      "date": "2026-12-17T17:12:00Z"
     }
   ]
 }
