@@ -68,6 +68,40 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   not one model's: JUN in A549 and ZNF561 in HEK293, converted from TensorFlow with the
   recombination their model card documents put inside the ONNX graph, each held to the graph it came
   from at r = 1.0000000000 per strand.
+- **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
+  sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
+  N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫
+  and ⌦ delete, the arrows move the caret and ⇧ selects, ⌘V pastes a sequence — any IUPAC code, a
+  GenBank record's numbers and a FASTA header dropped — and ⌘X cuts. Escape stops: a stretch stays selected to
+  copy, with the keys the app's again, and **edit** beside **copy**, Enter or *Edit the letters
+  selected* on the lane's menu edits it again. Where letters may not be edited, a base key on them says
+  why. Editing never writes a file: the FASTA is only read. Every edit is a step that ⌘Z and ⇧⌘Z undo and
+  redo, in the mode and out of it, and *Revert every edit* undoes them all, kept to be redone. The
+  browser's axis is the edited sequence — its ruler, locus box and readout in its coordinates — and
+  every other track is drawn through the edit, so a gene after a deletion moves up with it and an
+  inserted stretch is a gap in the other tracks; the readout says when a base was typed over the file's
+  or inserted, and where a moved one is in the file. The edits are marked on the lane in purple — a bar
+  over and under the bases typed in, a notch where bases were taken out — and as ticks when zoomed out.
+  The edit is kept with the session and in a saved workspace. One reference is edited at a time; the
+  Analysis panel's tasks read the file as it was opened.
+- **⌘F finds a sequence, exactly, on both strands, in the 1D browser (§8.8).** Ctrl+F or ⌘F now opens
+  the app's own find instead of the browser's, which cannot read the letters drawn: a *find* lane under
+  the reference, with a box, a strands switch, a count — `3 of 17` — and arrows to the hit before and
+  after at its right end. It finds what is typed or pasted exactly — every letter itself, an `N` an `N`
+  — as it is typed, on both strands unless switched to the forward one, over the sequence as it now
+  reads, edits included, and again after every edit; one lane of hits, no density. The arrows, Enter
+  and ⇧Enter go from hit to hit and **select each one's letters**, ready to copy or to type over once
+  Escape leaves the box. A code for several bases is refused with the place to search one —
+  *Find a motif*. With no sequence loaded, ⌘F puts the caret in the locus box.
+- **The edited reference saves as FASTA, and its edits as a VCF (§8.8).** *Save the edited sequence as
+  FASTA* on the sequence lane's menu and in the palette writes every sequence of the reference, the
+  edited ones as they now read, sixty bases a line, the file's case kept: `S288C sequence.edited.fa` —
+  a new file, never the one the sequence was opened from, whose name the save refuses. *Save the list
+  of edits as VCF* writes every change against the file as it was opened, one record each — indels
+  padded as VCF pads them, a base typed over itself no change — with `INFO/EDIT` naming it and
+  `INFO/EPOS` placing it in the edited sequence: `S288C sequence.edits.vcf`, which `bcftools
+  consensus` turns back into the edited sequence and the app opens as a variant track.
+
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
   ones as a strip of slim coloured cells before the data, after the names when they stand in their
@@ -134,6 +168,10 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   console say *a 10% sample of the records (pairtools sample 0.1 --seed 1)*. On the command line,
   `--sample 0.1` (or `10%`, `2M`, `1,000,000`) and `--sample-seed`, for a task over a `.pairs` and
   for `chromosomix stats`.
+- **`chromosomix.app/docs` opens the documentation (§32.1).** The address people and agents guess
+  for it answered GitHub's 404; it now sends a browser straight on to <https://doc.chromosomix.app/>,
+  names that as its canonical address for search engines, and writes it out, with `llms.txt`, for an
+  agent that reads the page rather than following it.
 
 ### Changed
 
@@ -159,6 +197,17 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   the tube sees. The names are written as the cell writes them, on small chips beside their beads at
   the cell's size, where they were bare words centred on the bead. Beads and sticks keep their size
   however far back they are, as on screen; the PDF drew the farthest a third smaller.
+- **Shift counts on a Ctrl or ⌘ chord (§26.6).** A chord with Shift is its own command, as ⇧⌘Z redoes
+  what ⌘Z undoes; it used to be read as the chord without it, so Ctrl+Shift+P opened the palette and
+  Ctrl+Shift+C — the browser's own inspector — copied the plot. Bare keys still ignore Shift, so
+  `G` and `g` are one key.
+- **A motif's and a digest's per-bin lanes say what they count per (§18.8).** *Find a motif*'s
+  second lane was `GATC (both strands) density`, and *Restriction sites*' `DpnII site density`;
+  they are now `GATC (both strands) · sites per 1 kb` and `DpnII cuts per 1 kb`. A site is counted
+  in the bin holding its first base, and the bins start at each sequence's first base — so zoomed in,
+  a bar covers its whole bin wherever in it the site falls, and a lane called *density* gave no clue
+  why the bar was not centred on the site drawn beside it. The files the command line writes keep
+  their names.
 - **A correlation heatmap prints its numbers and greys its diagonal (§18.8, §18.13).**
   Reproducibility's coefficient matrix and Track correlation's print each coefficient in its cell, to
   three decimals, in black or white — whichever reads better on that cell's colour, on whatever
@@ -220,6 +269,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   cyan, so two sequences the key told apart could look alike on the model, and the PNG disagreed with
   the PDF. The colours are now read as the sRGB they are, on the model, on the compared model and in
   the PNG.
+- ***Track outline* leaves line tracks their colour (§7.2, §8.8).** The outline is a dark hairline
+  along the edge of a filled shape, and it was drawn over line tracks too: with it on, which it is to
+  begin with, every track drawn as a `line` — and every `area` with *track fill* off — came out in
+  the same black, in the 1D browser, beside a map, on the circle and the lines, and in every figure.
+  A line has no shape to outline, so it now keeps its own colour and weight whatever the switch says;
+  a filled area, bars and every feature's box are still outlined.
 - **Reproducibility runs on a deck that holds one file twice (§18.8).** With the same file open in
   two cells of a deck, the run ended with `[object Object]` where its result should have been, and its
   line counted one map fewer than the deck held. Every cell is now compared, the copy at 1 with its

@@ -285,6 +285,36 @@ describe('the round trip', () => {
   })
 
   /**
+   * The edit of a reference's bases in the 1D browser (§8.8), through JSON and
+   * back, and a hand-written one that is not one left out.
+   */
+  it('carries the edit of the bases, its steps and its cursor', () => {
+    const key = 'trip|S288C.fa'
+    const edit = {
+      version: 1,
+      entry: 'ann-3',
+      original: { names: ['I', 'II'], lengths: [230_218, 813_184] },
+      history: [
+        { step: { op: 'replace', contig: 'II', start: 726_600, end: 726_601, bases: 'G', was: 'A' }, by: 'reader', when: 1 },
+        { step: { op: 'replace', contig: 'II', start: 10, end: 22, bases: '' }, by: 'reader', when: 2 },
+        { step: { op: 'replace', contig: 'I', start: 5, end: 5, bases: 'GATTACA' }, by: 'reader', when: 3 },
+      ],
+      cursor: 2,
+    }
+    remember(key, 'sequence:edit', edit)
+    const config = buildConfig({ state: STATE, memoryKey: key, plot: DEFAULT_UI_PLOT_OPTIONS, now: new Date(0) })
+    const read = roundTrip(config)
+    expect(read?.sequenceEdit).toEqual(edit)
+    applyConfig(read as NonNullable<typeof read>, 's10|S288C.fa')
+    expect(recall('s10|S288C.fa', 'sequence:edit')).toEqual(edit)
+
+    remember(key, 'sequence:edit', null)
+    expect('sequenceEdit' in buildConfig({ state: STATE, memoryKey: key, plot: DEFAULT_UI_PLOT_OPTIONS, now: new Date(0) })).toBe(false)
+    const odd = parseTab({ state: STATE, sequenceEdit: { ...edit, history: [{ step: { op: 'replace', contig: 'I', start: 1, end: 2, bases: 'XYZ' } }] } })
+    expect(odd !== null && 'sequenceEdit' in odd).toBe(false)
+  })
+
+  /**
    * What the stage learned (§27.6), and each genome's edit of a metagenome
    * (§27.10) — kept below the file's own key, which is why a workspace carried
    * none of them until it looked there.

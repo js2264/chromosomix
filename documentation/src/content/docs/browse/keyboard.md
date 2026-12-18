@@ -11,8 +11,8 @@ The command palette lists every command; the shortcuts dialog lists every key.
 Press <kbd>Ctrl</kbd>+<kbd>P</kbd> (<kbd>⌘</kbd><kbd>P</kbd> on a Mac), even from a box you are typing
 in, or click **Search commands…** in the header.
 
-It lists every command, with what it does and its key, grouped as **App**, **File**, **Go**, **View**
-and **Help**, and **Structure** for a 3D model. A command that cannot act right now is greyed, not
+It lists every command, with what it does and its key, grouped as **App**, **File**, **Edit**,
+**Go**, **View** and **Help**, and **Structure** for a 3D model. A command that cannot act right now is greyed, not
 hidden. A switch is listed once, with `on` or `off` beside it, such as **Crosshair** `on`.
 
 - **Type** to narrow the list, best matches first; letters in order are enough, so `wg` finds
@@ -25,7 +25,8 @@ Some commands have no key:
 
 | Group | Commands with no key |
 | --- | --- |
-| File | **Add a file to this tab**, **Connect a local or remote folder** (**Connect a folder** in the single-file version), **Open a different file**, **Move this tab left**, **Move this tab right**, **Close this tab**, **Share this tab as a link**, **Add a map beside this one**, and in the 1D browser **Open a contact map on this genome** |
+| File | **Add a file to this tab**, **Connect a local or remote folder** (**Connect a folder** in the single-file version), **Open a different file**, **Move this tab left**, **Move this tab right**, **Close this tab**, **Share this tab as a link**, **Add a map beside this one**, and in the 1D browser **Open a contact map on this genome**, **Save the edited sequence as FASTA** and **Save the list of edits as VCF** |
+| Edit | **Revert every edit of the sequence**, in the 1D browser |
 | View | **Shrink the tracks to the shortest of them**, **Legend**, **Refine on zoom**, **Put every card back in its own panel** |
 | Help | **What this browser is remembering**, **Guided tutorial** (not in the single-file version), **About this viewer**, **Documentation**, **Source on GitHub** |
 | Structure | **Mark a bead**, **Mark a loop**, **Measure** |
@@ -49,8 +50,15 @@ browser list a few keys differently.
 - **The digits and the key left of 1** are read by where they are. On a French keyboard the bare
   `&` `é` `"` `'` keys are <kbd>1</kbd> to <kbd>4</kbd>, and the keypad's digits work too.
 - **A bare key never acts with Ctrl, ⌘ or Alt held**, AltGr included.
+- **Shift counts with Ctrl or ⌘**: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redoes what
+  <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> is not the
+  palette.
 - **While you type in a box**, keys type. Only the chords with Ctrl or ⌘ still act: the palette,
-  saving, moving between tabs and the console.
+  saving, moving between tabs, the console and the find; Ctrl+Z undoes the box's own typing.
+- **While you edit a sequence**, the letter keys type bases, and no shortcut acts until
+  <kbd>Esc</kbd>. Letters selected, or a caret clicked between two, are being edited, so
+  <kbd>A</kbd>, <kbd>C</kbd>, <kbd>G</kbd> and <kbd>T</kbd> type rather than act
+  ([Editing the sequence](/browse/genome-browser/#editing-the-sequence)).
 - **Ctrl+C and Space give way.** With text selected or the caret in a box, <kbd>Ctrl</kbd>+<kbd>C</kbd>
   copies the text. Space presses a focused button or tickbox rather than locking the diagonal.
 
@@ -78,6 +86,15 @@ In the dialog's order and wording. ⌘ is for a Mac, Ctrl for everything else.
 | <kbd>S</kbd> | **Save this plot as a figure** | The Export card's button, in its format and resolution |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>⌘</kbd><kbd>C</kbd> | **Copy this plot to the clipboard** | A PNG at the Export card's resolution. With maps side by side, **Copy the deck to the clipboard**: every panel as one PNG |
 
+### Edit
+
+In the 1D browser, on a sequence's letters.
+
+| Key | Command | What it does |
+| --- | --- | --- |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>⌘</kbd><kbd>Z</kbd> | **Undo the last edit of the sequence** | One edit back; a box with the caret undoes its own typing instead |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> / <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Z</kbd> | **Redo an edit of the sequence** | The next edit undone, again |
+
 ### Go
 
 | Key | Command | What it does |
@@ -85,6 +102,7 @@ In the dialog's order and wording. ⌘ is for a Mac, Ctrl for everything else.
 | <kbd>Ctrl</kbd>+<kbd>&gt;</kbd> | **Next tab** | The tab after this one |
 | <kbd>Ctrl</kbd>+<kbd>&lt;</kbd> | **Previous tab** | The tab before this one |
 | <kbd>/</kbd> | **Find** | The caret in the region box on a map, the filter above a table, or the 1D browser's locus box, which takes a gene name too |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>⌘</kbd><kbd>F</kbd> | **Find a sequence** | In the 1D browser, in place of the page's find: a sequence, exactly, on both strands, its hits in a lane and each one selected in turn. With no sequence loaded, the locus box |
 | <kbd>G</kbd> | **Cells table** | An `.scool`'s table of cells |
 | <kbd>C</kbd> | **Chromosomes table** | The file's table of sequences. On a map |
 | <kbd>W</kbd> | **Whole genome** | On a map, every sequence against every other, asking first when the block is large. In the 1D browser, every sequence end to end |
@@ -108,7 +126,7 @@ In the dialog's order and wording. ⌘ is for a Mac, Ctrl for everything else.
 | <kbd>N</kbd> | **Track text** | Track names, value ranges and feature names |
 | <kbd>R</kbd> | **Track floor** | A rule along the bottom of every track lane |
 | <kbd>F</kbd> | **Track fill** | The area under a track's line, filled |
-| <kbd>I</kbd> | **Track outline** | A dark rule along the top of every track and round every feature's box |
+| <kbd>I</kbd> | **Track outline** | A dark rule along the top of every filled track and round every feature's box; a line keeps its own colour |
 | <kbd>U</kbd> | **Name column** | Track names beside the tracks, in a column or the map's corners, rather than over them |
 | <kbd>X</kbd> | **Crosshair** | Guide lines through the cell under the pointer |
 | <kbd>P</kbd> | **Tooltip** | The card that follows the pointer; the status line reads out either way |

@@ -22,6 +22,7 @@ import type { MetaCells } from '../annotations/metadata'
 import { colormapCss } from './colormaps'
 import { categoryColour } from './meta'
 import { annulusPath, arcCurve, type CircleGeometry, type CircleModel } from './circle'
+import { outlinesProfile } from './tracks'
 
 // ---------------------------------------------------------------------------
 // Bins
@@ -534,11 +535,13 @@ export function paintRing(
     // Where zero is on this axis, for a bar that grows from it.
     const zero = norm(Math.max(limits.min, Math.min(limits.max, 0)))
     const radiusOf = (t: number): number => (flip ? band.outer - t * thick : band.inner + t * thick)
-    // The lane's line: dark and a hairline where it is an outline, the track's
-    // own colour where it is not.
+    // The lane's line: dark and a hairline where it is an outline — the edge of
+    // a filled area or of bars, never a line, whose colour is what says which
+    // track it is (`outlinesProfile`) — the track's own colour where it is not.
+    const edged = ink.outline && outlinesProfile(mode, ink.fills)
     const stroke = (): void => {
-      ctx.strokeStyle = ink.outline ? ink.guide : ring.colour
-      ctx.lineWidth = ink.outline ? HAIRLINE : mode === 'line' ? 1.25 : 1
+      ctx.strokeStyle = edged ? ink.guide : ring.colour
+      ctx.lineWidth = edged ? HAIRLINE : mode === 'line' ? 1.25 : 1
       ctx.lineJoin = 'round'
     }
     if (mode === 'heatmap') {

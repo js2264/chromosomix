@@ -846,6 +846,17 @@ export class EditedAssembly {
     for (const list of this.byOriginal.values()) list.sort((a, b) => a.piece.start - b.piece.start)
   }
 
+  /**
+   * An edited assembly from sequences already laid out: the lens a base edit
+   * of a reference makes (§8.8, `genome/sequenceEdit.ts`), whose sequences keep
+   * their own names whatever their parts — a chromosome with a deletion in it
+   * is still that chromosome — and whose gaps are the bases typed in, which are
+   * nowhere in the file.
+   */
+  static fromSequences(original: OriginalAssembly, sequences: EditedSequence[]): EditedAssembly {
+    return new EditedAssembly(original, { sequences, aside: [] })
+  }
+
   /** Fold an edit's applied history into the assembly it describes. */
   static of(edit: ReferenceEdit): EditedAssembly {
     const ids = new IdSource()

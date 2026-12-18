@@ -1882,7 +1882,9 @@ lane moves *that* track's ceiling, as it does over a lane beside a map, because 
 a genome browser is asked for constantly and a map has no analogue for it. And a drag on the
 **ruler** selects a range to zoom into with no modifier at all: the coordinate strip is where a
 reader points to say "this much", and it is the one gesture whose meaning its position already
-settles, so spending a keystroke on it buys nothing.
+settles, so spending a keystroke on it buys nothing. **⌘F is the browser's own find** — of a sequence,
+exactly, in a lane of its hits — and with no map open the letters of a sequence lane can be edited,
+the axis then the edited sequence (§8.8).
 
 **A bar under the stack makes every track taller or shorter together, each in proportion** — the
 deck cell's height bar in look (§25.3), under the last lane. A gene model drawn at half the height
@@ -3369,7 +3371,11 @@ ranges, feature names — and `fills` takes the shading out from under their lin
 envelope and an area track's own fill together. Both are one thing to the eye and both are context
 for a line rather than a series, which is what makes them the first things to go when several tracks
 share a lane or a figure is going into a caption. Two add a rule: `outline` along the top of every
-track and round every feature's box, and `baseline` along the foot of every lane. They live in the
+filled track and round every feature's box, and `baseline` along the foot of every lane. **The outline
+is the edge of a filled shape, and a line is not one**: a track drawn as a line — or as an area with
+its fill off, the same picture — keeps its own colour and weight with the outline on, since the line is
+the whole mark and in the plot's ink every line track of a lane, a figure or a ring was the same black,
+told apart by nothing (`outlinesProfile`, one rule for the lanes, the lines view and the rings). They live in the
 same store as the matrix's own overlays (`localStorage`, not the hash: §5.5 shares what is being
 looked at, not whether the reader likes shading). The app opens on its own overlays rather than the
 renderer's, which are `metacooler show`'s: the crosshair and `outline` on, the dividers and the
@@ -4278,9 +4284,10 @@ overlay group's host's, as in its lane — and Escape puts it back.
 writes the rings' names, and off leaves the ink alone; `name column`, offered only while the circle
 is drawn and the circle's own (above), writes them in a column of their own before twelve, and off
 centres them over the opening; `track fill` fills an area ring under its
-line, and off leaves the line; `track outline` draws an area's or a line's profile, and the tops of a
+line, and off leaves the line; `track outline` draws a filled area's profile, and the tops of a
 bar ring's bars, as a dark hairline — a rule along the top, a step a bin, since a box round each of a
-thousand bars a pixel wide is the ring drawn black — and round every feature; `track floor` rules
+thousand bars a pixel wide is the ring drawn black — and round every feature, and leaves a line ring,
+or an area ring with its fill off, in its own colour, as a lane does (§7.2); `track floor` rules
 each ring's floor under every section. A signed track has its zero ruled, as in its lane. `opacity`
 fades every ring; *autoscale* puts every ring back on its own range; and while the circle is drawn
 `track height`, *stretch* and *shrink* act on the rings — which hold every track the map draws, a
@@ -5160,12 +5167,121 @@ rungs — **a drag across them selects**, with the caret every text shows over t
 look (§8.9), a wash over the one row and its chips — both ends to the base, 1-based, and the length
 between, in bases or, on a frame, in amino acids — snapped to whole bases, or to whole codons of the
 frame dragged. On release the selection stays; **⌘C** (Ctrl+C) copies it ahead of the window's own
-binding, which would copy the figure, and a *copy* button stands at its far end while the pointer is
-over it. A frame's selection copies as its protein, read the way the strand runs. A click elsewhere on
+binding, which would copy the figure, and a *copy* button stands under its far end while the pointer
+is over it — under its near end where the find's box (below) is over the far one; while the letters are
+being edited the badge names the copy key instead, and nothing else stands under the row. A frame's selection copies as its protein, read the way the strand runs. A click elsewhere on
 the tracks or Escape puts it away. A plain drag on the letters therefore selects rather than pans; the
 view still pans from every other lane, the ruler, the wheel and the arrows, and ⌥ or ⇧ with the drag is
 still a zoom. Beside a map there are no letters to drag (the lane is its GC trace there), so only the
 menu's copy is offered.
+
+**A reference's letters can be edited, in the 1D browser.** With no map open, the letters of a
+sequence lane are a text the reader can change: a substitution, a deletion, an insertion, a paste —
+the edits a construct, a synthetic chromosome or a site to be destroyed are made of
+(`genome/sequenceEdit.ts`). **Selecting the letters is editing them**: a drag across them selects a
+stretch and a click puts a caret between the two bases nearest it, and either begins editing there
+and then, as a hit ⌘F goes to does (below). Nearly every letter on the keyboard is a command here
+(§26), `A`, `C`, `G` and `T` among them, and a reader who has put a caret in a sequence means the next
+base they type as a base, not as a fold of the Annotations panel. While editing lasts the letters are
+ringed in the selection's blue, a caret stands between two bases where nothing is selected, and a
+badge under it says where it is and that Escape stops. A letter typed — A, C, G, T or N, upper-cased,
+`U` as `T` — replaces the selection or goes in at the caret, ⌫ and ⌦ take out the
+selection or the base before or after the caret, ← → move the caret and ⇧ with them stretches the
+selection from where it began, a click puts the caret between the two bases nearest it and a drag
+selects, ⌘A selects the sequence, ⌘V pastes — any IUPAC code, a GenBank record's digits and spaces
+and a FASTA's header dropped, anything else that is no base refused in a toast — ⌘X cuts and ⌘C
+copies. No letter reaches the app's commands while it lasts: one that is not typed is swallowed rather
+than let through to fold a panel under the reader's hands, and a toast says so and that Escape gives
+the keys back. **The other IUPAC codes are pasted, never typed**: W, H, S, V, Y and B are commands
+here, and one pressed out of habit with a caret in the letters must not go in as a base nobody saw.
+**Escape or Enter stops**, and so does a click on any other lane: a stretch stays selected, to be
+copied, with the keys the app's again — *edit* beside *copy* at its far end, Enter, or the lane's
+right-click menu (*Edit the letters selected*, *Edit the letters here*) begins again — and a caret
+goes. Letters selected where they may not be edited — in a session with a map open, in a deck's
+tracks cell, or on a second reference while another holds edits — are a selection to copy, and on
+them the four bases' keys, `U` and `N` say why nothing was typed rather than run the shortcuts they
+are elsewhere, until Escape puts the selection away. Beside a map there are no letters to edit — the
+lane is its GC there — and a map's reference is edited on §27's stage, through the map. **No file is
+ever written by an edit**: the file the letters came from is read as it was opened, the edit is kept
+beside it (below), and the sequence it makes leaves only as a new FASTA, never over the file it was
+read from.
+
+**Every edit is one step: a stretch replaced by bases**, in the coordinates the sequence read in
+when it was made — a substitution is a stretch replaced by as many, a deletion by none, an insertion
+an empty stretch replaced — kept in a history with a cursor (`genome/history.ts`, §27.2's), so ⌘Z and
+⇧⌘Z undo and redo them, in the mode and out of it, and *Revert every edit* on the menu is every step
+undone and kept to be redone. One reference is edited at a time per session: the axis is its. The edit
+is kept in the session's memory with the reference row it is of, carried in a saved workspace as
+`sequenceEdit` and read back from one (`state/sequenceEdit.ts`), and drawn while that row is on the
+Tracks card; one made on sequences of other names or lengths is kept, said, and not drawn.
+
+**The edit is a lens, and the axis is the edited sequence.** The browser's axis is the reference
+at its edited lengths, and its ruler, locus box, selection and readout are in the edited coordinates;
+the edited reference's letters, their GC and the reading frames are answered by the annotations
+worker, which is handed the edit and composes each window from the file's stretches and the bases
+typed in. **Every other track is in the file's coordinates and is drawn through the edit**, as §27.7
+draws a map's tracks through its edit (`edit/axis.ts`): a stretch the reader typed over one for one
+stands where the file's bases stood, so a coverage track or a gene is drawn across a substitution as
+it was; a deletion closes the track up where it was; an inserted run is a gap no track draws in, and a
+feature across it is drawn either side. Over an edited base the readout says what the edit made of it
+— *G · typed*, *T · inserted*, or where a base the edit moved is in the file, *A · file 1,270,012*. **The edits
+are marked on the lane** in a purple no base and no state takes: a bar over and under every run typed
+in, the two ends of an inserted one, a notch over every place bases were taken out with a rule down
+through the letters, and, zoomed out to the GC trace, a tick along the lane's top for each. **A task
+reads the file as it was opened**: what its provenance and its command line can name; the edited
+sequence is a file once it is saved (below), and is analysed as one.
+
+**⌘F finds a sequence, exactly, on both strands.** The page's own find cannot read a letter drawn on
+a canvas, so in the 1D browser the chord is the app's: a lane, *find*, under the reference, with a box,
+the strands, a count and two arrows at its **right end**. What is typed or pasted — `A C G T N`, case,
+spaces, digits and a `>` line ignored, `U` as `T` — is found as it is (`annotations/find.ts`): every
+letter means itself, an `N` finds an `N`, a code for several bases is refused with the task that
+takes one, *Find a motif* (§18.8), which is a consensus searched as a job and kept as a run; this is
+an editor's find, searched as it is typed, over the sequence as it now reads — edits and all, in the
+worker that holds it — and searched again after every edit. **One lane**, the hits as intervals named by
+the query and their strand, a palindrome once; no density. Both strands by default, the forward alone
+a press of the strands away. The count says which hit the arrows stand on, `3 of 17`; **the arrows, and
+Enter and ⇧Enter in the box, go to the hit before or after and select its letters** on the sequence
+lane — so a hit found is a hit copied, or typed over: where its reference may be edited, a hit gone
+to is being edited, and once Escape leaves the box a base typed replaces it. The
+first hit gone to as the query is typed is the first at or after the letters selected, or the view's
+left edge; a hit already on screen with its letters legible is selected where it is, and one that is
+not is brought to the middle of a window where they are. A held reference is searched whole and one
+read by range the sequences on the axis, 16 Mb a read; at most 10,000 hits, said as `10,000+`. The
+lane is an ordinary row of the Tracks card, kept for the session and not across a reload, as a find is
+not; its × closes it. With no sequence loaded ⌘F puts the caret in the locus box, which finds a place
+or a gene.
+
+**The edited reference is saved as FASTA** from the lane's menu or the palette, *Save the edited
+sequence as FASTA*: every sequence of the reference in its order, the edited ones as they now read,
+sixty bases a line, the file's case kept and the bases typed in upper case, through the save dialog
+as `<reference>.edited.fa` (`ui/sequenceExport.ts`). A sequence of the axis the FASTA does not have is
+left out and named; one it holds shorter than the axis says ends where it ends. A name given in the
+dialog that is the opened file's own, or its index's, is refused in a toast and nothing is written:
+saved over it, the edit would be in the file, and every read the reference still makes of it by range
+would land on other bytes.
+
+**The list of edits is saved as a VCF**, *Save the list of edits as VCF* beside it: what the edit
+changed, against the file as it was opened and in the file's coordinates, as `<reference>.edits.vcf`
+— a format every tool that applies or draws variants reads, and one this app opens as a variant lane
+(§8.14). The edit's parts are walked once, the file's cursor behind them (`changesOf`,
+`genome/sequenceEdit.ts`): a jump of the cursor is a deletion, bases standing in for the file's a
+substitution, bases standing in for nothing an insertion, and each run with no base of the file kept
+inside it is one change — so the list is of what the edit *is*, not of the steps that made it, and a
+base typed and typed back is no change. Each change is compared with the file's bases, read through
+the worker as the file has them (`bases` with `original`), case aside, and cut to where they differ
+— from its end first, so a run of one letter loses its leftmost base, as `bcftools norm` has it.
+A substitution of one base or several and a replacement by a different number of bases are written as
+they are; an insertion or a deletion carries VCF's padding base, the base before it, or at a
+sequence's start the base after (VCF 4.2 §1.6.1), and two changes at a start that would share that
+base are one replacement. Bases are upper case. The header names the date, the app and its version,
+the file (`##reference`) and every sequence as a `##contig`; `INFO/EDIT` names each change
+(*substitution*, *insertion*, *deletion*, *replacement*) and `INFO/EPOS` is where its `ALT` begins in
+the edited sequence, so a record reads both ways. A sequence taken out whole leaves no base to pad
+with, so no record can say it: it is named in a `##comment` and in the toast. **`bcftools consensus`
+of the file and the list is the edited sequence**, which is how it is tested
+(`scripts/make_sequence_edits_golden.py`). The save refuses the opened file's names as the FASTA's
+does.
 
 **How the worker holds a FASTA is decided by its size, and the line is 64 MB.** Under it the file is
 read whole and held whole, `.fai` or no `.fai`: a yeast genome is twelve megabytes, a fly's a hundred
@@ -7818,14 +7934,14 @@ worker (`src/sw.js`), which keeps the app working with no network, answers a pag
 hash they carry, since every view lives in the hash and every option a link takes in the query. Every
 other address in its scope goes to the network as if no worker were there: `llms.txt`, its pages and
 `llms-full.txt`, `robots.txt`, `sitemap.xml`, `THIRD-PARTY-NOTICES.txt`, the archived pins and
-previews, the notebooks (§18.10), and an address that is nothing, which the host answers with its
-404. The worker used to answer every page load with the app and pass a list of exceptions through,
-so each file beside the app that was not on the list — `llms.txt` typed into the address bar, the
-licences linked from *About* — opened as the landing page in any browser that had visited the site,
-while a hard reload, which skips the worker, a private window and every agent showed the file. Held
-by `test/unit/sw-navigation.test.ts`. A browser holding a worker from before takes the change as it
-takes any new build: when its reader accepts the bar offering the new version, or once every tab of
-the site is closed.
+previews, the notebooks (§18.10), the documentation's door at `docs/` (§32.1), and an address that
+is nothing, which the host answers with its 404. The worker used to answer every page load with the
+app and pass a list of exceptions through, so each file beside the app that was not on the list —
+`llms.txt` typed into the address bar, the licences linked from *About* — opened as the landing page
+in any browser that had visited the site, while a hard reload, which skips the worker, a private
+window and every agent showed the file. Held by `test/unit/sw-navigation.test.ts`. A browser holding
+a worker from before takes the change as it takes any new build: when its reader accepts the bar
+offering the new version, or once every tab of the site is closed.
 
 **The worker keeps a copy of the app only if it is this build's.** It asks the server for every
 file it keeps (`cache: 'no-cache'`), never the browser's HTTP cache, and before it keeps anything it
@@ -11660,7 +11776,14 @@ rather than each replacing the last. **A reference read by range is searched as 
 a time, each piece carrying one base short of the motif past its end so that a site across a seam
 lies whole in exactly one piece, scans it and lets it go, and sees a Stop between two pieces — so
 what it holds is a piece whatever the genome, and the sites are the ones a search of the whole file
-finds. Its estimate is a **scan** rather than *free*: every base of the ticked sequences times what
+finds. **The density says what it is per**: `GATC (both strands) · sites per 1 kb`, on the map's grid
+or, with no map, the browser's own (§5.8) — a site is counted in the bin holding its first base and the
+bins start at each sequence's first base, so zoomed in to a few kilobases a bar covers its whole bin
+wherever in it the site is, and a lane named *density* left a reader asking why the bar was not
+centred on the site beside it. It reads the reference **as the file has it**, never as the reader has
+edited its letters in the browser (§8.8) — what its provenance and its command line can name — where
+⌘F's find is the exact search of the sequence as it reads on screen, edits and all, and is no task.
+Its estimate is a **scan** rather than *free*: every base of the ticked sequences times what
 the file spends on one (61/60 of a byte in a FASTA wrapped at 60, a quarter in a `.2bit`), and over a
 network a request per piece — a whole mouse genome is 2.8 GB, chr1 a fourteenth of it. The site
 ceiling stays at 500,000, and a run that reaches it over several sequences says to tick fewer.
@@ -11671,7 +11794,8 @@ HinfI; or **typed** — names and sites in IUPAC letters with the cut marked, `G
 with no `^` refused with a sentence saying where the cut is needed, and none looser than a four-base
 cutter. It is *find a motif* with a cut in it, through the same matcher and the same pieces read by
 range, and leaves a **lane of the cuts** — a point at the first base after the top strand's cut, named
-by the enzyme that made it — and the **cuts per bin** on the map's grid. Micro-C and Omni-C have no
+by the enzyme that made it — and the **cuts per bin** on the map's grid, named so (`DpnII cuts per
+1 kb`). Micro-C and Omni-C have no
 enzyme and no use for it. **Its cuts are `bioframe.digest`'s, and `cooler digest`'s, less two**:
 Biopython's `search` already gives the 1-based first base after the cut, and both add one more, so
 every fragment boundary they write is 2 bp late — and a fragment BED from either, given to `pairtools
@@ -17411,7 +17535,9 @@ is what a reader can act on, and text set *in* an accent fill takes `--on-accent
   their keys (§5.5) — the one layout whose minus key types a `6` under Shift or Caps Lock, AZERTY on
   a PC, is read as a minus there unless that key has been seen typing something else bare. A modifier makes
   any bare key the browser's, AltGraph included (Windows sends it as Ctrl and Alt), so the third level
-  of a key is never a shortcut. Control and the key left of `1` is the console (§23.4). In the enlarged
+  of a key is never a shortcut. **Shift counts on a ⌘ chord** (Ctrl elsewhere), where it is never a
+  key's other half but another command: ⇧⌘Z redoes what ⌘Z undoes (§8.8), and the chord read without
+  it answered both with whichever came first in the list. Control and the key left of `1` is the console (§23.4). In the enlarged
   3D cell `1` `2` `3` are its beads, sticks and tube, bound only there (§25.3). **A key a focused
   control has answered is not the app's as well**: a dot plot's canvas zooms on `+` and `−` and
   refits on `0`, a plot's edge goes back to its default on `0`, and each says so by taking the key's
@@ -18984,8 +19110,9 @@ site built with Starlight and the Rapide theme. **Built**: the site, its theme, 
 per task, the reference pages read from the app, the release notes, the versions and their menu, the
 workflow that publishes them (`.github/workflows/docs.yml`), the checks below, and the doors to it
 from the app: the header's book beside the shortcuts (§5.5), *Documentation* in the palette's Help,
-a line in *About* before the source, the last lines of the command's `--help`, and a badge in the
-README; and the pictures, every one of them the real app's (§32.4).
+a line in *About* before the source, the last lines of the command's `--help`, a badge in the
+README, and `chromosomix.app/docs/` (§32.1); and the pictures, every one of them the real app's
+(§32.4).
 
 **Every door opens the root**, `https://doc.chromosomix.app/` (`documentation/site.ts`), not the
 build's own version's copy: the live site is built from `main` on every push (§11) and carries the
@@ -19005,6 +19132,18 @@ the code it describes, for the two reasons the reference pages give: each copy i
 tag's code, so its parameters are that release's; and a change to what the app does and the change to
 the page that says so are one pull request. The second repository holds built pages and nothing a
 person edits; its `main` carries a README saying so.
+
+**`chromosomix.app/docs/` sends whoever asks for it there.** It is the address a person, and above
+all an agent, told of chromosomix.app guesses for its documentation. Pages answers no redirect a site
+asks for, so `public/docs/index.html` is a page that is one: a refresh with no delay to the root,
+which a browser follows at once and a search engine reads as a permanent move; the root as its
+canonical address; and the root written out in its text, with `llms.txt` and `llms-full.txt`, for an
+agent that reads the page and follows neither. Pages itself sends `/docs` to `/docs/`, the service
+worker leaves both to the network (§11), and the sitemap does not list it. That address alone: a page
+under it, `/docs/<page>`, is the host's 404. Only the site build carries it — the pinned, desktop and
+package builds copy no `public/` — so a pull request's preview keeps its own documentation at
+`pr/<number>/docs/` (§32.5). `test/dom/llms.test.ts` holds each of the three to the root every other
+door opens.
 
 ### 32.2 One copy per release
 

@@ -44,6 +44,7 @@ import {
   type Enzyme,
 } from '../../genome/restriction'
 import { motifDensity } from '../../annotations/motifTrack'
+import { resolutionLabel } from '../../units'
 import type { FeatureSet } from '../../annotations/types'
 import {
   idParam,
@@ -359,7 +360,8 @@ function densityOutput(
   return {
     kind: 'profile',
     id: `${id}-density`,
-    label: `${label} site density`,
+    // Per what, said in the name, as the motif search's is (`run/motif.ts`).
+    label: `${label} cuts per ${resolutionLabel(binsize)}`,
     values: vector.values,
     extent: [0, vector.values.length],
     binsize,

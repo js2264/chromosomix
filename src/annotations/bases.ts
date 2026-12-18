@@ -32,10 +32,24 @@ interface Held {
   regions: BaseRegion[]
 }
 
+/** A stretch of one sequence replaced by other bases — a step of an edit of them (§8.8). */
+export interface BaseSplice {
+  contig: string
+  start: number
+  end: number
+  bases: string
+}
+
 export class BaseCache {
   private readonly held = new Map<string, Held>()
   /** The window on its way per key, with how far its read has got. */
   private readonly inflight = new Map<string, { done: number; total: number } | null>()
+  /**
+   * Per key, how many times what it holds was changed under it — an edit of
+   * the bases spliced in, or let go of. A read that set out before the change
+   * answers for letters that are no longer there, and is not kept.
+   */
+  private readonly generations = new Map<string, number>()
   private disposed = false
 
   constructor(
@@ -47,6 +61,67 @@ export class BaseCache {
   destroy(): void {
     this.disposed = true
     this.held.clear()
+  }
+
+  /**
+   * A step of an edit of one entry's bases, made in what is held (§8.8): the
+   * stretch replaced in every window that holds the whole of it, and every
+   * window after it on the sequence moved along by what the step added or
+   * took — so a letter typed is drawn the frame it is typed, at the place it
+   * went, rather than after a read. A window holding only part of the stretch
+   * is let go of, and read again.
+   */
+  splice(entry: string, step: BaseSplice): void {
+    const delta = step.bases.length - (step.end - step.start)
+    for (const [key, held] of this.held) {
+      if (key.slice(0, key.lastIndexOf(':')) !== entry) continue
+      this.bump(key)
+      const span = held.covered.get(step.contig)
+      const regions: BaseRegion[] = []
+      let whole = true
+      for (const region of held.regions) {
+        if (region.contig !== step.contig || region.end < step.start) {
+          regions.push(region)
+          continue
+        }
+        if (region.start > step.end) {
+          regions.push({ ...region, start: region.start + delta, end: region.end + delta })
+          continue
+        }
+        if (region.start <= step.start && region.end >= step.end) {
+          const typed = Uint8Array.from(step.bases, (letter) => letter.charCodeAt(0) & 0x7f)
+          const bases = new Uint8Array(region.bases.length + delta)
+          bases.set(region.bases.subarray(0, step.start - region.start), 0)
+          bases.set(typed, step.start - region.start)
+          bases.set(region.bases.subarray(step.end - region.start), step.start - region.start + typed.length)
+          regions.push({ ...region, end: region.end + delta, bases })
+          continue
+        }
+        whole = false
+      }
+      if (!whole || span === undefined) {
+        this.held.delete(key)
+        continue
+      }
+      const covered = new Map(held.covered)
+      covered.set(step.contig, [span[0] > step.end ? span[0] + delta : span[0], span[1] >= step.start ? span[1] + delta : span[1]])
+      this.held.set(key, { covered, regions })
+    }
+    this.onChange()
+  }
+
+  /** Let go of everything held for one entry, whose bases now read otherwise (§8.8). */
+  invalidate(entry: string): void {
+    for (const key of [...this.held.keys(), ...this.inflight.keys()]) {
+      if (key.slice(0, key.lastIndexOf(':')) !== entry) continue
+      this.bump(key)
+      this.held.delete(key)
+    }
+    this.onChange()
+  }
+
+  private bump(key: string): void {
+    this.generations.set(key, (this.generations.get(key) ?? 0) + 1)
   }
 
   /** Drop what belongs to entries that are no longer loaded. */
@@ -79,6 +154,7 @@ export class BaseCache {
 
     const wanted = options.axis.windows(options.domain, FETCH_PAD)
     this.inflight.set(key, null)
+    const generation = this.generations.get(key) ?? 0
     void this.client
       .request<'bases'>(
         {
@@ -98,6 +174,9 @@ export class BaseCache {
       )
       .then((result) => {
         if (this.disposed) return
+        // Asked before an edit changed the letters it is about: not kept, and
+        // the next frame asks again (§8.8).
+        if ((this.generations.get(key) ?? 0) !== generation) return
         const covered = new Map<string, [number, number]>()
         // What was *asked for*, not what came back — and deliberately, though it
         // is the weaker-looking of the two. A reply carries nothing for a contig

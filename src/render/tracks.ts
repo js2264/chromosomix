@@ -483,6 +483,26 @@ export function normaliser(limits: { min: number; max: number }): (value: number
   return (value) => (value - limits.min) / span
 }
 
+/**
+ * Whether the *track outline* preference draws this mode's profile in the
+ * plot's ink (§8.8): only where the profile is the edge of a filled shape —
+ * an area with its fill on, the tops of bars. (A ribbon in its lane is always a
+ * filled band and is edged by its own branch of {@link drawTrack}; drawn alone
+ * on a ring or a line it is an area, and follows the area's rule here.)
+ *
+ * A **line** is not the edge of anything: it is the whole mark, and in the ink
+ * every line track of a lane, a figure or a ring was the same black, told apart
+ * by nothing — an outline taking away the one thing that said which track is
+ * which. An area with its fill off is a line by another name, and is drawn as
+ * one. A heatmap and points have no profile to edge at all. One rule for the
+ * lanes (`drawTrack`), the lines view (`render/lines.ts`) and the rings
+ * (`render/circleRings.ts`), so the three cannot come to disagree.
+ */
+export function outlinesProfile(mode: TrackMode, fills: boolean): boolean {
+  if (mode === 'area' || mode === 'ribbon') return fills
+  return mode === 'bar'
+}
+
 // ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
@@ -838,12 +858,17 @@ export function drawTrack(
     ctx.globalAlpha = paint.opacity
   }
 
-  ctx.strokeStyle = paint.outline ? paint.guideColour : paint.colour
+  // **Only a filled shape has an edge to outline.** A line track — and an area
+  // drawn with its fill off, which is the same picture — has no fill under the
+  // line, so the line *is* the data and keeps the track's colour: stroked in the
+  // plot's ink it drew every line track of a figure black, told apart by nothing.
+  const edged = paint.outline && outlinesProfile(paint.mode, paint.fills)
+  ctx.strokeStyle = edged ? paint.guideColour : paint.colour
   // A hairline when it is an outline, and the same one the floor rule uses: it
   // is describing the *edge* of a shape rather than being a mark of its own, and
   // anything heavier reads as a border drawn round the track instead of as the
   // boundary the fill already has.
-  ctx.lineWidth = paint.outline ? OUTLINE_WIDTH : paint.mode === 'line' ? 1.25 : 1
+  ctx.lineWidth = edged ? OUTLINE_WIDTH : paint.mode === 'line' ? 1.25 : 1
   ctx.lineJoin = 'round'
   for (const [start, stop] of runs) {
     ctx.beginPath()

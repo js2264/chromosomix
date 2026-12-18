@@ -963,6 +963,18 @@ on its tag — and writes it into the `gh-pages` branch of **js2264/chromosomix-
 Pages serves under its own domain: a repository has one Pages domain, and this one's is
 `chromosomix.app`. The contract is SPECS §32, and `documentation/README.md` says how to build it.
 
+**`chromosomix.app/docs/` is a door to it, and the only one this site publishes.** People, and agents
+above all, told of `chromosomix.app` look for its documentation at `/docs`. Pages cannot answer that
+with an HTTP redirect — it sends no status or header a site chooses — so `public/docs/index.html` is
+a page that sends the reader on: a `refresh` with no delay to `https://doc.chromosomix.app/`, the
+same address as its canonical link, and the address written out in its text, which is what an agent
+that fetches the page reads, since it follows neither. Pages answers `/docs` with a 301 to `/docs/`,
+and the service worker leaves both to the network. Only that address: `/docs/<anything>` is the
+host's 404. It is the site build's alone; the pinned builds copy no `public/`, so a preview's
+documentation at `pr/<number>/docs/` is its own. If the documentation ever moves, change
+`DOCS_URL` (`src/documentation/site.ts`) and this page together; `test/dom/llms.test.ts` fails until
+both agree.
+
 It needs three things set up once, outside the repository:
 
 1. **The domain verified** for the account that owns the repositories (*Settings → Pages → Add a
