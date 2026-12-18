@@ -25,6 +25,22 @@
  * output length is the model's.
  */
 
+/**
+ * How a model wants its bases laid out in the input tensor.
+ *
+ * `channels-first` is `[batch, 4, length]`, which is what a PyTorch `Conv1d`
+ * takes and what yeastNN's exporter writes. `channels-last` is
+ * `[batch, length, 4]`, which is what Keras writes and therefore what a model
+ * converted with `tf2onnx` wants — ChromBPNet and BPNet among them.
+ *
+ * Read from the model's own metadata (`input.layout`), which has carried it
+ * all along and which nothing used to read: every model was encoded planar and
+ * handed over as `[batch, 4, length]`, so a channels-last graph had to be
+ * exported with a transpose in front of it or it would read the sequence as
+ * noise — silently, since the shapes multiply out the same.
+ */
+export type BaseLayout = 'channels-first' | 'channels-last'
+
 /** Bases of overlap on each side of a window's output, cross-faded with the neighbour's. */
 export const FADE = 100
 
@@ -215,9 +231,15 @@ export function unknownFraction(residues: Uint8Array): number {
  * T, with an `N` (or anything else) all zeros — `gcp-predict`'s own encoding.
  * Written into `into` at `offset` floats, so a batch is one allocation.
  */
-export function oneHot(residues: Uint8Array, into: Float32Array, offset = 0): void {
+export function oneHot(
+  residues: Uint8Array,
+  into: Float32Array,
+  offset = 0,
+  layout: BaseLayout = 'channels-first',
+): void {
   const length = residues.length
   into.fill(0, offset, offset + 4 * length)
+  const last = layout === 'channels-last'
   for (let at = 0; at < length; at++) {
     let row: number
     switch (residues[at] | 0x20) {
@@ -236,6 +258,10 @@ export function oneHot(residues: Uint8Array, into: Float32Array, offset = 0): vo
       default:
         continue
     }
-    into[offset + row * length + at] = 1
+    // Planar for a graph that reads `[batch, 4, length]` and interleaved for
+    // one that reads `[batch, length, 4]` — the same bits in a different
+    // order, and the same `fill` of zeros behind them, so an `N` is all-zeros
+    // either way (§34.2).
+    into[offset + (last ? at * 4 + row : row * length + at)] = 1
   }
 }

@@ -58,6 +58,16 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   window cache rather than from the lane, so a run over whole sequences writes all of it and not
   the part still in memory. It says how much it wrote, and a row with nothing predicted yet says
   so instead of writing an empty file. Those buttons used to do nothing at all, silently.
+  **Several models are open at once** — up to four, each with its own rows, grid, queue and worker —
+  so two models' answers for the same stretch sit beside each other instead of one replacing the
+  other; the Predicted card carries a line per model, and a fifth closes the least recently run and
+  says which went. A model also states the **layout of its input** (`batch,4,length` or
+  `batch,length,4`), so a model written channels-last — as Keras writes one — is encoded straight
+  into the shape it asks for with no transpose per window; absent, it is channels-first as before.
+  Two of ENCODE's **BPNet** models are published beside the yeast checkpoint to show the format is
+  not one model's: JUN in A549 and ZNF561 in HEK293, converted from TensorFlow with the
+  recombination their model card documents put inside the ONNX graph, each held to the graph it came
+  from at r = 1.0000000000 per strand.
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
   ones as a strip of slim coloured cells before the data, after the names when they stand in their

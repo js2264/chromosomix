@@ -19854,8 +19854,31 @@ graph, so a head read gives the shape of the file and a tail read gives the meta
 model lists its tracks in the form without being fetched. The walker (`predict/onnx.ts`) parses
 exactly the fields it needs and stops; it also lists the graph's node types, for §34.5's hazard.
 
+**The input's layout is the model's to state**, because the two conventions in use disagree about
+which axis is which and nothing in an ONNX file settles it. `input.layout` is `batch,4,length`
+(channels-first, as PyTorch writes it) or `batch,length,4` (channels-last, as Keras does); absent, it
+is channels-first, so every model written before this field keeps working. The one-hot encoder
+writes straight into the layout the model asks for and the runtime names the dimensions to match, so
+a channels-last model costs no transpose — a transpose per window being real work at a window every
+few milliseconds, and a silent wrong answer where it is forgotten. A layout that is neither is
+refused by name rather than guessed at.
+
 A model whose description is missing or of another format is refused in a sentence that says so, and
-the form offers no tracks. `gcp-export`, in yeastNN, is what writes the description.
+the form offers no tracks. `gcp-export`, in yeastNN, is what writes the description; §34.12 records
+what two models written by other hands needed.
+
+Three models are published, and they are not variations on one:
+
+| | yeastNN GCP | ENCODE BPNet |
+|---|---|---|
+| in → out | 16 000 → 2 000 | 2 114 → 1 000 |
+| layout | `batch,4,length` | `batch,length,4` |
+| tracks | 29 | 2 (the strands) |
+| parameters | 29.6 M | 0.11 M |
+| reference | S288c R64 | GRCh38 |
+
+Nothing in the viewer is written to either shape: the geometry comes from the metadata, the grid is
+computed from it (§34.3), and the tracks are whatever the file lists.
 
 ### 34.3 The tiling: where the windows go
 
@@ -19952,6 +19975,17 @@ one reference — held in the annotations worker, and the rows are views of one 
   silently dropped.
 - **What is held is capped** at 160 MB of full-resolution windows per set, the least recently drawn
   let go first; their summaries stay.
+- **Several models are open at once**, each its own set with its own rows, its own grid, its own
+  queue and its own worker. Running a second model adds to the first rather than replacing it, which
+  is what makes two models comparable at all: the question a reader has is what *this* model says
+  here and what *that* one says, and answering it by running them in turn and remembering the first
+  picture is not answering it. Four at once is the cap; a fifth closes the least recently run, and
+  the card says which went and that running it again brings it back, because its rows leave with it.
+  The cap is on models, not on rows — a 29-track model and a 2-track one each count once.
+
+  Running the **same** model again on the same reference does not reopen it: the units follow the
+  form and the windows already made are kept, so a second run over a wider stretch costs only the
+  windows that stretch adds.
 
 A row's **units** — CPM or arcsinh — are the row's, not the set's: changing them redraws from what
 is held and runs nothing.
@@ -20078,9 +20112,11 @@ says so; the dropdown fills from the catalogue the text box names, as it is type
 ### 34.8 The Predicted card
 
 The predicted rows live on a card of their own in the Annotations panel, headed **Predicted**, in
-every column the Tracks card appears in. It carries one line about the model — its label, its track
+every column the Tracks card appears in. It carries **one line per open model** — its label, its track
 count, its parameters and the provider that ran it — and then one row per track, each with the
-track's own name and the model's line about it.
+track's own name and the model's line about it. The lines are the card's legend: with two models
+open the rows alone do not say how many there are or what each is, and a reader looking at four
+lanes needs to know they come from two.
 
 **A predicted lane says so on the lane**, not only on the card, because the card is not in the
 exported PNG and the lane is. Three marks, each drawn on the canvas so they survive into every
@@ -20185,3 +20221,19 @@ held-out test: onnxruntime reproduces PyTorch to 9.5 × 10⁻⁷, onnxruntime-we
 PyTorch's to the bit; and the predicted tracks' per-base correlation with the demo's observed ones is
 0.65 for ATAC, 0.67–0.69 for MNase, 0.62–0.65 for RNA and 0.41–0.45 for Pol II — in line with the
 checkpoint's own validation figure of 0.626. These are predictions of the biology, not of noise.
+
+**A second architecture, by other hands.** Two of ENCODE's BPNet models — JUN ChIP-seq in A549
+(ENCSR604CKQ) and ZNF561 in HEK293 (ENCSR125ULS) — were converted from their TensorFlow
+SavedModels, given the recombination their model card documents (softmax over both strands
+together, scaled by `exp(logcounts)`) inside the ONNX graph rather than in whatever reads it, and
+published beside the yeast checkpoint. Each is held to the graph it came from on windows through
+the original TensorFlow: r = 1.0000000000 on each strand, worst absolute difference 4.7 × 10⁻¹⁰ and
+1.7 × 10⁻⁹ against ranges of 8 × 10⁻⁴ and 1 × 10⁻³, and the window totals equal `exp(logcounts)`
+exactly. Run against the *other* model's reference answer the same check gives r = 0.19, which is
+what makes the first number worth printing.
+
+What the conversion needed from the viewer was `input.layout` and nothing else: the geometry,
+the track names, the two strands as two tracks and the 0.11 M parameter count are all read from the
+file. Both were then driven in the browser together on GRCh38 chr21 — four lanes from two models,
+each model's own grid of 800 bp tiles, filling in by browsing into a window neither had been run
+over. The recipe is published with them.

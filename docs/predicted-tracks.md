@@ -533,3 +533,67 @@ both); and, if the browser is a target, consider a model whose output is longer 
    still a better lever than any runtime optimisation.
 6. **The command line's runtime**: onnxruntime-web's WASM in Node only (one file, no native code),
    or `onnxruntime-node` as an optional peer for the native speed and CUDA?
+
+---
+
+## 11. Another model, in practice
+
+The design above was written for one checkpoint, so the question it could not answer is how much of
+it was really about *that* checkpoint. Two of ENCODE's BPNet models were converted and published to
+find out: JUN ChIP-seq in A549 (ENCSR604CKQ) and ZNF561 in HEK293 (ENCSR125ULS), both GRCh38, both
+0.11 M parameters against the yeast model's 29.6 M, 2 114 bases in and 1 000 out against 16 000 and
+2 000, Keras's channels-last input against PyTorch's channels-first, and two output tracks — the
+strands — against 29.
+
+### 11.1 What had to change in the viewer
+
+**One field.** `input.layout`, in the model's own metadata, saying `batch,4,length` or
+`batch,length,4`; absent, channels-first, so every model written before it keeps working. The
+one-hot encoder writes straight into the layout asked for and the runtime names the dimensions to
+match, so a channels-last model costs no transpose per window. Everything else the conversion
+needed — the geometry, the grid, the track names and their descriptions, the two strands as two
+lanes, the parameter count, the cache keys — was already read from the file.
+
+### 11.2 What had to change in the model
+
+Three things, all of them in ONNX, none of them in the viewer:
+
+1. **The bias inputs pinned to zero**, which is what the model card says to feed where there is no
+   control track. Built with `ConstantOfShape` off the sequence's own batch size rather than baked
+   as fixed arrays, so the graph still takes any number of windows at once.
+2. **The recombination appended.** BPNet emits profile *logits* and a single log-count, and coverage
+   is `softmax(flatten(logits)) × exp(logcounts)` — the softmax over both strands **together**,
+   which the model card is explicit about. That is model knowledge and belongs in the graph, not in
+   whatever happens to be reading it: a viewer that knew how to recombine a BPNet head would have to
+   learn every other model's head too.
+3. **The strands laid out as tracks**, `[batch, 2, 1000]`, which is the track-major shape a window's
+   values are read in.
+
+Then the `gcp` metadata, which is the whole of what makes a file a model this viewer can open.
+
+The conversion itself reads the checkpoint through TensorFlow's **v1** session loader:
+`tf.saved_model.load` walks the object graph and trips over the optimiser slot variables these
+archives carry, and so does tf2onnx's own `--saved-model` path. The v1 loader reads the MetaGraphDef
+and restores from the checkpoint, which is all a conversion needs.
+
+### 11.3 Held to the graph it came from
+
+Each model is checked against windows run through the **original TensorFlow**, not against its own
+output: r = 1.0000000000 on each strand, worst absolute difference 4.7 × 10⁻¹⁰ and 1.7 × 10⁻⁹
+against ranges of 8 × 10⁻⁴ and 1 × 10⁻³, and the window totals equal `exp(logcounts)` exactly. Run
+against the *other* model's reference answer the same check gives r = 0.19 — a negative control
+worth having, since a parity check that cannot fail proves nothing.
+
+Both were then run in the browser together on GRCh38 chr21: four lanes from two models, each with
+its own grid of 800 bp tiles, filling in by browsing into a window neither had been run over.
+
+### 11.4 What a third model would need
+
+A model is openable here if its output is **per-base coverage over a fixed central window** of a
+fixed-length one-hot input, and it can say so in `gcp-onnx/1` metadata. ChromBPNet fits as BPNet
+does — same heads, same recombination, one strand instead of two. What does **not** fit yet is a
+model whose output is anything else: per-region scalars, variant effects, a contact map, or an
+output whose length depends on its input. That is a limit of the lane, which draws a track, rather
+than of the runtime.
+
+The three scripts and their README are published beside the models, under `checkpoints/recipes/`.

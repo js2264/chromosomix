@@ -4975,7 +4975,7 @@ export class Session {
       loader,
       variant: 'predicted',
       context: 'browser',
-      note: () => this.analysis.predictedNote(),
+      notes: () => this.analysis.predictedNotes(),
       ...this.syntheticRowHooks(),
     })
     card.setMapOnly(this.mapOnly)

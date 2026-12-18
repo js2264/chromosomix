@@ -7,6 +7,7 @@
  * Stop has to reach.
  */
 
+import type { BaseLayout } from './grid'
 import type { Provider, SessionInfo } from './runtime'
 
 /** Open a model and tell the page what it can do. */
@@ -21,6 +22,14 @@ export interface OpenRequest {
   verify: boolean
   /** The input length, for the verification window. */
   inputLength: number
+  /**
+   * How the bases are laid out in the tensor (§34.2).
+   *
+   * On `open` rather than on each `run`, because it is a property of the graph
+   * and not of a batch — and because the verification window the session
+   * builds for itself has to be shaped the same way the real ones are.
+   */
+  layout?: BaseLayout
 }
 
 /** Run windows: one-hot input, planar, `count × 4 × length` floats. */

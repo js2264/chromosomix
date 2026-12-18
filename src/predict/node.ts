@@ -24,7 +24,7 @@
  */
 
 import type { PredictModel } from './model'
-import { gridOf, oneHot, unknownFraction, windowResidues, type Grid } from './grid'
+import { gridOf, oneHot, unknownFraction, windowResidues, type BaseLayout, type Grid } from './grid'
 import { toUnits, type PredictUnits } from './model'
 
 /** Which runtime answered, for the run's notes. */
@@ -54,7 +54,7 @@ export const NO_RUNTIME =
  */
 export async function openNodeSession(
   bytes: Uint8Array,
-  options: { threads?: number; prefer?: NodeRuntime } = {},
+  options: { threads?: number; prefer?: NodeRuntime; layout?: BaseLayout } = {},
 ): Promise<NodeSession> {
   const threads = Math.max(1, options.threads ?? 4)
   const order: NodeRuntime[] =
@@ -83,7 +83,11 @@ export async function openNodeSession(
         runtime,
         threads: runtime === 'onnxruntime-node' ? 0 : threads,
         async run(input, count, length) {
-          const tensor = new module.Tensor('float32', input, [count, 4, length])
+          const tensor = new module.Tensor(
+            'float32',
+            input,
+            options.layout === 'channels-last' ? [count, length, 4] : [count, 4, length],
+          )
           const out = await session.run({ [inputName]: tensor })
           return outputNames.map((name) => {
             const data = out[name]?.data
@@ -144,7 +148,7 @@ export async function predictSequence(
         gaps++
         continue
       }
-      oneHot(residues, input, batch.length * 4 * grid.input)
+      oneHot(residues, input, batch.length * 4 * grid.input, model.input.layout)
       batch.push(k)
     }
     if (batch.length > 0) {

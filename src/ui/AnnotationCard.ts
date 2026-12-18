@@ -160,8 +160,16 @@ export interface AnnotationCardProps {
    * says which model made its rows.
    */
   variant?: 'tracks' | 'predicted'
-  /** The Predicted card's line under its title: the model the rows came from. */
-  note?(): string | null
+  /**
+   * The Predicted card's lines under its title: **one per model** its rows
+   * came from (§34.4).
+   *
+   * A list rather than one string, because several models may be open at once
+   * and each names a checkpoint, its tracks, its parameters and the provider
+   * it runs on — four of those joined into a sentence is a paragraph nobody
+   * finishes, and four short lines is a legend.
+   */
+  notes?(): string[]
 }
 
 /**
@@ -278,7 +286,7 @@ export class AnnotationCard {
       // the two cards hold the same kind of thing, and one of them is drawn.
       cardTitle(predicted ? 'Predicted' : 'Tracks', predicted ? 'chart-spline' : 'chart-area'),
       this.mapOnlyNote,
-      ...(predicted ? [this.modelNote] : []),
+      ...(predicted ? [this.modelNotes] : []),
       ...(load?.nodes ?? []),
       ...(props.demo === undefined
         ? []
@@ -486,10 +494,13 @@ export class AnnotationCard {
 
     const entries = this.trackRows()
     if (this.props.variant === 'predicted') {
-      // Which model made these rows, said once above them rather than on each.
-      const note = this.props.note?.() ?? null
-      this.modelNote.textContent = note ?? ''
-      this.modelNote.classList.toggle('hidden', note === null)
+      // Which models made these rows, said once above them rather than on each
+      // — one line each, in the order they were opened.
+      const said = this.props.notes?.() ?? []
+      this.modelNotes.replaceChildren(
+        ...said.map((text) => el('p', { class: 'hint ann-model-note', text })),
+      )
+      this.modelNotes.classList.toggle('hidden', said.length === 0)
     }
     this.pills = this.pillColumnsNow()
     this.pillsDrawn = pillsSaid(this.pills)
@@ -1128,7 +1139,7 @@ export class AnnotationCard {
    * where the drop-down that adds one lives.
    */
   /** The Predicted card's line: which model its rows came from. */
-  private readonly modelNote = el('p', { class: 'hint ann-model-note' })
+  private readonly modelNotes = el('div', { class: 'ann-model-notes' })
 
   private trackRows(): AnnotationEntry[] {
     // Each card lists its own rows: a predicted row belongs to the Predicted

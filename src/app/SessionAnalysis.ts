@@ -276,9 +276,9 @@ export class SessionAnalysis {
     return { predict: predictor.context(params) }
   }
 
-  /** The Predicted card's line, for the column. */
-  predictedNote(): string | null {
-    return this.predictor?.note() ?? null
+  /** The Predicted card's lines, one per open model, for the column. */
+  predictedNotes(): string[] {
+    return this.predictor?.notes() ?? []
   }
 
   /** Let the model and its worker go with the session. */

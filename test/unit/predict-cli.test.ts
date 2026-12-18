@@ -32,7 +32,7 @@ const MODEL: PredictModel = {
   descriptions: {},
   groups: { coverage: ['A', 'B'] },
   groupOf: ['coverage', 'coverage'],
-  input: { name: 'onehot', length: 16000, maxNFraction: 0.05 },
+  input: { name: 'onehot', length: 16000, layout: 'channels-first', maxNFraction: 0.05 },
   output: { length: 2000, offset: 7000, space: 'cpm' },
   outputs: { coverage: ['A', 'B'] },
   scale: Float32Array.from([1, 1]),

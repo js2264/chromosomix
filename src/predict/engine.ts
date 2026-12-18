@@ -247,6 +247,7 @@ export class PredictEngine {
             bytes: buffer,
             verify: true,
             inputLength: this.spec.grid.input,
+            layout: this.spec.model.input.layout,
           },
           [buffer],
         )
@@ -263,7 +264,14 @@ export class PredictEngine {
     const bytes = await fetchModel(this.modelUrl, this.sha256)
     const buffer = bytes.slice().buffer
     const { promise } = this.request<OpenResult>(
-      { kind: 'open', bytes: buffer, provider, verify: false, inputLength: this.spec.grid.input },
+      {
+        kind: 'open',
+        bytes: buffer,
+        provider,
+        verify: false,
+        inputLength: this.spec.grid.input,
+        layout: this.spec.model.input.layout,
+      },
       [buffer],
     )
     const info = await promise
@@ -378,7 +386,7 @@ export class PredictEngine {
         out.push({ contig: window.contig, k: window.k, values: null })
         continue
       }
-      oneHot(residues, input, usable.length * 4 * grid.input)
+      oneHot(residues, input, usable.length * 4 * grid.input, model.input.layout)
       usable.push(window)
     }
     if (usable.length === 0) return out

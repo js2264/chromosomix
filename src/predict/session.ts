@@ -1,19 +1,32 @@
 /**
- * The session's open model, its rows, and what keeps them filling in (§34.4).
+ * The session's open models, their rows, and what keeps them filling in
+ * (§34.4).
  *
  * One of these per session, built on the first run of *Predicted coverage* and
- * closed with the session. It holds the engine (`engine.ts`), the rows it made
- * on the Predicted card, and the subscription that hears a lane ask for a
- * window it has not got — which is what makes browsing past a run keep working
- * rather than stopping at the extent somebody chose.
+ * closed with the session. It holds an engine per model (`engine.ts`), the rows
+ * each made on the Predicted card, and the subscription that hears a lane ask
+ * for a window it has not got — which is what makes browsing past a run keep
+ * working rather than stopping at the extent somebody chose.
  *
- * **One model at a time.** A second run with another checkpoint replaces the
- * first: a second model is a second 60 MB download, a second GPU session and a
- * second set of windows, and a reader comparing two models is better served by
- * running one, exporting its tracks, and running the other. A second run with
- * the *same* checkpoint keeps the engine, adds the rows that are new and
- * computes the windows the extent asks for — which is what makes a second Run
- * over another chromosome cheap.
+ * **Several models at once, up to {@link MODEL_CAP}.** This used to keep one
+ * and close it the moment another checkpoint was run, taking its rows with it,
+ * on the argument that a reader comparing two models could run one, export it
+ * and run the other. That argument was wrong about what comparing *is*: two
+ * tracks are compared by being drawn one above the other, over the same bases,
+ * on the same axis — which is what this app does with every other pair of
+ * tracks, and what it would not do with the only pair whose difference is the
+ * whole question. The ids were already per model (`setIdOf`), the cache is
+ * keyed by the model's own digest, and the annotations worker already held a
+ * map of sets; only this class insisted on one.
+ *
+ * The cap is real and not a formality: each open model is its own download,
+ * its own worker and its own GPU session. Past it, the **least recently run**
+ * goes, with its rows — the reader is told, because a row leaving the card
+ * without a word is the kind of silence §8.5 forbids.
+ *
+ * A second run with a checkpoint already open keeps its engine, adds the rows
+ * that are new and computes the windows the extent asks for, which is what
+ * makes a second Run over another chromosome cheap.
  */
 
 import type { AnnotationClient } from '../annotations/worker/client'
@@ -30,6 +43,16 @@ import { predictedNote, rowIdOf, setIdOf } from './run'
 /** A run's progress, as the drawer shows it. */
 export type PredictProgress = (done: number, total: number, note?: string) => void
 
+/**
+ * How many models may be open at once.
+ *
+ * Four: enough to put a model's answer beside two or three others, which is
+ * what a reader asking *which of these is right* needs, and few enough that
+ * the cost is legible — four downloads, four workers, four GPU sessions, and
+ * four sets of windows against one memory budget.
+ */
+export const MODEL_CAP = 4
+
 /** What one open model is. */
 interface Open {
   checkpoint: Checkpoint
@@ -40,58 +63,113 @@ interface Open {
   units: PredictUnits
   /** Row id → track name, for every row this set has made. */
   rows: Map<string, string>
+  /** Windows a lane has asked of **this** model and it has not made yet. */
+  queue: WindowQueue
+  /** Whether this model's drain loop is running, so two wants do not start two. */
+  filling: boolean
+  /** When it was last run or browsed into, so the cap knows which to let go. */
+  used: number
 }
 
 export class PredictSession {
-  private open: Open | null = null
+  /**
+   * The models that are open, oldest first.
+   *
+   * A `Map` keyed by set id, which is `predict:<checkpoint>:<reference>`: the
+   * same key the annotations worker files its sets under and the same one the
+   * rows are named from, so nothing here has to invent an identity.
+   */
+  private readonly models = new Map<string, Open>()
   private unsubscribe: (() => void) | null = null
-  /** Whether the drain loop below is running, so two wants do not start two. */
-  private filling = false
-  /** Windows a lane has asked for and this session has not made yet (`queue.ts`). */
-  private readonly queue = new WindowQueue()
+  private clock = 0
 
   constructor(
     private readonly annotations: () => AnnotationClient | null,
     private readonly store: () => AnnotationStore | null,
   ) {}
 
-  /** What the Predicted card says above its rows. */
-  note(): string | null {
-    return predictedNote(
-      this.open === null
-        ? null
-        : {
-            checkpoint: this.open.checkpoint,
-            model: this.open.model,
-            engine: this.open.engine,
-            set: this.open.set,
-            rows: this.open.rows,
-            units: this.open.units,
-          },
-    )
+  /** How many models are open, for the card and the cap. */
+  get openCount(): number {
+    return this.models.size
   }
 
-  /** The model that is open, for the form's estimate and the card. */
-  get current(): { model: PredictModel; checkpoint: Checkpoint; rateMs: number; tile: number } | null {
-    if (this.open === null) return null
-    const grid = gridOf({
-      input: this.open.model.input.length,
-      output: this.open.model.output.length,
-      offset: this.open.model.output.offset,
-    })
-    return {
-      model: this.open.model,
-      checkpoint: this.open.checkpoint,
-      rateMs: this.open.engine.measuredRate,
-      tile: grid.tile,
+  /**
+   * What the Predicted card says above its rows: **one line per model**.
+   *
+   * A line each rather than a sentence listing them, because each names a
+   * checkpoint, a track count, a parameter count and the provider it is
+   * running on, and four of those read as a paragraph nobody finishes. The
+   * rows below say which model each came from in their own summary, so this is
+   * the legend and not the only answer.
+   */
+  notes(): string[] {
+    const out: string[] = []
+    for (const open of this.models.values()) {
+      const said = predictedNote({
+        checkpoint: open.checkpoint,
+        model: open.model,
+        engine: open.engine,
+        set: open.set,
+        rows: open.rows,
+        units: open.units,
+      })
+      if (said !== null) out.push(said)
     }
+    return out
+  }
+
+  /** One open model by its checkpoint, for the form's estimate. */
+  currentFor(
+    checkpointId: string,
+  ): { model: PredictModel; checkpoint: Checkpoint; rateMs: number; tile: number } | null {
+    for (const open of this.models.values()) {
+      if (open.checkpoint.id !== checkpointId) continue
+      const grid = gridOf({
+        input: open.model.input.length,
+        output: open.model.output.length,
+        offset: open.model.output.offset,
+      })
+      return {
+        model: open.model,
+        checkpoint: open.checkpoint,
+        rateMs: open.engine.measuredRate,
+        tile: grid.tile,
+      }
+    }
+    return null
+  }
+
+  /**
+   * The rate any open model has measured, for an estimate about one that is
+   * not open yet.
+   *
+   * A machine's speed is a fact about the machine more than about the
+   * checkpoint, so the newest measured rate beats this app's built-in guess
+   * for a model it has never run.
+   */
+  get measuredRate(): number {
+    let rate = 0
+    for (const open of this.models.values()) {
+      if (open.engine.measuredRate > 0) rate = open.engine.measuredRate
+    }
+    return rate
+  }
+
+  /** The model a row belongs to, or `null` for a row this session did not make. */
+  private ownerOf(rowId: string): Open | null {
+    for (const open of this.models.values()) {
+      if (open.rows.has(rowId)) return open
+    }
+    return null
   }
 
   /**
    * Open a model against a reference, or keep the one that is open.
    *
-   * Returns what the session will say about it: the provider it runs on, and
-   * the sentence where a provider was dropped for disagreeing (§34.5).
+   * Returns the set it opened — which the caller names when it adds rows or
+   * runs an extent, now that several may be open — and what the session will
+   * say about it: the provider it runs on, and the sentence where a provider
+   * was dropped for disagreeing (§34.5).
    */
   async start(
     checkpoint: Checkpoint,
@@ -101,19 +179,34 @@ export class PredictSession {
     circular: readonly string[],
     units: PredictUnits,
     onProgress?: PredictProgress,
-  ): Promise<{ notes: string[] }> {
+  ): Promise<{ set: string; notes: string[] }> {
     const client = this.annotations()
     if (client === null) throw new Error('This session has no annotations worker, so it cannot hold predicted tracks.')
     const set = setIdOf(checkpoint.id, sequence.id)
     const notes: string[] = []
-    if (this.open !== null && this.open.set === set) {
+    const already = this.models.get(set)
+    if (already !== undefined) {
       // The same model on the same reference: keep it, and let the units follow
       // the form, since redrawing in CPM is not a reason to run anything again.
-      this.open.units = units
-      await this.applyUnits()
-      return { notes }
+      already.units = units
+      already.used = ++this.clock
+      await this.applyUnits(already)
+      return { set, notes }
     }
-    await this.close()
+    // Room for it, by letting the least recently run go — and saying so,
+    // because its rows leave the card with it (§34.4).
+    while (this.models.size >= MODEL_CAP) {
+      let oldest: Open | null = null
+      for (const open of this.models.values()) {
+        if (oldest === null || open.used < oldest.used) oldest = open
+      }
+      if (oldest === null) break
+      notes.push(
+        `${oldest.checkpoint.title} was closed to make room — ${MODEL_CAP} models are as many as ` +
+          'one session holds at once. Its rows have gone; run it again to bring them back.',
+      )
+      await this.closeModel(oldest.set)
+    }
     const grid = gridOf({ input: model.input.length, output: model.output.length, offset: model.output.offset })
     const reference = await PredictEngine.referenceKeyOf(contigs)
     const engine = new PredictEngine(
@@ -155,17 +248,32 @@ export class PredictSession {
         scale: [...model.scale],
       },
     })
-    this.open = { checkpoint, model, engine, set, sequence: sequence.id, units, rows: new Map() }
-    this.unsubscribe = client.onWants((wantedSet, contig, windows) => {
-      if (wantedSet !== set) return
-      void this.fill(contig, windows)
+    this.models.set(set, {
+      checkpoint,
+      model,
+      engine,
+      set,
+      sequence: sequence.id,
+      units,
+      rows: new Map(),
+      queue: new WindowQueue(),
+      filling: false,
+      used: ++this.clock,
     })
-    return { notes }
+    // One subscription for every model: the message names the set it is about,
+    // and a listener per model would mean a listener left behind by every
+    // model that closed.
+    this.unsubscribe ??= client.onWants((wantedSet, contig, windows) => {
+      const open = this.models.get(wantedSet)
+      if (open === undefined) return
+      void this.fill(open, contig, windows)
+    })
+    return { set, notes }
   }
 
   /** Make a row for each track asked for, on the Predicted card. */
-  async addRows(tracks: readonly string[], colourOf: (track: string) => string): Promise<void> {
-    const open = this.open
+  async addRows(set: string, tracks: readonly string[], colourOf: (track: string) => string): Promise<void> {
+    const open = this.models.get(set) ?? null
     const store = this.store()
     const client = this.annotations()
     if (open === null || store === null || client === null) return
@@ -215,11 +323,13 @@ export class PredictSession {
 
   /** Make the windows of an extent exist, with progress and a Stop. */
   async predict(
+    set: string,
     extent: ReadonlyArray<{ contig: string; windows: number[] }>,
     onProgress: PredictProgress,
   ): Promise<{ computed: number; cached: number; gaps: number }> {
-    const open = this.open
-    if (open === null) throw new Error('No model is open.')
+    const open = this.models.get(set)
+    if (open === undefined) throw new Error('No model is open.')
+    open.used = ++this.clock
     const total = extent.reduce((count, piece) => count + piece.windows.length, 0)
     let done = 0
     // Read before and after: a window of the extent the reader is looking at is
@@ -235,7 +345,7 @@ export class PredictSession {
       onProgress(done, total, piece.contig)
     }
     const after = open.engine.counts()
-    this.bump()
+    this.bump(open)
     return {
       computed: after.computed - before.computed,
       cached: after.cached - before.cached,
@@ -254,7 +364,7 @@ export class PredictSession {
     rowId: string,
     onProgress?: (done: number, total: number, contig: string) => void,
   ): Promise<{ spans: PredictedSpan[]; track: string; units: PredictUnits; model: PredictModel; checkpoint: Checkpoint } | null> {
-    const open = this.open
+    const open = this.ownerOf(rowId)
     if (open === null) return null
     const track = open.rows.get(rowId)
     if (track === undefined) return null
@@ -264,9 +374,9 @@ export class PredictSession {
     return { spans, track, units: open.units, model: open.model, checkpoint: open.checkpoint }
   }
 
-  /** Stop a run; the windows already made stay. */
+  /** Stop every run; the windows already made stay. */
   cancel(): void {
-    this.open?.engine.cancel()
+    for (const open of this.models.values()) open.engine.cancel()
   }
 
   /**
@@ -287,30 +397,31 @@ export class PredictSession {
    * is full: those are the windows furthest behind a moving view, and the
    * worker asks again for any of them still on screen.
    */
-  private async fill(contig: string, windows: number[]): Promise<void> {
-    if (this.open === null || windows.length === 0) return
-    this.queue.add(contig, windows)
-    if (this.filling) return
-    this.filling = true
+  private async fill(open: Open, contig: string, windows: number[]): Promise<void> {
+    if (windows.length === 0) return
+    open.queue.add(contig, windows)
+    open.used = ++this.clock
+    if (open.filling) return
+    open.filling = true
     try {
       await drain(
-        this.queue,
+        open.queue,
         async (next) => {
-          await this.open?.engine.ensureWindows(next.contig, next.windows)
+          await open.engine.ensureWindows(next.contig, next.windows)
         },
-        // Re-read each turn: a close between batches must stop the drain.
-        { open: () => this.open !== null, after: () => this.bump() },
+        // Re-read each turn: a close between batches must stop this model's
+        // drain, and closing one model must not stop another's.
+        { open: () => this.models.get(open.set) === open, after: () => this.bump(open) },
       )
     } finally {
-      this.filling = false
+      open.filling = false
     }
   }
 
-  /** Tell every row of the open set that its values have changed (§18.5). */
-  private bump(): void {
+  /** Tell every row of one set that its values have changed (§18.5). */
+  private bump(open: Open): void {
     const store = this.store()
-    const open = this.open
-    if (store === null || open === null) return
+    if (store === null) return
     for (const id of open.rows.keys()) {
       const row = store.byId(id)
       if (row === undefined) continue
@@ -318,11 +429,10 @@ export class PredictSession {
     }
   }
 
-  /** Redraw the rows in the units the form now asks for. */
-  private async applyUnits(): Promise<void> {
-    const open = this.open
+  /** Redraw one model's rows in the units the form now asks for. */
+  private async applyUnits(open: Open): Promise<void> {
     const client = this.annotations()
-    if (open === null || client === null) return
+    if (client === null) return
     for (const [id, track] of open.rows) {
       const index = open.model.tracks.indexOf(track)
       if (index < 0) continue
@@ -332,26 +442,31 @@ export class PredictSession {
         row: { set: open.set, track: index, units: open.units },
       })
     }
-    this.bump()
+    this.bump(open)
   }
 
-  /** Let the model, its worker and its rows go. */
-  async close(): Promise<void> {
-    this.unsubscribe?.()
-    this.unsubscribe = null
-    // Nothing queued survives the model that was going to make it: the drain
-    // loop re-reads `open` and stops, and a window left here would be asked of
-    // whichever model opened next (`queue.ts`).
-    this.queue.clear()
-    const open = this.open
-    if (open === null) return
+  /** Let one model, its worker and its rows go. */
+  async closeModel(set: string): Promise<void> {
+    const open = this.models.get(set)
+    if (open === undefined) return
+    // Off the map first, so the drain loop's own check stops it at the next
+    // batch and nothing asks this engine for anything more.
+    this.models.delete(set)
+    // Nothing queued survives the model that was going to make it (`queue.ts`).
+    open.queue.clear()
     const store = this.store()
     for (const id of open.rows.keys()) store?.remove(id)
     const client = this.annotations()
     if (client !== null) {
-      await client.request<'predict-drop'>({ kind: 'predict-drop', set: open.set }).catch(() => {})
+      await client.request<'predict-drop'>({ kind: 'predict-drop', set }).catch(() => {})
     }
     await open.engine.close()
-    this.open = null
+  }
+
+  /** Let every model, its worker and its rows go. */
+  async close(): Promise<void> {
+    this.unsubscribe?.()
+    this.unsubscribe = null
+    for (const set of [...this.models.keys()]) await this.closeModel(set)
   }
 }

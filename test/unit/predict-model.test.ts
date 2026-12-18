@@ -8,9 +8,12 @@
  * model it cannot describe is a viewer drawing numbers it cannot name.
  */
 
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { catalogueIndex, parseCatalogue } from '../../src/predict/catalogue'
+import { gridOf, oneHot } from '../../src/predict/grid'
 import { describeModel, toUnits } from '../../src/predict/model'
 import { geluClipHazard, graphNodes, metadataByRange, readModel } from '../../src/predict/onnx'
 
@@ -99,7 +102,12 @@ describe('reading a model', () => {
     expect(described.tracks).toEqual(['ATAC', 'MNASE'])
     expect(described.groups).toEqual({ accessibility: ['ATAC', 'MNASE'] })
     expect(described.groupOf).toEqual(['accessibility', 'accessibility'])
-    expect(described.input).toEqual({ name: 'onehot', length: 16000, maxNFraction: 0.05 })
+    expect(described.input).toEqual({
+      name: 'onehot',
+      length: 16000,
+      layout: 'channels-first',
+      maxNFraction: 0.05,
+    })
     expect(described.output).toEqual({ length: 2000, offset: 7000, space: 'arcsinh' })
     // A Float32Array, so the scales are the float32 of what the file said.
     expect(described.scale[0]).toBeCloseTo(9.84, 5)
@@ -226,5 +234,102 @@ describe('a catalogue of checkpoints', () => {
     }
     const read = parseCatalogue(mixed, index)
     expect(Array.isArray(read) && read).toHaveLength(1)
+  })
+})
+
+describe('the layout a model asks for', () => {
+  const base = {
+    format: 'gcp-onnx/1',
+    tracks: ['ATAC'],
+    input: { length: 2114 },
+    output: { length: 1000, offset: 557, space: 'cpm' },
+  }
+  const read = (input: Record<string, unknown>) =>
+    describeModel(JSON.stringify({ ...base, input: { ...base.input, ...input } }))
+
+  it('is channels-first where the metadata leaves it out', () => {
+    const model = read({})
+    expect(typeof model).not.toBe('string')
+    expect(typeof model === 'object' ? model.input.layout : '').toBe('channels-first')
+  })
+
+  it('reads the spelling yeastNN’s exporter writes', () => {
+    const model = read({ layout: 'batch,4,length' })
+    expect(typeof model === 'object' ? model.input.layout : '').toBe('channels-first')
+  })
+
+  it('reads the one a Keras graph wants', () => {
+    for (const said of ['batch,length,4', 'batch, length, 4', 'NLC', 'channels-last']) {
+      const model = read({ layout: said })
+      expect(typeof model === 'object' ? model.input.layout : said).toBe('channels-last')
+    }
+  })
+
+  it('refuses a layout it cannot write, by name', () => {
+    const refused = read({ layout: 'length,batch,4' })
+    expect(typeof refused).toBe('string')
+    expect(String(refused)).toMatch(/length,batch,4/)
+    expect(String(refused)).toMatch(/batch,4,length or batch,length,4/)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// A model written by other hands
+// ---------------------------------------------------------------------------
+
+/**
+ * The metadata of a **published ENCODE BPNet**, byte for byte as it is on the
+ * bucket (§34.12). The rest of this file builds its models here, which proves
+ * the reader against what this repository believes a model looks like; this
+ * one proves it against a model converted from TensorFlow by a different
+ * pipeline, with a different geometry, a different input layout, two tracks
+ * instead of 29 and a head this viewer has never seen. The fixture is the
+ * published file: if a change to the reader would stop opening it, that is a
+ * published checkpoint this build can no longer read.
+ */
+describe('a BPNet, as published', () => {
+  // The file's own bytes, as `metadata_props` carries them: a string, which is
+  // what the reader is given at runtime.
+  const bpnet = readFileSync(new URL('../golden/predict/bpnet-jun-a549.model.json', import.meta.url), 'utf8')
+
+  it('is read whole, without the weights', () => {
+    const model = describeModel(bpnet)
+    expect(typeof model).not.toBe('string')
+    if (typeof model === 'string') return
+    expect(model.tracks).toEqual(['JUN_PLUS', 'JUN_MINUS'])
+    expect(model.input.length).toBe(2114)
+    expect(model.output.length).toBe(1000)
+    expect(model.output.offset).toBe(557)
+    expect(model.output.space).toBe('cpm')
+    // Keras wrote this one, so nothing may transpose it.
+    expect(model.input.layout).toBe('channels-last')
+    expect(model.descriptions.JUN_PLUS).toMatch(/plus strand/)
+  })
+
+  it('gives a grid of its own, centred in its input', () => {
+    const model = describeModel(bpnet)
+    if (typeof model === 'string') throw new Error(model)
+    const grid = gridOf({
+      input: model.input.length,
+      output: model.output.length,
+      offset: model.output.offset,
+    })
+    // 1000 of output less a 100-base fade at each end.
+    expect(grid.tile).toBe(800)
+    // The output sits centrally: the same context each side, 557 bases of it.
+    expect(model.output.offset).toBe(model.input.length - model.output.offset - model.output.length)
+  })
+
+  it('one-hots into the shape it asks for', () => {
+    const model = describeModel(bpnet)
+    if (typeof model === 'string') throw new Error(model)
+    const residues = new TextEncoder().encode('ACGTTGCA')
+    const into = new Float32Array(4 * residues.length)
+    oneHot(residues, into, 0, model.input.layout)
+    // Channels-last: a base's four values are adjacent, one row per position.
+    expect([...into.slice(0, 8)]).toEqual([1, 0, 0, 0, 0, 1, 0, 0])
+    const first = new Float32Array(4 * residues.length)
+    oneHot(residues, first, 0, 'channels-first')
+    expect([...first.slice(0, 8)]).toEqual([1, 0, 0, 0, 0, 0, 0, 1])
   })
 })

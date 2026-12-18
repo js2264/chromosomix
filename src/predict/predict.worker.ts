@@ -36,7 +36,8 @@ function blankWindow(length: number): Float32Array {
 async function open(request: Extract<PredictRequest, { kind: 'open' }>): Promise<void> {
   await session?.close()
   modelBytes = new Uint8Array(request.bytes)
-  let opened = await ModelSession.open(modelBytes, request.provider)
+  const layout = request.layout ?? 'channels-first'
+  let opened = await ModelSession.open(modelBytes, request.provider, layout)
   let disagreement: number | undefined
   let note: string | undefined
   if (request.verify && opened.info.provider !== 'wasm') {
@@ -49,7 +50,7 @@ async function open(request: Extract<PredictRequest, { kind: 'open' }>): Promise
         `This machine’s GPU returned different values from the processor for the same window ` +
         `(by ${(disagreement * 100).toFixed(1)} % of the range), so the tracks are predicted on the processor instead.`
       await opened.close()
-      opened = await ModelSession.open(modelBytes, 'wasm')
+      opened = await ModelSession.open(modelBytes, 'wasm', layout)
     }
   }
   session = opened

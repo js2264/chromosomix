@@ -15,6 +15,8 @@
 /** The only metadata format this build reads. */
 export const MODEL_FORMAT = 'gcp-onnx/1'
 /** The key of `metadata_props` the description is stored under. */
+import type { BaseLayout } from './grid'
+
 export const METADATA_KEY = 'gcp'
 
 /** A model, as described by its own metadata. */
@@ -31,8 +33,16 @@ export interface PredictModel {
   groups: Record<string, string[]>
   /** The group of each track, by index. */
   groupOf: string[]
-  /** Input name and length, in bases. */
-  input: { name: string; length: number; maxNFraction: number }
+  /**
+   * Input name, length in bases, and how the bases go into the tensor.
+   *
+   * The layout is the model's own and is read rather than assumed (§34.2): a
+   * Keras graph through `tf2onnx` wants `[batch, length, 4]`, and handing it
+   * the planar `[batch, 4, length]` this app used to write unconditionally
+   * would have been a sequence it could not read — and *silently*, because the
+   * two shapes hold the same number of floats.
+   */
+  input: { name: string; length: number; layout: BaseLayout; maxNFraction: number }
   /** Output length and its offset within the input, in bases. */
   output: { length: number; offset: number; space: 'arcsinh' | 'cpm' }
   /** Output tensor name → the tracks it holds, in order. */
@@ -90,6 +100,13 @@ export function describeModel(json: string | undefined): PredictModel | string {
   }
   if (input.alphabet !== undefined && input.alphabet !== 'ACGT') {
     return `This model reads the alphabet ${JSON.stringify(input.alphabet)}, and this viewer encodes A, C, G and T.`
+  }
+  const layout = layoutOf(input.layout)
+  if (layout === null) {
+    return (
+      `This model wants its bases laid out as ${JSON.stringify(input.layout)}, and this viewer ` +
+      'writes batch,4,length or batch,length,4.'
+    )
   }
   const space = output.space === 'cpm' ? 'cpm' : output.space === 'arcsinh' ? 'arcsinh' : null
   if (space === null) return `This model’s outputs are in an unknown space, ${JSON.stringify(output.space)}.`
@@ -161,6 +178,7 @@ export function describeModel(json: string | undefined): PredictModel | string {
     input: {
       name: typeof input.name === 'string' ? input.name : 'onehot',
       length: inputLength,
+      layout,
       maxNFraction: Number.isFinite(maxN) && maxN >= 0 ? maxN : 0.05,
     },
     output: { length: outputLength, offset, space },
@@ -168,6 +186,27 @@ export function describeModel(json: string | undefined): PredictModel | string {
     scale,
     params: Number(meta.params) > 0 ? Number(meta.params) : 0,
   }
+}
+
+/**
+ * The layout a model's metadata names, or `null` for one this app cannot
+ * write.
+ *
+ * Absent is `channels-first`, which is what every model written before the
+ * field was read meant by leaving it out, and what yeastNN's exporter writes.
+ * The spellings are the ones the metadata already uses.
+ */
+function layoutOf(value: unknown): BaseLayout | null {
+  if (value === undefined || value === null) return 'channels-first'
+  if (typeof value !== 'string') return null
+  const said = value.toLowerCase().replace(/[\s_]+/g, '')
+  if (said === 'batch,4,length' || said === 'ncl' || said === 'channels-first' || said === 'channelsfirst') {
+    return 'channels-first'
+  }
+  if (said === 'batch,length,4' || said === 'nlc' || said === 'channels-last' || said === 'channelslast') {
+    return 'channels-last'
+  }
+  return null
 }
 
 /**

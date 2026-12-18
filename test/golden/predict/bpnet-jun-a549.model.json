@@ -1,0 +1,42 @@
+{
+ "format": "gcp-onnx/1",
+ "experiment": {
+  "name": "BPNet \u00b7 JUN \u00b7 A549",
+  "source": "ENCODE ENCFF039BFX (ENCSR604CKQ), fold 0",
+  "architecture": "BPNet (Avsec et al. 2021), as ENCODE's chrombpnet-lite pipeline trains it"
+ },
+ "tracks": [
+  "JUN_PLUS",
+  "JUN_MINUS"
+ ],
+ "descriptions": {
+  "JUN_PLUS": "Predicted JUN ChIP-seq coverage in A549, plus strand, counts per base",
+  "JUN_MINUS": "Predicted JUN ChIP-seq coverage in A549, minus strand, counts per base"
+ },
+ "groups": {
+  "JUN ChIP-seq": [
+   "JUN_PLUS",
+   "JUN_MINUS"
+  ]
+ },
+ "input": {
+  "name": "serving_default_sequence:0",
+  "layout": "batch,length,4",
+  "length": 2114,
+  "alphabet": "ACGT",
+  "unknown": "zeros",
+  "max_n_fraction": 0.05
+ },
+ "output": {
+  "length": 1000,
+  "offset": 557,
+  "space": "cpm",
+  "names": {
+   "coverage": [
+    "JUN_PLUS",
+    "JUN_MINUS"
+   ]
+  }
+ },
+ "params": 113996
+}

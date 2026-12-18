@@ -25,6 +25,7 @@
  * (`onnx.ts`'s {@link geluClipHazard}).
  */
 
+import type { BaseLayout } from './grid'
 import type { InferenceSession, Tensor } from 'onnxruntime-web'
 
 import { geluClipHazard, graphNodes, readModel } from './onnx'
@@ -178,6 +179,8 @@ export class ModelSession {
     readonly info: SessionInfo,
     readonly inputName: string,
     readonly outputNames: string[],
+    /** How this graph wants its bases in the tensor (§34.2). */
+    readonly layout: BaseLayout = 'channels-first',
   ) {}
 
   /**
@@ -188,6 +191,7 @@ export class ModelSession {
   static async open(
     bytes: Uint8Array,
     wanted?: Provider,
+    layout: BaseLayout = 'channels-first',
   ): Promise<ModelSession> {
     const ort = await load()
     const header = readModel(bytes)
@@ -213,17 +217,25 @@ export class ModelSession {
       },
       session.inputNames[0] ?? 'onehot',
       [...session.outputNames],
+      layout,
     )
   }
 
   /**
-   * Run `count` windows, each `4 × length` floats of one-hot DNA, planar.
+   * Run `count` windows, each `4 × length` floats of one-hot DNA.
+   *
+   * Laid out as the model asks — planar `[count, 4, length]` for a PyTorch
+   * graph, interleaved `[count, length, 4]` for a Keras one (§34.2). The
+   * caller has already encoded it that way (`oneHot`); this only has to agree
+   * about the shape, and the two hold the same number of floats, so a
+   * disagreement would be read as sequence rather than refused.
    *
    * Back comes one float array per output, in `outputNames` order, each
    * `count × tracks × output` values.
    */
   async run(input: Float32Array, count: number, length: number): Promise<Float32Array[]> {
-    const tensor = new this.ort.Tensor('float32', input, [count, 4, length]) as Tensor
+    const dims = this.layout === 'channels-last' ? [count, length, 4] : [count, 4, length]
+    const tensor = new this.ort.Tensor('float32', input, dims) as Tensor
     const out = await this.session.run({ [this.inputName]: tensor })
     return this.outputNames.map((name) => {
       const data = out[name]?.data
@@ -254,7 +266,9 @@ export class ModelSession {
     input: Float32Array,
     length: number,
   ): Promise<number> {
-    const reference = await ModelSession.open(bytes, 'wasm')
+    // The same layout as the session being checked, or the two would be
+    // handed different sequences and would disagree for that reason alone.
+    const reference = await ModelSession.open(bytes, 'wasm', session.layout)
     try {
       const want = await reference.run(input, 1, length)
       const got = await session.run(input, 1, length)

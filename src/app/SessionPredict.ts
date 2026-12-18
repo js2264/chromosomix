@@ -64,9 +64,9 @@ export class SessionPredict {
     )
   }
 
-  /** The Predicted card's line: which model its rows came from. */
-  note(): string | null {
-    return this.predict.note()
+  /** The Predicted card's lines: one per model its rows came from (§34.4). */
+  notes(): string[] {
+    return this.predict.notes()
   }
 
   /** One predicted row as the stretches a file is written from (§34.6). */
@@ -97,7 +97,9 @@ export class SessionPredict {
     }))
     const chosen = typeof params.checkpoint === 'string' ? params.checkpoint : ''
     const model = this.models.get(`${address}\u0000${chosen}`)
-    const open = this.predict.current
+    // The estimate is about the checkpoint the form has chosen, which may be
+    // open already or may not be open at all (§34.7).
+    const open = this.predict.currentFor(chosen)
     const tracks =
       typeof model === 'object'
         ? model.tracks.map((track) => ({
@@ -227,7 +229,7 @@ export class SessionPredict {
     const tracks = tracksFor(params, chosen.model)
     if (tracks.length === 0) throw new Error('Tick at least one of the model’s tracks to make.')
     const store = this.host.store()
-    await this.predict.addRows(tracks, () => store?.nextColour() ?? '#d55e00')
+    await this.predict.addRows(opened.set, tracks, () => store?.nextColour() ?? '#d55e00')
     this.host.changed()
 
     const extent = extentWindows(
@@ -251,7 +253,7 @@ export class SessionPredict {
       )
       return this.result(task, params, framing, notes, started)
     }
-    const tally = await this.predict.predict(extent, (done, count, where) => {
+    const tally = await this.predict.predict(opened.set, extent, (done, count, where) => {
       if (cancelled()) this.predict.cancel()
       onProgress(done, count, where)
     })
@@ -306,7 +308,7 @@ export class SessionPredict {
 
   /** Whether anything is open, for the column's card. */
   get open(): boolean {
-    return this.predict.current !== null
+    return this.predict.openCount > 0
   }
 
   async destroy(): Promise<void> {

@@ -174,3 +174,56 @@ describe('the origin of a circle', () => {
     }
   })
 })
+
+/**
+ * The two ways a graph wants its bases (§34.2).
+ *
+ * The same bits in a different order, and the same number of them — which is
+ * exactly why getting it wrong is dangerous: a Keras graph handed planar input
+ * reads a sequence that is not there and answers confidently, and no shape
+ * check anywhere would catch it. So both orderings are pinned against the
+ * bases they stand for, rather than against each other.
+ */
+describe('one-hot, as the model wants it', () => {
+  const bases = new TextEncoder().encode('ACGTN')
+
+  it('writes four planar rows for a channels-first graph', () => {
+    const out = new Float32Array(4 * 5)
+    oneHot(bases, out, 0, 'channels-first')
+    // Row per base, column per position: A at [0][0], C at [1][1]…
+    for (const [row, at] of [[0, 0], [1, 1], [2, 2], [3, 3]]) {
+      expect(out[row * 5 + at], `row ${row}`).toBe(1)
+    }
+    // …and the `N` column is all zeros, in every row.
+    for (let row = 0; row < 4; row++) expect(out[row * 5 + 4]).toBe(0)
+    expect([...out].reduce((sum, value) => sum + value, 0)).toBe(4)
+  })
+
+  it('interleaves four per base for a channels-last graph', () => {
+    const out = new Float32Array(4 * 5)
+    oneHot(bases, out, 0, 'channels-last')
+    for (const [at, row] of [[0, 0], [1, 1], [2, 2], [3, 3]]) {
+      expect(out[at * 4 + row], `base ${at}`).toBe(1)
+    }
+    for (let row = 0; row < 4; row++) expect(out[4 * 4 + row]).toBe(0)
+    expect([...out].reduce((sum, value) => sum + value, 0)).toBe(4)
+  })
+
+  it('is channels-first when nobody says', () => {
+    const said = new Float32Array(4 * 5)
+    const unsaid = new Float32Array(4 * 5)
+    oneHot(bases, said, 0, 'channels-first')
+    oneHot(bases, unsaid, 0)
+    expect([...unsaid]).toEqual([...said])
+  })
+
+  it('writes each window at its own offset, either way', () => {
+    for (const layout of ['channels-first', 'channels-last'] as const) {
+      const out = new Float32Array(2 * 4 * 5).fill(9)
+      oneHot(bases, out, 4 * 5, layout)
+      // The first window's room is untouched; the second is written whole.
+      expect([...out.slice(0, 20)].every((value) => value === 9)).toBe(true)
+      expect([...out.slice(20)].reduce((sum, value) => sum + value, 0)).toBe(4)
+    }
+  })
+})

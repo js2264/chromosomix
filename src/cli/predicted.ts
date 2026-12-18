@@ -108,7 +108,7 @@ export async function runPredicted(
   if (tracks.length === 0) throw new Error('Name at least one of the model’s tracks: --tracks ATAC,MNASE')
   const indices = tracks.map((track) => model.tracks.indexOf(track))
 
-  const session = await openNodeSession(bytes, { threads: options.threads ?? 4 })
+  const session = await openNodeSession(bytes, { threads: options.threads ?? 4, layout: model.input.layout })
   note(
     `Predicted with ${session.runtime}` +
       (session.threads > 0 ? ` on ${session.threads} threads` : '') +
