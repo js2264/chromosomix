@@ -1,6 +1,13 @@
 {
-  "latest": "7ed45fa",
+  "latest": "4ca1b51",
   "versions": [
+    {
+      "commit": "4ca1b51",
+      "version": "0.22.0",
+      "date": "2026-12-18T22:31:38+01:00",
+      "subject": "feat(browser): edit a sequence's letters, and find a sequence exactly with ⌘F (§8.8) (#216)",
+      "tag": ""
+    },
     {
       "commit": "7ed45fa",
       "version": "0.22.0",
@@ -135,13 +142,6 @@
       "tag": ""
     },
     {
-      "commit": "83c2918",
-      "version": "0.21.0",
-      "date": "2026-12-05T22:59:04+01:00",
-      "subject": "Say the score once on a map's key, and name the smoothing under an O/E (§7.5) (#191)",
-      "tag": ""
-    },
-    {
       "commit": "f2ac3bb",
       "version": "0.21.0",
       "date": "2026-11-05T22:54:58+01:00",
@@ -269,13 +269,6 @@
     }
   ],
   "pulls": [
-    {
-      "number": 216,
-      "commit": "633fa5f",
-      "title": "feat(browser): edit a sequence's letters, and find a sequence exactly with ⌘F (§8.8)",
-      "branch": "js/loving-noether-gqikxf",
-      "date": "2026-12-18T21:17:42Z"
-    },
     {
       "number": 214,
       "commit": "03022f3",
