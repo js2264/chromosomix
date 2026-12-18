@@ -1,6 +1,13 @@
 {
-  "latest": "c49ecab",
+  "latest": "7ed45fa",
   "versions": [
+    {
+      "commit": "7ed45fa",
+      "version": "0.22.0",
+      "date": "2026-12-18T22:10:25+01:00",
+      "subject": "feat(site): send chromosomix.app/docs to the documentation (§32.1) (#217)",
+      "tag": ""
+    },
     {
       "commit": "c49ecab",
       "version": "0.22.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-12-05T22:59:04+01:00",
       "subject": "Say the score once on a map's key, and name the smoothing under an O/E (§7.5) (#191)",
-      "tag": ""
-    },
-    {
-      "commit": "7b73db8",
-      "version": "0.21.0",
-      "date": "2026-12-05T22:55:08+01:00",
-      "subject": "Follow the project's conventions: Dependabot, widgets on PyPI, Node 22.12 CI, dependency review, AGENTS.md, MultiQC parent (#190)",
       "tag": ""
     },
     {
