@@ -271,10 +271,10 @@
   "pulls": [
     {
       "number": 216,
-      "commit": "9abf742",
+      "commit": "633fa5f",
       "title": "feat(browser): edit a sequence's letters, and find a sequence exactly with ⌘F (§8.8)",
       "branch": "js/loving-noether-gqikxf",
-      "date": "2026-12-17T23:15:40Z"
+      "date": "2026-12-18T21:17:42Z"
     },
     {
       "number": 214,
