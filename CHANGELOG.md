@@ -114,9 +114,35 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   console say *a 10% sample of the records (pairtools sample 0.1 --seed 1)*. On the command line,
   `--sample 0.1` (or `10%`, `2M`, `1,000,000`) and `--sample-seed`, for a task over a `.pairs` and
   for `chromosomix stats`.
+- **`chromosomix.app/docs` opens the documentation (§32.1).** The address people and agents guess
+  for it answered GitHub's 404; it now sends a browser straight on to <https://doc.chromosomix.app/>,
+  names that as its canonical address for search engines, and writes it out, with `llms.txt`, for an
+  agent that reads the page rather than following it.
 
 ### Changed
 
+- **A 3D model is drawn as glossy, lit strands, on a backdrop it fades into (§25.3, §25.7).**
+  The tube is lit by a light that rides with the eye from the top left, darkening towards its far
+  edge over a low floor, with a white highlight along it, a rim that lightens every edge so strands
+  that cross read apart, and a cool back light; it was a matte surface under a light that was half
+  ambient, which barely shaded from its middle to its edge. The model sits on a radial gradient that
+  follows the theme — light grey in the light theme, near-black in the dark — and its far side sinks
+  into a shade darker than it, from a little in front of the centre of rotation to past the depth
+  slab's far face, so it reads as further away rather than hazed over; the *fog* slider sets how
+  deep, 72 % at its default of 0.6 and the whole way at 1. On screen, the names, the lines and the
+  key on the model take the backdrop's colours. A new row of the 3D structure card, *backdrop*,
+  takes it away, there and in the enlarged view's settings: the model is then laid on the page's own
+  colour — white in the light theme, near-black in the dark — and fades into that.
+- **The tube follows a smooth curve near its beads (§25.3).** A quadratic B-spline, each bead
+  owning the span between the midpoints of its two bonds, takes the kink out of the tube at every bead
+  of a crumpled model; it passes near the beads rather than through them, and a run ends round at its
+  first and last bead. It used to be a Catmull–Rom curve through every bead.
+- **A model's PNG and PDF look like the cell (§7.2, §25.7).** Both are drawn in the light theme
+  whatever the theme the app is in, on its grey backdrop — the one figure that leaves the app on
+  something other than white — or on white with the card's *backdrop* off, and the PDF's tube is the same curve, lit the same way, each side of each band in the light that side of
+  the tube sees. The names are written as the cell writes them, on small chips beside their beads at
+  the cell's size, where they were bare words centred on the bead. Beads and sticks keep their size
+  however far back they are, as on screen; the PDF drew the farthest a third smaller.
 - **Shift counts on a Ctrl or ⌘ chord (§26.6).** A chord with Shift is its own command, as ⇧⌘Z redoes
   what ⌘Z undoes; it used to be read as the chord without it, so Ctrl+Shift+P opened the palette and
   Ctrl+Shift+C — the browser's own inspector — copied the plot. Bare keys still ignore Shift, so
@@ -183,6 +209,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Fixed
 
+- **A 3D model is drawn in its key's colours (§25.5).** The cell handed three.js each bead's CSS
+  colour as it is written, and three.js reads three numbers as linear light, so every colour was
+  encoded for the screen twice: lighter and shifted, the key's vermillion drawn amber and its blue
+  cyan, so two sequences the key told apart could look alike on the model, and the PNG disagreed with
+  the PDF. The colours are now read as the sRGB they are, on the model, on the compared model and in
+  the PNG.
 - ***Track outline* leaves line tracks their colour (§7.2, §8.8).** The outline is a dark hairline
   along the edge of a filled shape, and it was drawn over line tracks too: with it on, which it is to
   begin with, every track drawn as a `line` — and every `area` with *track fill* off — came out in

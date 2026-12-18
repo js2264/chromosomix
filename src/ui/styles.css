@@ -12226,7 +12226,15 @@ span.deck-name {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg-sunken);
+  /* The model's ground, as the GPU paints it (`structure/shading.ts`): under
+     the canvas, so a cell whose model is still loading is already the colour
+     it will be drawn on. */
+  background: radial-gradient(
+    circle farthest-corner at 46% 43%,
+    var(--structure-backdrop-inner) 0%,
+    var(--structure-backdrop-middle) 56%,
+    var(--structure-backdrop-outer) 100%
+  );
   /* The canvas below sizes itself from this box (`StructurePanel.remeasure`),
      so the box must not size itself from the canvas. `container-type: size`
      says that and one thing more: what is drawn over the picture asks *this
@@ -12239,6 +12247,65 @@ span.deck-name {
   container-name: structure-cell;
   touch-action: none;
   user-select: none;
+}
+
+/* The model's ground (§25.3): the three stops of the backdrop's radial
+   gradient and the colour the far side of the model fades into; the plain
+   ground it is laid on, and fades into, with its backdrop off, which is the
+   page's own colour; the ink of the lines drawn on it (a gap's dashes, the
+   chords, the measurements, the ruler's ticks); and the chip and the text of
+   the words on it and of its key.
+   On the cell rather than in the palette, because the centre column keeps the
+   light palette whatever the theme — a contact map is ink on white — while the
+   model's ground follows the theme: a grey only dark enough to hold the
+   palette's yellow and sky blue on the light one, near-black on the dark, and
+   its words with it. `StructurePanel` reads them for the GPU and the page
+   alike, and `test/unit/structure-shading.test.ts` holds the light ones to the
+   painter's own and the two dark copies to each other.
+
+   `.figure-paper` wears the light ones whatever the theme, as it wears the
+   light palette: a model leaves the app in the light theme (§7.2, §25.7), and
+   its exports read their colours off that hidden node. */
+.structure-wrap,
+.figure-paper {
+  --structure-backdrop-inner: #eef0f2;
+  --structure-backdrop-middle: #dcdfe3;
+  --structure-backdrop-outer: #c5cad0;
+  --structure-fade: #bec3ca;
+  --structure-plain: #ffffff;
+  --structure-line: #54565a;
+  --structure-chip: #ffffff;
+  --structure-text: #17181a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .structure-wrap {
+    --structure-backdrop-inner: #2f3237;
+    --structure-backdrop-middle: #1d1f22;
+    --structure-backdrop-outer: #101113;
+    --structure-fade: #1a1c1f;
+    --structure-plain: #191a1c;
+    --structure-line: #b3b5b9;
+    --structure-chip: #191a1c;
+    --structure-text: #eeeff1;
+  }
+}
+
+:root[data-theme='dark'] .structure-wrap {
+  --structure-backdrop-inner: #2f3237;
+  --structure-backdrop-middle: #1d1f22;
+  --structure-backdrop-outer: #101113;
+  --structure-fade: #1a1c1f;
+  --structure-plain: #191a1c;
+  --structure-line: #b3b5b9;
+  --structure-chip: #191a1c;
+  --structure-text: #eeeff1;
+}
+
+/* With its backdrop off (`StructureStyle.backdrop`), the plain ground the
+   model is drawn on, under the canvas as the backdrop is. */
+.structure-wrap.is-plain {
+  background: var(--structure-plain);
 }
 
 .structure-wrap.is-over {
@@ -12274,8 +12341,10 @@ span.deck-name {
   transform: translate(6px, -50%);
   padding: 0 3px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
-  color: var(--text);
+  /* The cell's, not the column's: on a dark backdrop the words are light on
+     dark chips, as an exported figure writes them (`drawStructureLabels`). */
+  background: color-mix(in srgb, var(--structure-chip) 80%, transparent);
+  color: var(--structure-text);
   white-space: nowrap;
 }
 
@@ -12288,9 +12357,11 @@ span.deck-name {
   flex-direction: column;
   gap: 3px;
   padding: 4px 5px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--structure-text) 22%, transparent);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  /* On the model's ground, in its chip and its text, as the exported key is. */
+  background: color-mix(in srgb, var(--structure-chip) 88%, transparent);
+  color: var(--structure-text);
   font-size: calc(var(--step--2) * var(--text-scale, 1));
   line-height: 1.2;
   max-width: 60%;
@@ -12563,7 +12634,7 @@ span.deck-name {
 .structure-label.is-bookmark {
   border: 1px solid var(--accent);
   color: var(--accent);
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  background: color-mix(in srgb, var(--structure-chip) 92%, transparent);
 }
 
 .structure-label.is-ghost {

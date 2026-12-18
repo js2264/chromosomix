@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+  chromosomix.app/docs/ — the documentation's door at the address people and
+  agents guess for it (SPECS §32.1). The documentation is not here: it is at
+  doc.chromosomix.app, served from another repository.
+
+  GitHub Pages answers no redirect a site asks for, so this page is one: a
+  refresh with no delay, which a browser follows at once and a search engine
+  reads as a permanent move; the canonical address, the same; and the address
+  written out below, for an agent that reads the page and follows neither.
+  Pages itself sends `/docs` to `/docs/`.
+
+  Its address is held to `DOCS_URL` (src/documentation/site.ts) by
+  test/dom/llms.test.ts.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="refresh" content="0; url=https://doc.chromosomix.app/">
+    <link rel="canonical" href="https://doc.chromosomix.app/">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>chromosomix documentation — doc.chromosomix.app</title>
+  </head>
+  <body>
+    <h1>The chromosomix documentation is at <a href="https://doc.chromosomix.app/">doc.chromosomix.app</a></h1>
+    <p>
+      <a href="https://doc.chromosomix.app/">https://doc.chromosomix.app/</a>: the browser, the files it
+      opens, its analyses, the command line, the notebook widgets and hosting data of your own.
+    </p>
+    <p>
+      For language models: <a href="https://chromosomix.app/llms.txt">https://chromosomix.app/llms.txt</a>,
+      and everything it links in one file, <a href="https://chromosomix.app/llms-full.txt">https://chromosomix.app/llms-full.txt</a>.
+    </p>
+  </body>
+</html>
