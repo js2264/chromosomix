@@ -63,6 +63,77 @@ export class SessionCommands {
   }
 
   /**
+   * The 1D browser's commands on a reference's letters (§8.8): ⌘F's find —
+   * the page's own find cannot read a letter drawn on a canvas, so the chord is
+   * the app's here — and the edit's undo, redo, revert and FASTA.
+   */
+  private sequenceCommands(): Command[] {
+    const browser = this.session.browser
+    const edits = this.session.sequenceEdits
+    const edited = edits !== null && browser !== null && edits.editedEntry() !== null
+    return [
+      {
+        id: 'find-sequence',
+        group: 'Go',
+        title: 'Find a sequence',
+        hint:
+          'Exactly, on both strands, in the sequence as it now reads: every hit in a lane, the arrows ' +
+          'at its right end going from one to the next and selecting it. With no sequence loaded, the box above.',
+        keys: KEYS.findSequence,
+        enabled: browser !== null,
+        run: () => this.session.browser?.openFind(),
+      },
+      ...(edits === null
+        ? []
+        : [
+            {
+              id: 'edit-undo',
+              group: 'Edit',
+              title: 'Undo the last edit of the sequence',
+              hint: edited ? `${edits.applied().toLocaleString()} applied` : 'Nothing edited yet.',
+              keys: KEYS.undo,
+              yieldsToText: true,
+              enabled: browser !== null && edits.canUndo(),
+              run: () => edits.undo(),
+            },
+            {
+              id: 'edit-redo',
+              group: 'Edit',
+              title: 'Redo an edit of the sequence',
+              keys: KEYS.redo,
+              yieldsToText: true,
+              enabled: browser !== null && edits.canRedo(),
+              run: () => edits.redo(),
+            },
+            {
+              id: 'edit-revert',
+              group: 'Edit',
+              title: 'Revert every edit of the sequence',
+              hint: 'The letters as the file has them; every edit is kept to be redone.',
+              enabled: edited,
+              run: () => edits.revert(),
+            },
+            {
+              id: 'edit-fasta',
+              group: 'File',
+              title: 'Save the edited sequence as FASTA',
+              hint: 'Every sequence of the reference, the edited ones as they now read.',
+              enabled: edited,
+              run: () => void this.session.browser?.saveEditedFasta(),
+            },
+            {
+              id: 'edit-vcf',
+              group: 'File',
+              title: 'Save the list of edits as VCF',
+              hint: 'Every change against the file it was opened from: bcftools consensus rebuilds the edited sequence from it.',
+              enabled: edited,
+              run: () => void this.session.browser?.saveEditsVcf(),
+            },
+          ]),
+    ]
+  }
+
+  /**
    * The ideogram (§5.11), `Z`: every chromosome whole, side by side, with the
    * tracks beside each — from the browser, or from a map, which is put down as
    * `v` puts it down. A switch titled by its noun and wearing its state
@@ -233,6 +304,7 @@ export class SessionCommands {
           keys: KEYS.find,
           run: () => this.session.browser?.focusSearch(),
         },
+        ...this.sequenceCommands(),
         ...this.ideogram(),
         {
           id: 'show-map',

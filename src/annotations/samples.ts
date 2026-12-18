@@ -181,14 +181,25 @@ export class SampleCache {
       if (seen === revision) continue
       this.revisions.set(id, revision)
       if (seen === undefined) continue
-      for (const [key, request] of [...this.inflight]) {
-        if (request.entry !== id) continue
-        request.cancel()
-        this.inflight.delete(key)
-      }
-      for (const [key, held] of this.held) {
-        if (held.entry === id) this.held.set(key, { ...held, filter: STALE })
-      }
+      this.invalidate(id)
+    }
+  }
+
+  /**
+   * Let go of one row's values, which no longer read as they did: what is in
+   * flight called off, what is held kept to draw until the new values land —
+   * {@link revise}'s answer, for a change the row's revision does not carry,
+   * such as an edit of a reference's bases (§8.8), whose GC is the edited
+   * sequence's.
+   */
+  invalidate(id: string): void {
+    for (const [key, request] of [...this.inflight]) {
+      if (request.entry !== id) continue
+      request.cancel()
+      this.inflight.delete(key)
+    }
+    for (const [key, held] of this.held) {
+      if (held.entry === id) this.held.set(key, { ...held, filter: STALE })
     }
   }
 

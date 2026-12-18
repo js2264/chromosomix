@@ -248,6 +248,19 @@ describe('the density lane', () => {
     expect(Array.from(coarse?.values ?? [])).toEqual([2, 1, 0])
   })
 
+  it('says in its name what it counts per, so a bar a bin wide reads as one', async () => {
+    // A site is counted in the bin holding its first base, and the bins start
+    // at each sequence's first base: zoomed in, a bar covers its whole bin and
+    // the site beside it is anywhere inside it. The name says why.
+    const at = (binsize: number): string | undefined =>
+      profile(runs.get(binsize) ?? [])?.label
+    const runs = new Map<number, TaskOutput[]>()
+    runs.set(8, (await run({ pattern: 'GATC' }, { binsize: 8 })).outputs)
+    runs.set(1000, (await run({ pattern: 'GATC' }, { binsize: 1000 })).outputs)
+    expect(at(8)).toBe('GATC · sites per 8 bp')
+    expect(at(1000)).toBe('GATC · sites per 1 kb')
+  })
+
   it('sums to the number of sites, which is what makes the lane readable', async () => {
     const { outputs } = await run({ pattern: 'GATC' })
     const values = Array.from(profile(outputs)?.values ?? [])

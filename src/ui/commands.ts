@@ -94,6 +94,19 @@ export const KEYS = {
    */
   find: '/',
   /**
+   * Find a sequence, exactly, on both strands, in the 1D browser (§8.8) — the
+   * chord every program's find is on, so it is taken from the page's own find,
+   * which cannot read a letter drawn on a canvas. A chord, so it reaches the
+   * app from a box too, as the palette's does.
+   */
+  findSequence: 'mod+f',
+  /**
+   * Undo and redo an edit of the reference's bases (§8.8): the system's two
+   * chords, giving way to a box with the caret in it, whose own text they undo.
+   */
+  undo: 'mod+z',
+  redo: 'mod+shift+z',
+  /**
    * The file's own landing table — Genomes on a metacool, Cells on an `.scool`.
    *
    * One binding rather than two, because it is one action: no file has both
@@ -534,10 +547,11 @@ function parseKeys(keys: string): { mods: string[]; key: string } {
  * them in two different orders — insertion order in one, group-discovery order
  * in the other — so a reader who had learned where "Whole genome" sits in one
  * found it somewhere else in the other. One order, and it is the order of a
- * session: what the app is (App), what you open (File), where you go (Go), what
- * you see (View), and where the help is (Help).
+ * session: what the app is (App), what you open (File), what you change in it
+ * (Edit — a reference's letters, §8.8), where you go (Go), what you see (View),
+ * and where the help is (Help).
  */
-export const GROUP_ORDER = ['App', 'File', 'Go', 'View', 'Help'] as const
+export const GROUP_ORDER = ['App', 'File', 'Edit', 'Go', 'View', 'Help'] as const
 
 /** Group rank for a sort, with anything unlisted after the named ones. */
 export function groupRank(group: string): number {
@@ -562,6 +576,10 @@ export function matchesKeys(event: KeyboardEvent, keys: string): boolean {
   const { mods, key } = parseKeys(keys)
   if (mods.includes('mod')) {
     if (!(isMac() ? event.metaKey : event.ctrlKey)) return false
+    // **Shift counts on a ⌘ chord**, where it is never a key's other half but
+    // another command: ⇧⌘Z redoes what ⌘Z undoes (§8.8), and read without it
+    // the first of the two in the list answered both — every redo an undo.
+    if (mods.includes('shift') !== event.shiftKey) return false
   } else if (mods.includes('ctrl')) {
     // Control itself, on a Mac too — see `KEYS.console`.
     if (!event.ctrlKey || event.metaKey || event.altKey) return false

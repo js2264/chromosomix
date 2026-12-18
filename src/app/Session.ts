@@ -36,6 +36,7 @@ import { AnnotationLoader, leadOf, pairIndexes } from '../annotations/loader'
 import { begin } from '../perf/rendered'
 import { devFeature } from '../state/devFeatures'
 import { EDIT_SCOPE, EditStore, genomeEditKey, readEdit } from '../state/referenceEdit'
+import { SequenceEditStore } from '../state/sequenceEdit'
 import { curatedMapKey, drawnLayouts, memberContigsInOrder, membersInOrder, rebasedEdit, type CurationDrawn, type DrawnLayout } from '../curate/layouts'
 import { laidOutByScaffolds, scaffoldLayout, scaffoldsChange, scaffoldsLaidOutWords, type FileScaffolds } from '../annotations/scaffolds'
 import { curatedAgp, curatedSequences, fastaObjects, sequenceGenomeTable, type CuratedSequences } from '../curate/layoutExports'
@@ -827,6 +828,14 @@ export class Session {
    * SessionRouter lets it go with the file.
    */
   annotations: FileAnnotations | null = null
+  /**
+   * The reader's edit of the reference's bases (§8.8), in a session with no
+   * map — the 1D browser, where the letters are drawn. Made with the
+   * browser's tracks, and let go of with them.
+   *
+   * @internal Read by SessionCommands, for the undo and the FASTA.
+   */
+  sequenceEdits: SequenceEditStore | null = null
   /** @internal SessionRouter lets it go with the file. */
   manualCard: ManualCard | null = null
   /**
@@ -1713,6 +1722,7 @@ export class Session {
     this.wholeFile = null
     this.annotations?.client.destroy()
     this.annotations = null
+    this.sequenceEdits = null
     this.knownStructures = null
     this.compare.release()
     this.correlator?.terminate()
@@ -3500,6 +3510,7 @@ export class Session {
       ideogram: new IdeogramSettings(scope),
       contigLength: (name) => lengths.get(name),
     }
+    this.sequenceEdits = this.newSequenceEdits(scope, store, client)
     this.lendMaps(scope)
 
     this.compareCard = this.newCompareCard(assembly.uri)
@@ -3573,6 +3584,42 @@ export class Session {
     // them on the session to be adopted by whatever opened *next* — a set of
     // tracks arriving beside a file they were never loaded against.
     this.adoptCarried(loader)
+  }
+
+  /**
+   * The edit of the reference's bases for a browser session (§8.8): kept in
+   * the session's memory, and handed to the worker that holds the reference
+   * whenever it changes — and when the row it edits arrives, so a reload
+   * draws the edited letters from its first frame. The store's listener is
+   * the session's before the browser's, so the worker hears of an edit before
+   * the browser asks it for a letter of one.
+   */
+  private newSequenceEdits(scope: string, store: AnnotationStore, client: AnnotationClient): SequenceEditStore {
+    const isReference = (id: string): boolean => store.byId(id)?.kind === 'sequence'
+    const edits = new SequenceEditStore(scope, () => this.assembly?.contigs ?? [], undefined, isReference)
+    let posted = ''
+    const post = (): void => {
+      const entry = edits.entry()
+      const row = entry === null ? undefined : store.byId(entry)
+      if (entry === null || row === undefined) {
+        posted = ''
+        return
+      }
+      if (row.status !== 'ready') return
+      const reference = edits.reference()
+      const key = reference === null ? '' : edits.fingerprint()
+      const token = `${entry}|${key}`
+      if (token === posted) return
+      posted = token
+      void client.request<'edit'>({ kind: 'edit', entry, key, parts: reference?.wire() ?? {} }).catch(() => {})
+    }
+    edits.subscribe(() => {
+      post()
+      this.host.sessionChanged(this)
+    })
+    store.subscribe(post)
+    post()
+    return edits
   }
 
   /**
@@ -4057,6 +4104,9 @@ export class Session {
       client: held.client,
       // A map read as tracks is read through its edit, as the map is (§27.7).
       edited: () => this.lens?.assembly ?? null,
+      // The reader's edit of the bases, where there is no map behind the
+      // browser to be the file's (§8.8).
+      sequenceEdit: this.file === null ? this.sequenceEdits : null,
       selection: this.selectionFor(assembly),
       ...(state.locus === undefined ? {} : { locus: state.locus }),
       onLocusChange: (locus) => this.store.patch({ locus }, { replace: true }),
@@ -5453,6 +5503,7 @@ export class Session {
     this.compare.carried = null
     this.annotations?.client.destroy()
     this.annotations = null
+    this.sequenceEdits = null
     this.knownStructures = null
     this.manualCard = null
     this.metadataCard = null
@@ -5498,6 +5549,8 @@ export class Session {
   private async setUpAnnotations(uri: string, info: OpenResult): Promise<void> {
     this.annotations?.client.destroy()
     this.annotations = null
+    // A map's session edits no bases: the map is the file's, bin for bin.
+    this.sequenceEdits = null
     this.knownStructures = null
     this.manualCard = null
     this.metadataCard = null

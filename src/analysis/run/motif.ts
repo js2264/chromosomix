@@ -54,6 +54,7 @@ import {
 } from '../../annotations/motifTrack'
 import type { Contig } from '../../genome/assembly'
 import { contigIndexOf } from '../../genome/naming'
+import { resolutionLabel } from '../../units'
 import {
   boolParam,
   idParam,
@@ -510,7 +511,13 @@ function densityOutput(
   return {
     kind: 'profile',
     id: `${id}-density`,
-    label: `${label} density`,
+    // **Per what, said in the name.** A site is counted in the bin that holds
+    // its first base, and the bins start at each sequence's first base — so the
+    // bar a site makes covers its whole bin, wherever in it the site is, and
+    // zoomed in to a few kilobases the bar and the site beside it do not line
+    // up. The lane was called *density*, which says nothing of a grid; *sites
+    // per 1 kb* says what a bar is and why it is that wide.
+    label: `${label} · sites per ${resolutionLabel(binsize)}`,
     values: vector.values,
     extent: [0, vector.values.length],
     binsize,

@@ -208,8 +208,9 @@ export const PLOT_OPTION_LABELS: Record<PlotOptionKey, { label: string; hint: st
   outline: {
     label: 'track outline',
     hint:
-      'A dark rule along the top of every track and round every feature’s box, over its own ' +
-      'colour — what makes four stacked areas four legible shapes rather than four blocks of ink.',
+      'A dark rule along the top of every filled track and round every feature’s box — what ' +
+      'makes four stacked areas four legible shapes rather than four blocks of ink. A line keeps ' +
+      'its own colour.',
   },
   gutter: {
     label: 'name column',

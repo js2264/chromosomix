@@ -181,6 +181,12 @@ import { bpAt, strandOf, type LocusAxis, type LocusWindow } from '../render/locu
 import { axisThroughEdit } from '../edit/axis'
 import { stretchInFile } from '../edit/places'
 import type { EditedAssembly } from '../genome/edit'
+import { WAS_MAX, basesFromText, changesOf, type EditMark, type EditedReference, type SequenceStep } from '../genome/sequenceEdit'
+import type { SequenceEditHost } from '../state/sequenceEdit'
+import { caretAt, editForKey, isBaseKey, pasteAt, spotStretch, type EditSpot } from './sequenceEditing'
+import { SequenceFind, type FoundHit } from './sequenceFind'
+import { editedFasta, editsVcf, openedNames } from './sequenceExport'
+import { VERSION } from '../version'
 import type { MapId } from '../annotations/placement'
 import { setHoverPlace } from './hoverLocus'
 import { Scale } from '../render/scale'
@@ -258,11 +264,13 @@ import {
   largestDpiThatFits,
   scaleForDpi,
   type ExportFormat,
+  type SaveTarget,
 } from './export'
 import { locusText, type PickHandlers } from './mapPick'
 import { VectorPage } from './vector'
 import type { CellFigure } from '../panels/deckFigure'
-import { KEYS, matchesKeys, shiftKey, wantsTextCopy, withKey } from './commands'
+import { KEYS, isTypingTarget, keyLabel, matchesKeys, shiftKey, wantsTextCopy, withKey } from './commands'
+import { messageToast } from './toast'
 import { exportRow } from './exportRow'
 import { fitPlaceholder, locusPlaceholder, searchKey } from './SearchBox'
 // The map's own zoom steps and the button that draws one. §26.6: one bar shape
@@ -281,7 +289,7 @@ import { laneMenuFeature, openLaneMenu } from './laneMenu'
 import { FIGURE_BACKGROUND, readCanvasPalette } from './canvasPalette'
 import type { DeckExport } from './MatrixPanel'
 import { marksMenu } from './marksMenu'
-import { openMenu } from './Menu'
+import { openMenu, type MenuItem } from './Menu'
 import { endCarry, landingAt, startCarry, type LaneCarry, type LaneLanding } from './laneCarry'
 import {
   PLOT_OPTION_ICONS,
@@ -400,6 +408,18 @@ const FRAME_FONT = '600 9.5px system-ui, sans-serif'
 const DOUBLE_CLICK_MS = 250
 /** Smallest window the browser will zoom to: forty bases fill a wide screen. */
 const MIN_SPAN = 40
+/**
+ * The ink an edit of the bases is marked in (§8.8): a purple no base, no state
+ * and no selection takes, so a mark in it says one thing — *not as the file has
+ * it* — beside the four bases' colours and the selection's blue.
+ */
+const EDIT_INK = '#8a3ffc'
+/** Pixels a base takes for a find's hit to be read where it is, letters and all (§8.8). */
+const FIND_LEGIBLE_PX = 6
+/** …and the pixels a base is given when the window moves to show one. */
+const FIND_SHOW_PX = 11
+/** The most letters selected that ⌘F takes into its box as the query. */
+const FIND_SEED_MAX = 200
 export interface BrowserViewProps {
   assembly: Assembly
   store: AnnotationStore
@@ -411,6 +431,15 @@ export interface BrowserViewProps {
    * {@link BrowserView.trackAxis}. `null` or absent for the file as it is.
    */
   edited?(): EditedAssembly | null
+  /**
+   * The reader's edit of the reference's bases (§8.8), where this browser may
+   * make one: a session with no map. The axis is then the edited sequences, at
+   * their edited lengths; the edited reference's letters are drawn on it as
+   * the worker answers them, and every other track is drawn through the edit
+   * to the file's coordinates, as {@link edited} draws them. Absent or `null`
+   * where nothing here may be edited.
+   */
+  sequenceEdit?: SequenceEditHost | null
   /**
    * Which of the assembly's sequences are on the axis.
    *
@@ -972,6 +1001,26 @@ export class BrowserView {
   private residueSelection: { entry: string; row: ResidueRow; stretch: SequenceStretch } | null = null
   /** The selection's own copy button, over its far end while the pointer is on it. */
   private readonly residueCopy: HTMLButtonElement
+  /** …and its edit button beside it, where the letters may be edited (§8.8). */
+  private readonly residueEdit: HTMLButtonElement
+  /**
+   * A reference being edited (§8.8): its row, and where the reader is in it —
+   * a caret, or a stretch selected from where it was begun. While it is set,
+   * a letter typed is a base and not a shortcut, and the letters' selection is
+   * this spot's.
+   */
+  private editing: { entry: string; spot: EditSpot } | null = null
+  /** What says a reference is being edited, and how to stop. */
+  private readonly editBadge = el('div', { class: 'residue-badge hidden', attrs: { 'aria-live': 'polite' } })
+  /** ⌘F's find (§8.8): its row, the box over that row's right end, and the hits it walks. */
+  private readonly find: SequenceFind
+  /** The edit the axis was last built through, to notice when it changes or its row comes or goes. */
+  private drawnEdit: EditedReference | null = null
+  /**
+   * Whether the paint under way is the screen's — with its controls, the caret
+   * and the find's ring among them — or a saved figure's, which has none.
+   */
+  private chrome = true
   /** A picking mode in progress; see {@link armPicking}. */
   private picking: (PickHandlers & {
     /** Called once when the mode ends, however it ends. */
@@ -1118,9 +1167,10 @@ export class BrowserView {
   private flipToggle: HTMLButtonElement | null = null
 
   constructor(private readonly props: BrowserViewProps) {
-    this.view = props.selection.restrict(props.assembly)
+    this.drawnEdit = props.sequenceEdit?.reference() ?? null
+    this.view = props.selection.restrict(this.genome())
     this.axis = assemblyAxis(this.view)
-    this.trackAxis = axisThroughEdit(this.axis, props.edited?.() ?? null) ?? this.axis
+    this.trackAxis = axisThroughEdit(this.axis, this.lens()) ?? this.axis
     this.scale = new Scale([0, Math.max(1, this.view.total)], 1)
 
     this.canvas = el('canvas', { class: 'browser-canvas', attrs: { tabindex: '0' } })
@@ -1128,8 +1178,34 @@ export class BrowserView {
       class: 'btn residue-copy hidden',
       title: withKey('Copy the selected sequence as plain text', KEYS.copyPlot),
     })
-    this.residueCopy.addEventListener('pointerleave', (event) => {
-      if (event.relatedTarget !== this.canvas) this.residueCopy.classList.add('hidden')
+    this.residueEdit = button('edit', () => this.startEditing(), {
+      class: 'btn residue-copy residue-edit hidden',
+      title: 'Edit these letters: type a base over them, ⌫ to take them out (Enter)',
+    })
+    for (const floating of [this.residueCopy, this.residueEdit]) {
+      floating.addEventListener('pointerleave', (event) => {
+        const to = event.relatedTarget
+        if (to !== this.canvas && to !== this.residueCopy && to !== this.residueEdit) {
+          this.residueCopy.classList.add('hidden')
+          this.residueEdit.classList.add('hidden')
+        }
+      })
+    }
+    this.find = new SequenceFind({
+      client: props.client,
+      store: props.store,
+      reference: () => this.findReference(),
+      // Every sequence on the axis, for a reference held whole; the ones in
+      // view for one read by range, where every base searched is a base read.
+      sequences: (reference) =>
+        reference.byRange === undefined
+          ? this.axis.contigs()
+          : [...new Set(this.axis.windows(this.scale.domain).map((window) => window.contig))],
+      unitOf: (contig, bp) => this.findAxis().locusToUnit(contig, bp),
+      here: () => this.findFrom(),
+      show: (hit) => this.showHit(hit),
+      leave: () => this.canvas.focus({ preventScroll: true }),
+      changed: () => this.schedule(),
     })
     this.stage = el(
       'div',
@@ -1140,6 +1216,9 @@ export class BrowserView {
       this.tooltip,
       this.reframeHint,
       this.residueCopy,
+      this.residueEdit,
+      this.editBadge,
+      this.find.bar,
     )
     // The 1D browser's own, and only its own: a deck's tracks cell has the
     // cell's height bar under it (`panels/cellHeight.ts`), and beside a map the
@@ -1351,9 +1430,16 @@ export class BrowserView {
         // The placeholder as well as the picture: whether the box can answer a
         // gene name is a fact about what is loaded, and it changes here.
         this.syncPlaceholder()
+        // The find's row closed from the Tracks card, and the edited
+        // reference's row arriving or going — which draws the edit or not.
+        this.find.sync()
+        if ((this.props.sequenceEdit?.reference() ?? null) !== this.drawnEdit) this.applySequenceEdit(null)
         this.schedule()
       }),
     )
+    if (props.sequenceEdit != null) {
+      this.unsubscribes.push(props.sequenceEdit.subscribe(() => this.applySequenceEdit(this.pendingSplice)))
+    }
     this.unsubscribes.push(props.groups.subscribe(() => this.schedule()))
     this.unsubscribes.push(this.attributes.subscribe(() => this.schedule()))
     if (props.look !== undefined) {
@@ -1435,6 +1521,7 @@ export class BrowserView {
     this.cache.destroy()
     this.bases.destroy()
     this.piles.destroy()
+    this.find.destroy()
     setReadout('')
   }
 
@@ -1800,7 +1887,7 @@ export class BrowserView {
       this.afterMove(false)
       return
     }
-    const parsed = parseLocus(locus, this.props.assembly)
+    const parsed = parseLocus(locus, this.genome())
     if (parsed === null) {
       this.scale.reset()
       this.afterMove(false)
@@ -1837,12 +1924,12 @@ export class BrowserView {
    * *means*, so a view that was showing everything goes on showing everything.
    */
   private applySelection(): void {
-    const next = this.props.selection.restrict(this.props.assembly)
+    const next = this.props.selection.restrict(this.genome())
     if (next.contigs.length === 0) return
     const keep = this.reportedLocus() === undefined ? null : this.currentRange()
     this.view = next
     this.axis = assemblyAxis(next)
-    this.trackAxis = axisThroughEdit(this.axis, this.props.edited?.() ?? null) ?? this.axis
+    this.trackAxis = axisThroughEdit(this.axis, this.lens()) ?? this.axis
     // Resets the domain to all of the new selection, which is the answer when
     // there is no window worth keeping.
     this.scale.setFull([0, Math.max(1, next.total)])
@@ -1877,6 +1964,628 @@ export class BrowserView {
     } finally {
       this.adopting = false
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // The reference's bases, edited, and ⌘F (§8.8)
+  // -------------------------------------------------------------------------
+
+  /** The genome on the axis: the assembly at the lengths the edit of its bases leaves them. */
+  private genome(): Assembly {
+    return this.props.sequenceEdit?.reference()?.assembly(this.props.assembly) ?? this.props.assembly
+  }
+
+  /** The lens every file's track is drawn through: §27's edit of a map, else the edit of the bases. */
+  private lens(): EditedAssembly | null {
+    return this.props.edited?.() ?? this.props.sequenceEdit?.reference()?.lens() ?? null
+  }
+
+  /** The reference row being edited, while a step of it is applied. */
+  private editedEntry(): string | null {
+    return this.props.sequenceEdit?.editedEntry() ?? null
+  }
+
+  /**
+   * The axis a lane is drawn through where it is not the file's: the edited
+   * reference, whose letters and GC the worker answers in edited coordinates,
+   * and a find of it, whose hits are in them too. `undefined` for every other
+   * track, which is drawn through the edit from the file's coordinates.
+   */
+  private ownAxisOf(entry: AnnotationEntry): LocusAxis | undefined {
+    const edited = this.editedEntry()
+    if (edited === null) return undefined
+    if (entry.id === edited) return this.axis
+    if (entry.id === this.find.rowId && this.find.reference === edited) return this.axis
+    return undefined
+  }
+
+  /** Whether the letters of this row may be edited here: a reference, in a browser that edits, not another's turn. */
+  private mayEdit(entry: string): boolean {
+    const host = this.props.sequenceEdit
+    if (host == null || this.props.edited?.() != null) return false
+    if (this.props.store.byId(entry)?.kind !== 'sequence') return false
+    const edited = host.editedEntry()
+    return edited === null || edited === entry
+  }
+
+  /** The step this view is making, spliced into the letters it holds when the edit's listener hears of it. */
+  private pendingSplice: SequenceStep | null = null
+
+  /**
+   * The edit changed — a step, an undo, a revert, or the row it edits came or
+   * went: the axis at the new lengths, the window kept where it was in axis
+   * units, the edited reference's letters spliced or read again and its GC read
+   * again, the caret held to the sequence, and the find run over what the
+   * sequence now reads.
+   */
+  private applySequenceEdit(step: SequenceStep | null): void {
+    this.pendingSplice = null
+    const was = this.drawnEdit
+    const now = this.props.sequenceEdit?.reference() ?? null
+    this.drawnEdit = now
+    const domain: [number, number] = [this.scale.domain[0], this.scale.domain[1]]
+    // A view of the whole genome stays one, however long the edit made it.
+    const whole = domain[0] <= this.scale.full[0] && domain[1] >= this.scale.full[1]
+    const next = this.props.selection.restrict(this.genome())
+    if (next.contigs.length > 0) {
+      this.view = next
+      this.axis = assemblyAxis(next)
+      this.trackAxis = axisThroughEdit(this.axis, this.lens()) ?? this.axis
+      this.scale.setFull([0, Math.max(1, next.total)])
+      if (!whole) this.scale.setDomain(domain)
+    }
+    // The step this view made is spliced into the letters it holds — before
+    // the first step they are the file's, in the same coordinates — and every
+    // other change reads them again.
+    for (const entry of new Set([was?.edit.entry, now?.edit.entry])) {
+      if (entry === undefined) continue
+      if (step !== null && entry === now?.edit.entry) this.bases.splice(entry, step)
+      else this.bases.invalidate(entry)
+      this.cache.invalidate(entry)
+    }
+    this.holdEditing()
+    this.find.rerun()
+    this.afterMove(false)
+  }
+
+  /**
+   * Edit a reference's letters (§8.8): from the letters selected on its lane,
+   * or from the caret `at` names. Said in a toast, and not begun, where this
+   * browser edits nothing or another reference is already being edited.
+   */
+  startEditing(at?: { entry: string; spot: EditSpot }): void {
+    const held = this.residueSelection
+    const from =
+      at ??
+      (held === null || held.row !== 'bases'
+        ? null
+        : { entry: held.entry, spot: { contig: held.stretch.contig, anchor: held.stretch.start, head: held.stretch.end } })
+    if (from === null) {
+      messageToast('Drag across a sequence’s letters, or click between two of them, to edit them.')
+      return
+    }
+    if (!this.mayEdit(from.entry)) {
+      messageToast(this.whyNotEdit(from.entry))
+      return
+    }
+    this.editing = from
+    this.residueCopy.classList.add('hidden')
+    this.residueEdit.classList.add('hidden')
+    this.syncEditing()
+    this.canvas.focus({ preventScroll: true })
+    this.schedule()
+  }
+
+  /** Stop editing: the keys are the app's again, and the letters selected stay selected — a caret goes. */
+  stopEditing(): void {
+    if (this.editing === null) return
+    const { start, end } = spotStretch(this.editing.spot)
+    this.editing = null
+    if (!(end > start)) this.residueSelection = null
+    this.syncEditing()
+    this.schedule()
+  }
+
+  /** Whether a reference's letters are being edited. */
+  get isEditing(): boolean {
+    return this.editing !== null
+  }
+
+  /** Why a row's letters may not be edited here, in a sentence. */
+  private whyNotEdit(entry: string): string {
+    if (this.props.sequenceEdit == null || this.props.edited?.() != null) {
+      return 'The letters are edited in the 1D browser with no map open: beside a map they are its file’s.'
+    }
+    if (this.props.store.byId(entry)?.kind !== 'sequence') return 'Only a sequence’s letters can be edited.'
+    return 'Another sequence is being edited: revert its edits, or close it, to edit this one.'
+  }
+
+  /** Whether a reference's letters are drawn on its lane now: where they are not, nothing is typed into them. */
+  private lettersDrawn(entry: string): boolean {
+    const lane = this.lanes.find((each) => each.entry.id === entry)
+    return lane !== undefined && this.residueRowFrame(lane, 'bases') !== null
+  }
+
+  /** The letters' selection, and the badge, as {@link editing} says. */
+  private syncEditing(): void {
+    const editing = this.editing
+    if (editing !== null) {
+      const { start, end } = spotStretch(editing.spot)
+      this.residueSelection = { entry: editing.entry, row: 'bases', stretch: { contig: editing.spot.contig, start, end, reversed: false } }
+    }
+    this.editBadge.classList.toggle('hidden', editing === null)
+    if (editing === null) return
+    const { start, end } = spotStretch(editing.spot)
+    const where =
+      end > start
+        ? `${fmt.bp(end - start)} selected · ${keyLabel(KEYS.copyPlot)} copies`
+        : start === 0
+          ? `before ${formatPosition(editing.spot.contig, 0)}`
+          : `after ${formatPosition(editing.spot.contig, start - 1)}`
+    this.editBadge.replaceChildren(el('strong', { text: 'editing' }), el('span', { text: ` · ${where} · Esc stops` }))
+    this.editBadge.title =
+      'Type A, C, G, T or N over the selection or at the caret, or paste any IUPAC code; ⌫ and ⌦ delete; ← → move, with ⇧ to select; ' +
+      `${keyLabel('mod+v')} pastes, ${keyLabel('mod+x')} cuts, ${keyLabel(KEYS.undo)} undoes, ` +
+      `${keyLabel(KEYS.redo)} redoes; Esc or Enter stops.`
+  }
+
+  /**
+   * Hold the caret to the sequence after the edit changed under it — an undo
+   * can take back the bases it stood after — and stop editing a row that is no
+   * longer there to edit.
+   */
+  private holdEditing(): void {
+    const editing = this.editing
+    if (editing === null) return
+    if (!this.mayEdit(editing.entry)) {
+      this.stopEditing()
+      return
+    }
+    const length = this.genome().contigs.find((contig) => contig.name === editing.spot.contig)?.length ?? 0
+    const clamp = (at: number): number => Math.max(0, Math.min(length, at))
+    this.editing = { entry: editing.entry, spot: { contig: editing.spot.contig, anchor: clamp(editing.spot.anchor), head: clamp(editing.spot.head) } }
+    this.syncEditing()
+  }
+
+  /** The boundary between two bases nearest a canvas x, on a reference's lane: where a click puts the caret. */
+  private caretAtX(entry: string, x: number): EditSpot | null {
+    const locus = this.residueAxis(entry).unitToLocus(this.atUnit(x))
+    if (locus === null) return null
+    const length = this.genome().contigs.find((contig) => contig.name === locus.contig)?.length ?? 0
+    return caretAt(locus.contig, Math.max(0, Math.min(length, Math.round(locus.bp))))
+  }
+
+  /** The bases a drag across a reference's letters touched, from the end it began at. */
+  private spotBetween(entry: string, x0: number, x1: number): EditSpot | null {
+    const stretch = this.residueStretch('bases', x0, x1, entry)
+    if (stretch === null) return null
+    return x1 >= x0
+      ? { contig: stretch.contig, anchor: stretch.start, head: stretch.end }
+      : { contig: stretch.contig, anchor: stretch.end, head: stretch.start }
+  }
+
+  /**
+   * The letters selected, as they read, where every one of them is in hand and
+   * there are no more than a step keeps (`WAS_MAX`): what a substitution's row
+   * in the history says it replaced.
+   */
+  private selectedLetters(entry: string, spot: EditSpot, most = WAS_MAX): string | undefined {
+    const { start, end } = spotStretch(spot)
+    if (!(end > start) || end - start > most) return undefined
+    const lane = this.lanes.find((each) => each.entry.id === entry)
+    for (const { regions } of lane?.residues ?? []) {
+      for (const region of regions) {
+        if (region.contig !== spot.contig || region.start > start || region.end < end) continue
+        return String.fromCharCode(...region.bases.subarray(start - region.start, end - region.start)).toUpperCase()
+      }
+    }
+    return undefined
+  }
+
+  /** Make a step of the edit, and splice it into the letters in hand as the edit's listener hears of it. */
+  private makeStep(entry: string, step: SequenceStep): boolean {
+    const host = this.props.sequenceEdit
+    if (host == null) return false
+    this.pendingSplice = step
+    if (host.apply(entry, step)) return true
+    this.pendingSplice = null
+    messageToast(this.whyNotEdit(entry))
+    return false
+  }
+
+  /**
+   * A key, while a reference is edited: a base typed, ⌫ ⌦, the arrows, ⌘Z
+   * and ⇧⌘Z, ⌘X, ⌘A, Escape. `true` where the key was the edit's — and then it
+   * is nobody else's: a letter typed here is a base and never a shortcut, a
+   * letter that is no base is swallowed rather than let through to toggle a
+   * panel under the reader's hands.
+   */
+  private editKey(event: KeyboardEvent): boolean {
+    const editing = this.editing
+    const host = this.props.sequenceEdit
+    if (editing === null || host == null) return false
+    // Zoomed out past the letters, or the lane put away: the editing is over,
+    // and the key is the app's — a base typed where none can be seen is a base
+    // nobody meant to type.
+    if (!this.lettersDrawn(editing.entry)) {
+      this.stopEditing()
+      return false
+    }
+    // Only the tracks' keys: a box with the caret — the find's, the locus
+    // box, a lane's name — types into itself, and a button presses.
+    const target = event.target
+    if (target !== this.canvas && target !== document.body && target !== document.documentElement && target !== null) {
+      if (target instanceof Element && !this.stage.contains(target)) return false
+      if (isTypingTarget(target) || target instanceof HTMLButtonElement) return false
+    }
+    if (event.metaKey || event.ctrlKey) {
+      const key = event.key.toLowerCase()
+      if (key === 'z') {
+        if (event.shiftKey) host.redo()
+        else host.undo()
+        return true
+      }
+      if (key === 'y') {
+        host.redo()
+        return true
+      }
+      if (key === 'x') {
+        this.cutLetters()
+        return true
+      }
+      if (key === 'a') {
+        const length = this.genome().contigs.find((contig) => contig.name === editing.spot.contig)?.length ?? 0
+        this.editing = { entry: editing.entry, spot: { contig: editing.spot.contig, anchor: 0, head: length } }
+        this.syncEditing()
+        this.schedule()
+        return true
+      }
+      // ⌘C copies, ⌘V pastes (the paste event), ⌘F finds: theirs.
+      return false
+    }
+    if (event.altKey) return false
+    if (event.key === 'Escape' || event.key === 'Enter') {
+      this.stopEditing()
+      return true
+    }
+    const length = this.genome().contigs.find((contig) => contig.name === editing.spot.contig)?.length ?? 0
+    const done = editForKey(event, editing.spot, length, this.selectedLetters(editing.entry, editing.spot))
+    if (done === null) {
+      if (event.key.length !== 1) return false
+      // Any other key that would type is kept from the app — a slip of the
+      // finger between two bases must not open a dialog or leave the view —
+      // and says what it would take to have it back.
+      const shown = event.key === ' ' ? 'Space' : `“${event.key}”`
+      messageToast(`${shown} types nothing: only A, C, G, T and N are typed, and another IUPAC code is pasted. Esc stops editing, and gives the keys back to the app.`)
+      return true
+    }
+    if ('step' in done && !this.makeStep(editing.entry, done.step)) return true
+    if (this.editing === null) return true
+    this.editing = { entry: editing.entry, spot: done.spot }
+    this.syncEditing()
+    this.keepCaretInView()
+    this.schedule()
+    return true
+  }
+
+  /** ⌘V while editing: the bases on the clipboard over the selection, or at the caret. */
+  private pasteLetters(text: string): void {
+    const editing = this.editing
+    if (editing === null) return
+    const read = basesFromText(text)
+    if ('reason' in read) {
+      messageToast(`Nothing pasted: ${read.reason}`)
+      return
+    }
+    if (read.bases === '') return
+    const done = pasteAt(editing.spot, read.bases, this.selectedLetters(editing.entry, editing.spot))
+    if (!this.makeStep(editing.entry, done.step) || this.editing === null) return
+    this.editing = { entry: editing.entry, spot: done.spot }
+    this.syncEditing()
+    this.keepCaretInView()
+    this.schedule()
+  }
+
+  /** ⌘X while editing: the letters selected onto the clipboard, then taken out. */
+  private cutLetters(): void {
+    const editing = this.editing
+    if (editing === null) return
+    const { start, end } = spotStretch(editing.spot)
+    if (!(end > start)) return
+    const stretch = { contig: editing.spot.contig, start, end, reversed: false }
+    const entry = editing.entry
+    const was = this.selectedLetters(entry, editing.spot)
+    // Read before the step is made, which the worker hears of after this read.
+    void copyStretch(this.props.client, entry, stretch).then(() => {
+      if (this.editing?.entry !== entry) return
+      if (!this.makeStep(entry, { op: 'replace', contig: stretch.contig, start, end, bases: '', ...(was === undefined ? {} : { was }) })) return
+      this.editing = { entry, spot: caretAt(stretch.contig, start) }
+      this.syncEditing()
+      this.schedule()
+    })
+  }
+
+  /** Pan so the caret is on screen, a little in from the edge it left by. */
+  private keepCaretInView(): void {
+    const editing = this.editing
+    if (editing === null) return
+    const unit = this.residueAxis(editing.entry).locusToUnit(editing.spot.contig, editing.spot.head)
+    if (unit === null) return
+    const [d0, d1] = this.scale.domain
+    const margin = (d1 - d0) * 0.08
+    if (unit < d0 + margin) this.scale.setDomain([unit - margin, unit - margin + (d1 - d0)])
+    else if (unit > d1 - margin) this.scale.setDomain([unit + margin - (d1 - d0), unit + margin])
+    else return
+    this.nudged()
+  }
+
+  /**
+   * A sequence lane's rows for its letters (§8.8): edit them — from the letters
+   * selected on it, else at the place clicked — or stop; find in them; undo,
+   * redo and revert the edit; and save the sequence the edit makes. Each says
+   * why where it cannot act, and none is offered where this browser edits
+   * nothing.
+   */
+  private editItems(lane: Lane, x: number): MenuItem[] {
+    const host = this.props.sequenceEdit
+    if (host == null) return []
+    const entry = lane.entry.id
+    const editingHere = this.editing?.entry === entry
+    const lettersShown = lane.residues.length > 0
+    const may = this.mayEdit(entry)
+    const held = this.residueSelection?.entry === entry && this.residueSelection.row === 'bases' ? this.residueSelection : null
+    const begin: MenuItem = editingHere
+      ? { label: 'Stop editing the letters', hint: 'Esc', run: () => this.stopEditing() }
+      : {
+          label: held !== null && held.stretch.end > held.stretch.start ? 'Edit the letters selected' : 'Edit the letters here',
+          hint: 'Enter',
+          ...(may && lettersShown
+            ? {
+                run: () => {
+                  if (held !== null) this.startEditing()
+                  else {
+                    const spot = this.caretAtX(entry, x)
+                    if (spot !== null) this.startEditing({ entry, spot })
+                  }
+                },
+              }
+            : {
+                disabled: true,
+                run: () => {},
+                title: !may ? this.whyNotEdit(entry) : 'Zoom in until the letters are drawn to edit them.',
+              }),
+        }
+    const edited = host.editedEntry() === entry
+    const applied = edited ? host.applied() : 0
+    return [
+      begin,
+      { label: 'Find in the sequence…', hint: keyLabel(KEYS.findSequence), run: () => this.openFind() },
+      {
+        label: 'Undo the last edit',
+        hint: keyLabel(KEYS.undo),
+        ...(edited && host.canUndo() ? { run: () => host.undo() } : { disabled: true, run: () => {} }),
+      },
+      {
+        label: 'Redo',
+        hint: keyLabel(KEYS.redo),
+        ...(host.canRedo() && (edited || host.editedEntry() === null) ? { run: () => host.redo() } : { disabled: true, run: () => {} }),
+      },
+      {
+        label: 'Revert every edit',
+        hint: applied > 0 ? `${fmt.int(applied)} ${applied === 1 ? 'edit' : 'edits'}` : '',
+        title: 'The letters as the file has them, every edit kept to be redone',
+        ...(applied > 0 ? { run: () => host.revert() } : { disabled: true, run: () => {} }),
+      },
+      {
+        label: 'Save the edited sequence as FASTA…',
+        title: applied > 0 ? 'Every sequence of the reference, with the edits in' : 'Nothing is edited yet: the file is its own FASTA',
+        ...(applied > 0 ? { run: () => void this.saveEditedFasta() } : { disabled: true, run: () => {} }),
+      },
+      {
+        label: 'Save the list of edits as VCF…',
+        title:
+          applied > 0
+            ? 'Every change against the file it was opened from, for bcftools consensus, a genome browser or this app'
+            : 'Nothing is edited yet: there is no change to list',
+        ...(applied > 0 ? { run: () => void this.saveEditsVcf() } : { disabled: true, run: () => {} }),
+      },
+    ]
+  }
+
+  /**
+   * The edited reference as FASTA, through the save dialog (§8.8): every
+   * sequence of it in its order, the edited ones as they now read, named after
+   * the reference — `S288C sequence.edited.fa`. Said in a toast, written or
+   * not, with what was left out.
+   */
+  async saveEditedFasta(): Promise<void> {
+    const host = this.props.sequenceEdit
+    const edited = host?.reference() ?? null
+    const entry = edited === null ? undefined : this.props.store.byId(edited.edit.entry)
+    if (host == null || edited === null || entry === undefined) {
+      messageToast('Nothing is edited yet: the file is its own FASTA.')
+      return
+    }
+    const target = await this.editSaveTarget(entry, `${exportBaseName(entry.label)}.edited.fa`)
+    if (target === null) return
+    const client = this.props.client
+    try {
+      const out = await editedFasta(this.genome().contigs, async (contig, start, end) => {
+        const got = await client.request<'bases'>({ kind: 'bases', entry: entry.id, regions: [{ contig, start, end }] })
+        return got.regions[0]?.bases ?? null
+      })
+      await target.write(new Blob(out.parts as BlobPart[], { type: 'text/plain' }))
+      const steps = edited.edit.cursor
+      messageToast(
+        `Wrote ${target.name}: ${fmt.int(out.written.length)} ${out.written.length === 1 ? 'sequence' : 'sequences'}, ` +
+          `${fmt.bp(out.bases)}, with ${fmt.int(steps)} ${steps === 1 ? 'edit' : 'edits'}` +
+          (out.missing.length === 0
+            ? '.'
+            : `; ${out.missing.slice(0, 3).join(', ')}${out.missing.length > 3 ? ' and others' : ''} not in ${entry.label}, left out.`),
+      )
+    } catch (err) {
+      messageToast(`Could not write ${target.name}: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
+  /**
+   * The list of edits as a VCF, through the save dialog (§8.8): one record per
+   * change against the file the reference was opened from — its bases read as
+   * the file has them — named after the reference, `S288C sequence.edits.vcf`.
+   * Said in a toast, with what was left out.
+   */
+  async saveEditsVcf(): Promise<void> {
+    const host = this.props.sequenceEdit
+    const edited = host?.reference() ?? null
+    const entry = edited === null ? undefined : this.props.store.byId(edited.edit.entry)
+    if (host == null || edited === null || entry === undefined) {
+      messageToast('Nothing is edited yet: there is no change to list.')
+      return
+    }
+    const target = await this.editSaveTarget(entry, `${exportBaseName(entry.label)}.edits.vcf`)
+    if (target === null) return
+    const client = this.props.client
+    const { names, lengths } = edited.edit.original
+    const sequences = names.map((name, i) => ({ name, length: lengths[i] ?? 0 }))
+    // The file the list is against: its address in the header, its name in the toast.
+    const source = entry.source
+    const reference = source.kind === 'local' ? source.name : source.kind === 'remote' ? source.url : entry.label
+    const fileName = source.kind === 'local' || source.kind === 'remote' ? source.name : entry.label
+    const latin1 = new TextDecoder('latin1')
+    try {
+      const out = await editsVcf(
+        sequences,
+        (name) => {
+          const parts = edited.partsOf(name)
+          return parts === null ? [] : changesOf(parts, sequences.find((each) => each.name === name)?.length ?? 0)
+        },
+        async (contig, start, end) => {
+          const got = await client.request<'bases'>({ kind: 'bases', entry: entry.id, regions: [{ contig, start, end }], original: true })
+          const region = got.regions[0]
+          return region === undefined ? null : latin1.decode(region.bases)
+        },
+        { reference, source: `chromosomix ${VERSION}`, date: new Date() },
+      )
+      await target.write(new Blob([out.text], { type: 'text/plain' }))
+      const count = out.records.length
+      const left = [
+        ...out.whole.map((name) => `${name} taken out whole, which no record can say`),
+        ...out.missing.map((name) => `${name}, which ${entry.label} could not read`),
+      ]
+      messageToast(
+        `Wrote ${target.name}: ${fmt.int(count)} ${count === 1 ? 'change' : 'changes'} on ` +
+          `${fmt.int(out.sequences.length)} ${out.sequences.length === 1 ? 'sequence' : 'sequences'}, against ${fileName}` +
+          (left.length === 0 ? '.' : `; left out: ${left.slice(0, 3).join('; ')}${left.length > 3 ? ' and others' : ''}.`),
+      )
+    } catch (err) {
+      messageToast(`Could not write ${target.name}: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
+  /**
+   * Where a file the edit makes goes, from the save dialog — never the file
+   * the letters were read from (§8.8): saved over it, the edit would be in the
+   * file, and every read the reference still makes of it by range would land
+   * on other bytes. `null` where the reader cancelled, or chose that file.
+   */
+  private async editSaveTarget(entry: AnnotationEntry, name: string): Promise<SaveTarget | null> {
+    const target = await chooseSaveTarget(name, 'text/plain')
+    if (target === null) return null
+    if (openedNames(entry.source).includes(target.name.toLowerCase())) {
+      messageToast(`Nothing written: ${target.name} is the file the sequence was opened from, which an edit never changes. Save it under another name.`)
+      return null
+    }
+    return target
+  }
+
+  // -- ⌘F -------------------------------------------------------------------
+
+  /**
+   * ⌘F: the find, its box at the right end of its lane under the reference,
+   * the letters selected in it where there are some and no more than a find
+   * takes. Where there is no sequence to find in, the locus box instead — which
+   * finds a place or a gene — so the key is never the page's own find over a
+   * canvas it cannot read.
+   */
+  openFind(): void {
+    const held = this.residueSelection
+    const seed =
+      held !== null && held.row === 'bases'
+        ? this.selectedLetters(held.entry, { contig: held.stretch.contig, anchor: held.stretch.start, head: held.stretch.end }, FIND_SEED_MAX)
+        : undefined
+    if (!this.find.start(seed)) this.focusSearch()
+    this.schedule()
+  }
+
+  /** Whether the find is open. */
+  get findOpen(): boolean {
+    return this.find.open
+  }
+
+  /** The next hit of the find, or the one before. */
+  findStep(by: 1 | -1): void {
+    this.find.step(by)
+  }
+
+  /**
+   * The reference a find searches: the one being edited, else the first
+   * sequence row drawn, else the first loaded.
+   */
+  private findReference(): AnnotationEntry | null {
+    const edited = this.editedEntry()
+    const rows = this.props.store.entries.filter((entry) => entry.kind === 'sequence' && entry.status === 'ready')
+    return rows.find((entry) => entry.id === edited) ?? rows.find((entry) => entry.visible) ?? rows[0] ?? null
+  }
+
+  /** The axis a find's hits are on: the edited sequence's, where it searched that. */
+  private findAxis(): LocusAxis {
+    const edited = this.editedEntry()
+    return edited !== null && this.find.reference === edited ? this.axis : this.trackAxis
+  }
+
+  /** Where a new search walks from: the letters selected, else the left of the view. */
+  private findFrom(): number {
+    const held = this.residueSelection
+    if (held !== null) {
+      const unit = this.residueAxis(held.entry).locusToUnit(held.stretch.contig, held.stretch.start)
+      if (unit !== null) return unit
+    }
+    return this.scale.domain[0]
+  }
+
+  /**
+   * Go to a hit and select its letters (§8.8): left where it is if it is on
+   * screen with its letters legible, else the window moved to it at a zoom
+   * where they are, the hit in its middle. Where its reference may be
+   * edited, the hit is the edit's selection, so a base typed replaces it.
+   */
+  private showHit(hit: FoundHit): void {
+    const reference = this.find.reference
+    if (reference === null) return
+    const axis = this.findAxis()
+    const a = axis.locusToUnit(hit.contig, hit.start)
+    const b = axis.locusToUnit(hit.contig, hit.end)
+    if (a === null || b === null) return
+    const [d0, d1] = this.scale.domain
+    const span = d1 - d0
+    const legible = this.scale.pixels / Math.max(1, span) >= FIND_LEGIBLE_PX
+    if (!(legible && a >= d0 && b <= d1)) {
+      const want = Math.max(b - a + 24, legible ? span : this.scale.pixels / FIND_SHOW_PX)
+      const middle = (a + b) / 2
+      this.scale.setDomain([middle - want / 2, middle + want / 2])
+      this.nudged()
+    }
+    const stretch = { contig: hit.contig, start: hit.start, end: hit.end, reversed: false }
+    this.residueSelection = { entry: reference, row: 'bases', stretch }
+    // Selected as letters selected by hand are: being edited, where they may
+    // be, so once the box is left a base typed replaces the hit.
+    if (this.mayEdit(reference)) {
+      this.editing = { entry: reference, spot: { contig: hit.contig, anchor: hit.start, head: hit.end } }
+      this.syncEditing()
+    } else if (this.editing !== null) {
+      this.stopEditing()
+    }
+    this.schedule()
   }
 
   // -------------------------------------------------------------------------
@@ -1918,7 +2627,7 @@ export class BrowserView {
   }
 
   private goTo(text: string): void {
-    const parsed = parseLocus(text, this.props.assembly)
+    const parsed = parseLocus(text, this.genome())
     if (parsed === null) {
       this.locusInput.classList.add('is-bad')
       window.setTimeout(() => this.locusInput.classList.remove('is-bad'), 900)
@@ -2438,10 +3147,14 @@ export class BrowserView {
               regions: [],
             }
           : null
+      // The edited reference and a find of it are in the edited sequence's own
+      // coordinates; every other lane is the file's, drawn through the edit (§8.8).
+      const own = this.ownAxisOf(slot.host)
       return {
         entry: slot.host,
         overlaid: slot.overlaid,
         frame,
+        ...(own === undefined ? {} : { axis: own }),
         profiles: [],
         residues: [],
         translation,
@@ -2669,8 +3382,11 @@ export class BrowserView {
     // largest payload this worker sends alive for the life of the tab.
     this.piles.prune(live)
     this.dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1
-    // The ideogram is another layout of the same lanes, and lays itself out.
+    // The ideogram is another layout of the same lanes, and lays itself out —
+    // with no lane for the find's box or the editing's badge to stand over.
     if (this.karyotype !== null) {
+      this.find.bar.style.visibility = 'hidden'
+      this.editBadge.classList.add('hidden')
       this.drawKaryotype()
       return
     }
@@ -2740,6 +3456,7 @@ export class BrowserView {
     // offset — beside a map the same call is given one, because the stacks are
     // grid items and the layer is positioned against the grid.
     this.controls.sync(this.marks, NO_OFFSET)
+    this.placeOverLanes()
     this.zoomNote.textContent = this.zoomPhrase()
   }
 
@@ -2766,6 +3483,7 @@ export class BrowserView {
     this.outline = options.outline
     this.baseline = options.baseline
     this.crosshair = options.crosshair
+    this.chrome = chrome
     if (this.karyotype !== null) {
       const frame = chrome ? this.karyo : this.karyotypeFigure()
       if (frame !== null) this.paintKaryotype(ctx, frame, chrome)
@@ -3039,16 +3757,28 @@ export class BrowserView {
    * every codon of the frame — read the way the strand on screen runs, which on
    * a reversed stretch of an edit is the other frame (§27.2).
    */
-  private residueStretch(row: ResidueRow, x0: number, x1: number): SequenceStretch | null {
-    const stretch = stretchBetween(this.trackAxis, this.atUnit(Math.min(x0, x1)), this.atUnit(Math.max(x0, x1)))
+  private residueStretch(row: ResidueRow, x0: number, x1: number, entry?: string): SequenceStretch | null {
+    const axis = this.residueAxis(entry)
+    const stretch = stretchBetween(axis, this.atUnit(Math.min(x0, x1)), this.atUnit(Math.max(x0, x1)))
     if (stretch === null || row === 'bases') return stretch
     return codonStretch(stretch, readFrameOf(row, stretch.reversed))
+  }
+
+  /**
+   * The axis a sequence lane's letters are placed on: the edited reference's
+   * own coordinates for the row being edited (§8.8), the file's for any other.
+   */
+  private residueAxis(entry: string | undefined): LocusAxis {
+    if (entry === undefined) return this.trackAxis
+    const lane = this.lanes.find((each) => each.entry.id === entry)
+    return lane?.axis ?? (entry === this.editedEntry() ? this.axis : this.trackAxis)
   }
 
   /** Put the selected letters on the clipboard: bases, or the frame's amino acids. */
   private copyResidues(): void {
     const held = this.residueSelection
-    if (held === null) return
+    // A caret holds no letters to copy.
+    if (held === null || held.stretch.end <= held.stretch.start) return
     const lane = this.lanes.find((each) => each.entry.id === held.entry)
     const code = lane?.translation?.code ?? (lane === undefined ? 1 : translationOf(lane.entry.style).code)
     void copyStretch(
@@ -3066,13 +3796,40 @@ export class BrowserView {
    */
   private showResidueCopy(x: number, y: number): void {
     const box = this.residueBox()
-    // The button's own strip under the row counts as over it, so the hand can reach it.
-    const over = box !== null && x >= box.left && x <= box.right + 32 && y >= box.top && y <= box.bottom + 24
+    const held = this.residueSelection
+    // While the letters are being edited the badge says what the keys do, the
+    // copy key among them, and nothing else stands under the row (§8.8).
+    const some = this.editing === null && box !== null && held !== null && held.stretch.end > held.stretch.start
+    // *edit* beside *copy* where the letters may be edited: the bases row of a
+    // reference this browser may edit, once Escape stopped the editing of it.
+    const editable = some && held !== null && held.row === 'bases' && this.mayEdit(held.entry)
+    const width = editable ? 104 : 56
+    // Under the row, at the far end: over it, the chips name the two ends. At
+    // the near end where the find's box is over the far one.
+    const top = (box?.bottom ?? 0) + 2
+    let left = box === null ? 0 : Math.max(0, Math.min(box.right - 24, this.canvasWidth - width))
+    if (box !== null && this.underFindBar(left, top, width, 24)) left = Math.max(this.gutter, box.left - width - 4)
+    // The chips' own strip under the row counts as over it, so the hand can reach them.
+    const over =
+      some && box !== null && x >= Math.min(box.left, left) && x <= Math.max(box.right, left + width) &&
+      y >= box.top && y <= box.bottom + 24
     this.residueCopy.classList.toggle('hidden', !over)
-    if (!over || box === null) return
-    // Under the row, at the far end: over it, the chips name the two ends.
-    this.residueCopy.style.left = `${Math.max(0, Math.min(box.right - 24, this.canvasWidth - 56))}px`
-    this.residueCopy.style.top = `${box.bottom + 2}px`
+    this.residueEdit.classList.toggle('hidden', !(over && editable))
+    if (!over) return
+    this.residueCopy.style.left = `${left}px`
+    this.residueCopy.style.top = `${top}px`
+    this.residueEdit.style.left = `${left + 48}px`
+    this.residueEdit.style.top = `${top}px`
+  }
+
+  /** Whether a box laid over the lanes, in canvas pixels, would be under the find's while it is shown. */
+  private underFindBar(left: number, top: number, width: number, height: number): boolean {
+    const bar = this.find.bar
+    return (
+      this.find.rowId !== null && bar.style.visibility !== 'hidden' && !bar.classList.contains('hidden') &&
+      left < bar.offsetLeft + bar.offsetWidth && left + width > bar.offsetLeft &&
+      top < bar.offsetTop + bar.offsetHeight && top + height > bar.offsetTop
+    )
   }
 
   /** Where the held selection is drawn, in canvas pixels, or `null` where it is not on screen. */
@@ -3081,9 +3838,10 @@ export class BrowserView {
     if (held === null) return null
     const lane = this.lanes.find((each) => each.entry.id === held.entry)
     const strip = lane === undefined ? null : this.residueRowFrame(lane, held.row)
-    if (strip === null) return null
-    const a = this.trackAxis.locusToUnit(held.stretch.contig, held.stretch.start)
-    const b = this.trackAxis.locusToUnit(held.stretch.contig, held.stretch.end)
+    if (strip === null || lane === undefined) return null
+    const axis = lane.axis ?? this.trackAxis
+    const a = axis.locusToUnit(held.stretch.contig, held.stretch.start)
+    const b = axis.locusToUnit(held.stretch.contig, held.stretch.end)
     if (a === null || b === null) return null
     return {
       left: strip.toPixel(Math.min(a, b)),
@@ -3100,19 +3858,27 @@ export class BrowserView {
    */
   private paintResidueSelection(ctx: CanvasRenderingContext2D, palette: ReturnType<typeof readCanvasPalette>): void {
     const drag = this.drag?.mode === 'residues' ? this.drag : null
-    const stretch = drag !== null ? this.residueStretch(drag.row, drag.x0, drag.x) : (this.residueSelection?.stretch ?? null)
+    const stretch = drag !== null ? this.residueStretch(drag.row, drag.x0, drag.x, drag.entry) : (this.residueSelection?.stretch ?? null)
     const row = drag?.row ?? this.residueSelection?.row
     const entry = drag?.entry ?? this.residueSelection?.entry
     if (stretch === null || row === undefined || entry === undefined) return
     const lane = this.lanes.find((each) => each.entry.id === entry)
     const strip = lane === undefined ? null : this.residueRowFrame(lane, row)
-    if (strip === null) return
-    const a = this.trackAxis.locusToUnit(stretch.contig, stretch.start)
-    const b = this.trackAxis.locusToUnit(stretch.contig, stretch.end)
+    if (strip === null || lane === undefined) return
+    const axis = lane.axis ?? this.trackAxis
+    const a = axis.locusToUnit(stretch.contig, stretch.start)
+    const b = axis.locusToUnit(stretch.contig, stretch.end)
     if (a === null || b === null) return
     const left = strip.toPixel(Math.min(a, b))
     const right = strip.toPixel(Math.max(a, b))
     const top = strip.acrossFrom
+    // While the letters are edited, the strip is ringed, and an empty selection
+    // is the caret: a bar between two bases, where the next one typed goes (§8.8).
+    if (this.editing !== null && this.editing.entry === entry && drag === null && this.chrome) {
+      paintEditing(ctx, strip, left, right, this.dpr)
+    }
+    // A caret is no stretch: nothing to wash, no ends to name.
+    if (stretch.end <= stretch.start) return
     ctx.save()
     ctx.fillStyle = CROSSHAIR_COLOR
     ctx.globalAlpha = 0.22
@@ -3684,7 +4450,15 @@ export class BrowserView {
         }
       }
     }
-    if (lane.translation !== null) this.paintFrames(ctx, lane.translation, entry, palette)
+    if (lane.translation !== null) this.paintFrames(ctx, lane.translation, entry, palette, laneAxis)
+    // Where the reader has edited the bases, on the edited reference's lane at
+    // every zoom (§8.8): its letters typed in, and the places bases were taken out.
+    const edited = this.drawnEdit
+    if (edited !== null && entry.id === edited.edit.entry && lane.axis !== undefined) {
+      this.paintEditMarks(ctx, frame, lane.axis, edited, lane.residues.length > 0)
+    }
+    // The hit the find's arrows stand on, ringed in its lane.
+    if (entry.id === this.find.rowId && !bare && this.chrome) this.paintFindHit(ctx, lane, laneAxis)
     ctx.restore()
     const plates =
       label !== null && !bare
@@ -3692,6 +4466,117 @@ export class BrowserView {
         : []
     if (logWords !== null && !bare) drawLogWords(ctx, frame, logWords.ticks, logWords.paint, plates)
     if (lane.translation !== null && !bare) this.labelFrames(ctx, lane.translation, palette)
+  }
+
+  /**
+   * The edits of the reference's bases, on its lane (§8.8), in the edits' own
+   * ink: a bar under every run of letters typed in — solid where they stand in
+   * for the file's, with a tick at each end where they were inserted — and a
+   * notch at every place bases were taken out, with a hairline through the
+   * letters there. Zoomed out to the GC trace, a tick along the lane's top for
+   * each, so an edited sequence is seen to be one at any zoom.
+   */
+  private paintEditMarks(
+    ctx: CanvasRenderingContext2D,
+    frame: LaneFrame,
+    axis: LocusAxis,
+    edited: EditedReference,
+    letters: boolean,
+  ): void {
+    const top = frame.acrossFrom
+    const bottom = frame.acrossFrom + frame.thickness
+    ctx.save()
+    ctx.fillStyle = EDIT_INK
+    ctx.strokeStyle = EDIT_INK
+    for (const window of axis.windows(frame.domain)) {
+      for (const mark of edited.marks(window.contig, window.start, window.end) as EditMark[]) {
+        const a = axis.locusToUnit(window.contig, mark.from)
+        const b = axis.locusToUnit(window.contig, mark.to)
+        if (a === null || b === null) continue
+        const x0 = frame.toPixel(a)
+        const x1 = frame.toPixel(b)
+        if (mark.kind === 'deleted') {
+          // A notch over the place, and a rule down through the letters.
+          ctx.globalAlpha = 1
+          ctx.beginPath()
+          ctx.moveTo(x0 - 4.5, top)
+          ctx.lineTo(x0 + 4.5, top)
+          ctx.lineTo(x0, top + 6)
+          ctx.closePath()
+          ctx.fill()
+          ctx.globalAlpha = 0.8
+          ctx.fillRect(x0 - 0.75, top + 5, 1.5, frame.thickness - 5)
+          continue
+        }
+        ctx.globalAlpha = 1
+        const width = Math.max(1.5, x1 - x0)
+        if (!letters) {
+          ctx.fillRect(x0, top, width, 3)
+          continue
+        }
+        // A bar over the run and one under it: the letters between are the
+        // reader's, read in the bases' own colours as every other letter is.
+        ctx.fillRect(x0, top, width, 2.5)
+        ctx.fillRect(x0, bottom - 2.5, width, 2.5)
+        if (mark.kind === 'inserted') {
+          // …and an inserted run's two ends, since it took no base's place.
+          ctx.fillRect(x0, top, 1.5, frame.thickness)
+          ctx.fillRect(x0 + width - 1.5, top, 1.5, frame.thickness)
+        }
+      }
+    }
+    ctx.restore()
+  }
+
+  /**
+   * The two controls laid over a lane (§8.8): the find's box and arrows at the
+   * right end of its lane, and the badge saying a reference is being edited at
+   * the right end of that one's — each hidden while its lane is not drawn.
+   */
+  private placeOverLanes(): void {
+    const findLane = this.find.rowId === null ? undefined : this.lanes.find((lane) => lane.entry.id === this.find.rowId)
+    this.find.bar.style.visibility = findLane === undefined ? 'hidden' : ''
+    if (findLane !== undefined) this.find.bar.style.top = `${findLane.frame.acrossFrom + 2}px`
+    this.find.placed(findLane !== undefined)
+    // The badge under the letters being edited, at the caret — the selection's
+    // far end — where the hand and the eye are, held inside the picture.
+    const editing = this.editing
+    const editLane = editing === null ? undefined : this.lanes.find((lane) => lane.entry.id === editing.entry)
+    const strip = editLane === undefined ? null : this.residueRowFrame(editLane, 'bases')
+    const axis = editLane?.axis ?? this.trackAxis
+    const { start, end } = editing === null ? { start: 0, end: 0 } : spotStretch(editing.spot)
+    const a = editing === null ? null : axis.locusToUnit(editing.spot.contig, start)
+    const b = editing === null ? null : axis.locusToUnit(editing.spot.contig, end)
+    const [d0, d1] = this.scale.domain
+    const shown = strip !== null && a !== null && b !== null && b >= d0 && a <= d1
+    this.editBadge.classList.toggle('hidden', !shown)
+    if (!shown || strip === null || a === null || b === null) return
+    // After the caret — the selection's end — and before its start where that
+    // would run off the picture or under the find's box.
+    const width = this.editBadge.offsetWidth || 220
+    const height = this.editBadge.offsetHeight || 20
+    const top = strip.acrossFrom + strip.thickness + 3
+    const clash = (left: number): boolean => this.underFindBar(left, top, width, height)
+    let left = strip.toPixel(b) + 6
+    if (left + width > this.canvasWidth - 4 || clash(left)) left = strip.toPixel(a) - width - 6
+    this.editBadge.style.left = `${Math.max(this.gutter, Math.min(this.canvasWidth - width - 4, left))}px`
+    this.editBadge.style.top = `${top}px`
+  }
+
+  /** The find's hit the arrows stand on, ringed in the find's lane. */
+  private paintFindHit(ctx: CanvasRenderingContext2D, lane: Lane, axis: LocusAxis): void {
+    const hit = this.find.currentHit
+    if (hit === null) return
+    const a = axis.locusToUnit(hit.contig, hit.start)
+    const b = axis.locusToUnit(hit.contig, hit.end)
+    if (a === null || b === null) return
+    const x0 = lane.frame.toPixel(a)
+    const x1 = lane.frame.toPixel(b)
+    ctx.save()
+    ctx.strokeStyle = CROSSHAIR_COLOR
+    ctx.lineWidth = 2
+    ctx.strokeRect(Math.min(x0, x1) - 2, lane.frame.acrossFrom + 1, Math.max(2, Math.abs(x1 - x0)) + 4, lane.frame.thickness - 2)
+    ctx.restore()
   }
 
   /**
@@ -3706,9 +4591,10 @@ export class BrowserView {
     translation: NonNullable<Lane['translation']>,
     entry: AnnotationEntry,
     palette: ReturnType<typeof readCanvasPalette>,
+    axis: LocusAxis = this.trackAxis,
   ): void {
     const { band, row, rung } = translation
-    drawFrames(ctx, band, this.trackAxis, translation.regions, {
+    drawFrames(ctx, band, axis, translation.regions, {
       code: translation.code,
       rung,
       row,
@@ -4937,8 +5823,27 @@ export class BrowserView {
       }
       const { x, y } = at(event)
       if (drag.mode === 'residues') {
+        const travelled = Math.abs(x - drag.x0) > 2
+        // On a reference's letters that may be edited, a drag is the stretch
+        // from where it began and a click the caret between the two bases
+        // nearest it — and either is editing them from that moment, so a base
+        // typed there is a base, never the shortcut its key is elsewhere
+        // (§8.8). Esc stops; a stretch stays selected, a caret goes.
+        if (drag.row === 'bases' && this.mayEdit(drag.entry)) {
+          const spot = travelled ? this.spotBetween(drag.entry, drag.x0, x) : this.caretAtX(drag.entry, x)
+          if (spot !== null) {
+            if (this.clickTimer !== null) clearTimeout(this.clickTimer)
+            this.clickTimer = null
+            this.editing = { entry: drag.entry, spot }
+            this.syncEditing()
+            this.showResidueCopy(x, y)
+            this.schedule()
+            return
+          }
+        }
+        if (this.editing !== null) this.stopEditing()
         // A press that did not travel puts the selection away, and is a click.
-        const stretch = Math.abs(x - drag.x0) > 2 ? this.residueStretch(drag.row, drag.x0, x) : null
+        const stretch = travelled ? this.residueStretch(drag.row, drag.x0, x, drag.entry) : null
         this.residueSelection = stretch === null ? null : { entry: drag.entry, row: drag.row, stretch }
         if (stretch === null) this.clickAt(x, y)
         this.showResidueCopy(x, y)
@@ -4946,7 +5851,9 @@ export class BrowserView {
         return
       }
       if (drag.mode === 'press') {
-        // A click anywhere else on the tracks puts a selection of letters away.
+        // A click anywhere else on the tracks puts a selection of letters away,
+        // and the editing of them with it.
+        if (this.editing !== null) this.stopEditing()
         if (this.residueSelection !== null) {
           this.residueSelection = null
           this.residueCopy.classList.add('hidden')
@@ -5148,10 +6055,12 @@ export class BrowserView {
         // stands for them as much as the letters do.
         hit.lane.entry.kind === 'sequence'
           ? {
-              stretch: stretchBetween(this.trackAxis, hit.lane.frame.domain[0], hit.lane.frame.domain[1]),
+              stretch: stretchBetween(hit.lane.axis ?? this.trackAxis, hit.lane.frame.domain[0], hit.lane.frame.domain[1]),
               run: (stretch) => void copyStretch(this.props.client, id, stretch),
             }
           : null,
+        false,
+        hit.lane.entry.kind === 'sequence' ? this.editItems(hit.lane, x) : [],
       )
     }
 
@@ -5193,6 +6102,40 @@ export class BrowserView {
      * whatever the reader last clicked on.
      */
     const onAbort = (event: KeyboardEvent): void => {
+      // A reference being edited takes the keys first: a base typed there is a
+      // base, never a shortcut (§8.8).
+      if (this.editing !== null && this.drag === null && this.editKey(event)) {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+      // Enter on letters selected — from the tracks, not a box or a button —
+      // begins editing them again once Esc stopped it, where they may be edited.
+      const fromTracks = event.target === canvas || event.target === document.body
+      const held = this.residueSelection
+      if (
+        event.key === 'Enter' && fromTracks && this.editing === null && held !== null && held.row === 'bases' &&
+        !event.metaKey && !event.ctrlKey && !event.altKey && this.mayEdit(held.entry)
+      ) {
+        event.preventDefault()
+        event.stopPropagation()
+        this.startEditing()
+        return
+      }
+      // Letters selected that may not be edited here — beside a map, or a
+      // second reference while another holds edits — still keep the bases'
+      // keys from the shortcuts A, C, G and T are elsewhere: the key says why
+      // nothing was typed (§8.8). Esc puts the selection away, and the keys
+      // with it.
+      if (
+        this.editing === null && held !== null && held.row === 'bases' && fromTracks && isBaseKey(event.key) &&
+        !event.metaKey && !event.ctrlKey && !event.altKey && !this.mayEdit(held.entry) && this.lettersDrawn(held.entry)
+      ) {
+        event.preventDefault()
+        event.stopPropagation()
+        messageToast(`${this.whyNotEdit(held.entry)} Esc puts the selection away.`)
+        return
+      }
       // The copy key copies the letters selected, where there are any and the
       // key is not meant for a text field — ahead of the window's own binding,
       // which would otherwise copy the figure (§8.8).
@@ -5203,7 +6146,9 @@ export class BrowserView {
         return
       }
       if (event.key !== 'Escape') return
-      if (this.residueSelection !== null && this.drag === null) {
+      // A box's Escape is the box's: the find's leaves the hit it found
+      // selected, to be copied or typed over (§8.8).
+      if (this.residueSelection !== null && this.drag === null && !isTypingTarget(event.target)) {
         event.preventDefault()
         this.residueSelection = null
         this.residueCopy.classList.add('hidden')
@@ -5246,6 +6191,16 @@ export class BrowserView {
       onCancel()
     }
     window.addEventListener('keydown', onAbort, true)
+    // ⌘V while a reference is edited: the bases on the clipboard go in (§8.8).
+    // The paste event rather than the key, since only the event carries the text.
+    const onPaste = (event: ClipboardEvent): void => {
+      if (this.editing === null || isTypingTarget(event.target)) return
+      const text = event.clipboardData?.getData('text/plain') ?? ''
+      event.preventDefault()
+      this.pasteLetters(text)
+    }
+    window.addEventListener('paste', onPaste, true)
+    this.unsubscribes.push(() => window.removeEventListener('paste', onPaste, true))
     canvas.addEventListener('pointerup', onUp)
     canvas.addEventListener('pointercancel', onCancel)
     canvas.addEventListener('pointerleave', onLeave)
@@ -6626,7 +7581,7 @@ export class BrowserView {
 
   /** Put the ideogram away for one chromosome, whole, in the browser's own picture (§5.11). */
   private openChromosome(contig: string): void {
-    const whole = this.props.assembly.contigs.find((each) => each.name === contig)
+    const whole = this.genome().contigs.find((each) => each.name === contig)
     if (whole === undefined) return
     this.props.onIdeogramChange?.(undefined, formatLocus({ contig: whole.name, start: 0, end: whole.length }))
   }
@@ -7033,8 +7988,27 @@ export class BrowserView {
       // …and the base under the pointer, where a lane is showing them. The one
       // readout in this view that is a letter rather than a number, and the
       // question a reader zoomed in this far is asking.
+      // On the edited reference's own axis for its lane, whose letters are the
+      // edited sequence's (§8.8); the file's for any other.
+      const atLane = lane.axis === undefined ? inFile : placeOnAxis(lane.axis, unit)
       for (const { entry, regions } of lane.residues) {
-        const letter = (inFile === null ? null : baseAt(regions, inFile.contig, inFile.bp, inFile.reversed)) ?? '—'
+        const base = (atLane === null ? null : baseAt(regions, atLane.contig, atLane.bp, atLane.reversed)) ?? '—'
+        // …saying what the edit made of it, where it made anything.
+        const edited = this.drawnEdit
+        const place = edited !== null && entry.id === edited.edit.entry && atLane !== null ? edited.placeOf(atLane.contig, Math.floor(atLane.bp)) : null
+        // Short, since it shares the card's column with every track's number:
+        // the place it was in the file only where the edit moved it.
+        const moved = place !== null && place.kind !== 'inserted' && place.bp !== Math.floor(atLane?.bp ?? 0)
+        const letter =
+          place === null || base === '—'
+            ? base
+            : place.kind === 'inserted'
+              ? `${base} · inserted`
+              : place.kind === 'typed'
+                ? `${base} · typed${moved ? `, file ${fmt.int(place.bp + 1)}` : ''}`
+                : moved
+                  ? `${base} · file ${fmt.int(place.bp + 1)}`
+                  : base
         const here =
           inside !== undefined &&
           (inside.entry.id === entry.id ||
@@ -7058,13 +8032,13 @@ export class BrowserView {
       // and what it reads as in the lane's code (§8.8). Only for the row the
       // pointer is on: six codons at once is a table, not a readout.
       const translation = lane.translation
-      if (translation !== null && translation.rung !== 'none' && inside === lane && inFile !== null) {
+      if (translation !== null && translation.rung !== 'none' && inside === lane && atLane !== null) {
         const shown = frameAtAcross(y - translation.band.acrossFrom, translation.row)
-        const read = shown === null ? null : inFile.reversed ? (-shown as typeof shown) : shown
+        const read = shown === null ? null : atLane.reversed ? (-shown as typeof shown) : shown
         const codon =
           shown === null || read === null
             ? null
-            : codonAt(translation.regions, inFile.contig, inFile.bp, read, translation.code)
+            : codonAt(translation.regions, atLane.contig, atLane.bp, read, translation.code)
         if (shown !== null && codon !== null) {
           const text = `${codon.codon} → ${codon.aa === '*' ? 'stop' : codon.aa}`
           rows.push(
@@ -7262,7 +8236,7 @@ export class BrowserView {
   private submit(): void {
     const text = this.locusInput.value.trim()
     if (text === '') return
-    if (parseLocus(text, this.props.assembly) === null) {
+    if (parseLocus(text, this.genome()) === null) {
       const first = this.searchList.querySelector<HTMLElement>('.browser-hit:not(.is-empty)')
       if (first !== null) {
         first.click()
@@ -7294,7 +8268,7 @@ export class BrowserView {
     const hits: Array<{ label: string; locus: string }> = []
     // A sequence name is a search hit too: typing `chrIV` should go there
     // whether or not a gene happens to be called that.
-    const contig = findContig(this.props.assembly, query)
+    const contig = findContig(this.genome(), query)
     if (contig !== null) hits.push({ label: `${contig.name} · whole sequence`, locus: contig.name })
 
     // The scan is `annotations/search.ts`'s, and shared with the box beside a
@@ -7559,4 +8533,35 @@ function codonsDrawn(rung: FramesRung): boolean {
 /** The frame a row reads in the file: the one shown, or its opposite on a reversed stretch (§27.2). */
 function readFrameOf(shown: ReadingFrame, reversed: boolean): ReadingFrame {
   return (reversed ? -shown : shown) as ReadingFrame
+}
+
+/**
+ * A sequence being edited (§8.8): its letters ringed in the selection's blue,
+ * and — where nothing is selected — the caret, a bar between the two bases the
+ * next one typed goes between, with a serif at each end so it reads over any
+ * letter's colour.
+ */
+function paintEditing(ctx: CanvasRenderingContext2D, strip: LaneFrame, left: number, right: number, dpr: number): void {
+  const top = strip.acrossFrom
+  const height = strip.thickness
+  ctx.save()
+  ctx.strokeStyle = CROSSHAIR_COLOR
+  ctx.lineWidth = 1.5
+  ctx.strokeRect(strip.alongFrom + 0.75, top + 0.75, strip.alongTo - strip.alongFrom - 1.5, height - 1.5)
+  if (right - left < 0.5) {
+    const x = Math.round(left * dpr) / dpr
+    ctx.fillStyle = CROSSHAIR_COLOR
+    ctx.fillRect(x - 1, top - 2, 2, height + 4)
+    ctx.fillRect(x - 3.5, top - 2, 7, 1.5)
+    ctx.fillRect(x - 3.5, top + height + 0.5, 7, 1.5)
+  }
+  ctx.restore()
+}
+
+/** A place on an axis, and whether the stretch it is in is drawn backwards (§27.2). */
+function placeOnAxis(axis: LocusAxis, unit: number): { contig: string; bp: number; reversed: boolean } | null {
+  const held = axis.unitToLocus(unit)
+  if (held === null) return null
+  const piece = axis.segmentAt(unit)
+  return { ...held, reversed: piece !== null && strandOf(piece) === -1 }
 }

@@ -1375,6 +1375,80 @@ body.is-carrying-tab * {
   display: none;
 }
 
+/* The badge under a sequence whose letters are being edited (§8.8): where the
+   caret is and how to stop, at the caret — its title says every key — in the
+   selection's blue like the ring round the letters it names. Under the
+   readout, which says more about the base the pointer is on. */
+.residue-badge {
+  position: absolute;
+  z-index: 9;
+  padding: 0.1rem 0.5rem;
+  font-size: var(--step--2);
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.residue-badge strong {
+  color: var(--accent);
+}
+
+.residue-badge.hidden {
+  display: none;
+}
+
+/* ⌘F's controls (§8.8), at the right end of the find's lane: the box, the
+   strands, the count, the arrows to the hit before and after, and the ×. */
+.find-bar {
+  position: absolute;
+  right: 8px;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px 2px 4px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  box-shadow: var(--shadow-2);
+  pointer-events: auto;
+}
+
+.find-bar.hidden {
+  display: none;
+}
+
+.input.find-input {
+  width: 12rem;
+  height: 1.55rem;
+  padding: 0 0.4rem;
+  font-family: var(--mono);
+  font-size: var(--step--1);
+  letter-spacing: 0.02em;
+}
+
+.find-count {
+  min-width: 4.5rem;
+  padding: 0 0.3rem;
+  font-size: var(--step--2);
+  color: var(--text-dim);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.find-bar .btn.btn-icon {
+  width: 1.55rem;
+  height: 1.55rem;
+  padding: 0;
+}
+
 .browser-canvas {
   display: block;
   width: 100%;

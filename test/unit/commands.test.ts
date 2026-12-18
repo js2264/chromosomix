@@ -88,6 +88,13 @@ describe('key bindings', () => {
     expect(matchesKeys(press({ key: 'g', metaKey: true }), 'g')).toBe(false)
   })
 
+  it('tells a ⌘ chord from the same chord with Shift, as undo from redo', () => {
+    expect(matchesKeys(press({ key: 'z', ctrlKey: true, metaKey: true }), 'mod+z')).toBe(true)
+    expect(matchesKeys(press({ key: 'Z', ctrlKey: true, metaKey: true, shiftKey: true }), 'mod+z')).toBe(false)
+    expect(matchesKeys(press({ key: 'Z', ctrlKey: true, metaKey: true, shiftKey: true }), 'mod+shift+z')).toBe(true)
+    expect(matchesKeys(press({ key: 'z', ctrlKey: true, metaKey: true }), 'mod+shift+z')).toBe(false)
+  })
+
   it('is case-insensitive, so Shift+G still goes to the genomes table', () => {
     expect(matchesKeys(press({ key: 'G', shiftKey: true }), 'g')).toBe(true)
   })

@@ -22,6 +22,7 @@ import { colormapCss } from './colormaps'
 import { categoryColour } from './meta'
 import { formatCount } from './legend'
 import { transformValue } from './scale'
+import { outlinesProfile } from './tracks'
 import {
   CHORD_CAP,
   chordAlpha,
@@ -696,9 +697,12 @@ export function paintLane(
     const zero = norm(clamp(0, limits.min, limits.max))
     const yOf = (t: number): number => (flip ? y0 + t * thick : y1 - t * thick)
     const drawn = (bin: number): boolean => on(bins.unit[bin]) && Number.isFinite(values.values[bin])
+    // In the plot's ink only where the profile edges a filled shape — never a
+    // line, whose colour is what says which track it is (`outlinesProfile`).
+    const edged = ink.outline && outlinesProfile(mode, ink.fills)
     const stroke = (): void => {
-      ctx.strokeStyle = ink.outline ? ink.guide : lane.colour
-      ctx.lineWidth = ink.outline ? LANE_HAIRLINE : mode === 'line' ? 1.25 : 1
+      ctx.strokeStyle = edged ? ink.guide : lane.colour
+      ctx.lineWidth = edged ? LANE_HAIRLINE : mode === 'line' ? 1.25 : 1
       ctx.lineJoin = 'round'
     }
     const runs = (visit: (from: number, to: number) => void): void => {

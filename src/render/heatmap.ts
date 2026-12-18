@@ -917,7 +917,8 @@ export interface PlotOptions {
    */
   baseline: boolean
   /**
-   * A dark rule along the top of every track, over its own colour.
+   * A dark rule along the top of every filled track, over its own colour — never
+   * over a line, which is the whole mark (`render/tracks.ts`'s `outlinesProfile`).
    *
    * What a filled area is missing when it is read as a *shape* rather than as a
    * value at a position: the boundary between the ink and the paper is the only
