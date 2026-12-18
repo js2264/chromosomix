@@ -121,9 +121,12 @@ export function extentWindows(
     const held = contigs.find((contig) => contig.name === window.contig)
     if (held === undefined) return []
     const round = host.circular().includes(window.contig)
-    return [
-      { contig: window.contig, windows: windowsOver(grid, held.length, window.start, window.end, round) },
-    ]
+    const windows = windowsOver(grid, held.length, window.start, window.end, round)
+    // Past what a view fills in by itself, the run makes the rows and predicts
+    // nothing (§34.7). The estimate says so rather than refusing: a reader at a
+    // whole chromosome wants the tracks there, filling in as they browse, and
+    // a button that will not press is not an answer to that.
+    return windows.length > VIEW_CAP ? [] : [{ contig: window.contig, windows }]
   }
   const names = Array.isArray(params.sequences)
     ? new Set(params.sequences.filter((item): item is string => typeof item === 'string'))

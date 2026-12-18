@@ -236,7 +236,11 @@ export class SessionPredict {
     )
     const total = extent.reduce((count, piece) => count + piece.windows.length, 0)
     if (total === 0) {
-      notes.push('Nothing was in range to predict; browsing to a sequence fills its windows in.')
+      notes.push(
+        'The rows are made and nothing is predicted yet — the view is wider than a lane fills ' +
+          'in by itself, or crosses more than one sequence. Browse to a stretch and it fills in, ' +
+          'or run this again over whole sequences.',
+      )
       return this.result(task, params, framing, notes, started)
     }
     const tally = await this.predict.predict(extent, (done, count, where) => {

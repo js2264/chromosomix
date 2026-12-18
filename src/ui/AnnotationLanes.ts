@@ -101,6 +101,7 @@ import type { Scale } from '../render/scale'
 import {
   drawLogRules,
   drawLogWords,
+  drawPending,
   drawTrack,
   drawTrackScaling,
   logAxisTicks,
@@ -1651,6 +1652,21 @@ export class AnnotationLanes {
     return { ...built, groups }
   }
 
+  /**
+   * The clock the placeholders over tiles in flight breathe to — `null` here,
+   * which draws them at rest (§34.4).
+   *
+   * The browser owns a frame loop and can ask for the next frame itself; these
+   * stacks are repainted when something changes, and driving an animation
+   * through `onChange` would be a redraw of every lane beside the map, sixty
+   * times a second, for a mark a few pixels tall. The placeholders still
+   * appear and still go as their tiles land, which is the half that carries
+   * the meaning; only the breath is given up.
+   */
+  private animating(): number | null {
+    return null
+  }
+
   private buildEdge(edge: LaneEdge, geometry: LaneGeometry): Lane[] {
     const axis = this.axisFor(edge)
     return this.slotsFor(edge).map((slot) => {
@@ -1860,6 +1876,17 @@ export class AnnotationLanes {
           } else {
             drawTrackScaling(ctx, laneFrame, profile, paint, scaledTo(limits, dragged))
           }
+          // …and, over the blank it leaves, the tiles a model is working on
+          // right now (§34.4). After the data, so a tile that has landed is
+          // never drawn over by a placeholder for its neighbour.
+          if (profile.pending !== undefined) {
+            drawPending(ctx, laneFrame, profile.pending, {
+              colour: member.style.colour,
+              opacity: member.style.opacity,
+              flip: drawnFlip(member.style, this.turned),
+            }, this.animating())
+          }
+
           // The sashimi plot beside a map as in the browser (§8.23): the
           // introns the depth's reads skipped, over the depth.
           const reads = readsOf(member.style)

@@ -46,7 +46,13 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   its name — which every computed lane now wears, the card having drawn it alone until now — a
   hollow colour chip instead of a filled one, and the model's wave at the lane's far end. All three
   are drawn on the canvas, so an exported PNG or PDF says which tracks a model made and which came
-  from a file.
+  from a file. Each tile the model is working on is drawn as a soft bar on the baseline, breathing,
+  a run of them rippling along the lane — so a blank stretch that is *being made* can be told from
+  one that is empty and one that is too wide to fill, which is the whole difficulty of a lane that
+  computes what it draws. **Run** is never greyed out for being at too wide a view: the rows are
+  made and fill in as you browse, and *whole sequences* is there to predict it all at once. The
+  browse cap is counted against the view rather than against the half-a-view margin every sample
+  is fetched with, so a cap stated as 86.4 kb no longer turns a lane off at about 43 kb.
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
   ones as a strip of slim coloured cells before the data, after the names when they stand in their

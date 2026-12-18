@@ -253,8 +253,18 @@ export class PredictedSet {
    * One row's samples over the regions asked for, and the windows it lacked.
    *
    * `wants` is told about missing windows when there are at most
-   * {@link VIEW_CAP} of them over the request; more, and the answer carries a
+   * {@link VIEW_CAP} of them over **`view`**; more, and the answer carries a
    * `note` instead.
+   *
+   * `regions` and `view` differ by the margin every sample is fetched with
+   * (`samples.ts`'s `FETCH_PAD`): half a view on each side, so a pan of up to
+   * half a screen costs no read. The lane *draws* the whole of `regions` from
+   * whatever it holds — a pan into the margin is then free here too — but it
+   * neither works to the margin nor counts it, because the margin is bytes
+   * already on their way for a file and a GPU's time for this. Counting it was
+   * a bug worth naming: the cap stated as 86.4 kb of sequence turned a lane
+   * off at about 43 kb of view, and a reader who scrolled from a stretch that
+   * was filling in to one that was not had crossed no visible line.
    */
   sample(
     row: PredictedRow,
@@ -262,6 +272,7 @@ export class PredictedSet {
     basesPerPixel: number,
     exact: boolean,
     wants: WantsListener | null,
+    view?: readonly Region[],
   ): TrackSampleSet {
     const coarse = !exact && basesPerPixel > SUMMARY_BPP
     const missing = new Map<string, number[]>()
@@ -272,12 +283,23 @@ export class PredictedSet {
     // be*, and those are three different things to do next.
     let inView = 0
     let working = 0
+    // Where the tiles being made are, so the lane can draw them as such
+    // (§34.4). Spans and not a count: *where* is the question — and **one span
+    // per tile**, not a run of them joined, because the lane breathes
+    // neighbours a fraction of a period apart and a joined run has one phase
+    // and so cannot ripple. The reader asked which tiles are being made; a
+    // single bar over forty of them answers a different question.
+    // In ascending order, which the scan gives for free and the ripple needs.
+    const pending: Region[] = []
     const out: TrackSamples[] = []
     let min = Number.POSITIVE_INFINITY
     let max = Number.NEGATIVE_INFINITY
     const now = Date.now()
 
-    for (const region of regions) {
+    // **What to work to**: the stretches on screen, and not the margin around
+    // them. Counted separately from what is drawn, because the two spans are
+    // deliberately different — see this method's own note.
+    for (const region of view ?? regions) {
       const contig = this.contig(region.contig)
       if (contig === undefined) continue
       const start = Math.max(0, Math.floor(region.start))
@@ -295,12 +317,25 @@ export class PredictedSet {
         if (askedAt !== undefined && now - askedAt < ASK_AGAIN_MS) {
           // Posted to the page and not back yet: being made, right now.
           working++
+          pending.push(this.tileSpan(region.contig, contig, k))
           continue
         }
         const list = missing.get(contig.name) ?? []
         list.push(k)
         missing.set(contig.name, list)
       }
+    }
+
+    // **What to draw**: everything asked for, margin and all, out of whatever
+    // is held. A pan into the margin is free where the windows happen to be
+    // there — they often are, a neighbour's fade reaching into it — and simply
+    // blank where they are not, which the next frame asks for.
+    for (const region of regions) {
+      const contig = this.contig(region.contig)
+      if (contig === undefined) continue
+      const start = Math.max(0, Math.floor(region.start))
+      const end = Math.min(contig.length, Math.ceil(region.end))
+      if (!(end > start)) continue
       const samples = coarse
         ? this.summarySamples(row, region.contig, contig, start, end)
         : this.windowSamples(row, region.contig, contig, start, end, exact)
@@ -319,6 +354,9 @@ export class PredictedSet {
         for (const k of windows) this.asked.set(`${contig}:${k}`, now)
         wants(this.spec.set, contig, windows)
         working += windows.length
+        // Asked for on this very frame, so they are in flight from now too.
+        const held = this.contig(contig)
+        if (held !== undefined) for (const k of windows) pending.push(this.tileSpan(contig, held, k))
       }
     }
     const note = laneState({ inView, missing: missingCount, working, capped, asking: wants !== null })
@@ -327,6 +365,19 @@ export class PredictedSet {
       regions: out,
       extent: min <= max ? { min, max } : null,
       ...(note === undefined ? {} : { note }),
+      ...(pending.length === 0 ? {} : { pending }),
+    }
+  }
+
+  /** Window `k`'s own tile, as a span the lane can draw, under the asked name. */
+  private tileSpan(asked: string, contig: { name: string; length: number }, k: number): Region {
+    const { tile } = this.grid
+    // The tile, not the window's whole output: the fades of two neighbours
+    // overlap, and two placeholders overlapping would read as a seam.
+    return {
+      contig: asked,
+      start: Math.max(0, k * tile),
+      end: Math.min(contig.length, (k + 1) * tile),
     }
   }
 

@@ -874,6 +874,20 @@ export interface TrackSampleSet {
    * the lane can name what it draws and the settings card can offer the rest.
    */
   mods?: { code: string; codes: string[] }
+  /**
+   * Stretches whose values are **being computed right now** (§34.4).
+   *
+   * Only a predicted lane has any: its values are not read from anywhere but
+   * made a tile at a time on the reader's own machine, which takes long enough
+   * to watch. Blank lane, blank lane and blank lane mean three different
+   * things there — *no signal here*, *this tile is in the model now*, *this
+   * one is not going to be made until you zoom in* — and only the middle one
+   * is worth waiting at. Returned as the spans themselves rather than a count,
+   * because what the reader wants to know is *where*.
+   *
+   * Absent for every other kind, which answers in one go or not at all.
+   */
+  pending?: Region[]
 }
 
 // ---------------------------------------------------------------------------

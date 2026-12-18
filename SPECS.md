@@ -19918,8 +19918,25 @@ one reference — held in the annotations worker, and the rows are views of one 
   max, in both units — computed when it lands and kept when its full-resolution values are let go.
   Above 200 bases per pixel the lane draws those, so a whole chromosome draws from what is held
   without asking for anything.
+- **The cap is counted against the view, not the fetch.** Every sample is asked for with half a
+  view of margin on each side (§8.2's `FETCH_PAD`), so a pan of up to half a screen costs no read —
+  right for a file, where the margin is bytes already on their way, and wrong for a lane whose
+  values are *computed*, where it is 50 % more of a GPU's time spent on a stretch nobody has looked
+  at. A predicted lane therefore **works to the view and draws the margin** from whatever it holds.
+  Counting the margin was a bug worth naming: a cap stated as 86.4 kb turned a lane off at about
+  43 kb of view, and a reader who scrolled from a stretch that was filling in to one that was not
+  had crossed no line they could see.
 - **A view too wide to predict says so.** Beyond 48 windows of new work the lane draws what it has,
   says so, and asks for nothing: browsing must not quietly start an hour of arithmetic.
+- **A tile being made is drawn as being made.** A soft bar on the baseline where the signal will be,
+  in the lane's own colour, breathing — and a run of them a fraction of a period out of phase, so
+  they ripple along the lane rather than flashing as one block. Not a spinner: a spinner says the
+  *view* is busy, and what a reader needs to know here is which **parts** of it are, since a
+  predicted lane's blank stretches do not all mean the same thing — *no signal*, *in the model
+  now*, *not until you zoom in*. Still in an exported figure, which is one picture and has no
+  frames to breathe over, and given up on a lane too thin to hold a mark clear of its own edges.
+  The browser asks for the next frame while any tile is in flight and stops when none is; the
+  stacks beside a map draw them at rest, having no frame loop of their own.
 - **The lane says which of three states it is in**, because a reader looking at a half-drawn lane
   cannot otherwise tell *nothing here* from *not computed yet* from *never will be*, and those are
   three different things to do next. `predicting — 12 tiles to go` while they are being made, the
@@ -20001,15 +20018,20 @@ guessing. It refuses, before anything is fetched, a run with no reference loaded
 or no track ticked.
 
 **What *this window* means is asked precisely.** The view is resolved to a stretch *only where it is
-one*: over the whole genome, or across a junction, there is no window and the run is refused in
-those words. Naming a view by the sequence under its midpoint and clipping to it — which is what a
-*label* wants, and what the browser's own locus does — made *this window* mean all 745 kb of
-chromosome X on a 12.16 Mb view of S288c, so pressing **Run** on a freshly opened FASTA quietly
-predicted a chromosome nobody had named, while the estimate beside it had costed the whole genome.
-A window **wider than a view fills in by itself** (48 tiles, 86.4 kb) is refused too, and points at
-*whole sequences*: below that line the rows arrive on their own, so a run is a way of asking for it
-now; above it, browsing declines, and a run started from a zoom level the reader happened to be at
-is not a scope they chose.
+one*: over the whole genome, or across a junction, there is no window. Naming a view by the sequence
+under its midpoint and clipping to it — which is what a *label* wants, and what the browser's own
+locus does — made *this window* mean all 745 kb of chromosome X on a 12.16 Mb view of S288c, so
+pressing **Run** on a freshly opened FASTA quietly predicted a chromosome nobody had named, while
+the estimate beside it had costed the whole genome.
+
+**Neither that nor a window wider than the cap refuses the run.** The estimate says what will
+happen — *nothing is predicted now* — and **Run** stays live, because a run with nothing to predict
+yet is still worth making: it opens the model, checks its provider and puts the rows on the
+Predicted card, and those rows then fill in wherever the reader browses (§34.4). Greying the button
+out instead left a reader at a whole chromosome with no way to make the tracks at all, which is the
+scope where they would most like to see them, and the sentence that did it read as a fault rather
+than as a choice. A reader who wants the whole thing at once chooses *whole sequences*, which is a
+scope they picked rather than a zoom level they happened to be at.
 
 Running it opens the model (fetch, digest, session, the check of §34.5), computes the windows the
 scope covers that the cache has not got, and makes a row per ticked track on the Predicted card. Its

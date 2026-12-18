@@ -67,6 +67,16 @@ export interface PixelProfile {
    */
   note?: string
   /**
+   * Where a value is **being computed right now**, in pixels along the lane.
+   *
+   * Carried from {@link TrackSampleSet.pending} and turned into pixels here,
+   * where the axis is: a predicted lane is the one kind whose blank stretches
+   * are not all the same blank (§34.4), and a reader deciding whether to wait
+   * needs to see which ones the model is working on. Empty for every other
+   * kind, and for a predicted lane with nothing in flight.
+   */
+  pending?: Array<[number, number]>
+  /**
    * What "autoscale to what is in view" resolves to.
    *
    * **The values the file states inside the window, not the means the pixels
@@ -120,6 +130,7 @@ export function profileOf(
   const low = new Float32Array(slots).fill(Number.NaN)
   const high = new Float32Array(slots).fill(Number.NaN)
   const note = samples?.note
+  const pending = pendingPixels(frame, axis, samples?.pending)
   const empty: PixelProfile = {
     from,
     mean,
@@ -129,6 +140,7 @@ export function profileOf(
     variant: null,
     extent: null,
     ...(note === undefined ? {} : { note }),
+    ...(pending.length === 0 ? {} : { pending }),
   }
   if (samples === null || samples.regions.length === 0) return empty
 
@@ -258,7 +270,47 @@ export function profileOf(
   // note is set where a profile drew nothing — and a predicted lane broke it:
   // half a view's tiles computed and half not is a lane with data *and*
   // something to say, and what it had to say was dropped (§34.4).
-  return { from, mean, low, high, envelope, variant, extent: { min, max }, ...(note === undefined ? {} : { note }) }
+  return {
+    from,
+    mean,
+    low,
+    high,
+    envelope,
+    variant,
+    extent: { min, max },
+    ...(note === undefined ? {} : { note }),
+    ...(pending.length === 0 ? {} : { pending }),
+  }
+}
+
+/**
+ * The stretches in flight, as pixel pairs along the lane.
+ *
+ * Through the axis rather than by arithmetic on the domain, so an edited
+ * reference's reversed or repeated stretches place them where their bases
+ * actually are (§27.2), and a span off the near or far end is clipped to the
+ * lane rather than drawn past it.
+ */
+function pendingPixels(
+  frame: LaneFrame,
+  axis: LocusAxis,
+  spans: TrackSampleSet['pending'],
+): Array<[number, number]> {
+  if (spans === undefined || spans.length === 0) return []
+  const lo = Math.min(frame.alongFrom, frame.alongTo)
+  const hi = Math.max(frame.alongFrom, frame.alongTo)
+  const out: Array<[number, number]> = []
+  for (const span of spans) {
+    for (const segment of axis.segmentsOf(span.contig)) {
+      if (!(segment.bpPerUnit > 0)) continue
+      const a = frame.toPixel(unitAt(segment, span.start))
+      const b = frame.toPixel(unitAt(segment, span.end))
+      const from = Math.max(lo, Math.min(a, b))
+      const to = Math.min(hi, Math.max(a, b))
+      if (to > from) out.push([from, to])
+    }
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------
@@ -526,6 +578,88 @@ export interface TrackPaint {
  * putting it anywhere else would draw a ChIP log-ratio track as a solid block
  * with its interesting half below the floor.
  */
+/**
+ * How long one breath of the placeholder takes, in milliseconds.
+ *
+ * Slow enough to read as *waiting* rather than as a flicker, quick enough that
+ * a tile which lands in a second was visibly alive while it did.
+ */
+const PENDING_PERIOD = 1600
+
+/** How far apart two neighbouring tiles breathe, as a share of the period. */
+const PENDING_STAGGER = 0.11
+
+/**
+ * The stretches a model is working on, drawn as placeholders (§34.4).
+ *
+ * A soft bar on the baseline where the signal will be, in the lane's own
+ * colour, breathing — the pattern every modern interface uses for content on
+ * its way, and the right one here for the same reason: it says *something is
+ * coming and this is where*, without pretending to be data. It is deliberately
+ * not a spinner. A spinner says the view is busy; these say which **parts** of
+ * the view are busy, and a predicted lane's whole difficulty is that its blank
+ * stretches do not all mean the same thing.
+ *
+ * Neighbouring tiles breathe a fraction of a period apart, so a run of them
+ * ripples along the lane instead of flashing as one block. The ripple runs
+ * along the lane's own axis, so it reads the same way on all four edges of a
+ * map without a gradient that would have to be turned with them.
+ *
+ * `now` is passed in rather than read here: the caller is the one that knows
+ * whether this frame is a live one or an export, and an export must be still.
+ */
+export function drawPending(
+  ctx: CanvasRenderingContext2D,
+  frame: LaneFrame,
+  spans: ReadonlyArray<readonly [number, number]>,
+  paint: { colour: string; opacity: number; flip: boolean },
+  now: number | null,
+): void {
+  if (spans.length === 0) return
+  const thickness = Math.abs(frame.thickness)
+  if (thickness < 6) return
+  // A quarter of the lane, on the baseline the signal grows from, so the
+  // placeholder sits where the data will and never fills the lane.
+  const height = Math.max(3, Math.min(14, thickness * 0.25))
+  const from = paint.flip ? 1 : 0
+  const base = valueAcross(frame, from)
+  const low = paint.flip ? base : base - height
+  ctx.save()
+  ctx.fillStyle = paint.colour
+  for (const [index, span] of spans.entries()) {
+    const width = Math.abs(span[1] - span[0])
+    if (width < 1) continue
+    // Still for an export, breathing on screen.
+    const phase =
+      now === null ? 0.5 : ((now / PENDING_PERIOD + index * PENDING_STAGGER) % 1 + 1) % 1
+    const breath = now === null ? 0.5 : 0.5 - 0.5 * Math.cos(phase * 2 * Math.PI)
+    ctx.globalAlpha = paint.opacity * (0.16 + 0.22 * breath)
+    const inset = Math.min(2, width / 4)
+    roundedLaneBar(ctx, frame, span[0] + inset, span[1] - inset, low, height)
+  }
+  ctx.restore()
+}
+
+/** One placeholder bar, with its ends rounded, turned with the lane. */
+function roundedLaneBar(
+  ctx: CanvasRenderingContext2D,
+  frame: LaneFrame,
+  from: number,
+  to: number,
+  low: number,
+  height: number,
+): void {
+  const box = laneRect(frame, from, to, low, low + height)
+  const radius = Math.min(height / 2, Math.abs(box[2]) / 2, Math.abs(box[3]) / 2)
+  ctx.beginPath()
+  // `roundRect` where the canvas has it, which is every browser this app
+  // supports; a plain rectangle where it does not, rather than a path built by
+  // hand for a 2 px corner nobody would miss.
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(box[0], box[1], box[2], box[3], radius)
+  else ctx.rect(...box)
+  ctx.fill()
+}
+
 export function drawTrack(
   ctx: CanvasRenderingContext2D,
   frame: LaneFrame,

@@ -742,6 +742,7 @@ async function dispatch(request: AnnotationRequest): Promise<unknown> {
         request.reads,
         request.id,
         request.exact === true,
+        request.view,
       )
     case 'register':
       vectors.set(request.entry, request.vector)
@@ -2707,6 +2708,8 @@ async function sample(
   id: number,
   /** Answer at the data's own resolution; see {@link AnnotationRequest}. */
   exact = false,
+  /** What the reader can see, where `regions` carries a margin besides. */
+  view?: Region[],
 ): Promise<TrackSampleSet> {
   // Asked first, because it is the only probe that can decline and the only one
   // that can be called off — and because an alignment entry is in no other
@@ -2739,7 +2742,16 @@ async function sample(
   if (predictedRow !== undefined) {
     const set = predictedSets.get(predictedRow.set)
     if (set === undefined) throw new Error('This prediction is no longer open. Run the task again.')
-    return set.sample(predictedRow, regions, basesPerPixel, exact, exact ? null : postWants)
+    return set.sample(
+      predictedRow,
+      regions,
+      basesPerPixel,
+      exact,
+      exact ? null : postWants,
+      // What to work to: the margin is drawn from what is held and is not
+      // computed for its own sake (§34.4, `protocol.ts`'s `view`).
+      view,
+    )
   }
 
   const track = tracks.get(entry)

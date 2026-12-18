@@ -226,6 +226,23 @@ export type AnnotationRequest =
       kind: 'sample'
       entry: string
       regions: Region[]
+      /**
+       * The stretches the reader can actually see, where {@link regions} is
+       * wider than them.
+       *
+       * Every sample is fetched with half a view of margin on each side
+       * (`FETCH_PAD`), so a pan of up to half a screen costs no read — which
+       * is right for a file, where the margin is bytes already on their way,
+       * and wrong for a lane whose values are *computed*: a 50 % margin is
+       * 50 % more of a GPU's time, spent on a stretch nobody has looked at.
+       * A predicted lane therefore works to this and draws whatever it holds
+       * of the wider span (§34.4), and the browse cap it is judged against
+       * means the number of bases it says it means.
+       *
+       * Absent where the caller did not pad — an exact read for a figure —
+       * and then {@link regions} is already what is on screen.
+       */
+      view?: Region[]
       /** Drives the file's own zoom-level choice; `basesPerSpan` in bbi's terms. */
       basesPerPixel: number
       /**

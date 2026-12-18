@@ -182,6 +182,52 @@ describe('a predicted lane', () => {
     expect(asked).toEqual([[10]])
   })
 
+  it('works to the view and draws the margin around it (§34.4)', () => {
+    // Every sample is fetched with half a view of margin on each side, and the
+    // cap used to be counted against that: a lane stated as filling in up to
+    // 86.4 kb stopped at about 43 kb of view, and a reader crossing that line
+    // saw no reason for it.
+    const set = makeSet()
+    const asked: number[][] = []
+    // 40 kb on screen — 23 tiles, well inside the cap — fetched with the
+    // margin as 80 kb, which is 46 and used to tip it over.
+    const seen = [{ contig: 'I', start: 20_000, end: 60_000 }]
+    const padded = [{ contig: 'I', start: 0, end: 80_000 }]
+    const answer = set.sample(row, padded, 1, false, (_s, _c, windows) => asked.push(windows), seen)
+    expect(answer.note).not.toMatch(/too wide/)
+    expect(asked).toHaveLength(1)
+    // Only the view's own tiles were asked for, not the margin's.
+    const wanted = asked[0]
+    const first = Math.floor((20_000 - set.grid.fade) / set.grid.tile)
+    const last = Math.floor((60_000 - 1 + set.grid.fade) / set.grid.tile)
+    expect(Math.min(...wanted)).toBe(first)
+    expect(Math.max(...wanted)).toBe(last)
+    expect(wanted.length).toBeLessThanOrEqual(VIEW_CAP)
+  })
+
+  it('still draws the margin from what it holds', () => {
+    const set = makeSet()
+    // A window out in the margin, nowhere near the view.
+    set.add([flatWindow(set, 2, [1.5, 2.5])])
+    const seen = [{ contig: 'I', start: 20_000, end: 24_000 }]
+    const padded = [{ contig: 'I', start: 2_000, end: 42_000 }]
+    const answer = set.sample(row, padded, 1, true, null, seen)
+    // The drawn span is the request's, so a pan into the margin is free where
+    // the windows are there.
+    expect(answer.regions[0].start).toBeLessThanOrEqual(2_000)
+    expect(answer.regions[0].end).toBeGreaterThanOrEqual(42_000)
+  })
+
+  it('counts a view past the cap by the view, not by the margin', () => {
+    const set = makeSet()
+    const asked: number[][] = []
+    // 120 kb on screen is 68 tiles: past the cap on its own merits.
+    const seen = [{ contig: 'I', start: 0, end: 120_000 }]
+    const answer = set.sample(row, seen, 1, false, (_s, _c, w) => asked.push(w), seen)
+    expect(asked).toEqual([])
+    expect(answer.note).toMatch(/too wide to fill in/)
+  })
+
   it('crosses the origin of a circle, so a plasmid has no seam there (§8.15)', () => {
     // Twenty whole tiles, so the last window's output runs exactly one fade
     // past the end and the first starts one fade before the origin.
@@ -337,6 +383,46 @@ describe('a predicted lane', () => {
     const profile = profileOf(frame, axis, answer)
     expect(profile.note).toBe(answer.note)
     expect(laneNote([{ profile }])).toEqual({ kind: 'text', text: answer.note })
+  })
+
+  it('says where the tiles it is working on are (§34.4)', () => {
+    const set = makeSet()
+    const asked: number[][] = []
+    const seen = [{ contig: 'I', start: 18_000, end: 24_000 }]
+    const answer = set.sample(row, seen, 1, false, (_s, _c, w) => asked.push(w), seen)
+    expect(asked).toHaveLength(1)
+    // Every tile asked for on this frame is in flight from this frame.
+    expect(answer.pending).toBeDefined()
+    const spans = answer.pending ?? []
+    expect(spans.every((span) => span.contig === 'I')).toBe(true)
+    // One span per tile, in order: the lane breathes neighbours out of phase,
+    // and a run joined into one bar has a single phase and cannot ripple.
+    expect(spans).toHaveLength(asked[0].length)
+    for (const [at, k] of asked[0].entries()) {
+      expect(spans[at].start).toBe(k * set.grid.tile)
+      expect(spans[at].end).toBe((k + 1) * set.grid.tile)
+    }
+  })
+
+  it('stops saying so once the tiles have landed', () => {
+    const set = makeSet()
+    const asked: number[][] = []
+    const seen = [{ contig: 'I', start: 18_000, end: 24_000 }]
+    set.sample(row, seen, 1, false, (_s, _c, w) => asked.push(w), seen)
+    set.add(asked[0].map((k) => flatWindow(set, k, [1.5, 2.5])))
+    const done = set.sample(row, seen, 1, false, () => {}, seen)
+    expect(done.pending).toBeUndefined()
+    expect(done.note).toBeUndefined()
+  })
+
+  it('says nothing is in flight where nothing will be made', () => {
+    const set = makeSet()
+    // Past the cap: no tile is asked for, so none is pending either — the
+    // blank is a blank, and the note is what explains it.
+    const wide = [{ contig: 'I', start: 0, end: 200_000 }]
+    const answer = set.sample(row, wide, 1, false, () => {}, wide)
+    expect(answer.pending).toBeUndefined()
+    expect(answer.note).toMatch(/too wide to fill in/)
   })
 
   it('answers a name the reference spells differently, as every lane does (§5.9)', () => {

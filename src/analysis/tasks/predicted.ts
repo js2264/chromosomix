@@ -146,21 +146,30 @@ function estimate(context: Parameters<AnalysisTask['estimate']>[0], params: Para
     // many sequences it crosses: asked that way, a whole-genome view answered
     // with the sequence under its midpoint and a run predicted all of it.
     const window = context.predict?.window ?? null
+    // **Neither of these refuses the run.** A run with nothing to predict now
+    // is still worth making: it opens the model, checks its provider and puts
+    // the rows on the Predicted card, and the rows then fill in wherever the
+    // reader browses (§34.4). Greying the button out instead left a reader at
+    // a whole sequence with no way to make the tracks at all — the one scope
+    // where they would most like to see them — and the sentence that did it
+    // read as a fault rather than as a choice.
     if (window === null) {
       return {
         ...free,
-        refusal:
-          'The view is the whole genome, so there is no window to predict. Zoom to one ' +
-          'sequence, or predict whole sequences.',
+        note:
+          'The view crosses more than one sequence, so there is no window to predict now. ' +
+          'The rows are made and fill in as you browse; to predict a stretch at once, ' +
+          'zoom to it or choose whole sequences.',
       }
     }
     bases = Math.max(0, window.end - window.start)
     if (bases > WINDOW_CAP * tile) {
       return {
         ...free,
-        refusal:
+        note:
           `The window on screen is ${fmt.bp(bases)}, more than the ${fmt.bp(WINDOW_CAP * tile)} a view ` +
-          'fills in as it is browsed. Zoom in, or predict whole sequences.',
+          'fills in by itself, so nothing is predicted now. The rows are made and fill in as ' +
+          'you browse; to predict it all at once, choose whole sequences.',
       }
     }
   }

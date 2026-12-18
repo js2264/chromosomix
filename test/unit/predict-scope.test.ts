@@ -89,17 +89,31 @@ function context(window: { contig: string; start: number; end: number } | null):
 const params = { checkpoint: 'gcp-29', scope: 'window', tile: 1800 }
 
 describe('a window-scoped run', () => {
-  it('refuses a whole-genome view instead of predicting the middle of it', () => {
+  // **Neither of these refuses.** A run with nothing to predict now still
+  // opens the model and makes the rows, which then fill in as the reader
+  // browses; greying the button out left a reader at a whole chromosome with
+  // no way to make the tracks at all.
+  it('takes a whole-genome view, and says it will predict nothing yet', () => {
     const estimate = PREDICTED_TASK.estimate(context(null), params)
-    expect(estimate.refusal).toMatch(/whole genome/i)
-    expect(estimate.refusal).toMatch(/whole sequences/i)
+    expect(estimate.refusal).toBeUndefined()
+    expect(estimate.note).toMatch(/more than one sequence/i)
+    expect(estimate.note).toMatch(/fill in as you browse/i)
   })
 
-  it('refuses a window wider than a view fills in by itself', () => {
+  it('takes a window wider than a view fills in by itself, and predicts none of it', () => {
     const wide = { contig: 'X', start: 0, end: VIEW_CAP * 1800 + 1 }
     const estimate = PREDICTED_TASK.estimate(context(wide), params)
-    expect(estimate.refusal).toMatch(/86\.4 kb/)
-    expect(estimate.refusal).toMatch(/whole sequences/i)
+    expect(estimate.refusal).toBeUndefined()
+    expect(estimate.note).toMatch(/86\.4 kb/)
+    expect(estimate.note).toMatch(/nothing is predicted now/i)
+  })
+
+  it('still refuses what it genuinely cannot do', () => {
+    // A model and a track are needed whatever the view is.
+    const noModel = PREDICTED_TASK.estimate(context(null), { ...params, checkpoint: '' })
+    expect(noModel.refusal).toMatch(/model/i)
+    const noTracks = PREDICTED_TASK.estimate(context(null), { ...params, tracks: [] })
+    expect(noTracks.refusal).toMatch(/track/i)
   })
 
   it('costs a window it will take, and names the number of tiles', () => {
