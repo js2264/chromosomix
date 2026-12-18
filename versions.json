@@ -1,6 +1,13 @@
 {
-  "latest": "6f9b1b5",
+  "latest": "c49ecab",
   "versions": [
+    {
+      "commit": "c49ecab",
+      "version": "0.22.0",
+      "date": "2026-12-18T15:13:35+01:00",
+      "subject": "feat(structure): draw a 3D model as glossy strands, in its key's colours, on a backdrop it fades into (§25.3, §25.5, §25.7) (#215)",
+      "tag": ""
+    },
     {
       "commit": "6f9b1b5",
       "version": "0.22.0",
@@ -132,13 +139,6 @@
       "version": "0.21.0",
       "date": "2026-12-05T22:55:08+01:00",
       "subject": "Follow the project's conventions: Dependabot, widgets on PyPI, Node 22.12 CI, dependency review, AGENTS.md, MultiQC parent (#190)",
-      "tag": ""
-    },
-    {
-      "commit": "9cff6ad",
-      "version": "0.21.0",
-      "date": "2026-12-05T14:48:41+01:00",
-      "subject": "Curate the genomes: curate a metagenome's binning, with each genome's layout inside it (dev feature, §33) (#184)",
       "tag": ""
     },
     {
