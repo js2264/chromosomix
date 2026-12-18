@@ -1536,6 +1536,40 @@ describe('select mode and the reader\'s marks (§25.4)', () => {
     expect(labels.indexOf('overlays')).toBe(labels.indexOf('drawn as') + 1)
   })
 
+  it('lays the model on its backdrop until the card’s backdrop row takes it away (§25.3)', async () => {
+    const store = fakeStore([structureEntry()])
+    const { deck } = make(store)
+    deck.add({ kind: 'structure' })
+    // A lit toggle of its own, on the row before the fog that sinks the model
+    // into the ground it chooses.
+    const row = settingsRow(deck, 'backdrop')
+    const toggle = row?.querySelector<HTMLButtonElement>('.structure-toggle.structure-backdrop-toggle')
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true')
+    const labels = Array.from(deck.structureSettings()?.querySelectorAll('.field-label') ?? []).map(
+      (node) => node.textContent,
+    )
+    expect(labels.indexOf('fog')).toBe(labels.indexOf('backdrop') + 1)
+    toggle?.click()
+    expect(store.restyled.at(-1)?.patch.structure?.backdrop).toBe(false)
+    await new Promise((r) => setTimeout(r, 60))
+    expect(structureCells(deck)[0].querySelector('.structure-wrap')?.classList.contains('is-plain')).toBe(false)
+
+    // A model kept without it: the cell wears the plain ground, and the toggle
+    // is off and offers the backdrop back.
+    const entry = structureEntry()
+    const bare = {
+      ...entry,
+      style: { ...entry.style, structure: { ...entry.style.structure!, backdrop: false } },
+    } as AnnotationEntry
+    const plain = make(fakeStore([bare]))
+    plain.deck.add({ kind: 'structure' })
+    await new Promise((r) => setTimeout(r, 60))
+    expect(structureCells(plain.deck)[0].querySelector('.structure-wrap')?.classList.contains('is-plain')).toBe(true)
+    const off = settingsRow(plain.deck, 'backdrop')?.querySelector<HTMLButtonElement>('.structure-backdrop-toggle')
+    expect(off?.getAttribute('aria-pressed')).toBe('false')
+    expect(off?.title).toMatch(/^Lay the model on the backdrop/)
+  })
+
   it('measures: two clicks are a distance kept on the card, and the cell offers its commands', () => {
     const { deck } = make(fakeStore([structureEntry()]))
     deck.add({ kind: 'structure' })

@@ -185,6 +185,7 @@ import {
 } from './blockAxes'
 import type { PlaceAxis } from '../panels/lock'
 import { FIGURE_BACKGROUND, readCanvasPalette, readPageText } from './canvasPalette'
+import { watchTheme } from './ThemeToggle'
 import { ClipRange } from './ClipRange'
 import { GroupsCard } from './GroupsCard'
 import { AttributesCard } from './AttributesCard'
@@ -9161,22 +9162,3 @@ function watchMedia(query: string, onChange: (matches: boolean) => void): () => 
   return () => media.removeEventListener?.('change', listener)
 }
 
-/**
- * Call `onChange` whenever the effective theme changes: either the explicit
- * `data-theme` override or, in its absence, the system preference. Returns the
- * teardown.
- */
-function watchTheme(onChange: () => void): () => void {
-  const media = window.matchMedia?.('(prefers-color-scheme: dark)')
-  const observer =
-    typeof MutationObserver === 'undefined'
-      ? null
-      : new MutationObserver(() => onChange())
-  observer?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-  const listener = (): void => onChange()
-  media?.addEventListener?.('change', listener)
-  return () => {
-    observer?.disconnect()
-    media?.removeEventListener?.('change', listener)
-  }
-}

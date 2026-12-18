@@ -5,8 +5,8 @@
  * of (`ui/vector.ts`): five thousand beads are five thousand `arc`s, which is
  * squarely on the side of the line `ui/analysisPlots.ts` draws between *tens of
  * cells are paths* and *twelve thousand bins are pixels*. Beads are discs and
- * sticks are segments. The **tube** is a stretch per bead along the curve the
- * GPU draws it on, filled band by band from its shadowed rim to its highlight.
+ * sticks are segments. The **tube** is a stretch per bead along the spline the
+ * GPU draws it on (`structure/spline.ts`), filled band by band across its width.
  * It used to be handed back to the
  * GPU as a raster, on the argument that a lit surface is not a path; so the
  * default representation of every model left as a picture of pixels in the one
@@ -30,16 +30,19 @@
  * right picture for sticks and a tube at the widths a figure uses.
  *
  * **Lit, as the screen is.** A model drawn in flat colour reads as a tangle of
- * ribbons on paper beside the PNG of the same model, which reads as a solid.
- * So every surface is shaded by the screen's own key light ({@link KEY}, which
- * rides with the eye): a bead is a **radial shading** from its highlight out to
- * its shadowed rim — `createRadialGradient`, which the page writes as a PDF
- * shading, smooth at any zoom — and a tube or a stick, which no gradient can
- * follow round a curve, is a stack of strokes, each narrower, lighter and
- * nudged towards the light, fine enough that the steps are under a third of a
- * pixel. The depth cue is the screen's fog besides, done by mixing every
- * colour — each of a bead's stops — towards the paper, and beads and sticks
- * further from the eye are drawn a little smaller.
+ * ribbons beside the PNG of the same model, which reads as a solid. So every
+ * surface is shaded by the screen's own light (`structure/shading.ts`, which
+ * the shader is written from): a bead is a **radial shading** from its
+ * highlight out to its rim — `createRadialGradient`, which the page writes as a
+ * PDF shading, smooth at any zoom — and a tube or a stick, which no gradient can
+ * follow round a curve, is a stack of bands, each narrower and nudged towards
+ * the highlight, fine enough that the steps are under a third of a pixel, and
+ * each side of a tube's band in the light that side of the tube sees. The light
+ * is worked out in linear units and the page is written in sRGB, as the GPU
+ * does. The model is laid on the screen's backdrop, or on the plain ground its
+ * style asks for instead ({@link groundOf}), and its far side sinks into that
+ * ground by the screen's own fade, mixing every colour — each of a bead's
+ * stops — towards the ground's.
  */
 
 import type { StructureStyle } from '../annotations/types'
@@ -48,6 +51,27 @@ import { basis, frameAxes, project, type Camera } from './camera'
 import type { BeadColours } from './colour'
 import { parseColour, UNSET_COLOUR } from './colour'
 import { centroidOf, distanceBetween, type Structure } from './scene'
+import {
+  HIGHLIGHT,
+  LIGHT_BACKDROP,
+  SPHERE_MEAN,
+  SPHERE_PROFILE,
+  SPHERE_STOPS,
+  fadeAmount,
+  fadeAt,
+  linearOf,
+  lit,
+  meanLight,
+  paintBackdrop,
+  plainBackdrop,
+  srgbOf,
+  tubeLightOver,
+  type Backdrop,
+  type Light,
+  type Rgb,
+  type Vec3,
+} from './shading'
+import { spanOf } from './spline'
 
 /** Everything the painter draws from — the same object the adapter is handed. */
 export interface StructureView {
@@ -96,13 +120,35 @@ export interface StructureView {
 
 /** What the figure is drawn in, read off the page it is drawn on. */
 export interface PainterPalette {
+  /** The paper of the corner key. */
   background: string
+  /** The words on the model, and their halo. */
   ink: string
   halo: string
+  /**
+   * The lines drawn on the model — a gap's dashes, the chords, the
+   * measurements, the ruler's ticks, a hovered bead's halo, the centre — in
+   * the backdrop's ink, which the theme sets as it sets the backdrop.
+   */
+  line: string
+  /** What the model is laid on, and the colour its far side fades into (§25.3). */
+  backdrop: Backdrop
+  /**
+   * What it is laid on with its backdrop off (`StructureStyle.backdrop`), and
+   * fades into instead: the page's own colour — white on the light theme, and
+   * so in every export — which {@link groundOf} chooses between.
+   */
+  plain: string
+  /**
+   * The cell's words as the page sets them (`.structure-label`): their size in
+   * CSS pixels, their family, and the accent a bookmark's name is in. Where a
+   * figure has no cell to read them off, {@link PAPER_WORDS}.
+   */
+  words?: { size: number; family: string; accent: string }
 }
 
-/** How much smaller the farthest bead and stick are drawn than the nearest. */
-const DEPTH_SHRINK = 0.35
+/** The words of a figure drawn with no cell to read them off: the stylesheet's `--step--2` at the default scale. */
+export const PAPER_WORDS = { size: 11.52, family: 'sans-serif', accent: '#1f5fa9' } as const
 
 /** The opacity of a bead outside the window, under `others: 'ghost'`, where a style says nothing. */
 export const GHOST_OPACITY = 0.15
@@ -118,28 +164,6 @@ export const MARKED_BEAD = 2
 
 /** Ink drawn along or across the fibre — a gap's dashes, a loop's chord — as a share of a stick's width. */
 const INK_SHARE = 0.5
-
-/**
- * The screen's lights, in the camera's frame — x to the right, y up, z towards
- * the reader — where `structure/three.ts` puts them, riding with the eye: a key
- * above and to the right in front, a weaker fill below and to the left behind,
- * and ambient. The weights are the screen's balance read off its PNG rather
- * than its physics: the face towards the reader is the surface's own colour, a
- * highlight up and to the right, the silhouette away from the key in shadow.
- */
-const KEY = unit([1, 1.2, 1.5])
-const FILL = unit([-1, -0.4, -1])
-const AMBIENT = 0.55
-const KEY_WEIGHT = 0.6
-const FILL_WEIGHT = 0.25
-/** The specular highlight: how far towards white at its peak, and how tight it is. */
-const SPECULAR = 0.35
-const SHININESS = 24
-/** Halfway between the key and the eye: where on a sphere the highlight sits. */
-const HIGHLIGHT = unit([KEY[0], KEY[1], KEY[2] + 1])
-
-/** How many stops a bead's shading carries, from its highlight to its rim. */
-const SPHERE_STOPS = 12
 
 /**
  * Below this many pixels across, a tube, a stick or a bead is flat. Low, since
@@ -183,8 +207,6 @@ const CENTRE = {
   armOpacity: 0.95,
 } as const
 
-type Rgb = [number, number, number]
-
 /** One thing on the model, at the depth it is sorted by. */
 interface Mark {
   depth: number
@@ -211,9 +233,10 @@ interface Placed {
  * Draw the view into a box, and nothing outside it.
  *
  * The context is asked for nothing outside `VectorTarget`'s subset: `arc`,
- * `moveTo`, `lineTo`, `bezierCurveTo`, `rect`, `clip`, `fill`, `stroke`,
- * `setLineDash`, `fillText` and the colour and width properties. That is the
- * whole of the contract with the PDF.
+ * `moveTo`, `lineTo`, `quadraticCurveTo`, `rect`, `fillRect`, `clip`, `fill`,
+ * `stroke`, `createRadialGradient`, `setLineDash`, `fillText`, `measureText`
+ * and the colour and width properties. That is the whole of the contract with
+ * the PDF.
  *
  * **The box is the picture's edge**, as the GPU's canvas is the screen's: a
  * model zoomed past its cell is cut there (§25.7). On a canvas of the box's
@@ -229,8 +252,9 @@ export function drawStructure(
 ): void {
   const { structure, camera, style } = view
   ctx.save()
-  ctx.fillStyle = palette.background
-  ctx.fillRect(0, 0, box.width, box.height)
+  // The screen's ground, by the function the GPU's texture is painted with.
+  const ground = groundOf(style, palette)
+  paintBackdrop(ctx, box, ground)
   ctx.beginPath()
   ctx.rect(0, 0, box.width, box.height)
   ctx.clip()
@@ -244,27 +268,17 @@ export function drawStructure(
   const placed = placeAll(structure, camera, box, inSlab, (i) => visible(view, i))
   const { px, py, depth, size, drawn } = placed
 
-  let nearest = Infinity
-  let farthest = -Infinity
-  for (let i = 0; i < drawn.length; i++) {
-    if (drawn[i] === 0) continue
-    if (depth[i] < nearest) nearest = depth[i]
-    if (depth[i] > farthest) farthest = depth[i]
-  }
-  const span = farthest > nearest ? farthest - nearest : 1
-  /** How far back a bead is, 0 at the nearest and 1 at the farthest: the shrink. */
-  const back = (i: number): number => (depth[i] - nearest) / span
-  const fog = fogAt(camera, style, half)
-  const background = parseColour(palette.background)
-  const ink = parseColour(palette.ink)
+  const fade = fadeOf(camera, style, half)
+  const fadeColour = linearOf(parseColour(ground.fade))
+  const line = linearOf(parseColour(palette.line))
   const alphaOf = (i: number): number => (view.lit !== null && view.lit[i] === 0 ? style.opacity : 1)
-  const rgbOf = (colours: BeadColours, i: number): Rgb => [
-    colours.rgb[i * 3],
-    colours.rgb[i * 3 + 1],
-    colours.rgb[i * 3 + 2],
-  ]
-  /** A colour as it reads at a depth: mixed towards the paper by the fog. */
-  const fogged = (rgb: Rgb, at: number): string => css(mix(rgb, background, fog(at)))
+  /** A bead's colour as the light adds to it: linear. */
+  const tintOf = (colours: BeadColours, i: number): Rgb =>
+    linearOf([colours.rgb[i * 3], colours.rgb[i * 3 + 1], colours.rgb[i * 3 + 2]])
+  /** A linear colour as it reads at a depth: sunk into the backdrop by the fade, and written in sRGB. */
+  const fogged = (linear: Rgb, at: number): string => css(srgbOf(mix(linear, fadeColour, fade(at))))
+  /** The camera's frame, for which way a tube or a stick runs. */
+  const frame = basis(camera)
 
   const beadRadius = structure.step * style.beadRadius
   const stickRadius = structure.step * style.tubeRadius
@@ -285,11 +299,12 @@ export function drawStructure(
     for (const chain of o.chains) {
       tubeMarks(ctx, marks, chain, there, {
         radius: stickRadius * OVERLAY_TUBE,
-        colour: (i) => rgbOf(overlay.colours, i),
+        colour: (i) => tintOf(overlay.colours, i),
         alpha: () => 1,
         fogged,
         position: (i) => [o.x[i], o.y[i], o.z[i]],
         camera,
+        frame,
         box,
       })
     }
@@ -300,11 +315,12 @@ export function drawStructure(
       if (view.haplotype >= 0 && chain.hap !== view.haplotype) continue
       tubeMarks(ctx, marks, chain, placed, {
         radius: stickRadius,
-        colour: (i) => rgbOf(view.colours, i),
+        colour: (i) => tintOf(view.colours, i),
         alpha: alphaOf,
         fogged,
         position: (i) => [structure.x[i], structure.y[i], structure.z[i]],
         camera,
+        frame,
         box,
       })
     }
@@ -328,26 +344,33 @@ export function drawStructure(
             draw: () => {
               const alpha = (alphaOf(a) + alphaOf(b)) / 2
               if (alpha < GHOST_GONE) return
-              const t = (back(a) + back(b)) / 2
-              const width = Math.max(0.5, stickRadius * 2 * ((size[a] + size[b]) / 2) * (1 - DEPTH_SHRINK * t))
+              const width = Math.max(0.5, stickRadius * 2 * ((size[a] + size[b]) / 2))
               ctx.globalAlpha = alpha
               ctx.setLineDash([])
               // Two-tone sticks, each half in its own bead's colour, so a
               // colouring by position or by a track reads along the fibre
               // rather than in steps — and lit, band by band, both halves'
               // band before either's next, so neither half's cap is laid
-              // across the other's lighter core.
+              // across the other's lighter core. A stroke has one colour, so
+              // each band is the mean of what its two sides see.
               const mx = (px[a] + px[b]) / 2
               const my = (py[a] + py[b]) / 2
-              for (const band of bandsOf(width, alpha)) {
+              const along = runsAlong(
+                frame,
+                [structure.x[b] - structure.x[a], structure.y[b] - structure.y[a], structure.z[b] - structure.z[a]],
+                [px[b] - px[a], py[b] - py[a]],
+              )
+              const tintA = tintOf(view.colours, a)
+              const tintB = tintOf(view.colours, b)
+              for (const band of bandsOf(width, alpha, along)) {
                 const [dx, dy] = nudgeOf(width, band.outer)
                 ctx.lineWidth = width * band.outer
-                ctx.strokeStyle = fogged(band.shade(rgbOf(view.colours, a)), depth[a])
+                ctx.strokeStyle = fogged(lit(tintA, band.mean), depth[a])
                 ctx.beginPath()
                 ctx.moveTo(px[a] + dx, py[a] + dy)
                 ctx.lineTo(mx + dx, my + dy)
                 ctx.stroke()
-                ctx.strokeStyle = fogged(band.shade(rgbOf(view.colours, b)), depth[b])
+                ctx.strokeStyle = fogged(lit(tintB, band.mean), depth[b])
                 ctx.beginPath()
                 ctx.moveTo(mx + dx, my + dy)
                 ctx.lineTo(px[b] + dx, py[b] + dy)
@@ -380,7 +403,7 @@ export function drawStructure(
           const alpha = (alphaOf(a) + alphaOf(b)) / 2
           if (alpha < GHOST_GONE) return
           ctx.globalAlpha = alpha
-          ctx.strokeStyle = fogged(ink, at)
+          ctx.strokeStyle = fogged(line, at)
           // Ink at half the stick's width: the line says *nothing is here*,
           // and a line about the fibre that outweighs the fibre reads as part
           // of it.
@@ -408,11 +431,10 @@ export function drawStructure(
       depth: depth[i],
       layer: 0,
       draw: () => {
-        const t = back(i)
         ctx.globalAlpha = 1
-        ctx.fillStyle = palette.ink
+        ctx.fillStyle = palette.line
         ctx.beginPath()
-        ctx.arc(px[i], py[i], Math.max(1, haloRadius * size[i] * (1 - DEPTH_SHRINK * t)), 0, Math.PI * 2)
+        ctx.arc(px[i], py[i], Math.max(1, haloRadius * size[i]), 0, Math.PI * 2)
         ctx.fill()
       },
     })
@@ -427,10 +449,9 @@ export function drawStructure(
         draw: () => {
           const alpha = alphaOf(i)
           if (alpha < GHOST_GONE) return
-          const t = back(i)
-          const radius = Math.max(0.4, beadRadius * size[i] * (1 - DEPTH_SHRINK * t))
+          const radius = Math.max(0.4, beadRadius * size[i])
           ctx.globalAlpha = alpha
-          ctx.fillStyle = sphereFill(ctx, px[i], py[i], radius, rgbOf(view.colours, i), (rgb) => fogged(rgb, depth[i]))
+          ctx.fillStyle = sphereFill(ctx, px[i], py[i], radius, tintOf(view.colours, i), (rgb) => fogged(rgb, depth[i]))
           ctx.beginPath()
           ctx.arc(px[i], py[i], radius, 0, Math.PI * 2)
           ctx.fill()
@@ -452,7 +473,7 @@ export function drawStructure(
         const alpha = alphaOf(i)
         if (alpha < GHOST_GONE) return
         ctx.globalAlpha = alpha
-        ctx.fillStyle = fogged(ink, depth[i])
+        ctx.fillStyle = fogged(line, depth[i])
         ctx.beginPath()
         ctx.arc(px[i], py[i], Math.max(0.8, tickRadius * size[i]), 0, Math.PI * 2)
         ctx.fill()
@@ -473,10 +494,11 @@ export function drawStructure(
     if (i < 0 || i >= drawn.length || drawn[i] === 0) continue
     const alpha = alphaOf(i)
     if (alpha < GHOST_GONE) continue
-    const t = back(i)
-    const radius = Math.max(0.8, beadRadius * size[i] * MARKED_BEAD * (1 - DEPTH_SHRINK * t))
+    const radius = Math.max(0.8, beadRadius * size[i] * MARKED_BEAD)
     ctx.globalAlpha = alpha
-    ctx.fillStyle = sphereFill(ctx, px[i], py[i], radius, parseColour(mark.colour), (rgb) => fogged(rgb, depth[i]))
+    ctx.fillStyle = sphereFill(ctx, px[i], py[i], radius, linearOf(parseColour(mark.colour)), (rgb) =>
+      fogged(rgb, depth[i]),
+    )
     ctx.beginPath()
     ctx.arc(px[i], py[i], radius, 0, Math.PI * 2)
     ctx.fill()
@@ -486,7 +508,7 @@ export function drawStructure(
   // as a texture of the model rather than a cage round it.
   if (view.chords.length > 0 && style.chords) {
     ctx.globalAlpha = 0.9
-    ctx.strokeStyle = palette.ink
+    ctx.strokeStyle = palette.line
     ctx.beginPath()
     let widest = 0
     for (const [a, b] of view.chords) {
@@ -504,7 +526,7 @@ export function drawStructure(
   for (const [a, b] of view.measures) {
     if (drawn[a] !== 1 || drawn[b] !== 1) continue
     ctx.globalAlpha = 1
-    ctx.strokeStyle = palette.ink
+    ctx.strokeStyle = palette.line
     ctx.lineWidth = Math.max(1.2, stickRadius * 1.2 * ((size[a] + size[b]) / 2))
     ctx.lineCap = 'butt'
     ctx.beginPath()
@@ -521,7 +543,7 @@ export function drawStructure(
     const [a, b] = view.chord
     if (drawn[a] === 1 && drawn[b] === 1) {
       ctx.globalAlpha = 1
-      ctx.strokeStyle = palette.ink
+      ctx.strokeStyle = palette.line
       ctx.lineWidth = Math.max(2, stickRadius * 1.6 * ((size[a] + size[b]) / 2))
       ctx.lineCap = 'butt'
       ctx.beginPath()
@@ -546,7 +568,13 @@ export function drawStructure(
 /**
  * Everything written on the model — the ruler's labels, the measurements'
  * distances, and under *names* the bookmarks and each chain's name — in the
- * box's own CSS pixels.
+ * box's own CSS pixels, **as the cell writes them**: each a chip of the halo at
+ * four-fifths, from six pixels right of its point and centred on its height,
+ * with the words in ink over it (`.structure-label`), a bookmark's in the
+ * accent with an outline of it, a measurement's in a heavier weight, a tick's
+ * and a ghosted name's faint. They used to be bare words with a halo offset
+ * under them, centred on the bead, which on the model's backdrop read as a
+ * smudge beside the cell's chips.
  *
  * One function for both pictures: the vector page calls it above, and the
  * adapter's snapshot calls it over the GL frame (`structure/three.ts`), so the
@@ -564,6 +592,7 @@ export function drawStructureLabels(
   palette: PainterPalette,
 ): void {
   const { structure, style } = view
+  const words = palette.words ?? PAPER_WORDS
   const named = (bead: number): boolean =>
     bead >= 0 &&
     bead < structure.present.length &&
@@ -572,58 +601,66 @@ export function drawStructureLabels(
     !(view.lit !== null && view.lit[bead] === 0 && style.others === 'hide')
   const at = (bead: number): { px: number; py: number } | null =>
     project(view.camera, box, structure.x[bead], structure.y[bead], structure.z[bead])
-  /** A run of text with the halo under it, offset as the figure's names always were. */
-  const write = (text: string, x: number, y: number): void => {
+  /** A label as the cell lays one out, at a point. */
+  const write = (text: string, x: number, y: number, how: { opacity: number; weight?: string; accent?: boolean }): void => {
+    ctx.font = `${how.weight === undefined ? '' : `${how.weight} `}${words.size}px ${words.family}`
+    const width = ctx.measureText(text).width + 6
+    const height = words.size * 1.2
+    const left = x + 6
+    const top = y - height / 2
+    ctx.globalAlpha = how.opacity * (how.accent === true ? 0.92 : 0.8)
     ctx.fillStyle = palette.halo
-    ctx.fillText(text, x + 1, y + 1)
-    ctx.fillStyle = palette.ink
-    ctx.fillText(text, x, y)
+    ctx.beginPath()
+    roundedRect(ctx, left, top, width, height, 3)
+    ctx.fill()
+    ctx.globalAlpha = how.opacity
+    if (how.accent === true) {
+      ctx.strokeStyle = words.accent
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      roundedRect(ctx, left + 0.5, top + 0.5, width - 1, height - 1, 2.5)
+      ctx.stroke()
+    }
+    ctx.fillStyle = how.accent === true ? words.accent : palette.ink
+    ctx.fillText(text, left + 3, y)
   }
   ctx.save()
   ctx.setLineDash([])
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
 
   // The ruler's labels beside their ticks, every k-th where there are more
   // than eighty, so a whole genome is not a cloud of numbers.
   if (view.ruler.length > 0) {
     const every = Math.max(1, Math.ceil(view.ruler.length / 80))
-    ctx.font = '10px sans-serif'
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
-    ctx.globalAlpha = 0.8
     view.ruler.forEach((tick, index) => {
       if (index % every !== 0 || !named(tick.bead)) return
       const point = at(tick.bead)
-      if (point !== null) write(tick.label, point.px + 6, point.py)
+      if (point !== null) write(tick.label, point.px, point.py, { opacity: 0.8 })
     })
   }
 
   // The measurements' distances, at the middle of each line, in the file's
   // own units — the number the card and the cell print.
-  if (view.measures.length > 0) {
-    ctx.font = '600 10px sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'bottom'
-    ctx.globalAlpha = 1
-    for (const [a, b] of view.measures) {
-      if (!named(a) || !named(b)) continue
-      const pa = at(a)
-      const pb = at(b)
-      if (pa === null || pb === null) continue
-      write(fmt.num(distanceBetween(structure, a, b)), (pa.px + pb.px) / 2, (pa.py + pb.py) / 2 - 3)
-    }
+  for (const [a, b] of view.measures) {
+    if (!named(a) || !named(b)) continue
+    const pa = at(a)
+    const pb = at(b)
+    if (pa === null || pb === null) continue
+    write(fmt.num(distanceBetween(structure, a, b)), (pa.px + pb.px) / 2, (pa.py + pb.py) / 2, {
+      opacity: 1,
+      weight: '600',
+    })
   }
 
   if (style.labels) {
-    ctx.font = '11px sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
     // The reader's bookmarks, at the bead in the middle of each (§25.5).
     for (const bookmark of view.bookmarks ?? []) {
       if (!named(bookmark.bead)) continue
       const point = at(bookmark.bead)
       if (point === null) continue
-      ctx.globalAlpha = view.lit !== null && view.lit[bookmark.bead] === 0 ? 0.45 : 1
-      write(bookmark.label, point.px, point.py)
+      const faint = view.lit !== null && view.lit[bookmark.bead] === 0
+      write(bookmark.label, point.px, point.py, { opacity: faint ? 0.45 : 1, accent: true })
     }
     // Chain names at each chain's midpoint bead.
     for (const chain of structure.chains) {
@@ -637,11 +674,30 @@ export function drawStructureLabels(
         structure.haplotypes.length > 1 && view.haplotype < 0
           ? `${name} ${structure.haplotypes[chain.hap]}`
           : name
-      ctx.globalAlpha = view.lit !== null && view.lit[mid] === 0 ? 0.45 : 1
-      write(label, point.px, point.py)
+      write(label, point.px, point.py, { opacity: view.lit !== null && view.lit[mid] === 0 ? 0.45 : 1 })
     }
   }
   ctx.restore()
+}
+
+/**
+ * A rectangle with round corners, as one subpath: lines, and a quadratic curve
+ * round each corner. Not `arc`, which the page begins as a subpath of its own
+ * (`ui/vector.ts`), so the corners would fill as four slivers apart from the
+ * sides rather than as one chip.
+ */
+function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number): void {
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2))
+  ctx.moveTo(x + r, y)
+  ctx.lineTo(x + width - r, y)
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r)
+  ctx.lineTo(x + width, y + height - r)
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height)
+  ctx.lineTo(x + r, y + height)
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r)
+  ctx.lineTo(x, y + r)
+  ctx.quadraticCurveTo(x, y, x + r, y)
+  ctx.closePath()
 }
 
 /**
@@ -652,31 +708,33 @@ export function drawStructureLabels(
  * neighbours, sorted by depth — and every one of them then lays its dark rim's
  * cap over the light core of the neighbour drawn before it, so the fibre comes
  * out as a string of sausages with a dark crescent at every bead. Here each
- * bead owns the stretch from half way to its previous neighbour to half way to
- * its next, which is exactly the stretch the adapter colours by that bead, and
- * the stretches meet **butt to butt** at those midpoints, where the two have
- * one tangent: no rim is ever laid across another stretch's core, and a bead
- * in front still covers a bead behind where the fibre crosses itself. Each
- * runs on {@link JOIN_OVERLAP} past its midpoints, straight along the tangent,
- * because two shapes that merely touch leave a hairline of the paper between
- * them in every anti-aliased reader; whichever of the two is drawn second
- * covers the overlap with its own rim *and* core, so the joint shows nothing.
+ * bead owns its **span of the spline** (`structure/spline.ts`) — from half way
+ * to its previous neighbour to half way to its next, exactly the stretch the
+ * adapter colours by that bead — and the stretches meet **butt to butt** at
+ * those midpoints, where the two have one tangent: no rim is ever laid across
+ * another stretch's core, and a bead in front still covers a bead behind where
+ * the fibre crosses itself. Each runs on {@link JOIN_OVERLAP} past its
+ * midpoints, straight along the tangent, because two shapes that merely touch
+ * leave a hairline of the backdrop between them in every anti-aliased reader;
+ * whichever of the two is drawn second covers the overlap with its own rim
+ * *and* core, so the joint shows nothing.
  *
- * **On the curve the adapter draws.** The tube on screen is a Catmull–Rom
- * spline through the beads (`CatmullRomCurve3` at a tension of a half), whose
- * every span is a cubic Bézier — and an orthographic projection of a Bézier is
- * the Bézier of the projected control points, which `bezierCurveTo` draws
- * exactly. A run's two ends are given the curve's own reflected neighbour, and
- * a round end, since the stretch's own cap has to be butt where it meets the
- * next.
+ * **On the curve the adapter draws.** A span is a quadratic Bézier, and an
+ * orthographic projection of a Bézier is the Bézier of the projected control
+ * points, so the page's span is the screen's to the pixel. A run starts and
+ * stops at its end beads, as the spline does, and ends round there, as the
+ * adapter's cap does.
  *
  * Each stretch is lit as a cylinder is ({@link bandsOf}): a stack of bands
- * along the one curve, from the full width in shadow to a narrow highlight,
- * each nudged towards the key light. A band is filled, not stroked, as the
- * outline of the curve offset either side ({@link ribbon}), so its width can
- * run from one midpoint's to the other's. A ghosted bead, or a tube too thin
- * to shade, is one flat band at the bead's alpha, as the adapter draws it at
- * one.
+ * along the one curve, from the full width to a narrow core, each nudged
+ * towards the highlight, and **each side of a band in the light that side of
+ * the tube sees** — the side towards the key bright and the side away in
+ * shadow with the rim's glow at its edge, for the way this stretch runs across
+ * the page and into it. A band is filled, not stroked, as the outline of the
+ * curve offset either side ({@link ribbon}), so its width can run from one
+ * midpoint's to the other's. A ghosted bead, or a tube too thin to shade, is
+ * one flat band at the bead's alpha, in the tube's mean light, as the adapter's
+ * pixels average out at that size.
  */
 function tubeMarks(
   ctx: CanvasRenderingContext2D,
@@ -685,11 +743,13 @@ function tubeMarks(
   placed: Placed,
   options: {
     radius: number
+    /** A bead's colour, linear. */
     colour: (i: number) => Rgb
     alpha: (i: number) => number
-    fogged: (rgb: Rgb, depth: number) => string
+    fogged: (linear: Rgb, depth: number) => string
     position: (i: number) => [number, number, number]
     camera: Camera
+    frame: ReturnType<typeof basis>
     box: { width: number; height: number }
   },
 ): void {
@@ -712,41 +772,30 @@ function tubeMarks(
 
   function tubeRun(beads: number[]): void {
     const count = beads.length
-    // Each span's Bézier, projected, and split in two at its middle — the two
-    // halves belong to the beads at its two ends.
-    const firsts: number[][] = []
-    const seconds: number[][] = []
-    for (let s = 0; s + 1 < count; s++) {
-      const a = options.position(beads[s])
-      const b = options.position(beads[s + 1])
-      const before = s > 0 ? options.position(beads[s - 1]) : reflect(a, b)
-      const after = s + 2 < count ? options.position(beads[s + 2]) : reflect(b, a)
-      const c1 = a.map((v, axis) => v + (b[axis] - before[axis]) / 6)
-      const c2 = b.map((v, axis) => v - (after[axis] - a[axis]) / 6)
-      const flat = [a, c1, c2, b].map((point) => {
+    const points = beads.map(options.position)
+    for (let j = 0; j < count; j++) {
+      const bead = beads[j]
+      const [start, control, end] = spanOf(points, j)
+      const flat = [start, control, end].flatMap((point) => {
         const at = project(options.camera, options.box, point[0], point[1], point[2])
         return at === null ? [Number.NaN, Number.NaN] : [at.px, at.py]
       })
-      const [first, second] = splitBezier(flat)
-      firsts.push(first)
-      seconds.push(second)
-    }
-    for (let j = 0; j < count; j++) {
-      const bead = beads[j]
-      const into = j > 0 ? seconds[j - 1] : null
-      const out = j + 1 < count ? firsts[j] : null
-      if ([...(into ?? []), ...(out ?? [])].some((v) => !Number.isFinite(v))) continue
-      const end = into === null || out === null
-      // The direction the curve leaves each midpoint in, for the overlap.
-      const back = into === null ? null : towards(into, 0)
-      const on = out === null ? null : towards(out, 6)
+      if (flat.some((v) => !Number.isFinite(v))) continue
+      const first = j === 0
+      const last = j + 1 === count
+      // Which way the span runs, for its light: from its start to its end.
+      const along = runsAlong(
+        options.frame,
+        [end[0] - start[0], end[1] - start[1], end[2] - start[2]],
+        [flat[4] - flat[0], flat[5] - flat[1]],
+      )
       marks.push({
         depth: depth[bead],
         layer: 1,
         draw: () => {
           const alpha = options.alpha(bead)
           if (alpha < GHOST_GONE) return
-          const colour = options.colour(bead)
+          const tint = options.colour(bead)
           const widthOf = (b: number): number => Math.max(0.5, options.radius * 2 * size[b])
           const width = widthOf(bead)
           // The width at each midpoint is the two beads' mean, from either
@@ -755,16 +804,20 @@ function tubeMarks(
           const before = j > 0 ? (width + widthOf(beads[j - 1])) / 2 : width
           const after = j + 1 < count ? (width + widthOf(beads[j + 1])) / 2 : width
           const overlap = alpha >= 1 ? JOIN_OVERLAP : 0
-          const line = centreline(into, out, back, on, [px[bead], py[bead]], before, width, after, overlap)
-          const bands = bandsOf(width, alpha)
+          const line = spanLine(flat, before, width, after, first ? 0 : overlap, last ? 0 : overlap)
+          const bands = bandsOf(width, alpha, along)
+          const fill = (light: Light): void => {
+            ctx.fillStyle = options.fogged(lit(tint, light), depth[bead])
+          }
           ctx.globalAlpha = alpha
           ctx.setLineDash([])
           for (let k = 0; k < bands.length; k++) {
             const band = bands[k]
-            ctx.fillStyle = options.fogged(band.shade(colour), depth[bead])
-            // A round end where the run stops: a disc per band.
-            if (end) {
+            // A round end where the run stops: a disc per band, at the end
+            // bead, where the spline stops — the screen's cap.
+            if (first || last) {
               const [dx, dy] = nudgeOf(width, band.outer)
+              fill(band.mean)
               ctx.beginPath()
               ctx.arc(px[bead] + dx, py[bead] + dy, (width * band.outer) / 2, 0, Math.PI * 2)
               ctx.fill()
@@ -777,10 +830,22 @@ function tubeMarks(
             // edge of every band at one line, and the reader's anti-aliasing
             // left a dark hairline across the tube at every bead.
             const inner = k + RING_REACH < bands.length ? bands[k + RING_REACH].outer : null
-            ctx.beginPath()
-            ribbon(ctx, line, band.outer, inner, 1)
-            ribbon(ctx, line, band.outer, inner, -1)
-            ctx.fill()
+            if (inner === null) {
+              // The core: one shape, across the middle.
+              fill(band.mean)
+              ctx.beginPath()
+              ribbon(ctx, line, band.outer, null, 1)
+              ctx.fill()
+            } else {
+              fill(band.plus)
+              ctx.beginPath()
+              ribbon(ctx, line, band.outer, inner, 1)
+              ctx.fill()
+              fill(band.minus)
+              ctx.beginPath()
+              ribbon(ctx, line, band.outer, inner, -1)
+              ctx.fill()
+            }
           }
           ctx.lineCap = 'round'
         },
@@ -790,44 +855,80 @@ function tubeMarks(
 }
 
 /**
- * The unit tangent of a projected half-span `[x0, y0, c1x, c1y, c2x, c2y, x1,
- * y1]` at one of its ends — `0` its start, pointing into it, or `6` its end,
- * pointing out of it — falling back along the control points where two of
- * them coincide.
+ * A span's centreline as stations, `[x0, y0, cx, cy, x1, y1]` on the page, from
+ * `overlapStart` before its start to `overlapEnd` past its end, straight along
+ * the tangent there; the width running from `from` at its start through
+ * `width` at its bead to `to` at its end.
  */
-function towards(half: number[], at: 0 | 6): [number, number] {
-  const order = at === 0 ? [2, 4, 6] : [4, 2, 0]
-  for (const other of order) {
-    const dx = at === 0 ? half[other] - half[0] : half[6] - half[other]
-    const dy = at === 0 ? half[other + 1] - half[1] : half[7] - half[other + 1]
+function spanLine(
+  flat: readonly number[],
+  from: number,
+  width: number,
+  to: number,
+  overlapStart: number,
+  overlapEnd: number,
+): Station[] {
+  const [x0, y0, cx, cy, x1, y1] = flat
+  const reach = Math.hypot(cx - x0, cy - y0) + Math.hypot(x1 - cx, y1 - cy)
+  const steps = Math.min(16, Math.max(2, Math.ceil(reach / OUTLINE_STEP)))
+  const chord = Math.hypot(x1 - x0, y1 - y0)
+  let tangent: [number, number] = chord > 1e-9 ? [(x1 - x0) / chord, (y1 - y0) / chord] : [1, 0]
+  const stations: Station[] = []
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps
+    const v = 1 - u
+    const dx = 2 * v * (cx - x0) + 2 * u * (x1 - cx)
+    const dy = 2 * v * (cy - y0) + 2 * u * (y1 - cy)
     const length = Math.hypot(dx, dy)
-    if (length > 1e-9) return [dx / length, dy / length]
+    if (length > 1e-9) tangent = [dx / length, dy / length]
+    stations.push({
+      x: v * v * x0 + 2 * u * v * cx + u * u * x1,
+      y: v * v * y0 + 2 * u * v * cy + u * u * y1,
+      tx: tangent[0],
+      ty: tangent[1],
+      width: u < 0.5 ? from + (width - from) * u * 2 : width + (to - width) * (u - 0.5) * 2,
+    })
   }
-  return [0, 0]
-}
-
-/** The point the far side of `a` from `b`: the curve's own neighbour at a run's end. */
-function reflect(a: [number, number, number], b: [number, number, number]): [number, number, number] {
-  return [2 * a[0] - b[0], 2 * a[1] - b[1], 2 * a[2] - b[2]]
+  // A run's first span leaves its start with no derivative — the bead is its
+  // own control point — so its first station takes the next one's tangent.
+  if (stations.length > 1) {
+    stations[0].tx = stations[1].tx
+    stations[0].ty = stations[1].ty
+  }
+  if (overlapStart > 0) {
+    const s = stations[0]
+    stations.unshift({ x: s.x - s.tx * overlapStart, y: s.y - s.ty * overlapStart, tx: s.tx, ty: s.ty, width: from })
+  }
+  if (overlapEnd > 0) {
+    const s = stations[stations.length - 1]
+    stations.push({ x: s.x + s.tx * overlapEnd, y: s.y + s.ty * overlapEnd, tx: s.tx, ty: s.ty, width: to })
+  }
+  return stations
 }
 
 /**
- * A cubic Bézier split at its middle (de Casteljau), each half as
- * `[x0, y0, c1x, c1y, c2x, c2y, x1, y1]`.
+ * Which way a tube or a stick runs, for its light: its axis in the camera's
+ * frame (x right, y up, z towards the reader), and the side of it a band's `+1`
+ * edge is on ({@link ribbon}), from a direction in the scene and the same
+ * direction on the page.
  */
-function splitBezier(points: number[][]): [number[], number[]] {
-  const [p0, p1, p2, p3] = points
-  const mid = (a: number[], b: number[]): number[] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-  const m01 = mid(p0, p1)
-  const m12 = mid(p1, p2)
-  const m23 = mid(p2, p3)
-  const m012 = mid(m01, m12)
-  const m123 = mid(m12, m23)
-  const s = mid(m012, m123)
-  return [
-    [...p0, ...m01, ...m012, ...s],
-    [...s, ...m123, ...m23, ...p3],
-  ]
+interface Along {
+  tangent: Vec3
+  side: Vec3
+}
+
+function runsAlong(frame: ReturnType<typeof basis>, scene: readonly number[], page: readonly [number, number]): Along {
+  const { right, up, forward } = frame
+  const dot3 = (a: readonly number[], b: readonly number[]): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  const t = [dot3(scene, right), dot3(scene, up), -dot3(scene, forward)]
+  const length = Math.hypot(t[0], t[1], t[2])
+  const tangent: Vec3 = length > 1e-12 ? [t[0] / length, t[1] / length, t[2] / length] : [1, 0, 0]
+  // A band's +1 edge is offset by (−ty, tx) on the page, whose y runs down;
+  // in the camera's frame, whose y runs up, that is (−ty, −tx).
+  const flat = Math.hypot(page[0], page[1])
+  const [tx, ty] = flat > 1e-9 ? [page[0] / flat, page[1] / flat] : [tangent[0], -tangent[1]]
+  const across = Math.hypot(tx, ty) || 1
+  return { tangent, side: [-ty / across, -tx / across, 0] }
 }
 
 /**
@@ -903,7 +1004,7 @@ function drawCentre(
       depth: centre.depth,
       draw: () => {
         ctx.globalAlpha = CENTRE.ballOpacity
-        ctx.fillStyle = palette.ink
+        ctx.fillStyle = palette.line
         ctx.beginPath()
         ctx.arc(centre.px, centre.py, Math.max(1, CENTRE.ball * size * centre.pixelsPerUnit), 0, Math.PI * 2)
         ctx.fill()
@@ -1067,23 +1168,14 @@ function slabTest(
 }
 
 /**
- * How far into the fog a depth is, from 0 to 1 — the adapter's fog, as
- * arithmetic.
- *
- * Linear fog in three.js is a smoothstep between where it starts and where it
- * reaches the page, and the adapter starts it at the centre of rotation — the
- * plane the slab is centred on — and has it reach the page `half / fog`
- * further back, so what it says is how close a bead is to being cut away. Off
- * is nothing.
+ * How far into the backdrop a depth is drawn, from 0 to 1 — the adapter's
+ * fade, as arithmetic (`structure/shading.ts`): measured in half-slabs about
+ * the centre of rotation, so what it says is how close a bead is to being cut
+ * away, and as deep as the *fog* slider lets it go. Off is nothing.
  */
-export function fogAt(camera: Camera, style: StructureStyle, half: number): (depth: number) => number {
-  if (!style.fogOn || !(style.fog > 0)) return () => 0
-  const near = camera.distance
-  const far = near + half / style.fog
-  return (depth) => {
-    const t = Math.max(0, Math.min(1, (depth - near) / Math.max(1e-12, far - near)))
-    return t * t * (3 - 2 * t)
-  }
+export function fadeOf(camera: Camera, style: StructureStyle, half: number): (depth: number) => number {
+  const amount = fadeAmount(style.fogOn, style.fog)
+  return (depth) => fadeAt(depth, camera.distance, half, amount)
 }
 
 /** `0, 1, … n − 1`, for a helper that wants an iterable of every bead. */
@@ -1091,100 +1183,81 @@ function* counting(n: number): Generator<number, void, void> {
   for (let i = 0; i < n; i++) yield i
 }
 
-/** A colour mixed towards another by `t`. */
-function unit(v: [number, number, number]): [number, number, number] {
-  const length = Math.hypot(v[0], v[1], v[2]) || 1
-  return [v[0] / length, v[1] / length, v[2] / length]
-}
-
-/** A colour under the screen's lights, on a surface facing `normal` (camera frame, unit). */
-export function shade(colour: Rgb, normal: [number, number, number]): Rgb {
-  const dot = (l: readonly number[]): number => Math.max(0, normal[0] * l[0] + normal[1] * l[1] + normal[2] * l[2])
-  const light = AMBIENT + KEY_WEIGHT * dot(KEY) + FILL_WEIGHT * dot(FILL)
-  const lit: Rgb = [
-    Math.min(1, colour[0] * light),
-    Math.min(1, colour[1] * light),
-    Math.min(1, colour[2] * light),
-  ]
-  return mix(lit, [1, 1, 1], SPECULAR * dot(HIGHLIGHT) ** SHININESS)
-}
-
-/**
- * The colour a lit sphere has `t` of the way from its highlight (`0`) out to
- * the point of its silhouette furthest from the light (`1`).
- *
- * The family of circles a radial shading sweeps — from a point at the
- * highlight to the whole disc, centre and radius growing together — has each
- * circle's far side `t` of the way along that line, and the far side is most
- * of what each band shows; so that is the normal the band is lit by. The same
- * profile across a tube's width is the cylinder's, near enough at the widths a
- * figure reads it at.
- */
-function sphereAt(colour: Rgb, t: number): Rgb {
-  const [hx, hy] = [HIGHLIGHT[0], HIGHLIGHT[1]]
-  const away = Math.hypot(hx, hy) || 1
-  const x = (1 - t) * hx - (t * hx) / away
-  const y = (1 - t) * hy - (t * hy) / away
-  const z = Math.sqrt(Math.max(0, 1 - x * x - y * y))
-  return shade(colour, [x, y, z])
-}
-
 /**
  * A bead as a lit sphere: a radial gradient from a point at its highlight to
- * the whole disc, its stops fogged as the bead is. One flat colour where the
- * bead is too small to shade, and on a context without gradients.
+ * the whole disc, each stop the mean light of the band of the disc it paints
+ * (`SPHERE_PROFILE`), fogged as the bead is. One flat colour, the disc's mean
+ * light, where the bead is too small to shade, and on a context without
+ * gradients.
  */
 function sphereFill(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   radius: number,
-  colour: Rgb,
-  fogged: (rgb: Rgb) => string,
+  tint: Rgb,
+  fogged: (linear: Rgb) => string,
 ): string | CanvasGradient {
   if (radius < TUBE_SHADED_MIN / 2 || typeof ctx.createRadialGradient !== 'function') {
-    return fogged(sphereAt(colour, 0.5))
+    return fogged(lit(tint, SPHERE_MEAN))
   }
   // Canvas y runs down the page; the camera's runs up it.
-  const gradient = ctx.createRadialGradient(
-    x + HIGHLIGHT[0] * radius,
-    y - HIGHLIGHT[1] * radius,
-    0,
-    x,
-    y,
-    radius,
-  )
-  for (let k = 0; k <= SPHERE_STOPS; k++) {
-    const t = k / SPHERE_STOPS
-    gradient.addColorStop(t, fogged(sphereAt(colour, t)))
-  }
+  const gradient = ctx.createRadialGradient(x + HIGHLIGHT[0] * radius, y - HIGHLIGHT[1] * radius, 0, x, y, radius)
+  SPHERE_PROFILE.forEach((light, k) => gradient.addColorStop(k / SPHERE_STOPS, fogged(lit(tint, light))))
   return gradient
+}
+
+/** A band of a lit tube or stick: its share of the width, and the light on its `+1` side, its `−1` side and both. */
+interface Band {
+  outer: number
+  plus: Light
+  minus: Light
+  mean: Light
 }
 
 /**
  * A lit line `width` across, as bands to lay one over the next along the
- * same path: from the full width in the shadow of its rim to a narrow
- * highlight, each a share `outer` of the width, nudged towards the light by
- * as much as it is narrower ({@link nudgeOf}).
- *
- * The nudge is one vector for a whole path, and a vector moves a line only
- * across itself, so a tube running towards the light is lit along its middle
- * and one running across it on its lit side — which is what a cylinder does.
- * One flat band, the surface's own colour, for a ghosted line (bands at an
- * alpha would add up) or one too thin to shade.
+ * same path, from the full width to a narrow core, each a share `outer` of the
+ * width and nudged towards the highlight by as much as it is narrower
+ * ({@link nudgeOf}) — so each band shows as a strip either side of the next,
+ * and each strip is given the light that stretch of the cylinder's width sees
+ * (`tubeLightOver`), for the way the line runs (`along`). One flat band, the
+ * mean light across the whole width, for a ghosted line (bands at an alpha
+ * would add up) or one too thin to shade.
  */
-function bandsOf(width: number, alpha: number): Array<{ outer: number; shade: (colour: Rgb) => Rgb }> {
-  if (alpha < 1 || width < TUBE_SHADED_MIN) return [{ outer: 1, shade: (colour) => colour }]
+function bandsOf(width: number, alpha: number, along: Along): Band[] {
+  const { tangent, side } = along
+  if (alpha < 1 || width < TUBE_SHADED_MIN) {
+    const mean = tubeLightOver(tangent, side, -1, 1)
+    return [{ outer: 1, plus: mean, minus: mean, mean }]
+  }
   const count = Math.min(BANDS_MAX, Math.max(BANDS_MIN, Math.ceil(width / 2 / BAND_WIDTH)))
-  const bands: Array<{ outer: number; shade: (colour: Rgb) => Rgb }> = []
+  // How far a band's middle moves towards the +1 side per unit it is narrower,
+  // in half-widths: the nudge's share across this line.
+  const towards = HIGHLIGHT[0] * side[0] + HIGHLIGHT[1] * side[1]
+  const bands: Band[] = []
   for (let k = 0; k < count; k++) {
-    const middle = 1 - (k + 0.5) / count
-    bands.push({ outer: 1 - k / count, shade: (colour) => sphereAt(colour, middle) })
+    const outer = 1 - k / count
+    const middle = (1 - outer) * towards
+    if (k + 1 === count) {
+      const core = tubeLightOver(tangent, side, middle - outer, middle + outer)
+      bands.push({ outer, plus: core, minus: core, mean: core })
+      continue
+    }
+    const nextOuter = 1 - (k + 1) / count
+    const nextMiddle = (1 - nextOuter) * towards
+    const plus = tubeLightOver(tangent, side, nextMiddle + nextOuter, middle + outer)
+    const minus = tubeLightOver(tangent, side, middle - outer, nextMiddle - nextOuter)
+    const mean = meanLight([
+      { light: plus, weight: middle + outer - (nextMiddle + nextOuter) },
+      { light: minus, weight: nextMiddle - nextOuter - (middle - outer) },
+    ])
+    bands.push({ outer, plus, minus, mean })
   }
   return bands
 }
 
-/** How far a band a share `outer` of a line `width` across is moved towards the light, in canvas pixels. */
+/** How far a band a share `outer` of a line `width` across is moved towards the highlight, in canvas pixels. */
 function nudgeOf(width: number, outer: number): [number, number] {
   const nudge = ((1 - outer) * width) / 2
   // Canvas y runs down the page; the camera's runs up it.
@@ -1199,55 +1272,6 @@ interface Station {
   tx: number
   ty: number
   width: number
-}
-
-/**
- * A stretch's centreline as stations, from `overlap` before its first
- * midpoint to `overlap` past its last, the width running linearly from each
- * midpoint's to the bead's along each half-span.
- */
-function centreline(
-  into: number[] | null,
-  out: number[] | null,
-  back: [number, number] | null,
-  on: [number, number] | null,
-  centre: [number, number],
-  before: number,
-  width: number,
-  after: number,
-  overlap: number,
-): Station[] {
-  const stations: Station[] = []
-  const along = (half: number[], from: number, to: number, skipFirst: boolean, fallback: [number, number]): void => {
-    const reach =
-      Math.hypot(half[2] - half[0], half[3] - half[1]) +
-      Math.hypot(half[4] - half[2], half[5] - half[3]) +
-      Math.hypot(half[6] - half[4], half[7] - half[5])
-    const steps = Math.min(16, Math.max(2, Math.ceil(reach / OUTLINE_STEP)))
-    let tangent = fallback
-    for (let i = skipFirst ? 1 : 0; i <= steps; i++) {
-      const t = i / steps
-      const u = 1 - t
-      const x = u * u * u * half[0] + 3 * u * u * t * half[2] + 3 * u * t * t * half[4] + t * t * t * half[6]
-      const y = u * u * u * half[1] + 3 * u * u * t * half[3] + 3 * u * t * t * half[5] + t * t * t * half[7]
-      const dx = 3 * u * u * (half[2] - half[0]) + 6 * u * t * (half[4] - half[2]) + 3 * t * t * (half[6] - half[4])
-      const dy = 3 * u * u * (half[3] - half[1]) + 6 * u * t * (half[5] - half[3]) + 3 * t * t * (half[7] - half[5])
-      const length = Math.hypot(dx, dy)
-      if (length > 1e-9) tangent = [dx / length, dy / length]
-      stations.push({ x, y, tx: tangent[0], ty: tangent[1], width: from + (to - from) * t })
-    }
-  }
-  if (into !== null && back !== null) {
-    stations.push({ x: into[0] - back[0] * overlap, y: into[1] - back[1] * overlap, tx: back[0], ty: back[1], width: before })
-    along(into, before, width, false, back)
-  }
-  if (out !== null && on !== null) {
-    const start = into === null ? towards(out, 0) : [stations[stations.length - 1].tx, stations[stations.length - 1].ty]
-    along(out, width, after, into !== null, start as [number, number])
-    stations.push({ x: out[6] + on[0] * overlap, y: out[7] + on[1] * overlap, tx: on[0], ty: on[1], width: after })
-  }
-  if (stations.length === 0) stations.push({ x: centre[0], y: centre[1], tx: 1, ty: 0, width })
-  return stations
 }
 
 /**
@@ -1283,6 +1307,7 @@ function ribbon(
   ctx.closePath()
 }
 
+/** A colour mixed towards another by `t`. */
 function mix(colour: Rgb, towards: Rgb, t: number): Rgb {
   if (!(t > 0)) return colour
   return [
@@ -1329,11 +1354,24 @@ export function drawCellFrame(
   ctx.restore()
 }
 
-/** A neutral palette for a figure on paper. */
+/** A neutral palette for a figure with no page to read one from: the light theme's (§25.3). */
 export const PAPER_PALETTE: PainterPalette = {
   background: '#ffffff',
-  ink: '#222222',
+  ink: '#17181a',
   halo: '#ffffff',
+  line: '#54565a',
+  backdrop: LIGHT_BACKDROP,
+  plain: '#ffffff',
+}
+
+/**
+ * What a model is drawn on (§25.3): the palette's backdrop, or with the
+ * style's backdrop off its plain ground — which is then the colour the far
+ * side fades into too. One choice for both pictures, made from the style, so
+ * the GPU's ground and the page's cannot disagree about it.
+ */
+export function groundOf(style: Pick<StructureStyle, 'backdrop'>, palette: PainterPalette): Backdrop {
+  return style.backdrop ? palette.backdrop : plainBackdrop(palette.plain)
 }
 
 /** What the painter draws a bead it knows nothing about in. */

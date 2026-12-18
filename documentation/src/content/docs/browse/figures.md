@@ -4,7 +4,8 @@ description: "Save a map, the 1D browser, a deck, a 3D model or an analysis figu
 ---
 
 A map, the 1D browser, a deck, a 3D model or an analysis figure can each be saved as a figure,
-redrawn for the file rather than captured from the screen, and on white even in the dark theme.
+redrawn for the file rather than captured from the screen, and on white even in the dark theme — a
+3D model on the light theme's grey backdrop, unless its card's **backdrop** is off.
 
 ## Saving a view
 
@@ -54,8 +55,9 @@ its widest; an empty cell is left as a gap.
 ## Copy this: one object alone
 
 **Copy this**, in the right-click menu of the map, a lane or a 3D model, copies that object alone as a
-PNG at the screen's resolution, on white, with no axis, key, mark, name or frame: a piece for a figure
-you build elsewhere.
+PNG at the screen's resolution, on white (a 3D model on the light theme's grey backdrop, unless its
+card's **backdrop** is off), with no axis, key, mark, name or frame: a piece for a figure you build
+elsewhere.
 
 ## A 3D model
 

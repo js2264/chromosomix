@@ -429,6 +429,7 @@ describe('the structure style', () => {
       labels: false,
       axes: true,
       haplotype: 'paternal',
+      backdrop: false,
       fogOn: false,
       chords: false,
     })
@@ -442,8 +443,14 @@ describe('the structure style', () => {
     expect(read.labels).toBe(false)
     expect(read.axes).toBe(true)
     expect(read.haplotype).toBe('paternal')
+    expect(read.backdrop).toBe(false)
     expect(read.fogOn).toBe(false)
     expect(read.chords).toBe(false)
+    // On the backdrop unless a style says otherwise, a style stored before
+    // there was a choice included.
+    expect(defaultStructureStyle().backdrop).toBe(true)
+    expect(structureStyleOf({ fogOn: false }).backdrop).toBe(true)
+    expect(structureStyleOf({ backdrop: 'no' }).backdrop).toBe(true)
     expect(structureStyleOf(null)).toEqual(defaultStructureStyle())
     expect(structureStyleOf('tube')).toEqual(defaultStructureStyle())
   })

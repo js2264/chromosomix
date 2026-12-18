@@ -9,13 +9,26 @@
  *
  * ## Thin, on purpose
  *
- * Everything with a number in it lives in `structure/scene.ts`, `camera.ts`
- * and `colour.ts` and is tested in node; this module turns those numbers into
- * buffers and back. It holds no camera state of its own — it is handed a
- * {@link StructureView} and applies its camera to a three.js one on every
- * frame — so the picture it draws and the picture the vector painter draws
- * are projections of the same object, and the export can never show a
- * different angle from the screen.
+ * Everything with a number in it lives in `structure/scene.ts`, `camera.ts`,
+ * `colour.ts`, `shading.ts` and `spline.ts` and is tested in node; this module
+ * turns those numbers into buffers and back. It holds no camera state of its
+ * own — it is handed a {@link StructureView} and applies its camera to a
+ * three.js one on every frame — so the picture it draws and the picture the
+ * vector painter draws are projections of the same object, and the export can
+ * never show a different angle from the screen.
+ *
+ * ## Light, ground and depth
+ *
+ * Every surface is drawn by one shader of this module's own rather than a
+ * three.js material: the cell's own light (`structure/shading.ts`, which the
+ * page reads too), the model's backdrop — or the plain ground its style asks for
+ * instead — as the scene's background, and the fade that sinks its far side
+ * into that ground. No light objects and no fog:
+ * the light rides with the eye because it is written in view space, and the
+ * fade is the shader's because three's fog cannot stop short of the colour
+ * it fades to. What is drawn *about* the model rather than of it — the chords,
+ * the measurements, a hovered bead's halo, the centre — is flat ink, as on the
+ * page.
  *
  * ## What is rebuilt when
  *
@@ -35,54 +48,64 @@
  */
 
 import {
-  AmbientLight,
   BufferAttribute,
-  CatmullRomCurve3,
+  BufferGeometry,
+  CanvasTexture,
   Color,
   ConeGeometry,
   CylinderGeometry,
-  DirectionalLight,
-  Fog,
   FrontSide,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   Object3D,
   OrthographicCamera,
   PerspectiveCamera,
   Plane,
   Quaternion,
   Raycaster,
+  SRGBColorSpace,
   Scene,
+  ShaderMaterial,
   SphereGeometry,
-  TubeGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three'
+import type { Material } from 'three'
 
 import { basis, eyeOf, halfHeight } from './camera'
 import { hexOf } from './colour'
-import { MARKED_BEAD, drawStructureLabels } from './painter'
-import type { StructureView } from './painter'
+import { MARKED_BEAD, drawStructureLabels, groundOf } from './painter'
+import type { PainterPalette, StructureView } from './painter'
 import { centroidOf } from './scene'
+import { FADE_GLSL, SHADE_GLSL, fadeAmount, paintBackdrop, srgbToLinear } from './shading'
+import type { Backdrop } from './shading'
+import { tubeMesh } from './spline'
 import type { Structure } from './scene'
 import type { BeadColours } from './colour'
 
-/** The attribute {@link ghostable} reads each bead's alpha from. */
+/** The attribute every surface's shader reads its bead's alpha from ({@link shadedMaterial}). */
 const GHOST_ALPHA = 'ghostAlpha'
 
 /** Below this an alpha is *gone*: the fragment is discarded and writes no depth. */
 const GHOST_GONE = 0.004
 
-/** What the renderer clears to and writes labels in, read off the page. */
-export interface RenderPalette {
-  background: string
-  ink: string
-  halo: string
+/** What the renderer clears to, draws its lines in and writes labels in, read off the page: the painter's. */
+export type RenderPalette = PainterPalette
+
+/**
+ * The fade's uniforms (`FADE_GLSL`), one set every fading material shares, so
+ * a frame writes them once: where the centre of rotation is, how deep half the
+ * slab is, how far the fade goes, and the colour it goes to.
+ */
+interface FadeUniforms {
+  fadeCentre: { value: number }
+  fadeHalf: { value: number }
+  fadeAmount: { value: number }
+  fadeColour: { value: Color }
 }
 
 /** The layer the pick mesh lives on: raycast, never drawn. */
@@ -91,8 +114,11 @@ const PICK_LAYER = 1
 /** Radial segments of a tube and a stick. Eight reads as round at any size a cell draws. */
 const RADIAL = 8
 
-/** Tube segments per bead along a run. */
+/** Tube segments per bead along a run: four steps along each bead's span of the spline. */
 const TUBE_PER_BEAD = 4
+
+/** The longest side of the texture the backdrop is painted into; a gradient needs no more. */
+const BACKDROP_TEXTURE = 1024
 
 export class StructureRenderer {
   readonly el: HTMLCanvasElement
@@ -101,12 +127,23 @@ export class StructureRenderer {
   private perspective = new PerspectiveCamera(40, 1, 0.01, 100)
   private orthographic = new OrthographicCamera(-1, 1, 1, -1, 0.01, 100)
   private readonly root = new Object3D()
-  private readonly lights = new Object3D()
   private beads: InstancedMesh | null = null
   private picks: InstancedMesh | null = null
   private halos: InstancedMesh | null = null
   private sticks: InstancedMesh | null = null
   private tubes: Mesh[] = []
+  /** The round ends of the tube's runs: a sphere at each, in its bead's colour. */
+  private caps: InstancedMesh | null = null
+  /** The fade's uniforms, shared by every material that fades. */
+  private readonly fade: FadeUniforms = {
+    fadeCentre: { value: 0 },
+    fadeHalf: { value: 1 },
+    fadeAmount: { value: 0 },
+    fadeColour: { value: new Color() },
+  }
+  /** The backdrop, painted into a texture the scene clears to, and what it was painted for. */
+  private backdrop: CanvasTexture | null = null
+  private backdropFor = ''
   /** The dashes across the gaps of every chain: ink, always drawn. */
   private gapDashes: InstancedMesh | null = null
   /** The hovered contact's chord: dashes of ink between its two beads. */
@@ -173,16 +210,9 @@ export class StructureRenderer {
     this.el.addEventListener('webglcontextlost', this.onLost)
     this.el.addEventListener('webglcontextrestored', this.onRestored)
     this.scene.add(this.root)
-    this.scene.add(this.lights)
     this.scene.add(this.centre)
     this.centre.visible = false
     this.scene.add(this.overlayRoot)
-    const ambient = new AmbientLight(0xffffff, 0.9)
-    const key = new DirectionalLight(0xffffff, 1.6)
-    key.position.set(1, 1.2, 1.5)
-    const fill = new DirectionalLight(0xffffff, 0.5)
-    fill.position.set(-1, -0.4, -1)
-    this.lights.add(ambient, key, fill)
     this.raycaster.layers.set(PICK_LAYER)
   }
 
@@ -204,10 +234,19 @@ export class StructureRenderer {
   }
 
   setPalette(palette: RenderPalette): void {
-    this.palette = palette
-    // The fog and the ink are the page's, so a change of theme is a recolour.
-    this.recolour()
+    this.usePalette(palette)
     this.render()
+  }
+
+  /**
+   * Draw in these colours from now on. The backdrop, the fade's colour and the
+   * ink are the theme's, so a change of theme is a new backdrop and a
+   * recolour.
+   */
+  private usePalette(palette: RenderPalette): void {
+    this.palette = palette
+    this.backdropFor = ''
+    this.recolour()
   }
 
   /** CSS pixels. */
@@ -269,8 +308,16 @@ export class StructureRenderer {
    *
    * `centre: false` leaves the centre of rotation out: it says where the
    * model *turns*, which is a control, and *copy this* is the model alone.
+   *
+   * `palette` draws the picture in other colours than the screen's, and puts
+   * the screen's back after: a model leaves the app in the light theme's
+   * whatever the theme it is looked at in (§7.2, §25.7).
    */
-  snapshot(width: number, height: number, options: { centre?: boolean } = {}): HTMLCanvasElement | null {
+  snapshot(
+    width: number,
+    height: number,
+    options: { centre?: boolean; palette?: RenderPalette } = {},
+  ): HTMLCanvasElement | null {
     const renderer = this.contextOrNull()
     const view = this.view
     if (renderer === null || view === null) return null
@@ -282,7 +329,10 @@ export class StructureRenderer {
     const heldWidth = this.width
     const heldHeight = this.height
     const heldRatio = renderer.getPixelRatio()
+    const heldPalette = this.palette
+    const palette = options.palette ?? heldPalette
     try {
+      if (palette !== heldPalette) this.usePalette(palette)
       this.withoutCentre = options.centre === false
       renderer.setPixelRatio(1)
       this.width = out.width
@@ -296,6 +346,7 @@ export class StructureRenderer {
       this.height = heldHeight
       renderer.setPixelRatio(heldRatio)
       renderer.setSize(heldWidth, heldHeight, false)
+      if (this.palette !== heldPalette) this.usePalette(heldPalette)
       this.render()
     }
     // The words on the model, in the cell's own CSS pixels scaled to this
@@ -303,7 +354,7 @@ export class StructureRenderer {
     // (`structure/painter.ts`), so the PNG and the PDF name the same things.
     ctx.save()
     ctx.setTransform(out.width / heldWidth, 0, 0, out.height / heldHeight, 0, 0)
-    drawStructureLabels(ctx, { width: heldWidth, height: heldHeight }, view, this.palette)
+    drawStructureLabels(ctx, { width: heldWidth, height: heldHeight }, view, palette)
     ctx.restore()
     return out
   }
@@ -313,8 +364,8 @@ export class StructureRenderer {
     const view = this.view
     if (renderer === null || view === null || this.lost) return
     const camera = this.applyCamera(view)
-    const background = new Color(hexOf(this.palette.background))
-    this.scene.background = background
+    const ground = groundOf(view.style, this.palette)
+    this.applyBackdrop(ground)
     // The depth slab: two planes facing each other along the line of sight,
     // either side of the centre of rotation, at a fraction of the model's
     // reach — everything nearer than the front one or farther than the back
@@ -335,19 +386,17 @@ export class StructureRenderer {
     } else if (renderer.clippingPlanes.length > 0) {
       renderer.clippingPlanes = []
     }
-    // **The depth cue and the slab are one instrument.** The fog starts at the
-    // centre of rotation — the plane the slab is centred on, which ⌘-click
-    // moves — and reaches the page exactly where the slab cuts, so what the
-    // fog is saying is *how close this is to being cut away*. It used to be
-    // set from the camera distance alone, which on a thin slab left every one
-    // of the few beads it kept already half dissolved: the fog was measuring
-    // the whole model while the slab was showing a slice of it.
-    //
-    // The slider weakens it by pushing that plane out: at 1 the far side of
-    // the slab is the page, at a half it is half way there.
-    const d = view.camera.distance
-    const f = view.style.fog
-    this.scene.fog = view.style.fogOn && f > 0 ? new Fog(background, d, d + half / f) : null
+    // **The depth cue and the slab are one instrument.** The fade is measured
+    // in half-slabs about the centre of rotation — the plane the slab is
+    // centred on, which ⌘-click moves — so what it says is *how close this is
+    // to being cut away*: a little way in front of that plane it begins, and
+    // past the slab's far face it is as deep as the *fog* slider lets it go
+    // (`structure/shading.ts`). Measured from the camera alone, as it once
+    // was, a thin slab left every one of the few beads it kept half dissolved.
+    this.fade.fadeCentre.value = view.camera.distance
+    this.fade.fadeHalf.value = half
+    this.fade.fadeAmount.value = fadeAmount(view.style.fogOn, view.style.fog)
+    this.fade.fadeColour.value.set(ground.fade)
     this.placeCentre(view)
     renderer.render(this.scene, camera)
   }
@@ -509,12 +558,52 @@ export class StructureRenderer {
     this.centre.quaternion.set(qx, qy, qz, qw)
   }
 
+  /**
+   * The ground (§25.3): the theme's backdrop, or the plain colour the style
+   * asks for without it, painted by the function the page paints its own with
+   * (`paintBackdrop`) into a texture the scene clears to, at the cell's shape —
+   * so the PNG and the PDF are laid on one ground. Repainted only when the
+   * theme, the choice or the cell's proportions change; a texture of a smooth
+   * gradient loses nothing to being stretched to the size drawn.
+   */
+  private applyBackdrop(ground: Backdrop): void {
+    const aspect = this.width / this.height
+    const key = `${ground.stops.join(' ')}|${aspect.toFixed(3)}`
+    if (this.backdrop !== null && key === this.backdropFor) return
+    const width = aspect >= 1 ? BACKDROP_TEXTURE : Math.max(1, Math.round(BACKDROP_TEXTURE * aspect))
+    const height = aspect >= 1 ? Math.max(1, Math.round(BACKDROP_TEXTURE / aspect)) : BACKDROP_TEXTURE
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (ctx === null) return
+    paintBackdrop(ctx, { width, height }, ground)
+    const texture = new CanvasTexture(canvas)
+    texture.colorSpace = SRGBColorSpace
+    this.backdrop?.dispose()
+    this.backdrop = texture
+    this.backdropFor = key
+    this.scene.background = texture
+  }
+
   destroy(): void {
     this.el.removeEventListener('webglcontextlost', this.onLost)
     this.el.removeEventListener('webglcontextrestored', this.onRestored)
     this.clear()
+    this.backdrop?.dispose()
+    this.backdrop = null
     this.renderer?.dispose()
     this.renderer = null
+  }
+
+  /** A surface's material, sharing this renderer's fade. */
+  private shaded(vertexColors: boolean): ShaderMaterial {
+    return shadedMaterial(this.fade, vertexColors)
+  }
+
+  /** Ink that fades and ghosts with the model: a gap's dashes, a ruler's ticks. */
+  private fadedInk(): ShaderMaterial {
+    return fadedInkMaterial(this.fade, this.palette.line)
   }
 
   // -------------------------------------------------------------------------
@@ -522,7 +611,7 @@ export class StructureRenderer {
   // -------------------------------------------------------------------------
 
   private clear(): void {
-    for (const mesh of [this.beads, this.picks, this.halos, this.sticks, ...this.tubes]) {
+    for (const mesh of [this.beads, this.picks, this.halos, this.sticks, this.caps, ...this.tubes]) {
       if (mesh === null) continue
       this.root.remove(mesh)
       mesh.geometry.dispose()
@@ -534,7 +623,7 @@ export class StructureRenderer {
       if (ink === null) continue
       this.root.remove(ink)
       ink.geometry.dispose()
-      ;(ink.material as MeshBasicMaterial).dispose()
+      ;(ink.material as Material).dispose()
     }
     this.chords = null
     this.chordsFrom = null
@@ -551,6 +640,7 @@ export class StructureRenderer {
     this.picks = null
     this.halos = null
     this.sticks = null
+    this.caps = null
     this.tubes = []
     this.chord = null
   }
@@ -565,7 +655,6 @@ export class StructureRenderer {
     for (let i = 0; i < n; i++) count += shown[i]
     const beadRadius = structure.step * style.beadRadius
     const stickRadius = structure.step * style.tubeRadius
-    const lit = true
 
     // The pick instances, always: one sphere per shown bead at the bead radius
     // or, under a tube, at the tube's, so a pick on the tube lands on the bead
@@ -602,7 +691,7 @@ export class StructureRenderer {
     const drawTube = style.tube
 
     if (drawBeads) {
-      this.beads = new InstancedMesh(new SphereGeometry(1, 16, 12), surface(lit), Math.max(1, count))
+      this.beads = new InstancedMesh(new SphereGeometry(1, 16, 12), this.shaded(false), Math.max(1, count))
       this.beads.geometry.setAttribute(GHOST_ALPHA, ghostAttribute(count, true))
       this.beads.count = count
       at = 0
@@ -647,7 +736,7 @@ export class StructureRenderer {
           owners.push(g)
         }
       }
-      this.gapDashes = cylinders(segments, stickRadius * INK_SHARE, ghostable(inkMaterial(this.palette.ink, 1)))
+      this.gapDashes = cylinders(segments, stickRadius * INK_SHARE, this.fadedInk())
       this.gapDashes.geometry.setAttribute(GHOST_ALPHA, ghostAttribute(Math.max(1, segments.length), true))
       this.gapDashes.userData['gaps'] = gaps
       this.gapDashes.userData['owners'] = Int32Array.from(owners)
@@ -661,11 +750,7 @@ export class StructureRenderer {
       // bead is.
       const pairs = pairsOf(view, shown)
       if (drawSticks && pairs.length > 0) {
-        this.sticks = new InstancedMesh(
-          new CylinderGeometry(1, 1, 1, RADIAL, 1, true),
-          surface(lit),
-          pairs.length,
-        )
+        this.sticks = new InstancedMesh(new CylinderGeometry(1, 1, 1, RADIAL, 1, true), this.shaded(false), pairs.length)
         this.sticks.geometry.setAttribute(GHOST_ALPHA, ghostAttribute(pairs.length, true))
         const q = new Quaternion()
         const up = new Vector3(0, 1, 0)
@@ -688,39 +773,36 @@ export class StructureRenderer {
         this.sticks.frustumCulled = false
       }
       if (drawTube) {
+        // The tube along the spline (`structure/spline.ts`), one mesh a run,
+        // and the run split wherever a bead is not shown — hidden by the
+        // window — as the page splits it: a tube is never drawn through what is
+        // not there. A run of one bead has no tube, which is what a lone bead
+        // is; every longer one ends round, a sphere of the tube's own radius at
+        // its first and last bead, where the spline starts and stops.
+        const ends: number[] = []
         for (const chain of structure.chains) {
           if (view.haplotype >= 0 && chain.hap !== view.haplotype) continue
           for (let r = 0; r < chain.runs.length; r += 2) {
-            const from = chain.runs[r]
-            const to = chain.runs[r + 1]
-            const run: number[] = []
-            for (let k = from; k < to; k++) if (shown[chain.beads[k]] === 1) run.push(chain.beads[k])
-            if (run.length < 2) continue
-            const points = run.map((i) => new Vector3(structure.x[i], structure.y[i], structure.z[i]))
-            const curve = new CatmullRomCurve3(points, false, 'catmullrom', 0.5)
-            const segments = Math.max(1, (run.length - 1) * TUBE_PER_BEAD)
-            const geometry = new TubeGeometry(curve, segments, stickRadius, RADIAL, false)
-            // Which bead each ring of vertices belongs to, by arc length along
-            // the polyline, so a colouring reads along the fibre.
-            const owner = new Int32Array(segments + 1)
-            const lengths = cumulative(points)
-            const total = lengths[lengths.length - 1]
-            for (let s = 0; s <= segments; s++) {
-              const along = (s / segments) * total
-              let k = 0
-              while (k + 1 < lengths.length - 1 && lengths[k + 1] <= along) k++
-              const span = lengths[k + 1] - lengths[k]
-              const t = span > 0 ? (along - lengths[k]) / span : 0
-              owner[s] = run[t < 0.5 ? k : k + 1]
+            let run: number[] = []
+            const flush = (): void => {
+              if (run.length >= 2) {
+                this.tubes.push(this.tubeOf(structure, run, stickRadius))
+                ends.push(run[0], run[run.length - 1])
+              }
+              run = []
             }
-            geometry.setAttribute('color', new BufferAttribute(new Float32Array(geometry.attributes.position.count * 3), 3))
-            geometry.setAttribute(GHOST_ALPHA, ghostAttribute(geometry.attributes.position.count, false))
-            const mesh = new Mesh(geometry, surface(lit, true))
-            mesh.userData['owner'] = owner
-            mesh.userData['radial'] = RADIAL
-            this.tubes.push(mesh)
-            this.root.add(mesh)
+            for (let k = chain.runs[r]; k < chain.runs[r + 1]; k++) {
+              const bead = chain.beads[k]
+              if (shown[bead] === 1) run.push(bead)
+              else flush()
+            }
+            flush()
           }
+        }
+        for (const tube of this.tubes) this.root.add(tube)
+        if (ends.length > 0) {
+          this.caps = capsOf(structure, ends, stickRadius, this.shaded(false))
+          this.root.add(this.caps)
         }
       }
     }
@@ -735,7 +817,7 @@ export class StructureRenderer {
     this.halos = new InstancedMesh(
       new SphereGeometry(1, 16, 12),
       new MeshBasicMaterial({
-        color: hexOf(this.palette.ink),
+        color: hexOf(this.palette.line),
         side: FrontSide,
         transparent: true,
         opacity: 0.55,
@@ -765,11 +847,18 @@ export class StructureRenderer {
     const n = structure.set.length
     const rgb = view.colours.rgb
     // **The colour is the bead's own, ghosted or not.** Fading is alpha
-    // (`ghostable`), not a mix towards the page: a ghosted bead keeps its hue,
+    // (`shadedMaterial`), not a mix towards the page: a ghosted bead keeps its hue,
     // lets the model behind it through rather than painting over it, and at an
     // opacity of zero is gone rather than page-coloured and still in the way.
+    //
+    // **Read as the sRGB it is.** `rgb` is the CSS colour the key shows, to the
+    // byte, and three.js takes a colour handed to it as numbers as *linear*
+    // light; handed the CSS bytes, every bead was encoded to sRGB a second time
+    // on its way to the screen, so it came out lighter and shifted — the key's
+    // vermillion as amber, its blue as cyan — and the model disagreed with its
+    // own key and with its PDF, which takes the colour as a colour (§25.5).
     const colourOf = (i: number, out: Color): void => {
-      out.setRGB(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2])
+      out.setRGB(srgbToLinear(rgb[i * 3]), srgbToLinear(rgb[i * 3 + 1]), srgbToLinear(rgb[i * 3 + 2]))
     }
     const alphaOf = (i: number): number => (view.lit !== null && view.lit[i] === 0 ? view.style.opacity : 1)
     const colour = new Color()
@@ -814,8 +903,9 @@ export class StructureRenderer {
       }
     }
     for (const tube of this.tubes) {
+      // A ring at a time: every vertex of a ring is on one bead's span.
       const owner = tube.userData['owner'] as Int32Array
-      const radial = tube.userData['radial'] as number
+      const perRing = tube.userData['perRing'] as number
       const attribute = tube.geometry.getAttribute('color') as BufferAttribute
       const array = attribute.array as Float32Array
       const alpha = tube.geometry.getAttribute(GHOST_ALPHA) as BufferAttribute
@@ -823,8 +913,8 @@ export class StructureRenderer {
       for (let s = 0; s < owner.length; s++) {
         colourOf(owner[s], colour)
         const a = alphaOf(owner[s])
-        for (let ring = 0; ring <= radial; ring++) {
-          const v = s * (radial + 1) + ring
+        for (let k = 0; k < perRing; k++) {
+          const v = s * perRing + k
           array[v * 3] = colour.r
           array[v * 3 + 1] = colour.g
           array[v * 3 + 2] = colour.b
@@ -834,14 +924,49 @@ export class StructureRenderer {
       attribute.needsUpdate = true
       alpha.needsUpdate = true
     }
+    if (this.caps !== null) {
+      // A run's round end is its bead's, ghosted with it.
+      const beads = this.caps.userData['beads'] as Int32Array
+      const alpha = this.caps.geometry.getAttribute(GHOST_ALPHA) as BufferAttribute
+      for (let at = 0; at < beads.length; at++) {
+        colourOf(beads[at], colour)
+        this.caps.setColorAt(at, colour)
+        alpha.setX(at, alphaOf(beads[at]))
+      }
+      if (this.caps.instanceColor !== null) this.caps.instanceColor.needsUpdate = true
+      alpha.needsUpdate = true
+    }
     this.fadeMarks()
-    if (this.halos !== null) {
-      ;(this.halos.material as MeshBasicMaterial).color.setHex(hexOf(this.palette.ink))
-    }
+    // The lines about the model are in the backdrop's ink, which the theme sets.
+    const line = hexOf(this.palette.line)
+    if (this.halos !== null) (this.halos.material as MeshBasicMaterial).color.setHex(line)
     for (const ink of [this.chord, this.chords, this.gapDashes, this.measures, this.ticks]) {
-      if (ink !== null) (ink.material as MeshBasicMaterial).color.setHex(hexOf(this.palette.ink))
+      if (ink !== null) inkTo(ink.material as Material, line)
     }
+    if (this.centreBall !== null) (this.centreBall.material as MeshBasicMaterial).color.setHex(line)
     void n
+  }
+
+  /** One run's tube on the spline, a mesh whose rings know their beads. */
+  private tubeOf(structure: Structure, run: readonly number[], radius: number): Mesh {
+    const built = tubeMesh(
+      run.map((i) => [structure.x[i], structure.y[i], structure.z[i]]),
+      radius,
+      RADIAL,
+      TUBE_PER_BEAD,
+    )
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(built.positions, 3))
+    geometry.setAttribute('normal', new BufferAttribute(built.normals, 3))
+    geometry.setIndex(new BufferAttribute(built.indices, 1))
+    const vertices = built.positions.length / 3
+    geometry.setAttribute('color', new BufferAttribute(new Float32Array(vertices * 3), 3))
+    geometry.setAttribute(GHOST_ALPHA, ghostAttribute(vertices, false))
+    const mesh = new Mesh(geometry, this.shaded(true))
+    mesh.userData['owner'] = Int32Array.from(built.rings, (j) => run[j])
+    mesh.userData['perRing'] = built.radial
+    mesh.frustumCulled = false
+    return mesh
   }
 
   /** Place the halos and the chord for what is hovered and pinned. */
@@ -886,7 +1011,7 @@ export class StructureRenderer {
               new Vector3(structure.x[b], structure.y[b], structure.z[b]),
             ] as [Vector3, Vector3],
         )
-        this.chords = cylinders(segments, stickRadius * INK_SHARE, inkMaterial(this.palette.ink, 0.9))
+        this.chords = cylinders(segments, stickRadius * INK_SHARE, inkMaterial(this.palette.line, 0.9))
         this.root.add(this.chords)
       }
     }
@@ -913,7 +1038,7 @@ export class StructureRenderer {
         }
       }
       if (segments.length > 0) {
-        this.measures = cylinders(segments, stickRadius * 0.6, inkMaterial(this.palette.ink, 1))
+        this.measures = cylinders(segments, stickRadius * 0.6, inkMaterial(this.palette.line, 1))
         this.root.add(this.measures)
       }
     }
@@ -929,11 +1054,7 @@ export class StructureRenderer {
       const kept = view.ruler.filter((tick) => this.shown[tick.bead] === 1)
       if (kept.length > 0) {
         const r = Math.max(stickRadius * 1.6, structure.step * style.beadRadius * 0.8)
-        const mesh = new InstancedMesh(
-          new SphereGeometry(1, 10, 8),
-          ghostable(inkMaterial(this.palette.ink, 1)),
-          kept.length,
-        )
+        const mesh = new InstancedMesh(new SphereGeometry(1, 10, 8), this.fadedInk(), kept.length)
         mesh.geometry.setAttribute(GHOST_ALPHA, ghostAttribute(kept.length, true))
         const matrix = new Matrix4()
         kept.forEach((tick, at) => {
@@ -963,26 +1084,17 @@ export class StructureRenderer {
       if (kept.length > 0) {
         const mesh = new InstancedMesh(
           new SphereGeometry(1, 16, 12),
-          // **No `vertexColors`.** The colour of a marked bead comes from the
-          // instance, through `setColorAt`, and asking for vertex colours as
-          // well made every one of them *black*: `vertexColors` defines
-          // `USE_COLOR`, whose shader does `vColor.rgb *= color`, and `color`
-          // is an attribute a plain sphere has not got. A missing attribute
-          // reads as `(0, 0, 0)` — `defaultAttributeValues` would have said
-          // otherwise but exists only on `ShaderMaterial` — and the next line
-          // of the same chunk multiplies the instance colour into that zero.
-          // So a mark drawn in the colour the Manual annotations card gave it
-          // came out black, while the same mark in an exported PDF came out
-          // right, the 2D painter taking the colour as a colour.
+          // **No vertex colours.** The colour of a marked bead is the
+          // instance's, through `setColorAt`; a sphere has no `color`
+          // attribute, and asking for vertex colours as well once made every
+          // mark black, its instance colour multiplied into a missing one.
           //
-          // `ghostable`, though, because a mark **outside the window is
-          // ghosted** like the bead it sits on (§25.5). It was not, so a
-          // telomere — which rides this same channel — stayed a solid yellow
-          // ball in a model faded to a trace, and a genome's worth of them read
-          // as the brightest thing in a picture of one window. The 2D painter
-          // had it right from the start, so the screen and the exported PDF
-          // disagreed about the same model.
-          ghostable(new MeshStandardMaterial({ roughness: 0.55, metalness: 0 })),
+          // Ghosted, though, because a mark **outside the window is ghosted**
+          // like the bead it sits on (§25.5): a telomere — which rides this
+          // same channel — once stayed a solid yellow ball in a model faded to
+          // a trace, the brightest thing in a picture of one window, while the
+          // exported PDF had it right.
+          this.shaded(false),
           kept.length,
         )
         const matrix = new Matrix4()
@@ -1025,7 +1137,7 @@ export class StructureRenderer {
       for (let at = 0; at < length; at += dash + gap) {
         segments.push([from.clone().addScaledVector(dir, at), from.clone().addScaledVector(dir, Math.min(length, at + dash))])
       }
-      this.chord = cylinders(segments, stickRadius * 0.8, inkMaterial(this.palette.ink, 1))
+      this.chord = cylinders(segments, stickRadius * 0.8, inkMaterial(this.palette.line, 1))
       this.root.add(this.chord)
     }
     // The marks and the ticks are built *here*, and `recolour` runs before
@@ -1091,53 +1203,45 @@ export class StructureRenderer {
     if (overlay === null) return
     const o = overlay.structure
     const radius = view.structure.step * view.style.tubeRadius * 0.7
+    const ends: number[] = []
     for (const chain of o.chains) {
       for (let r = 0; r < chain.runs.length; r += 2) {
         const run: number[] = []
         for (let k = chain.runs[r]; k < chain.runs[r + 1]; k++) if (o.present[chain.beads[k]] === 1) run.push(chain.beads[k])
         if (run.length < 2) continue
-        const points = run.map((i) => new Vector3(o.x[i], o.y[i], o.z[i]))
-        const curve = new CatmullRomCurve3(points, false, 'catmullrom', 0.5)
-        const segments = Math.max(1, (run.length - 1) * TUBE_PER_BEAD)
-        const geometry = new TubeGeometry(curve, segments, radius, RADIAL, false)
-        const owner = new Int32Array(segments + 1)
-        const lengths = cumulative(points)
-        const total = lengths[lengths.length - 1]
-        for (let sgm = 0; sgm <= segments; sgm++) {
-          const along = (sgm / segments) * total
-          let k = 0
-          while (k + 1 < lengths.length - 1 && lengths[k + 1] <= along) k++
-          const span = lengths[k + 1] - lengths[k]
-          const t = span > 0 ? (along - lengths[k]) / span : 0
-          owner[sgm] = run[t < 0.5 ? k : k + 1]
-        }
-        geometry.setAttribute('color', new BufferAttribute(new Float32Array(geometry.attributes.position.count * 3), 3))
-        const mesh = new Mesh(geometry, surface(true, true))
-        mesh.userData['owner'] = owner
-        mesh.userData['radial'] = RADIAL
-        mesh.frustumCulled = false
-        this.overlayRoot.add(mesh)
+        this.overlayRoot.add(this.tubeOf(o, run, radius))
+        ends.push(run[0], run[run.length - 1])
       }
     }
+    if (ends.length > 0) this.overlayRoot.add(capsOf(o, ends, radius, this.shaded(false)))
     this.recolourOverlay(overlay.colours)
   }
 
   private recolourOverlay(colours: BeadColours): void {
     const rgb = colours.rgb
+    // The CSS colour as the sRGB it is, as `recolour` reads this model's.
+    const colour = new Color()
+    const colourOf = (i: number): Color =>
+      colour.setRGB(srgbToLinear(rgb[i * 3]), srgbToLinear(rgb[i * 3 + 1]), srgbToLinear(rgb[i * 3 + 2]))
     for (const child of this.overlayRoot.children) {
+      const caps = child as InstancedMesh
+      const beads = caps.userData['beads'] as Int32Array | undefined
+      if (caps.isInstancedMesh === true && beads !== undefined) {
+        for (let at = 0; at < beads.length; at++) caps.setColorAt(at, colourOf(beads[at]))
+        if (caps.instanceColor !== null) caps.instanceColor.needsUpdate = true
+        continue
+      }
       const mesh = child as Mesh
       const owner = mesh.userData['owner'] as Int32Array | undefined
-      const radial = mesh.userData['radial'] as number | undefined
+      const perRing = mesh.userData['perRing'] as number | undefined
       const attribute = mesh.geometry.getAttribute('color') as BufferAttribute | undefined
-      if (owner === undefined || radial === undefined || attribute === undefined) continue
+      if (owner === undefined || perRing === undefined || attribute === undefined) continue
       const array = attribute.array as Float32Array
-      const perRing = radial + 1
       for (let v = 0; v < attribute.count; v++) {
-        const ring = Math.min(owner.length - 1, Math.floor(v / perRing))
-        const i = owner[ring]
-        array[v * 3] = rgb[i * 3]
-        array[v * 3 + 1] = rgb[i * 3 + 1]
-        array[v * 3 + 2] = rgb[i * 3 + 2]
+        colourOf(owner[Math.min(owner.length - 1, Math.floor(v / perRing))])
+        array[v * 3] = colour.r
+        array[v * 3 + 1] = colour.g
+        array[v * 3 + 2] = colour.b
       }
       attribute.needsUpdate = true
     }
@@ -1164,8 +1268,6 @@ export class StructureRenderer {
       cam.up.set(up[0], up[1], up[2])
       cam.lookAt(camera.target[0], camera.target[1], camera.target[2])
       cam.updateProjectionMatrix()
-      this.lights.position.copy(cam.position)
-      this.lights.quaternion.copy(cam.quaternion)
       return cam
     }
     const cam = this.perspective
@@ -1177,77 +1279,205 @@ export class StructureRenderer {
     cam.up.set(up[0], up[1], up[2])
     cam.lookAt(camera.target[0], camera.target[1], camera.target[2])
     cam.updateProjectionMatrix()
-    // The lights ride with the eye, so the lit side of the model is the side
-    // the reader is looking at whatever the orbit.
-    this.lights.position.copy(cam.position)
-    this.lights.quaternion.copy(cam.quaternion)
     return cam
   }
 }
 
-/** The material a bead, a stick or a tube is drawn in: shaded, or flat. */
-function surface(lit: boolean, vertexColors = false): MeshStandardMaterial | MeshBasicMaterial {
-  return ghostable(
-    lit
-      ? new MeshStandardMaterial({ roughness: 0.6, metalness: 0.05, vertexColors })
-      : new MeshBasicMaterial({ vertexColors }),
-  )
+/**
+ * Where a surface is, which way it faces and what colour it is, in view space,
+ * for {@link SHADED_FRAGMENT}. One vertex shader for an instanced mesh — beads,
+ * sticks, caps, marks — and a plain one — the tube — whose colour is the
+ * instance's or the vertex's. The normal is carried through an instance's
+ * matrix the way three.js's own chunk carries it (each column's scale divided
+ * out), so a stick scaled long keeps its round section's normals. The clipping
+ * chunks are three's, for the depth slab's two planes.
+ */
+const SHADED_VERTEX = /* glsl */ `
+attribute float ${GHOST_ALPHA};
+varying vec3 vTint;
+varying vec3 vNormal;
+varying vec3 vEye;
+varying float vGhost;
+#include <clipping_planes_pars_vertex>
+void main() {
+  vec3 objectNormal = normal;
+  vec4 local = vec4(position, 1.0);
+  vTint = vec3(1.0);
+  #ifdef USE_COLOR
+    vTint = color;
+  #endif
+  #ifdef USE_INSTANCING
+    mat3 im = mat3(instanceMatrix);
+    objectNormal = im * (objectNormal / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])));
+    local = instanceMatrix * local;
+    #ifdef USE_INSTANCING_COLOR
+      vTint = instanceColor;
+    #endif
+  #endif
+  vGhost = ${GHOST_ALPHA};
+  vec4 mvPosition = modelViewMatrix * local;
+  vNormal = normalMatrix * objectNormal;
+  vEye = -mvPosition.xyz;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <clipping_planes_vertex>
 }
+`
 
 /**
- * Let a material draw each bead at its own alpha, from a {@link GHOST_ALPHA}
- * attribute.
+ * The surface, lit and faded (`structure/shading.ts`), at its bead's alpha.
+ * The eye is straight out of the page for an orthographic camera — every model
+ * is drawn with one (§25.3) — and the depth the fade reads is the distance
+ * along the line of sight, which is `vEye.z` for either camera.
+ */
+const SHADED_FRAGMENT = /* glsl */ `
+varying vec3 vTint;
+varying vec3 vNormal;
+varying vec3 vEye;
+varying float vGhost;
+#include <clipping_planes_pars_fragment>
+${SHADE_GLSL}
+${FADE_GLSL}
+void main() {
+  #include <clipping_planes_fragment>
+  if (vGhost < ${GHOST_GONE.toFixed(4)}) discard;
+  vec3 n = normalize(vNormal);
+  vec3 v = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vEye);
+  gl_FragColor = vec4(structureFade(structureShade(vTint, n, v), vEye.z), vGhost);
+  #include <colorspace_fragment>
+}
+`
+
+/**
+ * What a bead, a stick, a tube, a run's cap and a marked place are drawn in:
+ * the cell's own light (`structure/shading.ts`), the fade into the backdrop, and
+ * each bead's own alpha from a {@link GHOST_ALPHA} attribute.
  *
- * **Ghosting used to be a colour, and a colour is not transparency.** A ghosted
- * bead was its own colour mixed towards the page, which on a white page reads
- * as *pale* — the thing behind it is still hidden, because the geometry is
- * still opaque and still writes depth, and at an opacity of zero the bead does
- * not disappear, it becomes a white bead that punches a hole in whatever it is
- * in front of. The 2D painter never had this problem (`painter.ts` sets
- * `globalAlpha` and always has), so the same model exported to PDF and drawn on
- * screen disagreed about what ghosting meant. This is the screen catching up:
- * the alpha is real, `0` is gone and `1` is as drawn, exactly as §25.5 says.
+ * **Ghosting is an alpha, not a colour.** A ghosted bead was once its own
+ * colour mixed towards the page, which on a white page reads as *pale* — the
+ * thing behind it still hidden, because the geometry still wrote depth — and at
+ * an opacity of zero it did not disappear but became a page-coloured bead
+ * punching a hole in whatever it was in front of. The 2D painter never had that
+ * problem (it sets `globalAlpha`), so the screen caught up: the alpha is real,
+ * `0` is gone and `1` is as drawn, exactly as §25.5 says. A fragment under
+ * {@link GHOST_GONE} is **discarded** rather than blended, which is what makes
+ * zero mean *gone*: a discarded fragment writes no depth, so a bead faded all
+ * the way out stops hiding the model behind it.
  *
  * One attribute serves both kinds of geometry because GLSL does not care which
  * it came from: on an `InstancedMesh` an `InstancedBufferAttribute` of this name
  * is one value per instance, and on a plain `Mesh` a `BufferAttribute` of it is
- * one per vertex, and `attribute float` reads either.
- *
- * A fragment under {@link GHOST_GONE} is **discarded** rather than blended.
- * That is what makes zero mean *gone*: a discarded fragment writes no depth, so
- * a bead the reader has faded all the way out stops hiding the model behind it
- * instead of standing there invisibly in the way.
- *
- * `defaultAttributeValues` is the safety net for a geometry that has no such
- * attribute at all — the overlay's tubes, anything added later. Without it a
- * missing attribute reads as zero and every fragment would discard, which is a
- * model that silently does not draw.
+ * one per vertex. `defaultAttributeValues` is the net for a geometry that has
+ * none — without it a missing attribute reads as zero and every fragment would
+ * discard, a model that silently does not draw.
  */
-function ghostable<T extends MeshStandardMaterial | MeshBasicMaterial>(material: T): T {
-  material.transparent = true
-  // `defaultAttributeValues` is a real property of every three material and is
-  // missing from its types, so it is reached through a narrow cast rather than
-  // left out — without it a geometry with no such attribute reads zero and
-  // discards every fragment, which is a model that silently does not draw.
-  const defaults = material as unknown as { defaultAttributeValues?: Record<string, number[]> }
-  defaults.defaultAttributeValues = { ...defaults.defaultAttributeValues, [GHOST_ALPHA]: [1] }
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = `attribute float ${GHOST_ALPHA};\nvarying float vGhostAlpha;\n${shader.vertexShader}`.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>\n\tvGhostAlpha = ${GHOST_ALPHA};`,
-    )
-    shader.fragmentShader = `varying float vGhostAlpha;\n${shader.fragmentShader}`.replace(
-      '#include <dithering_fragment>',
-      `#include <dithering_fragment>\n\tif ( vGhostAlpha < ${GHOST_GONE.toFixed(4)} ) discard;\n\tgl_FragColor.a *= vGhostAlpha;`,
-    )
-  }
-  // Without a key of its own three would hand this material a program compiled
-  // for an unpatched one of the same kind, and the attribute would never exist.
-  material.customProgramCacheKey = () => GHOST_ALPHA
+function shadedMaterial(fade: FadeUniforms, vertexColors: boolean): ShaderMaterial {
+  const material = new ShaderMaterial({
+    uniforms: { ...fade },
+    vertexShader: SHADED_VERTEX,
+    fragmentShader: SHADED_FRAGMENT,
+    vertexColors,
+    transparent: true,
+    clipping: true,
+  })
+  withGhostDefault(material)
   return material
 }
 
-/** One value per instance or per vertex, filled opaque, for {@link ghostable}. */
+/** Ink's vertex shader: a position, its depth for the fade, and its bead's alpha. */
+const INK_VERTEX = /* glsl */ `
+attribute float ${GHOST_ALPHA};
+varying float vGhost;
+varying float vDepth;
+#include <clipping_planes_pars_vertex>
+void main() {
+  vec4 local = vec4(position, 1.0);
+  #ifdef USE_INSTANCING
+    local = instanceMatrix * local;
+  #endif
+  vGhost = ${GHOST_ALPHA};
+  vec4 mvPosition = modelViewMatrix * local;
+  vDepth = -mvPosition.z;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <clipping_planes_vertex>
+}
+`
+
+const INK_FRAGMENT = /* glsl */ `
+uniform vec3 inkColour;
+varying float vGhost;
+varying float vDepth;
+#include <clipping_planes_pars_fragment>
+${FADE_GLSL}
+void main() {
+  #include <clipping_planes_fragment>
+  if (vGhost < ${GHOST_GONE.toFixed(4)}) discard;
+  gl_FragColor = vec4(structureFade(inkColour, vDepth), vGhost);
+  #include <colorspace_fragment>
+}
+`
+
+/**
+ * Flat ink that belongs to the model and so fades and ghosts with it, as the
+ * page draws it: a gap's dashes, which say a chain has a hole, and the ruler's
+ * ticks, which say where on it a place is. Lines drawn *about* the model — the
+ * chords, the measurements — are {@link inkMaterial}, whole wherever they are.
+ */
+function fadedInkMaterial(fade: FadeUniforms, ink: string): ShaderMaterial {
+  const material = new ShaderMaterial({
+    uniforms: { ...fade, inkColour: { value: new Color(hexOf(ink)) } },
+    vertexShader: INK_VERTEX,
+    fragmentShader: INK_FRAGMENT,
+    transparent: true,
+    clipping: true,
+  })
+  withGhostDefault(material)
+  return material
+}
+
+/**
+ * A ghost alpha of 1 for a geometry with no such attribute — the compared
+ * model's tube, anything added later — which would otherwise read zero and
+ * discard every fragment. `defaultAttributeValues` is a real property of every
+ * `ShaderMaterial` whose type names only three's own three attributes.
+ */
+function withGhostDefault(material: ShaderMaterial): void {
+  const defaults = material as unknown as { defaultAttributeValues: Record<string, number[]> }
+  defaults.defaultAttributeValues = { ...defaults.defaultAttributeValues, [GHOST_ALPHA]: [1] }
+}
+
+/** Set an ink's colour, faded or flat. */
+function inkTo(material: Material, hex: number): void {
+  const shader = material as ShaderMaterial
+  if (shader.isShaderMaterial === true) (shader.uniforms['inkColour'].value as Color).setHex(hex)
+  else (material as MeshBasicMaterial).color.setHex(hex)
+}
+
+/**
+ * A run's round ends: a sphere of the tube's own radius at each bead given,
+ * where the spline starts or stops (`structure/spline.ts`), in its bead's
+ * colour and ghosted with it.
+ */
+function capsOf(structure: Structure, beads: readonly number[], radius: number, material: ShaderMaterial): InstancedMesh {
+  const mesh = new InstancedMesh(new SphereGeometry(1, 16, 12), material, Math.max(1, beads.length))
+  mesh.count = beads.length
+  mesh.geometry.setAttribute(GHOST_ALPHA, ghostAttribute(beads.length, true))
+  const matrix = new Matrix4()
+  beads.forEach((bead, at) => {
+    matrix.makeScale(radius, radius, radius)
+    matrix.setPosition(structure.x[bead], structure.y[bead], structure.z[bead])
+    mesh.setMatrixAt(at, matrix)
+  })
+  mesh.instanceMatrix.needsUpdate = true
+  // White until the first recolour, so `instanceColor` exists when the
+  // program is compiled and the shader reads it.
+  const white = new Color(1, 1, 1)
+  for (let at = 0; at < beads.length; at++) mesh.setColorAt(at, white)
+  mesh.userData['beads'] = Int32Array.from(beads)
+  mesh.frustumCulled = false
+  return mesh
+}
+
+/** One value per instance or per vertex, filled opaque, for {@link shadedMaterial}. */
 function ghostAttribute(count: number, instanced: boolean): BufferAttribute | InstancedBufferAttribute {
   const values = new Float32Array(Math.max(1, count)).fill(1)
   return instanced ? new InstancedBufferAttribute(values, 1) : new BufferAttribute(values, 1)
@@ -1331,7 +1561,7 @@ function inkMaterial(ink: string, opacity: number): MeshBasicMaterial {
 function cylinders(
   segments: ReadonlyArray<readonly [Vector3, Vector3]>,
   radius: number,
-  material: MeshBasicMaterial,
+  material: Material,
 ): InstancedMesh {
   const mesh = new InstancedMesh(new CylinderGeometry(1, 1, 1, 8, 1, true), material, Math.max(1, segments.length))
   mesh.count = segments.length
@@ -1348,13 +1578,6 @@ function cylinders(
   mesh.instanceMatrix.needsUpdate = true
   mesh.frustumCulled = false
   return mesh
-}
-
-/** Cumulative polyline length at each point, from zero. */
-function cumulative(points: Vector3[]): number[] {
-  const out = [0]
-  for (let k = 1; k < points.length; k++) out.push(out[k - 1] + points[k].distanceTo(points[k - 1]))
-  return out
 }
 
 /** What the geometry depends on, so a change elsewhere leaves it alone. */
