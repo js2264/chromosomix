@@ -7818,14 +7818,14 @@ worker (`src/sw.js`), which keeps the app working with no network, answers a pag
 hash they carry, since every view lives in the hash and every option a link takes in the query. Every
 other address in its scope goes to the network as if no worker were there: `llms.txt`, its pages and
 `llms-full.txt`, `robots.txt`, `sitemap.xml`, `THIRD-PARTY-NOTICES.txt`, the archived pins and
-previews, the notebooks (§18.10), and an address that is nothing, which the host answers with its
-404. The worker used to answer every page load with the app and pass a list of exceptions through,
-so each file beside the app that was not on the list — `llms.txt` typed into the address bar, the
-licences linked from *About* — opened as the landing page in any browser that had visited the site,
-while a hard reload, which skips the worker, a private window and every agent showed the file. Held
-by `test/unit/sw-navigation.test.ts`. A browser holding a worker from before takes the change as it
-takes any new build: when its reader accepts the bar offering the new version, or once every tab of
-the site is closed.
+previews, the notebooks (§18.10), the documentation's door at `docs/` (§32.1), and an address that
+is nothing, which the host answers with its 404. The worker used to answer every page load with the
+app and pass a list of exceptions through, so each file beside the app that was not on the list —
+`llms.txt` typed into the address bar, the licences linked from *About* — opened as the landing page
+in any browser that had visited the site, while a hard reload, which skips the worker, a private
+window and every agent showed the file. Held by `test/unit/sw-navigation.test.ts`. A browser holding
+a worker from before takes the change as it takes any new build: when its reader accepts the bar
+offering the new version, or once every tab of the site is closed.
 
 **The worker keeps a copy of the app only if it is this build's.** It asks the server for every
 file it keeps (`cache: 'no-cache'`), never the browser's HTTP cache, and before it keeps anything it
@@ -18951,8 +18951,9 @@ site built with Starlight and the Rapide theme. **Built**: the site, its theme, 
 per task, the reference pages read from the app, the release notes, the versions and their menu, the
 workflow that publishes them (`.github/workflows/docs.yml`), the checks below, and the doors to it
 from the app: the header's book beside the shortcuts (§5.5), *Documentation* in the palette's Help,
-a line in *About* before the source, the last lines of the command's `--help`, and a badge in the
-README; and the pictures, every one of them the real app's (§32.4).
+a line in *About* before the source, the last lines of the command's `--help`, a badge in the
+README, and `chromosomix.app/docs/` (§32.1); and the pictures, every one of them the real app's
+(§32.4).
 
 **Every door opens the root**, `https://doc.chromosomix.app/` (`documentation/site.ts`), not the
 build's own version's copy: the live site is built from `main` on every push (§11) and carries the
@@ -18972,6 +18973,18 @@ the code it describes, for the two reasons the reference pages give: each copy i
 tag's code, so its parameters are that release's; and a change to what the app does and the change to
 the page that says so are one pull request. The second repository holds built pages and nothing a
 person edits; its `main` carries a README saying so.
+
+**`chromosomix.app/docs/` sends whoever asks for it there.** It is the address a person, and above
+all an agent, told of chromosomix.app guesses for its documentation. Pages answers no redirect a site
+asks for, so `public/docs/index.html` is a page that is one: a refresh with no delay to the root,
+which a browser follows at once and a search engine reads as a permanent move; the root as its
+canonical address; and the root written out in its text, with `llms.txt` and `llms-full.txt`, for an
+agent that reads the page and follows neither. Pages itself sends `/docs` to `/docs/`, the service
+worker leaves both to the network (§11), and the sitemap does not list it. That address alone: a page
+under it, `/docs/<page>`, is the host's 404. Only the site build carries it — the pinned, desktop and
+package builds copy no `public/` — so a pull request's preview keeps its own documentation at
+`pr/<number>/docs/` (§32.5). `test/dom/llms.test.ts` holds each of the three to the root every other
+door opens.
 
 ### 32.2 One copy per release
 

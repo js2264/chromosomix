@@ -80,6 +80,10 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   console say *a 10% sample of the records (pairtools sample 0.1 --seed 1)*. On the command line,
   `--sample 0.1` (or `10%`, `2M`, `1,000,000`) and `--sample-seed`, for a task over a `.pairs` and
   for `chromosomix stats`.
+- **`chromosomix.app/docs` opens the documentation (§32.1).** The address people and agents guess
+  for it answered GitHub's 404; it now sends a browser straight on to <https://doc.chromosomix.app/>,
+  names that as its canonical address for search engines, and writes it out, with `llms.txt`, for an
+  agent that reads the page rather than following it.
 
 ### Changed
 

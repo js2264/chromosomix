@@ -75,6 +75,12 @@ describe('a navigation', () => {
     }
   })
 
+  it('to the documentation’s door is left to the network, with or without its slash', () => {
+    for (const path of ['/docs/', '/docs', '/docs/index.html']) {
+      expect(answers(path), path).toBe(false)
+    }
+  })
+
   it('to an archived build or a preview is left to the network', () => {
     for (const path of ['/v/5bbff1e/', '/v/5bbff1e/index.html', '/pr/12/']) {
       expect(answers(path), path).toBe(false)
