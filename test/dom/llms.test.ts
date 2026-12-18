@@ -3,8 +3,8 @@
  * The site's files for language models and crawlers: `llms.txt` and the pages
  * it links under `llms/`, which the app writes about itself
  * (`src/llms/render.ts`), the `llms-full.txt` the site build folds them into
- * with the README (`scripts/llms.mjs`), and `public/robots.txt` and
- * `sitemap.xml`.
+ * with the README (`scripts/llms.mjs`), and `public/robots.txt`,
+ * `sitemap.xml` and `docs/index.html`, the documentation's door.
  *
  * None of the first three is committed: every build of the site writes them
  * from its source, so what is deployed is what the app says. What they say is
@@ -32,6 +32,7 @@ import {
 import { taskCatalogue } from '@/analysis/catalogue'
 import { TASKS, taskById } from '@/analysis/registry'
 import { parseCommandLine, USAGE } from '@/cli/main'
+import { DOCS_URL } from '@/documentation/site'
 import { publicUsage } from '@/llms/cli'
 import { json, STORE_EXAMPLE, WORKSPACE_EXAMPLE } from '@/llms/data'
 import { LINK_EXAMPLES, LINK_KEYS, LINK_VIEWS, UNDOCUMENTED_KEYS } from '@/llms/links'
@@ -177,6 +178,37 @@ describe('robots.txt and sitemap.xml', () => {
     const pages = [...document.getElementsByTagName('loc')].map((element) => element.textContent)
     expect(pages).toContain('https://chromosomix.app/')
     for (const page of pages) expect(page).toMatch(/^https:\/\/chromosomix\.app\//)
+  })
+})
+
+describe('docs/index.html', () => {
+  // The address an agent told of chromosomix.app guesses for its documentation,
+  // which is on a host of its own (SPECS §32.1). Pages sends no redirect a site
+  // asks for, so the page is the redirect: each of its three ways out must name
+  // the documentation's root, as every other door to it does.
+  const page = new DOMParser().parseFromString(read('public/docs/index.html'), 'text/html')
+
+  it('sends a browser to the documentation at once', () => {
+    const refresh = page.querySelector('meta[http-equiv="refresh"]')?.getAttribute('content')
+    expect(refresh).toBe(`0; url=${DOCS_URL}`)
+  })
+
+  it('names the documentation as its canonical address, for a search engine', () => {
+    expect(page.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(DOCS_URL)
+  })
+
+  it('writes the address out, for an agent that follows neither', () => {
+    expect(page.querySelector('h1 a')?.getAttribute('href')).toBe(DOCS_URL)
+    expect(page.body.textContent).toContain(DOCS_URL)
+    // And the files for language models, as the site build writes them: nothing else.
+    const links = new Set([...page.querySelectorAll('a')].map((anchor) => anchor.getAttribute('href')))
+    expect(links).toEqual(
+      new Set([DOCS_URL, 'https://chromosomix.app/llms.txt', 'https://chromosomix.app/llms-full.txt']),
+    )
+  })
+
+  it('is not in the sitemap, which lists the site’s own pages', () => {
+    expect(read('public/sitemap.xml')).not.toContain('/docs')
   })
 })
 
