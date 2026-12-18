@@ -19985,7 +19985,7 @@ its self-containment check, and a page opened from `file://` can fetch neither a
 model, so the feature is compiled out there: no task, no card, no runtime. Every other target carries
 it.
 
-### 34.6 Windows kept between visits
+### 34.6 Windows kept between visits, and the file they are written to
 
 Computed windows are written to the **Cache Storage**, under
 `/predict/<model SHA-256>/<reference digest>/<sequence>/<k>`. The model's digest is in the key
@@ -19996,6 +19996,40 @@ over an extent already browsed costs nothing but the reads.
 
 The cache is the reader's, under the app's own origin, and is cleared with the app's other storage;
 its size is reported where the other caches are.
+
+**And it is what an export is written from.** A predicted row carries the computed row's export
+buttons — bigWig, bedGraph, TSV (§18.7) — and the file they write is **the stretches the model has
+been run over, and no others**:
+
+- **Sparse, and that is the honest answer.** A predicted track is defined only where the model has
+  spoken. Both formats carry arbitrary intervals, so a stretch nobody has predicted is *absent*
+  rather than written as zero, which is the rule every other track here keeps for a bin with no
+  value. A window the model **refused** — too much unreadable sequence — is the same absence: the
+  file claims exactly what the model claimed.
+- **Out of the cache, not out of the lane.** The set in the annotations worker lets
+  full-resolution windows go as it reaches its memory budget, keeping their summaries, so after a
+  run over a whole genome it holds a fraction of what was computed. That is right for a lane, which
+  only ever draws a screenful, and wrong for a file: *export this track* means the track, not the
+  part of it that happens to still be in memory. The cache is the complete record, and a window
+  read back from it is the window that was computed, bit for bit.
+- **The same numbers the lane draws**, which is a thing to be held to rather than hoped for: the
+  per-position blend a lane does and the whole-sequence blend a file needs are two shapes of one
+  arithmetic (`predict/blend.ts`), and they are tested against **each other**, base for base, over
+  runs, holes, a lone window and a circle's origin. A reader who exports what they are looking at
+  and opens it in IGV beside this app must not find two tracks.
+- **It says what it wrote.** A sparse file is surprising: a reader who has browsed a few windows
+  gets a track defined over 40 kb of a 12 Mb genome and nothing in the file says that is all they
+  asked for. One sentence does — how much, in how many stretches, and that a predicted track is
+  written only where the model has been run — and a row with **nothing** predicted yet says so
+  instead of writing an empty file (§10, §8.5). Silence was what it did before: every export button
+  on a predicted row returned without a file and without a word, because `exportEntry` looks for a
+  stored profile and a prediction has none.
+- The TSV's `#` lines name the model, the checkpoint, the catalogue, the track and the units, so a
+  file found on a disk a year later names the thing that made it.
+
+*Not yet built*: a streaming writer. The spans are materialised before they are written, which is
+a few hundred megabytes for a whole yeast genome at base resolution and would not do for a larger
+one.
 
 ### 34.7 The task: *Predicted coverage*
 

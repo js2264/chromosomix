@@ -69,6 +69,14 @@ export class SessionPredict {
     return this.predict.note()
   }
 
+  /** One predicted row as the stretches a file is written from (§34.6). */
+  async exportRow(
+    rowId: string,
+    onProgress?: (done: number, total: number, contig: string) => void,
+  ): ReturnType<PredictSession['exportRow']> {
+    return this.predict.exportRow(rowId, onProgress)
+  }
+
   /**
    * What the task's form shows, from what has been read so far.
    *

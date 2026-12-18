@@ -52,7 +52,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   computes what it draws. **Run** is never greyed out for being at too wide a view: the rows are
   made and fill in as you browse, and *whole sequences* is there to predict it all at once. The
   browse cap is counted against the view rather than against the half-a-view margin every sample
-  is fetched with, so a cap stated as 86.4 kb no longer turns a lane off at about 43 kb.
+  is fetched with, so a cap stated as 86.4 kb no longer turns a lane off at about 43 kb. A
+  predicted row **exports**, as bigWig, bedGraph or TSV: the stretches the model has been run over
+  and no others — a stretch nobody predicted is absent rather than written as zero — read from the
+  window cache rather than from the lane, so a run over whole sequences writes all of it and not
+  the part still in memory. It says how much it wrote, and a row with nothing predicted yet says
+  so instead of writing an empty file. Those buttons used to do nothing at all, silently.
 - **Track attributes: what each track is, written beside it (§8.24).** A track or a map can carry
   attributes — `biosample: K562`, `target: CTCF`, `stage: 30m` — and the 1D browser draws the chosen
   ones as a strip of slim coloured cells before the data, after the names when they stand in their

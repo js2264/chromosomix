@@ -20,9 +20,10 @@
 
 import type { AnnotationClient } from '../annotations/worker/client'
 import type { PredictedWindow } from '../annotations/worker/predicted'
-import { WindowCache, referenceKey } from './cache'
+import { blendTrack, type PredictedSpan } from './blend'
+import { WindowCache, listWindows, referenceKey } from './cache'
 import { oneHot, unknownFraction, windowCount, windowResidues, type Grid } from './grid'
-import type { PredictModel } from './model'
+import type { PredictModel, PredictUnits } from './model'
 import type { OpenResult, PredictRequest, PredictResponse, RunResult } from './protocol'
 import { digest, fetchModel, type Provider } from './runtime'
 import { spawnPredictWorker } from '../worker/spawn'
@@ -107,9 +108,58 @@ export class PredictEngine {
     private readonly annotations: AnnotationClient,
     private readonly modelUrl: string,
     private readonly sha256: string | undefined,
-    reference: string,
+    private readonly reference: string,
   ) {
     this.cache = new WindowCache(spec.digest, reference)
+  }
+
+  /**
+   * Everything this model has predicted for this reference, one track of it,
+   * as the stretches a file is written from (§34.6).
+   *
+   * **Out of the cache, not out of the annotations worker.** The set there
+   * lets full-resolution windows go as it reaches its memory budget, keeping
+   * their summaries, so after a run over a whole genome it holds a fraction of
+   * what was computed — right for a lane, which only ever draws a screenful,
+   * and wrong for an export, where *this track* means the track. The cache is
+   * the complete record, and a window read back from it is the window that was
+   * computed, bit for bit.
+   *
+   * A sequence at a time, so the largest thing alive is one chromosome's
+   * values rather than a genome's, and `onProgress` after each: a yeast genome
+   * is sixteen reads of a few hundred windows and a human one would not be.
+   */
+  async exportTrack(
+    track: number,
+    units: PredictUnits,
+    onProgress?: (done: number, total: number, contig: string) => void,
+  ): Promise<PredictedSpan[]> {
+    const { grid, model, contigs } = this.spec
+    const circular = new Set(this.spec.circular)
+    const held = await listWindows(this.spec.digest, this.reference)
+    const out: PredictedSpan[] = []
+    const names = contigs.filter((contig) => (held.get(contig.name)?.length ?? 0) > 0)
+    for (const [at, contig] of names.entries()) {
+      onProgress?.(at, names.length, contig.name)
+      const wanted = held.get(contig.name) ?? []
+      const read = await this.cache.read(contig.name, wanted)
+      out.push(
+        ...blendTrack({
+          contig: contig.name,
+          length: contig.length,
+          grid,
+          circular: circular.has(contig.name),
+          tracks: model.tracks.length,
+          track,
+          scale: model.scale[track] ?? 1,
+          space: model.output.space,
+          units,
+          windows: [...read].map(([k, values]) => ({ k, values })),
+        }),
+      )
+    }
+    onProgress?.(names.length, names.length, '')
+    return out
   }
 
   /** The reference's key, for a cache shared across sessions on one assembly. */

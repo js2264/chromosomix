@@ -45,7 +45,9 @@ import type { TrackSampleSet } from '../annotations/types'
 import type { AnnotationStore } from '../annotations/store'
 import type { GroupSettings } from '../annotations/groups'
 import { fmt } from '../ui/dom'
+import { spansToIntervals } from '../predict/blend'
 import { chooseSaveTarget, downloadBlob, exportBaseName, fileStamp } from '../ui/export'
+import { messageToast } from '../ui/toast'
 import { AnalysisDrawer } from '../ui/AnalysisDrawer'
 import { AnalysisPanelCard } from '../ui/AnalysisPanelCard'
 import { groupNameOn, syntheticEntry, syntheticId, type SyntheticFormat } from '../ui/synthetic'
@@ -121,6 +123,26 @@ export interface AnalysisWorkspaceHost {
   predict?: RunnerHost['predict']
   /** Stop a prediction in flight. */
   cancelPrediction?(): void
+  /**
+   * One predicted row as the stretches a file is written from (§34.6).
+   *
+   * A predicted row is a computed row in every other respect, and its export
+   * buttons are the computed ones — but its numbers are in neither of the two
+   * places {@link exportEntry} looks. They are not a stored profile, because
+   * no analysis runner made them, and they are not on the entry, because a
+   * track is not a set of intervals. They are windows in a cache, and only the
+   * session that opened the model can reach them.
+   */
+  exportPredicted?(
+    rowId: string,
+    onProgress?: (done: number, total: number, contig: string) => void,
+  ): Promise<{
+    spans: Array<{ contig: string; start: number; end: number; values: Float32Array }>
+    track: string
+    units: string
+    model: { name: string; tracks: string[]; descriptions: Record<string, string> }
+    checkpoint: { id: string; title: string; catalogue: string }
+  } | null>
   /** The reader chose `binsize` on a task's *Resolution* row. */
   chooseResolution?(task: AnalysisTask, binsize: number): void
   /**
@@ -1242,6 +1264,16 @@ export class AnalysisWorkspace {
       return
     }
 
+    // A predicted row's numbers are in neither place this method looks: no
+    // runner made them, so there is no stored profile, and a track is not a
+    // set of intervals, so they are not on the entry either (§34.6). Before
+    // this they fell through to the `return` below, and every export button on
+    // a predicted row did nothing at all, silently.
+    if (entry.card === 'predicted') {
+      await this.exportPredictedRow(entry, format, base, stamp)
+      return
+    }
+
     const held = this.profiles.get(entry.id)
     if (held === undefined) return
 
@@ -1317,6 +1349,101 @@ export class AnalysisWorkspace {
    * genome's worth of two sampled tracks against the chance of a second one is
    * megabytes kept for a button nobody may press again.
    */
+  /**
+   * A predicted row as a file: **the stretches that have been predicted**, and
+   * no others (§34.6).
+   *
+   * The sparse answer is the honest one and the formats carry it natively: a
+   * bigWig and a bedGraph are both arbitrary intervals, so a stretch nobody
+   * has run the model over is *absent* rather than written as zero — the same
+   * rule every other track this app writes keeps for a bin with no value
+   * (§18.7). An importer reading it back gets a track defined exactly where
+   * the model has spoken.
+   *
+   * Everything ever predicted for this model and reference, out of the cache
+   * rather than out of the lane: see `PredictEngine.exportTrack`.
+   */
+  private async exportPredictedRow(
+    entry: AnnotationEntry,
+    format: SyntheticFormat,
+    base: string,
+    stamp: string,
+  ): Promise<void> {
+    const gather = this.host.exportPredicted
+    if (gather === undefined || format === 'bed' || format === 'anchors') return
+    // Where it goes first, while the press is still the reader's: reading a
+    // genome of windows out of the cache can outlast the moment a browser will
+    // still open a save dialog for (`ui/export.ts`).
+    const target = await chooseSaveTarget(
+      `${base}-${stamp}.${format === 'tsv' ? 'tsv' : format === 'bedgraph' ? 'bedGraph' : 'bw'}`,
+      format === 'tsv'
+        ? 'text/tab-separated-values'
+        : format === 'bedgraph'
+          ? 'text/plain'
+          : 'application/octet-stream',
+    )
+    if (target === null) return
+    const made = await gather(entry.id)
+    // The model closed while the dialog was open, or the row is not this
+    // session's: the row goes with it, so this is the moment between the two.
+    if (made === null) return
+    const grid = this.host.contigs()
+    const provenance = predictedProvenance(made, this.host.context())
+    if (made.spans.length === 0) {
+      // Nothing predicted yet is a thing to **say**. An empty bigWig is a file
+      // a reader opens in IGV and wonders about, and a button that does
+      // nothing at all is what §8.5 forbids outright — which is what this was
+      // before, for every predicted row, in every format.
+      messageToast(
+        `${entry.label}: nothing has been predicted yet. Browse to a stretch, or run ` +
+          'Predicted coverage over whole sequences, and export it then.',
+      )
+      return
+    }
+    const spans = spansToIntervals(made.spans)
+    if (format === 'tsv') {
+      await target.write(
+        new Blob([...spansToTsv(entry.label, made.units === 'cpm' ? 'CPM' : '', spans, grid, provenance)], {
+          type: 'text/tab-separated-values',
+        }),
+      )
+    } else if (format === 'bedgraph') {
+      await target.write(new Blob([...spansToBedGraph(spans, grid, provenance)], { type: 'text/plain' }))
+    } else {
+      await target.write(
+        await writeBigWig({
+          contigs: grid.map((contig) => ({ name: contig.name, length: contig.length })),
+          spans,
+        }),
+      )
+    }
+    this.notePredictedExport(entry.label, made.spans, grid)
+  }
+
+  /**
+   * How much of the reference a predicted file covers, said after it is
+   * written (§34.6).
+   *
+   * A sparse file is the right answer and a surprising one: a reader who has
+   * browsed a few windows and exports gets a track defined over 40 kb of a
+   * 12 Mb genome, and nothing in the file itself tells them that is all they
+   * asked for. One sentence does.
+   */
+  private notePredictedExport(
+    label: string,
+    spans: ReadonlyArray<{ start: number; end: number }>,
+    grid: ReadonlyArray<{ length: number }>,
+  ): void {
+    const written = spans.reduce((sum, span) => sum + (span.end - span.start), 0)
+    const whole = grid.reduce((sum, contig) => sum + contig.length, 0)
+    const share = whole > 0 ? ` — ${fmt.pct(written / whole, written / whole < 0.1 ? 1 : 0)} of the reference` : ''
+    messageToast(
+      `${label}: ${fmt.bp(written)} written${share}, in ` +
+        `${fmt.int(spans.length)} ${spans.length === 1 ? 'stretch' : 'stretches'}. ` +
+        'A predicted track is written only where the model has been run.',
+    )
+  }
+
   private async exportDerived(
     entry: AnnotationEntry,
     format: SyntheticFormat,
@@ -1501,6 +1628,46 @@ function countedAs(output: IntervalsOutput): string {
  * the assembly was given, and calling it “this file’s” would name a resolution
  * nothing was measured at.
  */
+/**
+ * What a predicted file says about itself, in its ‘#’ comment lines (§34.6).
+ *
+ * The model, the checkpoint and the catalogue it came from, so a TSV found on
+ * a disk a year later names the thing that made it — and the units, because
+ * CPM and the model's own arcsinh are different numbers and the file is one or
+ * the other. The framing is the **sequence**, not a contact map's grid: there
+ * is no map here, and a label claiming one would be a provenance that lies.
+ */
+function predictedProvenance(
+  made: { track: string; units: string; model: { name: string }; checkpoint: { id: string; title: string; catalogue: string } },
+  context: AnalysisContext | null,
+): Provenance {
+  return {
+    task: 'predicted',
+    taskVersion: 1,
+    params: {
+      model: made.checkpoint.title,
+      checkpoint: made.checkpoint.id,
+      catalogue: made.checkpoint.catalogue,
+      track: made.track,
+      units: made.units,
+    },
+    framing: {
+      uri: context?.uri ?? '',
+      label: `${made.checkpoint.title} over the reference, where it has been run`,
+      binsize: 1,
+      binsPerCell: 1,
+      rows: [0, 0],
+      cols: [0, 0],
+      balance: false,
+      value: '',
+      normalise: null,
+      level: 'bin',
+    },
+    app: VERSION,
+    createdAt: new Date().toISOString(),
+  }
+}
+
 function derivedProvenance(
   entry: AnnotationEntry,
   op: TrackOp,

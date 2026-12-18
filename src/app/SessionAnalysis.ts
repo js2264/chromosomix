@@ -542,6 +542,12 @@ export class SessionAnalysis {
       predict: (task, params, onProgress, cancelled, framing) =>
         this.predicting().run(task, params, onProgress, cancelled, framing),
       cancelPrediction: () => this.predictor?.cancel(),
+      // One predicted row's numbers, out of the cache rather than the lane
+      // (§34.6). `predictor` and not `predicting()`: an export of a row whose
+      // model is not open has nothing to read, and opening one to find that
+      // out would fetch sixty megabytes to answer *nothing yet*.
+      exportPredicted: async (rowId, onProgress) =>
+        (await this.predictor?.exportRow(rowId, onProgress)) ?? null,
       // Taken rather than read: the rows belong to the first workspace built
       // after the switch, and a second one — a later navigation, a reload of the
       // chunk — must not be handed the same numbers again under ids the store

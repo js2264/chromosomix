@@ -23,6 +23,7 @@ import { PredictEngine } from './engine'
 import { gridOf } from './grid'
 import type { Checkpoint } from './catalogue'
 import type { PredictModel, PredictUnits } from './model'
+import type { PredictedSpan } from './blend'
 import { drain, WindowQueue } from './queue'
 import { predictedNote, rowIdOf, setIdOf } from './run'
 
@@ -240,6 +241,27 @@ export class PredictSession {
       cached: after.cached - before.cached,
       gaps: after.gaps - before.gaps,
     }
+  }
+
+  /**
+   * One predicted row as the stretches a file is written from (§34.6).
+   *
+   * `null` where the row is not one of this session's — a set closed, a
+   * workspace restored against another model — which is the moment between a
+   * row going and its card noticing.
+   */
+  async exportRow(
+    rowId: string,
+    onProgress?: (done: number, total: number, contig: string) => void,
+  ): Promise<{ spans: PredictedSpan[]; track: string; units: PredictUnits; model: PredictModel; checkpoint: Checkpoint } | null> {
+    const open = this.open
+    if (open === null) return null
+    const track = open.rows.get(rowId)
+    if (track === undefined) return null
+    const at = open.model.tracks.indexOf(track)
+    if (at < 0) return null
+    const spans = await open.engine.exportTrack(at, open.units, onProgress)
+    return { spans, track, units: open.units, model: open.model, checkpoint: open.checkpoint }
   }
 
   /** Stop a run; the windows already made stay. */

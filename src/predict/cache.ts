@@ -125,6 +125,49 @@ export class WindowCache {
   }
 }
 
+/**
+ * Every window this cache holds for its model and reference, by sequence.
+ *
+ * The cache is the **complete** record of what a model has predicted and the
+ * set in the annotations worker is not: that set lets full-resolution windows
+ * go as it reaches its memory budget, keeping their summaries, so after a run
+ * over a whole genome it holds a fifth of what was computed. A lane is right
+ * to work that way — it only ever draws a screenful — and an export is not,
+ * because *export this track* means the track and not the part of it that
+ * happens to still be in memory (§34.6).
+ *
+ * In ascending `k` per sequence, which is the order a blend wants and the
+ * order a file is written in. A browser with no cache answers with nothing,
+ * exactly as every read does.
+ */
+export async function listWindows(model: string, reference: string): Promise<Map<string, number[]>> {
+  const out = new Map<string, number[]>()
+  try {
+    const store = globalThis.caches
+    if (store === undefined) return out
+    const cache = await store.open(CACHE_NAME)
+    const prefix = `${KEY_ORIGIN}/predict/${model}/${reference}/`
+    for (const request of await cache.keys()) {
+      if (!request.url.startsWith(prefix)) continue
+      const rest = request.url.slice(prefix.length)
+      const slash = rest.lastIndexOf('/')
+      if (slash < 0) continue
+      const k = Number(rest.slice(slash + 1))
+      if (!Number.isInteger(k) || k < 0) continue
+      // The name was encoded on the way in, and a sequence may be called
+      // anything a FASTA header allows.
+      const contig = decodeURIComponent(rest.slice(0, slash))
+      const held = out.get(contig)
+      if (held === undefined) out.set(contig, [k])
+      else held.push(k)
+    }
+  } catch {
+    return out
+  }
+  for (const windows of out.values()) windows.sort((a, b) => a - b)
+  return out
+}
+
 /** How many windows the cache holds, and roughly how many bytes — for *What this browser is remembering*. */
 export async function cacheUsage(): Promise<{ windows: number; bytes: number }> {
   try {
