@@ -79,6 +79,28 @@ export function applyTheme(choice: ThemeChoice): void {
   else root.setAttribute('data-theme', choice)
 }
 
+/**
+ * Call `onChange` whenever the effective theme changes: either the explicit
+ * `data-theme` override or, in its absence, the system preference. Returns the
+ * teardown. For a surface that paints its own pixels in the theme's colours —
+ * the map's labels, a 3D model's backdrop — which a canvas cannot read off the
+ * stylesheet as it changes.
+ */
+export function watchTheme(onChange: () => void): () => void {
+  const media = window.matchMedia?.('(prefers-color-scheme: dark)')
+  const observer =
+    typeof MutationObserver === 'undefined'
+      ? null
+      : new MutationObserver(() => onChange())
+  observer?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  const listener = (): void => onChange()
+  media?.addEventListener?.('change', listener)
+  return () => {
+    observer?.disconnect()
+    media?.removeEventListener?.('change', listener)
+  }
+}
+
 /** Restore the stored choice. Safe to call before the app mounts. */
 export function initTheme(): ThemeChoice {
   const choice = read()

@@ -98,6 +98,8 @@ import {
 import { resolveColours, type BeadColours, type StructureKey, type StructureLevel } from '../structure/colour'
 import {
   CELL_FRAME_WIDTH,
+  PAPER_PALETTE,
+  PAPER_WORDS,
   drawCellFrame,
   drawStructure,
   type StructureView,
@@ -124,7 +126,8 @@ import type { RenderPalette, StructureRenderer } from '../structure/three'
 import { STRUCTURE_DRAG_TYPE, button, dragHasStructure, el, fmt, trimNumber } from '../ui/dom'
 import { TAB_WALKS, tabAmong, tabStep } from '../ui/tabWalk'
 import { cardTitle, icon, iconButton } from '../ui/icons'
-import { readCanvasPalette } from '../ui/canvasPalette'
+import { figurePaper, readCanvasPalette } from '../ui/canvasPalette'
+import { watchTheme } from '../ui/ThemeToggle'
 import type { Modal } from '../ui/Modal'
 import { stageDialog } from '../ui/StageDialog'
 import { cellHeightOf, heightBar } from './cellHeight'
@@ -639,6 +642,9 @@ export class StructurePanel implements DeckCell {
       window.removeEventListener('keyup', this.onKeyUp)
       window.removeEventListener('blur', this.onWindowBlur)
     })
+    // The backdrop follows the theme (§25.3), and a canvas cannot read the
+    // stylesheet as it changes: so the cell is told, and repaints.
+    this.unsubscribes.push(watchTheme(() => this.repaint()))
     // The shared preferences this cell reads (`STRUCTURE_OPTIONS`).
     // It never heard them change: turning the key off on the Map card left the
     // model's key drawn until something else happened to repaint the cell.
@@ -837,12 +843,13 @@ export class StructurePanel implements DeckCell {
    * The model as paths, framed by the cell's edge — the card's PDF and the
    * deck's cell of it alike, so the two cannot be different drawings.
    *
-   * In the cell's own colours, which are the ones the GPU's picture is lit in:
-   * the paper, the ink of its lines and its names. A fixed palette of its own
-   * made the PDF of a model a shade different from its PNG.
+   * In the colours a model leaves the app in ({@link exportPalette}), which
+   * are the ones the GPU's picture is lit in for the PNG: the backdrop, the ink
+   * of its lines and its names. A fixed palette of its own once made the PDF
+   * of a model a shade different from its PNG.
    */
   private drawVector(ctx: CanvasRenderingContext2D, box: { width: number; height: number }, view: StructureView): void {
-    drawStructure(ctx, box, view, this.palette())
+    drawStructure(ctx, box, view, this.exportPalette())
     this.drawKeyInto(ctx, box, view)
     drawCellFrame(ctx, box, readCanvasPalette(this.el).plotBorderColor, CELL_FRAME_WIDTH)
   }
@@ -865,7 +872,7 @@ export class StructurePanel implements DeckCell {
       marks: style.colourBy === STRUCTURE_COLOUR_MARKS && manual !== undefined ? manual.marks : null,
     })
     if (key === null) return
-    const palette = this.palette()
+    const palette = this.exportPalette()
     // The map's figure key's font and edge, so the two keys of a deck read alike.
     drawFigureKey(ctx, box, key, { font: KEY_FONT, ink: palette.ink, paper: palette.background, border: palette.ink })
   }
@@ -876,7 +883,7 @@ export class StructurePanel implements DeckCell {
     const scale = scaleForDpi(dpi)
     const width = Math.max(1, this.wrap.clientWidth)
     const height = Math.max(1, this.wrap.clientHeight)
-    const out = this.renderer.snapshot(width * scale, height * scale)
+    const out = this.renderer.snapshot(width * scale, height * scale, { palette: this.exportPalette() })
     // The cell's edge, which is what says where a model zoomed past it is cut
     // (§25.7) — at the map's plot border's weight at this resolution.
     const ctx = out?.getContext('2d') ?? null
@@ -956,7 +963,7 @@ export class StructurePanel implements DeckCell {
     return this.renderer.snapshot(
       Math.max(1, this.wrap.clientWidth) * dpr,
       Math.max(1, this.wrap.clientHeight) * dpr,
-      { centre: false },
+      { centre: false, palette: this.exportPalette() },
     )
   }
 
@@ -2317,9 +2324,61 @@ export class StructurePanel implements DeckCell {
   // Drawing
   // -------------------------------------------------------------------------
 
+  /**
+   * The cell's colours on screen, read off the cell itself, which follows the
+   * theme while the centre column round it keeps the light palette (§25.3):
+   * the backdrop, the colour the model fades into, the ink of the lines drawn
+   * on it, and the chip and the text of its words and its key — grey and dark
+   * ink on the light theme, near-black and light ink on the dark.
+   */
   private palette(): RenderPalette {
-    const read = readCanvasPalette(this.el)
-    return { background: read.labelHaloColor, ink: read.labelColor, halo: read.labelHaloColor }
+    return this.paletteOff(this.wrap)
+  }
+
+  /**
+   * The colours a model leaves the app in: the light theme's, whichever theme
+   * it is looked at in (§7.2, §25.7) — read off the hidden node every figure is
+   * redrawn on for its export (`figurePaper`), to which the stylesheet pins the
+   * cell's light colours as it pins the light palette. The PNG, the PDF, the
+   * deck's figure of the cell and *Copy this* are all drawn in these.
+   */
+  private exportPalette(): RenderPalette {
+    return this.paletteOff(figurePaper())
+  }
+
+  /** The cell's colours as an element wears them, its words set as the cell's labels are. */
+  private paletteOff(source: Element): RenderPalette {
+    const from = getComputedStyle(source)
+    const pick = (name: string, fallback: string): string => {
+      const value = from.getPropertyValue(name).trim()
+      return value === '' ? fallback : value
+    }
+    const light = PAPER_PALETTE
+    // The words as the cell's own labels are set, so a figure's names are
+    // the size and the face of the ones on screen (`.structure-label`).
+    const set = getComputedStyle(this.labelsEl)
+    const size = Number.parseFloat(set.fontSize)
+    const chip = pick('--structure-chip', light.halo)
+    return {
+      background: chip,
+      ink: pick('--structure-text', light.ink),
+      halo: chip,
+      words: {
+        size: Number.isFinite(size) && size > 0 ? size : PAPER_WORDS.size,
+        family: set.fontFamily === '' ? PAPER_WORDS.family : set.fontFamily,
+        accent: pick('--accent', PAPER_WORDS.accent),
+      },
+      line: pick('--structure-line', light.line),
+      backdrop: {
+        stops: [
+          pick('--structure-backdrop-inner', light.backdrop.stops[0]),
+          pick('--structure-backdrop-middle', light.backdrop.stops[1]),
+          pick('--structure-backdrop-outer', light.backdrop.stops[2]),
+        ],
+        fade: pick('--structure-fade', light.backdrop.fade),
+      },
+      plain: pick('--structure-plain', light.plain),
+    }
   }
 
   private schedule(): void {
@@ -2622,6 +2681,10 @@ export class StructurePanel implements DeckCell {
       this.labelsEl.replaceChildren()
       return
     }
+    // The cell's own ground under the canvas, as the model is drawn on it, so
+    // a model still loading — or with no GPU at all — sits on the ground it
+    // will be drawn on (§25.3).
+    this.wrap.classList.toggle('is-plain', !view.style.backdrop)
     // The key first, before the renderer is asked for anything: it is DOM,
     // it says what the colours mean, and its rows are controls — a sequence
     // ghosted from it, a colour picked on it — that should work while the
@@ -3510,6 +3573,25 @@ export class StructurePanel implements DeckCell {
           ? []
           : [toggleIcon('link-2', style.chords ? 'Hide the chords' : 'Show the chords', style.chords, (on) => this.restyleAll({ chords: on }))]),
         select(loopChoices, style.loops, (value) => this.restyleAll({ loops: value })),
+      ),
+    )
+
+    // The ground, before the fog that sinks the model into it: the theme's
+    // backdrop, or the page's own colour — which every export follows.
+    rows.push(
+      settingsField(
+        'backdrop',
+        row(
+          toggleIcon(
+            'wallpaper',
+            style.backdrop
+              ? 'Take the backdrop away: the model on a plain ground, here and in every export'
+              : 'Lay the model on the backdrop, here and in every export',
+            style.backdrop,
+            (on) => this.restyleAll({ backdrop: on }),
+            { class: 'structure-backdrop-toggle' },
+          ),
+        ),
       ),
     )
 
