@@ -659,6 +659,44 @@ command line's separate blend, 38,731 bases away from a seam match a hand count 
 base's own bin exactly, 1,221 whole bins are flat, and the 2,292 bases inside a cross-fade are
 blended rather than stepped.
 
+### 11.5.1 Borzoi itself: converted, verified, and not yet running
+
+Calico's fold 0 was loaded from its published checkpoint — a Keras 2.9 file read under Keras 3,
+which needs four documented repairs, all of them recorded with the recipe — sliced from 7,611 human
+tracks to six K562 ones, and written as a single 878 MB ONNX carrying `output.bin = 32`.
+
+Two checks, and they ask different questions:
+
+- **Is it the same model?** Against one window through the sliced Keras model, saved before
+  anything was converted: r = 1.0000000000 on each of the six tracks, worst absolute difference
+  1.3 × 10⁻⁶ on a range of 0.257.
+- **Did the weights land in the right places?** Against the assay rather than against arithmetic:
+  the `DNASE_K562` track it predicts over chr21:34,001,696–34,198,304 correlates at Pearson
+  **0.957** (Spearman 0.764) with the measured signal of ENCFF413AHU — the very experiment Borzoi's
+  own target table names for that track. The second DNase replicate reaches 0.785; the
+  minus-strand RNA track, which should not look like DNase, 0.374. A model whose weights had been
+  mismatched by the Keras repairs could not produce that.
+
+What it has not done is run. The command line's WebAssembly runtime and the browser on a software
+GPU both fail the same way — `std::bad_alloc` inside `OrtRun`, about thirty seconds in — because
+878 MB of weights and a 1,024 MiB stem activation do not share a 32-bit heap, and the software
+adapter left part of the graph on the processor. That is the gate §11.5 predicts, met exactly
+where it predicts it.
+
+Two things follow, and neither is a conclusion about Borzoi:
+
+1. **A real adapter was never tried.** On one, the activations stay in GPU memory and the heap
+   holds the weights alone. Nothing measured here says whether that is enough; the status bar's
+   GPU panel reports the number that decides it.
+2. **The published file is unsplit.** The 1 GiB stem was shown to cut into eight 128 MiB pieces
+   with identical output, and the four widest tower blocks take the same treatment, but that
+   surgery is not in the file on the bucket.
+
+There is also a smaller finding worth recording: the accelerator's agreement check (§34.5) runs
+the model a second time on WebAssembly, which is the runtime that cannot hold this model. A model
+too large for the reference cannot currently be checked against it, and so cannot be opened on the
+GPU either — a model that outgrows its own safety check is a case §34.5 was not written for.
+
 ### 11.6 What a third model would need
 
 A model is openable here if its output is **per-base coverage over a fixed central window** of a

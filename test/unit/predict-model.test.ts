@@ -441,3 +441,45 @@ describe('a model that answers in bins, as published', () => {
     expect(model.output.offset).toBe(model.input.length - model.output.offset - model.output.length)
   })
 })
+
+/**
+ * Borzoi, as published: the first binned model here that is a real one
+ * (§34.10b). Six tracks of a head that has 7,611, 32 bp bins, 524 kb of input
+ * — and a grid whose tile is 196 kb rather than the 1.8 kb everything else in
+ * this file assumes. The fixture is the published description.
+ */
+describe('Borzoi, as published', () => {
+  const borzoi = readFileSync(new URL('../golden/predict/borzoi-k562.model.json', import.meta.url), 'utf8')
+
+  it('is read whole, bins and all', () => {
+    const model = describeModel(borzoi)
+    expect(typeof model).not.toBe('string')
+    if (typeof model === 'string') return
+    expect(model.input.length).toBe(524_288)
+    expect(model.input.layout).toBe('channels-last')
+    expect(model.output.length).toBe(196_608)
+    expect(model.output.bin).toBe(32)
+    expect(model.tracks).toHaveLength(6)
+    expect(model.tracks).toContain('DNASE_K562')
+    // Its output is centred in its input, as a window's is.
+    expect(model.output.offset).toBe(model.input.length - model.output.offset - model.output.length)
+  })
+
+  it('tiles in bins, a hundred times wider than a per-base model', () => {
+    const model = describeModel(borzoi)
+    if (typeof model === 'string') throw new Error(model)
+    const grid = gridOf({
+      input: model.input.length,
+      output: model.output.length,
+      offset: model.output.offset,
+      bin: model.output.bin,
+    })
+    expect(grid.cells).toBe(6_144)
+    expect(grid.fade).toBe(96)
+    expect(grid.tile).toBe(196_608 - 192)
+    expect(grid.tile % grid.bin).toBe(0)
+    // One pass covers more than a screen, where the yeast model's covers 1.8 kb.
+    const yeast = gridOf({ input: 16_000, output: 2_000, offset: 7_000 })
+    expect(grid.tile / yeast.tile).toBeGreaterThan(100)
+  })
+})

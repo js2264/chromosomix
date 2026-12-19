@@ -77,7 +77,11 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   every window's bins fall on one grid. The cross-fade stays per base, so where two windows overlap
   their steps are averaged into a ramp instead of meeting as a cliff. Absent, a bin is one base, so
   every model written before this reads exactly as it did. This is what a 32 bp model like Borzoi
-  needs; §34.10b records what else it would need, measured.
+  needs; §34.10b records what else it would need, measured — and what happened when it was tried:
+  Borzoi's fold 0 is converted and published with its head sliced to six K562 tracks, matching the
+  Keras model it came from at r = 1.0000000000 and the measured ENCODE DNase it predicts at
+  r = 0.957, but 878 MB of weights beside a 1 GiB activation will not fit a WebAssembly heap, so it
+  has yet to run outside a GPU large enough to hold it.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

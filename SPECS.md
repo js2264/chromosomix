@@ -20368,6 +20368,24 @@ The one genuine design change is **granularity**: the smallest unit of work beco
 so the tile is 196 kb rather than 1.8 kb. That makes browsing cheaper per screen, not dearer, and is
 why the grid is written in tiles and bins rather than in bases.
 
+**Converted, and as far as it got.** Borzoi's fold 0 was taken from Calico's bucket, loaded, sliced
+to six K562 tracks — DNase twice, CAGE and RNA on both strands — and written as one 878 MB ONNX
+with `output.bin = 32`. It is held to the Keras model it came from at **r = 1.0000000000 on every
+track**, worst absolute difference 1.3 × 10⁻⁶ on a range of 0.257; and the `DNASE_K562` track it
+predicts over 196 kb of chr21 correlates at **Pearson 0.957** with the measured signal of the very
+ENCODE experiment that target names, where the minus-strand RNA track, as a control, reaches 0.374.
+The weights are right and the geometry is right.
+
+It does not yet **run** here. Both the command line's WebAssembly runtime and the browser on this
+project's software GPU fail inside `OrtRun` with `std::bad_alloc`: 878 MB of weights and a 1,024 MiB
+activation do not fit a 32-bit heap together, and the adapter took only some of the graph, leaving
+the rest on the processor. That is the gate this section predicts, met where it was predicted. What
+is **not** known is whether it runs on a real adapter, where the activations would stay on the GPU
+and the heap would hold the weights alone; nothing here can answer that, and the fix the section
+describes — splitting the stem, and the four widest tower blocks — is not applied to the published
+file. Borzoi also has **no K562 ATAC**: its 232 ATAC targets are all single-cell types, so the
+accessibility track for K562 is DNase, which is the one that compares with a ChromBPNet lane.
+
 ### 34.11 Refused, and not yet built
 
 **Refused**: a hosted inference endpoint, for §13's reason and a second one — it would upload the
