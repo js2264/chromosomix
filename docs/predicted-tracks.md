@@ -587,7 +587,47 @@ worth having, since a parity check that cannot fail proves nothing.
 Both were then run in the browser together on GRCh38 chr21: four lanes from two models, each with
 its own grid of 800 bp tiles, filling in by browsing into a window neither had been run over.
 
-### 11.4 What a third model would need
+### 11.4 ChromBPNet, and what a published track is worth checking against
+
+ChromBPNet is BPNet's sibling: same geometry, one input instead of three (the assay's sequence
+bias is a model of its own, already folded in or deliberately left out), and one unstranded track
+instead of two strands. ENCODE's ATAC-seq model for K562 (ENCSR868FGK) converted with the same two
+scripts and a wrapper that drops the bias prologue.
+
+What made it worth doing is that ENCODE publishes **this model's own genome-wide predictions** as a
+bigWig. A parity check against a reimplementation of the head proves the arithmetic; a check
+against the pipeline's own output proves the choice of arithmetic. The second one found something
+the first could not:
+
+| against ENCODE's track, six chr21 regions | profile r | window totals |
+|---|---|---|
+| fold 0 | 0.980 | 1.28× |
+| fold 1 | 0.967 | 0.87× |
+| fold 2 | 0.968 | 1.20× |
+| fold 3 | 0.964 | 0.88× |
+| fold 4 | 0.953 | 0.91× |
+| mean of the five coverages | 0.9993 | 1.026× |
+| **mean of logits and log-counts** | **1.000000** | **1.001×** |
+
+Two things fall out. The published track is the **ensemble**, not a fold — so a viewer that offers
+one fold and calls it "ChromBPNet · ATAC · K562" is not offering what the authors published. And
+the folds are averaged **before** the recombination: averaging five coverages instead overshoots by
+2.6 %, which is Jensen's inequality (the mean of exponentials exceeds the exponential of the mean)
+and is invisible to any check that does not have an outside answer to compare with.
+
+So the published checkpoint is five towers in one graph, averaged in log space, 132 MB and 33 M
+parameters; it reproduces ENCODE's track at r = 0.99999999, worst difference 0.039 on a peak of
+32.3 — bigWig's own float rounding. The bias-corrected head is published the same way against its
+own track, and a single fold too, for a laptop, with its scatter written into its description so
+nobody mistakes it for the ensemble.
+
+Through the viewer's **own** blend rather than one centred window, over a 50 kb slice, the
+agreement with that track is Spearman 0.982 and Pearson 0.907. The gap is the cross-fade, which is
+the thing a lane draws and a single window is not — and worth knowing: a lane's peaks are a little
+lower than a per-window prediction's, because a base near a tile edge is a weighted mean of two
+windows' opinions of it.
+
+### 11.5 What a third model would need
 
 A model is openable here if its output is **per-base coverage over a fixed central window** of a
 fixed-length one-hot input, and it can say so in `gcp-onnx/1` metadata. ChromBPNet fits as BPNet

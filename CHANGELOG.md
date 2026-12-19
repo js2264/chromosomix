@@ -67,7 +67,11 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   Two of ENCODE's **BPNet** models are published beside the yeast checkpoint to show the format is
   not one model's: JUN in A549 and ZNF561 in HEK293, converted from TensorFlow with the
   recombination their model card documents put inside the ONNX graph, each held to the graph it came
-  from at r = 1.0000000000 per strand.
+  from at r = 1.0000000000 per strand. **ChromBPNet for ATAC-seq in K562** is published too — one
+  unstranded track, its five cross-validation folds in one graph with their logits and log-counts
+  averaged before the recombination, which is what ENCODE's own predicted-signal track is: it
+  reproduces that track at r = 0.99999999, where any single fold's per-window totals scatter between
+  0.87× and 1.28×. Its bias-corrected head is a second checkpoint, so the two can be open together.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

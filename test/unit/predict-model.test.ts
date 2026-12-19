@@ -333,3 +333,39 @@ describe('a BPNet, as published', () => {
     expect([...first.slice(0, 8)]).toEqual([1, 0, 0, 0, 0, 0, 0, 1])
   })
 })
+
+/**
+ * And a **ChromBPNet**, which differs from the BPNet above in every way the
+ * reader has to cope with and none that it was written for: one track instead
+ * of two, 33 M parameters instead of 0.11 M, and five folds in one graph. The
+ * fixture is the published file (§34.12).
+ */
+describe('a ChromBPNet, as published', () => {
+  const cbp = readFileSync(new URL('../golden/predict/chrombpnet-atac-k562.model.json', import.meta.url), 'utf8')
+
+  it('is one unstranded track on the same geometry', () => {
+    const model = describeModel(cbp)
+    expect(typeof model).not.toBe('string')
+    if (typeof model === 'string') return
+    expect(model.tracks).toEqual(['ATAC'])
+    expect(model.input.length).toBe(2114)
+    expect(model.input.layout).toBe('channels-last')
+    expect(model.output.length).toBe(1000)
+    expect(model.output.offset).toBe(557)
+    expect(model.descriptions.ATAC).toMatch(/five folds averaged/)
+  })
+
+  it('shares its grid with the BPNet, being the same geometry', () => {
+    const bpnet = describeModel(
+      readFileSync(new URL('../golden/predict/bpnet-jun-a549.model.json', import.meta.url), 'utf8'),
+    )
+    const model = describeModel(cbp)
+    if (typeof model === 'string' || typeof bpnet === 'string') throw new Error('both should read')
+    const gridOfModel = (m: typeof model) =>
+      gridOf({ input: m.input.length, output: m.output.length, offset: m.output.offset })
+    expect(gridOfModel(model)).toEqual(gridOfModel(bpnet))
+    // Two tracks against one: the lane count is the file's, not the reader's.
+    expect(model.tracks.length).toBe(1)
+    expect(bpnet.tracks.length).toBe(2)
+  })
+})

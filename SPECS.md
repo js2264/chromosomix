@@ -20376,3 +20376,25 @@ the track names, the two strands as two tracks and the 0.11 M parameter count ar
 file. Both were then driven in the browser together on GRCh38 chr21 — four lanes from two models,
 each model's own grid of 800 bp tiles, filling in by browsing into a window neither had been run
 over. The recipe is published with them.
+
+**ChromBPNet, held to the authors' own genome-wide track.** ENCODE's ChromBPNet for ATAC-seq in
+K562 (ENCSR868FGK) was converted the same way — one input rather than three, one unstranded track
+rather than two strands, 6.6 M parameters a fold. ENCODE publishes this model's *own* predictions
+as a bigWig, which is a stronger thing to be held to than a reimplementation of its head: it was
+made by the pipeline that trained it.
+
+Against that track, a single fold is **not** what is published. Over six selected regions of
+chr21, each fold's profile matches at r = 0.95–0.98 but its per-window totals scatter between
+0.87× and 1.28×; the five folds averaged match at r = 0.9993. Averaged **before** the
+recombination — the mean of the logits and of the log-counts, one softmax and one exponential over
+those means — they match at **r = 0.99999999**, worst absolute difference 0.039 on a peak of 32.3,
+which is bigWig's own float rounding. The 2.6 % the naive average is high by is Jensen's
+inequality, not a bug, and finding it is the reason to check against a published track rather than
+against one's own arithmetic. So the published checkpoint is the five folds in one graph, and the
+bias-corrected head beside it, matched to its own track (ENCFF048MVW) the same way; one fold is
+published too, a fifth of the download and a fifth of the work, with the scatter above written in
+its description.
+
+Through the viewer's own blend rather than one window at a time, over a 50 kb slice, the agreement
+with that track is Spearman 0.982 — the difference being the cross-fade, which is what a lane
+draws and a single centred window is not.
