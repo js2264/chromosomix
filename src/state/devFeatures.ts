@@ -71,6 +71,13 @@ export const DEV_FEATURES = {
    * scaffolds in a release of its own.
    */
   scaffolds: 'Ordering a map by its scaffolds is not validated yet.',
+  /**
+   * Tracks predicted from the sequence by a model (§34): the Predicted card and
+   * its rows, the *Predicted coverage* task, the model worker and the windows it
+   * keeps. Switched off, no card is built, the task is not in the Analysis
+   * panel, no runtime is fetched and a kept run is left in storage as it was.
+   */
+  predict: 'Predicting tracks from the sequence is not validated yet.',
 } as const
 
 export type DevFeature = keyof typeof DEV_FEATURES

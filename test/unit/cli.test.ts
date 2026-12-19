@@ -2231,6 +2231,11 @@ describe('a value the form could have held', () => {
     for (const task of TASKS) {
       for (const spec of task.params) {
         if (spec.kind !== 'choice') continue
+        // A choice whose values are **fetched** has none to check against here
+        // (§34.7): which checkpoints exist is what a catalogue says at run time,
+        // and the default is the empty answer, which the estimate refuses by
+        // name until the reader picks one.
+        if (spec.from !== undefined) continue
         expect(spec.options.map((option) => option.value), `${task.id} --${spec.key}`).toContain(spec.default)
       }
     }

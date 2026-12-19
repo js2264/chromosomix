@@ -237,6 +237,33 @@ export interface ChoiceParam extends ParamBase {
   kind: 'choice'
   default: string
   options: ReadonlyArray<ChoiceOption>
+  /**
+   * The options this file offers, where they are not a fixed list.
+   *
+   * For a question whose answers are **fetched**: which published checkpoint to
+   * predict with is a list that lives in a catalogue on a bucket (§34.1), so it
+   * cannot be written into a descriptor. The session puts the answer in the
+   * context and this reads it; `options` is then what the form shows before the
+   * list arrives, which for such a question is nothing.
+   */
+  from?(context: AnalysisContext): ReadonlyArray<ChoiceOption>
+}
+
+/**
+ * A list of tick boxes over options the context provides (§34.7).
+ *
+ * {@link SequencesParam} asks the same shape of question about the file's own
+ * sequences; this one asks it about a list that is neither the file's nor the
+ * descriptor's — a model's tracks, which are known only once the model has been
+ * described. Same three answers: `null` is every option (what a task starts on
+ * and what a shell keeps), `[]` is none, and a list is itself.
+ */
+export interface ChecklistParam extends ParamBase {
+  kind: 'checklist'
+  /** The options now, in the order they are shown; grouped by `group` where given. */
+  from(context: AnalysisContext): ReadonlyArray<{ value: string; label: string; hint?: string; group?: string }>
+  /** Said above the boxes while the list is empty — *choose a model first*. */
+  empty: string
 }
 
 export interface ToggleParam extends ParamBase {
@@ -490,6 +517,7 @@ export interface SeedParam extends ParamBase {
 export type ParamSpec =
   | NumberParam
   | ChoiceParam
+  | ChecklistParam
   | ToggleParam
   | EntryParam
   | ColumnParam
@@ -532,6 +560,11 @@ export function defaultParams(specs: readonly ParamSpec[]): Params {
       // the form resolves *unanswered* to every sequence the file has, and `[]`
       // is a reader who pressed **None**. See {@link SequencesParam}.
       case 'sequences':
+      // A checklist reads the same way, and for the same reason: its options
+      // are a property of something not loaded yet — the tracks a model turns
+      // out to have — so `[]` would be a reader who unticked a list nobody has
+      // seen. See {@link ChecklistParam}.
+      case 'checklist':
         out[spec.key] = null
         break
       // An entry parameter's default is whatever is loaded *now*, which this
@@ -1460,6 +1493,36 @@ export interface ContextGenome {
  * is what {@link AnalysisTask.appliesTo} decides on, what the form's dropdowns
  * are filled from, and what {@link AnalysisTask.estimate} prices against.
  */
+/**
+ * The models a session can offer, and what it knows about the chosen one
+ * (§34.7). Filled by the session as a catalogue and a model are read, so the
+ * task's form can list checkpoints and their tracks without the descriptor
+ * knowing how either is fetched.
+ */
+export interface PredictContext {
+  /** The catalogue these checkpoints came from. */
+  catalogue: string
+  checkpoints: ReadonlyArray<{ value: string; label: string; hint?: string }>
+  /** The chosen model's tracks, once it has been described. */
+  tracks: ReadonlyArray<{ value: string; label: string; hint?: string; group?: string }>
+  /** Why there is no list, when there is none: fetching, or a refusal. */
+  note?: string
+  /** Milliseconds a window took on this machine, so the estimate is measured. */
+  rateMs?: number
+  /** Bases one window predicts, from the open model's geometry. */
+  tile?: number
+  /**
+   * The stretch a `window`-scoped run would predict, and `null` where the view
+   * is not one stretch — the whole genome, or across a junction (§34.7).
+   *
+   * Carried rather than derived from {@link AnalysisContext.framing}, because
+   * the framing counts bins of a grid and says nothing about how many sequences
+   * it crosses. The run reads the same answer, so the estimate's number and the
+   * run's work are the same window or there is no run.
+   */
+  window?: { contig: string; start: number; end: number } | null
+}
+
 export interface AnalysisContext {
   uri: string
   /**
@@ -1493,6 +1556,12 @@ export interface AnalysisContext {
   genomes: ContextGenome[] | null
   /** Every loaded annotation, for the four entry parameter kinds. */
   entries: readonly AnnotationEntry[]
+  /**
+   * What this session knows about sequence models, for the predict task's form
+   * (§34.7). Absent where no catalogue has been read — which is every session
+   * until the task's drawer is opened, and every session with the switch off.
+   */
+  predict?: PredictContext
   /** `null` on a view that has no map — the file picker, a table. */
   framing: AnalysisFraming | null
   /** Whether the mounted view is holding a dense block covering the framing. */
@@ -1574,7 +1643,7 @@ export interface AnalysisContext {
  * request, and moving N × W floats to a third thread to average them there would
  * be the point missed.
  */
-export type TaskVenue = 'analysis' | 'annotations'
+export type TaskVenue = 'analysis' | 'annotations' | 'predict'
 
 /**
  * Which card a task sits in, in the Analysis panel.

@@ -39,6 +39,8 @@ export class AnnotationClient {
   private nextId = 1
   /** This worker's line in the status bar's CPU figure, once it exists. */
   private thread: ThreadHandle | null = null
+  /** Who hears about windows of a predicted set a lane needed (§34.4). */
+  private readonly wantsListeners = new Set<(set: string, contig: string, windows: number[]) => void>()
 
   constructor(private readonly factory: () => Worker = defaultWorker) {}
 
@@ -60,6 +62,10 @@ export class AnnotationClient {
     // Before the correlation, because it answers no request and carries no id.
     if (response.type === 'busy') {
       this.thread?.report(response.fraction)
+      return
+    }
+    if (response.type === 'wants') {
+      for (const listener of this.wantsListeners) listener(response.set, response.contig, response.windows)
       return
     }
     const entry = this.pending.get(response.id)
@@ -133,6 +139,17 @@ export class AnnotationClient {
         if (this.worker === null) return
         void this.request<'cancel'>({ kind: 'cancel', target: id }).catch(() => {})
       },
+    }
+  }
+
+  /**
+   * Hear which windows of a predicted set a lane needed and the set lacks
+   * (§34.4). Returns the unsubscriber.
+   */
+  onWants(listener: (set: string, contig: string, windows: number[]) => void): () => void {
+    this.wantsListeners.add(listener)
+    return () => {
+      this.wantsListeners.delete(listener)
     }
   }
 

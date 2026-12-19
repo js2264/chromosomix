@@ -323,11 +323,19 @@ export class SampleCache {
     }
 
     const wanted = options.axis.windows(options.domain, FETCH_PAD)
+    // …and the same stretches without the margin, for the one kind of lane
+    // that has to compute what it answers (`protocol.ts`, `view`).
+    const seen = options.axis.windows(options.domain, 0)
     const request = this.client.cancellable<'sample'>(
       {
         kind: 'sample',
         entry: options.entry,
         regions: wanted.map((window) => ({
+          contig: window.contig,
+          start: window.start,
+          end: window.end,
+        })),
+        view: seen.map((window) => ({
           contig: window.contig,
           start: window.start,
           end: window.end,

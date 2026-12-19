@@ -45,3 +45,8 @@ export function spawnAnalysisWorker(): Worker {
     type: 'module',
   })
 }
+
+/** The model worker (§34.5), started on the first model opened and on no other session. */
+export function spawnPredictWorker(): Worker {
+  return new Worker(new URL('../predict/predict.worker.ts', import.meta.url), { type: 'module' })
+}

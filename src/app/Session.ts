@@ -42,7 +42,7 @@ import { laidOutByScaffolds, scaffoldLayout, scaffoldsChange, scaffoldsLaidOutWo
 import { curatedAgp, curatedSequences, fastaObjects, sequenceGenomeTable, type CuratedSequences } from '../curate/layoutExports'
 import type { CurateLayouts } from '../curate/ui/CurateStage'
 import { fastaOfObjects } from '../edit/lifted'
-import { PRODUCER } from '../version'
+import { HAS_PREDICT, PRODUCER } from '../version'
 import { sequenceSets } from '../edit/dotplotLines'
 import { assignmentOf, curatedIdOf, mirrorIntoCuration } from '../curate/genomeEdits'
 import { EditedAssembly, editFingerprint, type ReferenceEdit } from '../genome/edit'
@@ -3565,6 +3565,7 @@ export class Session {
               },
             }),
       }).el,
+      ...this.predictedCardFor(store, loader),
       this.structureCardFor(store, loader),
       this.manualCard.el,
     ])
@@ -5006,6 +5007,32 @@ export class Session {
   }
 
   /**
+   * The **Predicted** card, where the switch is on (§34.8, §29).
+   *
+   * Its own card rather than rows among the loaded tracks, because what a
+   * reader does with a model's tracks is pick which of them to look at — a
+   * question about the model, not about the files beside it — and because a
+   * card can say which model made them. Every row control is the Tracks card's,
+   * since a predicted row is a lane in every other sense.
+   *
+   * Absent entirely while the switch is off: no card, no heading, no sentence
+   * (§29.2). Empty while nothing has been run, with the line that says where to.
+   */
+  private predictedCardFor(store: AnnotationStore, loader: AnnotationLoader): HTMLElement[] {
+    if (!devFeature('predict') || !HAS_PREDICT) return []
+    const card = new AnnotationCard({
+      store,
+      loader,
+      variant: 'predicted',
+      context: 'browser',
+      notes: () => this.analysis.predictedNotes(),
+      ...this.syntheticRowHooks(),
+    })
+    card.setMapOnly(this.mapOnly)
+    return [card.el]
+  }
+
+  /**
    * What a synthetic row on the Tracks card asks of the analysis workspace
    * (§18.5): its exports, and its task run again.
    *
@@ -5477,6 +5504,7 @@ export class Session {
           onPickDropped: (event) => this.pickDropped(event),
           ...this.syntheticRowHooks(),
         }).el,
+        ...this.predictedCardFor(held.store, held.loader),
         this.structureCardFor(held.store, held.loader),
         this.manualCard.el,
       ])
@@ -5768,6 +5796,7 @@ export class Session {
               },
             }),
       }),
+      ...this.predictedCardFor(store, loader),
       this.structureCardFor(store, loader),
       this.manualCard.el,
       this.metadataCard.el,
@@ -10539,6 +10568,26 @@ export class Session {
   setGeneral(nodes: readonly HTMLElement[]): void {
     this.generalHost.replaceChildren(...nodes)
     this.setAvailability('general', nodes.length > 0)
+  }
+
+  /**
+   * The window a prediction runs over (§34.7): the stretch on screen, where the
+   * view is of one sequence.
+   *
+   * `null` on a whole-genome view or across two sequences, which the task reads
+   * as *nothing in range* rather than as the whole assembly — predicting twelve
+   * megabases because a reader pressed Run on the genome view would be a
+   * half-hour nobody asked for.
+   *
+   * @internal `SessionAnalysis` asks through it.
+   */
+  predictWindow(): { contig: string; start: number; end: number } | null {
+    // `framedWindow`, not `framedRange`: a model computes over the answer, and
+    // the whole genome is not a window (§34.7). Naming the view by the
+    // sequence under its midpoint, which is what the other one does, made
+    // *this window* mean all of chromosome X on a 12.16 Mb view of S288c.
+    const range = this.browser?.framedWindow() ?? null
+    return range === null ? null : { contig: range.contig, start: range.start, end: range.end }
   }
 
   /** @internal SessionRouter empties the column through it; the DOM tests call it. */

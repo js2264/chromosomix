@@ -206,6 +206,8 @@ export default defineConfig({
     __GOOGLE_API_KEY__: JSON.stringify(''),
     __DROPBOX_APP_KEY__: JSON.stringify(''),
     __STANDALONE__: 'true',
+    // No model runtime here, so no task that needs one (§34.5).
+    __PREDICT__: 'false',
     // The mark, inline. `vite.pinned.config.ts` answers the same question by
     // emitting the file beside the build; this target may not emit a second
     // file at all, so the same bytes become a data URI. Read from `public/`,
@@ -237,6 +239,13 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('./src/analysis/worker/spawnLikelihood.standalone.ts', import.meta.url)),
       },
       { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      // The model runtime is not in this build at all (§34.5): inlined as data
+      // URIs it took the single file from 14 MB to 93 MB, and a `file://` page
+      // can fetch neither it nor a model anyway. The stub says so if reached.
+      {
+        find: /^onnxruntime-web\/webgpu$/,
+        replacement: fileURLToPath(new URL('./src/predict/runtime.standalone.ts', import.meta.url)),
+      },
     ],
   },
   optimizeDeps: { exclude: ['h5wasm'] },

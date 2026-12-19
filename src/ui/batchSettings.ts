@@ -73,7 +73,9 @@ function reach(applies: readonly AnnotationEntry[], ticked: readonly AnnotationE
 /** The rows a lane control means something to: drawn beside a map, not on it. */
 function lanes(rows: readonly AnnotationEntry[]): AnnotationEntry[] {
   return rows.filter(
-    (entry) => (entry.card === 'linear' || entry.card === 'synthetic') && entry.kind !== 'structure',
+    (entry) =>
+      (entry.card === 'linear' || entry.card === 'synthetic' || entry.card === 'predicted') &&
+      entry.kind !== 'structure',
   )
 }
 

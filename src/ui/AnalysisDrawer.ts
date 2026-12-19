@@ -1072,12 +1072,22 @@ export class AnalysisDrawer {
   private onParams(next: Params): void {
     this.params = next
     const task = this.current
-    const context = this.context()
-    if (task === null || context === null) return
+    if (task === null) return
+    // **Remembered before the context is read**, and that order matters for a
+    // task whose form asks the session to fetch something: the context a task
+    // is given may be built *from* its remembered answers — which checkpoints a
+    // catalogue lists is read from the address in this form (§34.7) — so a
+    // context read first would be built from the answer before this one, and
+    // every list would arrive a keystroke late. The key comes from a context
+    // asked for *no* task, which is the one reading that cannot depend on what
+    // was just typed.
+    const key = memoryOf(this.options.context())
     // Remembered on every edit rather than on Run, so that reproducing a figure
     // is opening the session and pressing Run (§18.2) — including the run the
     // reader configured, thought better of, and came back to.
-    rememberParams(memoryOf(context), task.id, next)
+    if (key !== '') rememberParams(key, task.id, next)
+    const context = this.context()
+    if (context === null) return
     this.syncRun(task, context)
   }
 
@@ -1605,17 +1615,19 @@ export class AnalysisDrawer {
     // backstop rather than the explanation — but without it a task that finished
     // in a millisecond and drew nothing is indistinguishable from one that
     // crashed silently, which is exactly how this read before the notes existed.
+    // …with one task whose outputs are **not** results to adopt: a prediction
+    // puts its tracks on the Predicted card as it runs and goes on filling them
+    // in afterwards (§34.7), so *no output* there would be a sentence saying
+    // nothing happened about a run the reader can see the lanes of.
+    const elsewhere =
+      this.current?.venue === 'predict'
+        ? 'The tracks are rows of the Predicted card, where they fill in as you browse.'
+        : result.notes.length === 0
+          ? 'This run produced no output, and said nothing about why. That is a bug — please report it.'
+          : 'No output was produced. The reason is above.'
     this.outputsEl.replaceChildren(
       ...(result.outputs.length === 0
-        ? [
-            el('p', {
-              class: 'analysis-elsewhere',
-              text:
-                result.notes.length === 0
-                  ? 'This run produced no output, and said nothing about why. That is a bug — please report it.'
-                  : 'No output was produced. The reason is above.',
-            }),
-          ]
+        ? [el('p', { class: 'analysis-elsewhere', text: elsewhere })]
         : this.outputBlocks(result.outputs, provenance)),
     )
   }

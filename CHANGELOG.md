@@ -14,6 +14,76 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
+- **The status bar says what graphics hardware this machine has (§26.9).** A `gpu` item beside
+  `memory` and `cpu`: the adapter's own name — `metal-3`, `rdna3` — or `none` where the browser has
+  WebGPU and would not give this page an adapter, or `no WebGPU` where it has none. Hovering gives
+  the vendor, the architecture, the device as reported, the largest buffer a shader may read and
+  whether half-precision shaders are offered, with a line on what each state means. Asked once per
+  page, by name only: no device is created, no shader compiled, and WebGL's debug-renderer
+  extension — a fingerprinting surface — is never touched.
+- **Tracks a sequence model predicts from the reference, as rows of a Predicted card of their own (a
+  dev feature, §29; §34).** A new 1D task, **Predicted coverage**, reads a checkpoint listed in a
+  catalogue on a bucket — the address is a field, so any catalogue will do — lists the model's own
+  tracks from its metadata without fetching the weights, and runs it over this window or whole
+  sequences, on the machine's GPU where there is one and in WebAssembly otherwise. Each ticked track
+  becomes a row of a new **Predicted** card beside the Tracks card, headed by the model, drawn,
+  scaled, grouped, exported and printed as every track lane is, in CPM or arcsinh. **Browsing past
+  what the run covered fills the rows in by itself**, a window at a time, from the same Cache Storage
+  the run writes to, keyed by the model and the reference, so a chromosome predicted yesterday draws
+  at once; a view too wide to fill in says so instead of starting an hour of arithmetic, and whole
+  chromosomes draw from each window's summary. The model runs in a worker of its own, and its
+  accelerator is checked against WebAssembly on the first window and dropped for the session if they
+  disagree — onnxruntime-web's WebGPU provider silently miscompiles the activation this model is
+  built from, which the app detects in the graph and works around. The sequence never leaves the
+  page: a model is a file, read where it lives, and nothing is computed on a server. `chromosomix
+  predicted` does the same from a shell and writes a bigWig per track, through `onnxruntime-node`
+  where it is installed — an optional peer — and `onnxruntime-web` otherwise. Not in the
+  single-file build, which cannot fetch a model (§34.5). A lane says which of three states it is in
+  — `predicting — 12 tiles to go`, `41 of 401 tiles · too wide to fill in`, or nothing once the
+  view is whole — and *this window* is refused over a whole genome, across a junction, or wider
+  than a view fills in by itself, rather than resolving to whichever sequence the view's midpoint
+  happened to land in. A predicted lane also says so **on the lane**: the Tracks card's `*` after
+  its name — which every computed lane now wears, the card having drawn it alone until now — a
+  hollow colour chip instead of a filled one, and the model's wave at the lane's far end. All three
+  are drawn on the canvas, so an exported PNG or PDF says which tracks a model made and which came
+  from a file. Each tile the model is working on is drawn as a soft bar on the baseline, breathing,
+  a run of them rippling along the lane — so a blank stretch that is *being made* can be told from
+  one that is empty and one that is too wide to fill, which is the whole difficulty of a lane that
+  computes what it draws. **Run** is never greyed out for being at too wide a view: the rows are
+  made and fill in as you browse, and *whole sequences* is there to predict it all at once. The
+  browse cap is counted against the view rather than against the half-a-view margin every sample
+  is fetched with, so a cap stated as 86.4 kb no longer turns a lane off at about 43 kb. A
+  predicted row **exports**, as bigWig, bedGraph or TSV: the stretches the model has been run over
+  and no others — a stretch nobody predicted is absent rather than written as zero — read from the
+  window cache rather than from the lane, so a run over whole sequences writes all of it and not
+  the part still in memory. It says how much it wrote, and a row with nothing predicted yet says
+  so instead of writing an empty file. Those buttons used to do nothing at all, silently.
+  **Several models are open at once** — up to four, each with its own rows, grid, queue and worker —
+  so two models' answers for the same stretch sit beside each other instead of one replacing the
+  other; the Predicted card carries a line per model, and a fifth closes the least recently run and
+  says which went. A model also states the **layout of its input** (`batch,4,length` or
+  `batch,length,4`), so a model written channels-last — as Keras writes one — is encoded straight
+  into the shape it asks for with no transpose per window; absent, it is channels-first as before.
+  Two of ENCODE's **BPNet** models are published beside the yeast checkpoint to show the format is
+  not one model's: JUN in A549 and ZNF561 in HEK293, converted from TensorFlow with the
+  recombination their model card documents put inside the ONNX graph, each held to the graph it came
+  from at r = 1.0000000000 per strand. **ChromBPNet for ATAC-seq in K562** is published too — one
+  unstranded track, its five cross-validation folds in one graph with their logits and log-counts
+  averaged before the recombination, which is what ENCODE's own predicted-signal track is: it
+  reproduces that track at r = 0.99999999, where any single fold's per-window totals scatter between
+  0.87× and 1.28×. Its bias-corrected head is a second checkpoint, so the two can be open together.
+  **A model may answer in bins rather than per base** (`output.bin`): a window then carries one value
+  per bin, the lane draws each flat across its own bases, and the fade is rounded to whole bins so
+  every window's bins fall on one grid. The cross-fade stays per base, so where two windows overlap
+  their steps are averaged into a ramp instead of meeting as a cliff. Absent, a bin is one base, so
+  every model written before this reads exactly as it did. This is what a 32 bp model like Borzoi
+  needs; §34.10b records what else it would need, measured — and what happened when it was tried:
+  Borzoi's fold 0 is converted and published with its head sliced to six K562 tracks, matching the
+  Keras model it came from at r = 1.0000000000 and the measured ENCODE DNase it predicts at
+  r = 0.957, and published with its weights in half precision — 439 MB rather than 878, at
+  r = 0.999996 or better per track. It has yet to run in a browser all the same: one pass needs
+  about 2.8 GB of activations whatever the weights weigh, against the 2 GB a 32-bit heap offers, so
+  it wants a GPU that can hold them.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

@@ -26,6 +26,7 @@ declare const __APP_HOMEPAGE__: string
 declare const __APP_COMMIT__: string
 declare const __APP_COMMIT_DATE__: string
 declare const __APP_TARGET__: string
+declare const __PREDICT__: boolean
 
 /** The `package.json` version this bundle was built from. */
 export const VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0-dev'
@@ -62,6 +63,16 @@ export const COMMIT_DATE: string =
  * the name is never substituted and `typeof` on an undeclared identifier is the
  * only legal way to ask about it.
  */
+/**
+ * Whether this build has a model runtime, and so can predict tracks (§34.5).
+ *
+ * Every target but the single file, which has neither the runtime nor a way to
+ * fetch one from a `file://` page (`predict/runtime.standalone.ts`). A
+ * constant, so the branch folds away and nothing of the feature is carried into
+ * a build that cannot use it; `true` under vitest, which applies no `define`.
+ */
+export const HAS_PREDICT: boolean = typeof __PREDICT__ === 'boolean' ? __PREDICT__ : true
+
 export const TARGET: 'web' | 'desktop' | 'standalone' =
   typeof __APP_TARGET__ === 'string' && (__APP_TARGET__ === 'desktop' || __APP_TARGET__ === 'standalone')
     ? __APP_TARGET__

@@ -1,0 +1,38 @@
+{
+ "format": "gcp-onnx/1",
+ "experiment": {
+  "name": "ChromBPNet \u00b7 ATAC \u00b7 K562",
+  "source": "ENCODE ENCFF984RAF (ENCSR467RSV), chrombpnet, mean of folds 0\u20134",
+  "architecture": "ChromBPNet (Pampari et al.), ENCODE pipeline; the five folds averaged, as ENCODE\u2019s own predicted-signal track is"
+ },
+ "tracks": [
+  "ATAC"
+ ],
+ "descriptions": {
+  "ATAC": "Predicted ATAC coverage in K562, as the assay observed it, Tn5\u2019s sequence preference included; reads per base, the five folds averaged"
+ },
+ "groups": {
+  "ATAC \u00b7 K562": [
+   "ATAC"
+  ]
+ },
+ "input": {
+  "name": "serving_default_sequence:0",
+  "layout": "batch,length,4",
+  "length": 2114,
+  "alphabet": "ACGT",
+  "unknown": "zeros",
+  "max_n_fraction": 0.05
+ },
+ "output": {
+  "length": 1000,
+  "offset": 557,
+  "space": "cpm",
+  "names": {
+   "coverage": [
+    "ATAC"
+   ]
+  }
+ },
+ "params": 32978935
+}

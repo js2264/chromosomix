@@ -10547,7 +10547,10 @@ display says (§18.7) — and a comparison of two loaded tracks (§7.5). What on
 synthetic row has rides in the places a loaded row keeps the matching facts:
 
 - **a `*` after its name** — the mark a resolution the file does not store wears (`3 kb*`, §3.4),
-  for the same fact: this is not in any file the reader gave the app. Its tooltip is the provenance;
+  for the same fact: this is not in any file the reader gave the app. Its tooltip is the provenance.
+  **On the lane as well as on the row**: the card's mark was for years the only one, and the card is
+  not in the PNG a reader publishes while the lane is, so a computed track left this app looking
+  exactly like a measured one. Drawn outside the name's own box, so a rename opens on the name;
 - **what made it, and how many**, on the line a loaded row's summary takes — *Diamond insulation*,
   *Pattern detection · 1,204 pairs*, *Two tracks, as their ratio*;
 - **its exports and its framing**, in its settings where a loaded row's path is — bigWig, bedGraph and
@@ -17624,6 +17627,28 @@ nothing; on the stage it threw the typed name away, since a click away leaves a 
   keeps Tab among its own controls (`ui/Modal.ts`), leaves a field that walks Tab itself alone — the
   field carries `data-tab-walk` — so one key is answered once.
 
+### 26.9 The instruments say what the machine is, not only what it is spending
+
+The status bar's items are what this tab is using — bytes held, cores busy — and one that is not:
+the **graphics adapter**, as the browser describes it. It is there because the answer changes what
+a reader should expect of their own machine by a factor of forty (§34.5), and until it was written
+down it was the one resource a reader had no way to see. Three states, and they are three rather
+than two because the middle one is the one somebody can act on:
+
+- **a name** — `metal-3`, `rdna3`, `swiftshader` — the architecture where the adapter gives one,
+  else the vendor, else `GPU`: the shortest true form, as every item on this bar is written;
+- **`none`** — this browser has WebGPU and would not give this page an adapter. A blocklisted
+  driver, a battery-saving setting, a headless or remote session;
+- **`no WebGPU`** — the browser has none to give.
+
+The panel carries the vendor, the architecture, the device as reported, the largest buffer a shader
+may read, and whether half-precision shaders are offered. It is asked **once** per page: an adapter
+does not appear under a live page, and `requestAdapter` is not a question to ask per frame. Nothing
+is created by asking — no device, no shader, and never WebGL's debug-renderer extension, which is a
+fingerprinting surface and would say nothing this does not. The panel does not name what the page
+would *use* it for: the one thing that does is behind a switch (§29), and an item every reader sees
+must not name a feature most of them have not got.
+
 ## 27. Editing the reference
 
 A stage where the reader edits the reference a contact map was built against — cut, invert, move,
@@ -18786,6 +18811,14 @@ What is dev, and what switched off means for each:
   that are on.
   Only ever offered on a metagenome, so it is reached with `metacool` on as well; a line of its own
   because metacooler stores the trees in a release of its own.
+- **`predict`** — tracks a sequence model predicts from the reference (§34): the *Predicted
+  coverage* task and its venue, the **Predicted** card and its rows, the model worker and its
+  runtime, the catalogue and the checkpoints it lists, the windows kept in the Cache Storage, and
+  the `predicted` command. Switched off, the task is not in the Analysis panel — not greyed, not
+  listed — the card is not built in any column, no runtime is fetched and no worker is started, and
+  a session or a link carrying predicted rows opens without them, the rows left in the record as
+  they were (§29.4). The command line has no switch and runs it (§29.5). The standalone file is
+  built without the feature for a reason of its own (§34.5), which is not this switch.
 - **`scaffolds`** — a metagenome's map in the order of its scaffolds (§8.12): *map by scaffolds* on the
   row of a scaffold column, which lays the genomes out turned where `curate` and `edit` are on as well
   (§33.4). Switched off, the columns are still offered and drawn as the file's own
@@ -19903,3 +19936,537 @@ miComplete's exactly, and the stage's are the map's own for 49 of them — the f
 `MM133_metator_00706_00000`, lost 29 contigs to `mge --reassign` after its numbers were written, and
 the stage prices it as it is (miComplete's on its 63 contigs). The truth is for validation only:
 nothing in the app reads it.
+
+## 34. Tracks predicted from the sequence
+
+A sequence model reads the reference and writes coverage: the reader picks a checkpoint, ticks the
+tracks they want, and gets them as rows of a **Predicted** card of their own, beside the observed
+tracks and drawn exactly as those are. One run fills the extent they chose; afterwards the rows keep
+filling in as they browse, a window at a time, from a cache that both the run and the browse share.
+The arithmetic is a forward pass of a convolutional network on the reader's own machine — on its GPU
+where it has one — and the sequence never leaves the page.
+
+The model this was built against is **yeastNN**'s GCP (`js2264/yeastNN`): 16 kb of one-hot DNA in,
+the central 2 kb of every track out, at single-base resolution. Nothing here is specific to it
+beyond the two formats of §34.1 and §34.2 — a model that describes itself that way is a model this
+reads.
+
+It is a **dev feature** (§29), `predict`, throughout. The survey it was built from — what was
+measured, on which machines, and the decisions with their reasons — is `docs/predicted-tracks.md`.
+§13's first rule holds unchanged: **the app computes nothing on a server.** A model is a file, read
+where it lives as every input is (§3.1), and it runs where the page runs.
+
+### 34.1 The catalogue: which models there are
+
+A **catalogue** is a JSON document listing checkpoints, at an address the reader can change:
+
+```json
+{ "format": "chromosomix-checkpoints/1",
+  "checkpoints": [
+    { "id": "gcp-29-tracks-2026-09-07", "label": "Yeast, 29 tracks (2026-09-07)",
+      "model": "gcp-29-tracks-2026-09-07/model.onnx", "sha256": "e87e7f39…",
+      "assembly": "S288c", "bytes": 59600000 } ] }
+```
+
+`model` is resolved against the catalogue's own address, so a folder moves whole. The default is
+`https://rsglab-data.s3.eu-west-3.amazonaws.com/checkpoints/` and the form takes a folder (an
+`index.json` is appended), a file, or an `s3://` address read as §24 reads one; a catalogue that is
+not one is refused in a sentence naming what was found instead. The field in the form is **text**,
+and the models it lists fill the **model** dropdown — a choice whose options are fetched rather than
+written down, which is the only kind in the app (§18.2) and the reason the shell cannot check one
+against a list (§34.9).
+
+`sha256` is not decoration. Where a catalogue gives it the bytes are hashed after they are fetched
+and a mismatch refuses the model by name, because a model is code in the sense that matters: it
+decides what the reader sees on a track they will quote in a paper.
+
+### 34.2 What a model says about itself
+
+The app reads a model's description **without a runtime**, out of the ONNX file's own
+`metadata_props`, under the key `gcp` and the format `gcp-onnx/1`: the track names in output order,
+a line about each, the window geometry (input 16 000, output 2 000, offset 7 000), the space the
+outputs are in and each track's arcsinh scale, the parameter count, and the fraction of a window
+that may be unreadable (0.05).
+
+It is read **by range**, two reads of a few kilobytes: ONNX's protobuf puts the metadata after the
+graph, so a head read gives the shape of the file and a tail read gives the metadata, and a 59.6 MB
+model lists its tracks in the form without being fetched. The walker (`predict/onnx.ts`) parses
+exactly the fields it needs and stops; it also lists the graph's node types, for §34.5's hazard.
+
+**A value need not be a base.** `output.bin` is how many bases one predicted value stands for: 1,
+and absent means 1, for a model that answers per base; 32 for one that answers in bins, as Borzoi
+does. A window then carries `output.length / bin` values a track, the lane draws each flat across
+its own bases, and the **fade is rounded to a whole number of bins** so every window's bins fall on
+one grid — otherwise two neighbours would disagree about where a base's bin begins, which is a seam
+of exactly the kind the fade exists to remove. The cross-fade itself stays a function of the base,
+not of the bin: a binned window is a step function and the join between two of them should not be,
+so the weights still vary within a bin and still sum to one across the overlap. A bin that does not
+divide the output is refused by name.
+
+**The input's layout is the model's to state**, because the two conventions in use disagree about
+which axis is which and nothing in an ONNX file settles it. `input.layout` is `batch,4,length`
+(channels-first, as PyTorch writes it) or `batch,length,4` (channels-last, as Keras does); absent, it
+is channels-first, so every model written before this field keeps working. The one-hot encoder
+writes straight into the layout the model asks for and the runtime names the dimensions to match, so
+a channels-last model costs no transpose — a transpose per window being real work at a window every
+few milliseconds, and a silent wrong answer where it is forgotten. A layout that is neither is
+refused by name rather than guessed at.
+
+A model whose description is missing or of another format is refused in a sentence that says so, and
+the form offers no tracks. `gcp-export`, in yeastNN, is what writes the description; §34.12 records
+what two models written by other hands needed.
+
+Three models are published, and they are not variations on one:
+
+| | yeastNN GCP | ENCODE BPNet |
+|---|---|---|
+| in → out | 16 000 → 2 000 | 2 114 → 1 000 |
+| layout | `batch,4,length` | `batch,length,4` |
+| tracks | 29 | 2 (the strands) |
+| parameters | 29.6 M | 0.11 M |
+| reference | S288c R64 | GRCh38 |
+
+Nothing in the viewer is written to either shape: the geometry comes from the metadata, the grid is
+computed from it (§34.3), and the tracks are whatever the file lists.
+
+### 34.3 The tiling: where the windows go
+
+The model reads `input` bases and predicts the central `output` of them, so every stretch of output
+costs one whole window. A browser can afford one window per stretch and no more — not the forty per
+base `gcp-predict`'s 50 bp stride averages — and plain abutting outputs leave a step at every edge,
+four times the usual base-to-base change and twenty for cohesin, which a zoomed lane shows. So:
+
+- each sequence is cut into **tiles** of `output − 2 · fade`, 1 800 bases for a 2 kb output, with
+  **fade** 100;
+- window *k* reads `[k · tile − fade − offset, … + input)` and predicts
+  `[k · tile − fade, (k + 1) · tile + fade)`;
+- the overlaps are **cross-faded linearly**: a window's weight ramps over `2 · fade` at either end,
+  so two neighbours' weights sum to exactly one across their overlap and a base with only one
+  window gets that one at full strength;
+- the blend is done **in the model's own space**, and the units are applied after.
+
+Measured on the held-out chromosomes against the observed tracks, this removes the seams (step at a
+tile edge 0.98 × the median base-to-base change, against 3.9 × for plain tiles) for 11 % more
+windows, and lands within 0.003 of the 50 bp stride's correlation from a thirty-sixth of its windows
+(yeastNN's `scripts/browser_bench/tiling_study.py`). **Not a setting**: the fade and the stride are
+the app's, the output length is the model's, and nothing in the form mentions either.
+
+**The grid is anchored to the sequence, never to the view.** A base's value is a function of at most
+two windows, both fixed by the grid, and of the model and the residues under them — so a predicted
+lane is a lazily read file rather than a derivation of whatever is on screen (§18.4), two readers
+looking at one place see the same numbers, and a window computed for a lane is the window a task
+would compute: one cache serves both.
+
+**Ends and circles.** A window needs its whole input: within about 9 kb of the end of a *linear*
+sequence more than 5 % of it is off the sequence, and those windows are **gaps** — the lane draws
+nothing there, and the command line writes nothing. A sequence **declared circular** (§8.15) has no
+such ends: its windows read round the origin, and the first and last windows' outputs reach across
+it too, so the fade crosses the origin like any other and a plasmid has no seam at base 0. Both
+blenders — the lane's and the command line's — wrap, and a circle of one or two tiles counts each
+window once.
+
+**No reverse complement.** Averaging each window with its reverse complement adds 0.007–0.018 to the
+correlation for ATAC, MNase and RNA and takes 0.004 from Pol II, at twice the cost. It is not done,
+and not offered.
+
+### 34.4 The predicted lane
+
+A predicted row is a track lane like any other (§5.4) and is drawn by the same code: it has a
+colour, a scale, a height, settings, and it exports. What is behind it is a **set** — one model on
+one reference — held in the annotations worker, and the rows are views of one track of it.
+
+- **A window that has landed is drawn**, at base resolution, cross-faded as §34.3 says; one that has
+  not is a gap on screen and is **asked for** — the worker sends the page an unsolicited *wants*
+  message naming the set, the sequence and the windows, and asks again for the same window at most
+  once every 4 s.
+- **What is asked for is queued, never dropped.** The page used to refuse a batch while another was
+  being made, on the argument that the next frame would ask again. It does not: the worker records a
+  window the moment it posts it, so a batch refused was a batch nobody asked for twice, and a reader
+  who scrolled got a lane with stretches permanently blank between stretches that had filled. The
+  overflow waits in a queue instead, in the order it was asked for, bounded at four views' worth
+  (192 windows); when it is full the **oldest** go, those being the windows furthest behind a moving
+  view, and the worker asks again for any of them still on screen.
+- **Wide views are drawn from summaries.** Each window carries ten bins over its own tile — mean and
+  max, in both units — computed when it lands and kept when its full-resolution values are let go.
+  Above 200 bases per pixel the lane draws those, so a whole chromosome draws from what is held
+  without asking for anything.
+- **The cap is counted against the view, not the fetch.** Every sample is asked for with half a
+  view of margin on each side (§8.2's `FETCH_PAD`), so a pan of up to half a screen costs no read —
+  right for a file, where the margin is bytes already on their way, and wrong for a lane whose
+  values are *computed*, where it is 50 % more of a GPU's time spent on a stretch nobody has looked
+  at. A predicted lane therefore **works to the view and draws the margin** from whatever it holds.
+  Counting the margin was a bug worth naming: a cap stated as 86.4 kb turned a lane off at about
+  43 kb of view, and a reader who scrolled from a stretch that was filling in to one that was not
+  had crossed no line they could see.
+- **A view too wide to predict says so.** Beyond 48 windows of new work the lane draws what it has,
+  says so, and asks for nothing: browsing must not quietly start an hour of arithmetic.
+- **A tile being made is drawn as being made.** A soft bar on the baseline where the signal will be,
+  in the lane's own colour, breathing — and a run of them a fraction of a period out of phase, so
+  they ripple along the lane rather than flashing as one block. Not a spinner: a spinner says the
+  *view* is busy, and what a reader needs to know here is which **parts** of it are, since a
+  predicted lane's blank stretches do not all mean the same thing — *no signal*, *in the model
+  now*, *not until you zoom in*. Still in an exported figure, which is one picture and has no
+  frames to breathe over, and given up on a lane too thin to hold a mark clear of its own edges.
+  The browser asks for the next frame while any tile is in flight and stops when none is; the
+  stacks beside a map draw them at rest, having no frame loop of their own.
+- **The lane says which of three states it is in**, because a reader looking at a half-drawn lane
+  cannot otherwise tell *nothing here* from *not computed yet* from *never will be*, and those are
+  three different things to do next. `predicting — 12 tiles to go` while they are being made, the
+  count falling as they land; `41 of 401 tiles · too wide to fill in` where browsing has declined;
+  and **nothing at all** once the view is whole, when the lane shows its value range as every other
+  lane does. It is one line in the lane's gutter and is cut in the middle where there is no room, so
+  it carries the state and no advice — what to *do* about a capped view is a sentence on the
+  Predicted card, which is a paragraph and wraps (§34.8).
+
+  A note used to ride only on a profile that drew *nothing*, which is true of every other kind of
+  lane and was assumed of all of them; a predicted lane is the first that can have data and
+  something to say at the same time, and for every view with any data in it the something was
+  silently dropped.
+- **What is held is capped** at 160 MB of full-resolution windows per set, the least recently drawn
+  let go first; their summaries stay.
+- **Several models are open at once**, each its own set with its own rows, its own grid, its own
+  queue and its own worker. Running a second model adds to the first rather than replacing it, which
+  is what makes two models comparable at all: the question a reader has is what *this* model says
+  here and what *that* one says, and answering it by running them in turn and remembering the first
+  picture is not answering it. Four at once is the cap; a fifth closes the least recently run, and
+  the card says which went and that running it again brings it back, because its rows leave with it.
+  The cap is on models, not on rows — a 29-track model and a 2-track one each count once.
+
+  Running the **same** model again on the same reference does not reopen it: the units follow the
+  form and the windows already made are kept, so a second run over a wider stretch costs only the
+  windows that stretch adds.
+
+A row's **units** — CPM or arcsinh — are the row's, not the set's: changing them redraws from what
+is held and runs nothing.
+
+### 34.5 The runtime, and checking it
+
+The model runs in a **worker of its own** (`predict/predict.worker.ts`), the fourth kind, started on
+the first model opened: a GPU device belongs to one thread, and §18.3 forbids this work on the page's
+thread or in the reader's. It takes windows as residues, returns them as half-precision values, and
+runs four at a time.
+
+The runtime is **onnxruntime-web 1.31.1**. On the site it is fetched from one immutable copy on the
+public bucket, checked against a SHA-256 built into the page; in the desktop app and the package it
+is beside the code. WebGPU is used where the browser offers an adapter, and WebAssembly otherwise;
+which one ran, and the adapter's name, is in every run's notes, because a number that took forty
+times as long for the same answer is a fact about the machine the reader should not have to guess at.
+
+**A runtime can be silently wrong, so it is checked.** The first window of a session is run on the
+accelerator and on WebAssembly, and if they disagree by more than 1 % of the range the accelerator is
+dropped for the session and the lane says so. This is not hypothetical: onnxruntime-web's native
+WebGPU provider, at graph optimisation `extended` or above, **drops the GELU of `Conv → GELU → Clip`**
+and returns the convolution's output — the model as trained clamps every activation, so its graph
+hits this 82 times and the output mean comes back 14 768 instead of 7.77. The app does not fix that
+upstream bug: it **detects the shape in the graph** (§34.2's node list) and, where it is present and
+WebGPU is in use, opens the session at optimisation level `basic`, which is correct on both adapters
+measured. A model exported without the clamp — a no-op at fp32, which is what `gcp-export` writes —
+needs none of this and runs at full optimisation.
+
+**The standalone file has no model runtime** (§19). Inlining it made the single file 93 MB and broke
+its self-containment check, and a page opened from `file://` can fetch neither a catalogue nor a
+model, so the feature is compiled out there: no task, no card, no runtime. Every other target carries
+it.
+
+### 34.6 Windows kept between visits, and the file they are written to
+
+Computed windows are written to the **Cache Storage**, under
+`/predict/<model SHA-256>/<reference digest>/<sequence>/<k>`. The model's digest is in the key
+because a different checkpoint is different numbers; the reference's is there because the same
+sequence name in another assembly is another sequence. A cache hit is a read, not a forward pass, so
+coming back to a chromosome predicted yesterday draws it at once, and the *Predicted coverage* task
+over an extent already browsed costs nothing but the reads.
+
+The cache is the reader's, under the app's own origin, and is cleared with the app's other storage;
+its size is reported where the other caches are.
+
+**And it is what an export is written from.** A predicted row carries the computed row's export
+buttons — bigWig, bedGraph, TSV (§18.7) — and the file they write is **the stretches the model has
+been run over, and no others**:
+
+- **Sparse, and that is the honest answer.** A predicted track is defined only where the model has
+  spoken. Both formats carry arbitrary intervals, so a stretch nobody has predicted is *absent*
+  rather than written as zero, which is the rule every other track here keeps for a bin with no
+  value. A window the model **refused** — too much unreadable sequence — is the same absence: the
+  file claims exactly what the model claimed.
+- **Out of the cache, not out of the lane.** The set in the annotations worker lets
+  full-resolution windows go as it reaches its memory budget, keeping their summaries, so after a
+  run over a whole genome it holds a fraction of what was computed. That is right for a lane, which
+  only ever draws a screenful, and wrong for a file: *export this track* means the track, not the
+  part of it that happens to still be in memory. The cache is the complete record, and a window
+  read back from it is the window that was computed, bit for bit.
+- **The same numbers the lane draws**, which is a thing to be held to rather than hoped for: the
+  per-position blend a lane does and the whole-sequence blend a file needs are two shapes of one
+  arithmetic (`predict/blend.ts`), and they are tested against **each other**, base for base, over
+  runs, holes, a lone window and a circle's origin. A reader who exports what they are looking at
+  and opens it in IGV beside this app must not find two tracks.
+- **It says what it wrote.** A sparse file is surprising: a reader who has browsed a few windows
+  gets a track defined over 40 kb of a 12 Mb genome and nothing in the file says that is all they
+  asked for. One sentence does — how much, in how many stretches, and that a predicted track is
+  written only where the model has been run — and a row with **nothing** predicted yet says so
+  instead of writing an empty file (§10, §8.5). Silence was what it did before: every export button
+  on a predicted row returned without a file and without a word, because `exportEntry` looks for a
+  stored profile and a prediction has none.
+- The TSV's `#` lines name the model, the checkpoint, the catalogue, the track and the units, so a
+  file found on a disk a year later names the thing that made it.
+
+*Not yet built*: a streaming writer. The spans are materialised before they are written, which is
+a few hundred megabytes for a whole yeast genome at base resolution and would not do for a larger
+one.
+
+### 34.7 The task: *Predicted coverage*
+
+A 1D task (§18) in a **venue of its own**, `predict`: it runs neither in the analysis worker nor in
+the reader's, but on the page, which is where the model session, the cache and the card are. Its
+parameters are
+
+| | |
+|---|---|
+| **checkpoints** | the catalogue's address (§34.1) |
+| **model** | one of the checkpoints it lists |
+| **tracks** | tick boxes over the model's own tracks, grouped as the model groups them; unticked is every one |
+| **over** | *this window* or *whole sequences* |
+| **sequences** | which, for *whole sequences* |
+| **units** | CPM or arcsinh |
+
+The estimate names the windows the scope covers and what they will take, at the rate this machine
+has been measured at — and says it has not been measured yet where that is true, rather than
+guessing. It refuses, before anything is fetched, a run with no reference loaded, no model chosen,
+or no track ticked.
+
+**What *this window* means is asked precisely.** The view is resolved to a stretch *only where it is
+one*: over the whole genome, or across a junction, there is no window. Naming a view by the sequence
+under its midpoint and clipping to it — which is what a *label* wants, and what the browser's own
+locus does — made *this window* mean all 745 kb of chromosome X on a 12.16 Mb view of S288c, so
+pressing **Run** on a freshly opened FASTA quietly predicted a chromosome nobody had named, while
+the estimate beside it had costed the whole genome.
+
+**Neither that nor a window wider than the cap refuses the run.** The estimate says what will
+happen — *nothing is predicted now* — and **Run** stays live, because a run with nothing to predict
+yet is still worth making: it opens the model, checks its provider and puts the rows on the
+Predicted card, and those rows then fill in wherever the reader browses (§34.4). Greying the button
+out instead left a reader at a whole chromosome with no way to make the tracks at all, which is the
+scope where they would most like to see them, and the sentence that did it read as a fault rather
+than as a choice. A reader who wants the whole thing at once chooses *whole sequences*, which is a
+scope they picked rather than a zoom level they happened to be at.
+
+Running it opens the model (fetch, digest, session, the check of §34.5), computes the windows the
+scope covers that the cache has not got, and makes a row per ticked track on the Predicted card. Its
+notes say which provider ran, how many windows were predicted, and that browsing past the extent
+fills in by itself. It is cancellable at every window, like every task.
+
+**The form is the only place a model is chosen.** The tracks list is empty until a model is read, and
+says so; the dropdown fills from the catalogue the text box names, as it is typed.
+
+### 34.8 The Predicted card
+
+The predicted rows live on a card of their own in the Annotations panel, headed **Predicted**, in
+every column the Tracks card appears in. It carries **one line per open model** — its label, its track
+count, its parameters and the provider that ran it — and then one row per track, each with the
+track's own name and the model's line about it. The lines are the card's legend: with two models
+open the rows alone do not say how many there are or what each is, and a reader looking at four
+lanes needs to know they come from two.
+
+**A predicted lane says so on the lane**, not only on the card, because the card is not in the
+exported PNG and the lane is. Three marks, each drawn on the canvas so they survive into every
+figure:
+
+- the **`*`** after the name — the Tracks card's own mark for *not in any file you loaded* (§18.5),
+  which the card had drawn all along and the lane never had. It goes on every computed lane, a
+  task's profile as much as a model's, since that is what the glyph means; it is drawn *outside* the
+  name's own box, so a rename still opens on the name and commits the name;
+- a **hollow colour chip** — the colour as a ring rather than a block. Still the legend and still
+  the colour control's target, and a run of them reads as a band down the edge of a stack where
+  predicted and measured tracks are stacked together;
+- the **model's wave** at the lane's far end, the Predicted card's own `chart-spline` drawn as a
+  path. The far end because nothing else uses it — the label block and its plate both sit at the
+  near end — and because the name's mark is read when a reader is reading names, while this is read
+  when they are looking at the picture. Once per lane, not once per name: an overlay of two
+  predicted tracks is one picture and one claim about it. Given up on a lane too short to hold it
+  clear of its own edges, where a half-drawn glyph would read as a fault.
+
+Why three marks for a prediction and one for a computed track: a track computed from the open map
+is a *reading of data the reader loaded*, and a predicted one is not data at all. Mistaking the
+second for a measurement is the error that costs most, and it is the error a figure invites, since
+a predicted ATAC track looks exactly like an ATAC track.
+
+The card is also where the advice lives: *rows fill in as you browse, up to 86.4 kb at a time; for a
+wider stretch, run the task over it.* A paragraph wraps, and a lane's gutter does not (§34.4).
+
+A card of its own, and not rows in the Tracks card, because the two differ in what the reader needs
+to know: a track in the Tracks card came from a file somebody made, and a row here is this model's
+opinion about this sequence. Mixing them would make the provenance a matter of reading the row's
+tooltip. Everything else is shared: the rows drag, reorder, group, scale, export and print exactly as
+track rows do, and a batch settings change reaches them.
+
+### 34.9 On the command line
+
+`chromosomix predicted` runs the same task over a reference, and writes one TSV, bedGraph and bigWig
+per track asked for:
+
+```sh
+chromosomix predicted --sequence genome.fa \
+    --checkpoint https://…/checkpoints/gcp-29-tracks-2026-09-07/model.onnx \
+    --tracks ATAC,MNASE --circular Mito --out predicted/
+```
+
+`--checkpoint` takes a path, an address, or an id in the `--catalogue`. It is the one task that
+takes no contact map and no track — it reads a reference and nothing else — and it runs in the
+command's own process rather than in either worker map, because what it needs is a model runtime,
+which in Node is **chosen** rather than given:
+
+- **`onnxruntime-node`** where it is installed — the native runtime, 165 ms a window on four cores —
+  an **optional peer**, never a dependency: it unpacks to some 300 MB of provider libraries, and
+  `npm install -g chromosomix` must not put that on a machine that only ever opens a cooler;
+- **`onnxruntime-web`** otherwise, whose WebAssembly runs in Node with several threads (678 ms a
+  window on four, against 2.2 s on one);
+- and a refusal naming both installs where there is neither.
+
+Which one ran is in the run's notes, with the model's own line. The tiling, the blending, the gaps
+and the wrap round a circle are §34.3's exactly: checked against single-window runs of onnxruntime in
+the interior and across a fade, the command's numbers agree to the sixth digit a TSV carries.
+
+### 34.10 Costs
+
+| | |
+|---|---|
+| The catalogue | one small JSON read, cached for the session |
+| A model's description | **two ranged reads** of a few kilobytes, whatever the model weighs (§34.2) |
+| The model | once per session, 59.6 MB for the 29-track checkpoint; the runtime, once, from an immutable path |
+| A window | one forward pass, 23.4 GMAC: 16–30 ms on a discrete GPU, 80–150 ms estimated on an integrated one, 530 ms on four WebAssembly workers, 2.0 s on one |
+| A window already computed | one Cache Storage read (§34.6) |
+| A frame of a lane | **0** reads and **0** passes for what is held; the windows it lacks are asked for once per 4 s, and queued (§34.4) |
+| The graphics adapter | asked **once** per page, by name only; no device, no shader (§26.9) |
+| A whole yeast genome, 29 tracks | 6 728 windows: minutes on a GPU, about an hour on WebAssembly |
+
+### 34.10b Borzoi, measured
+
+The survey put a binned model out of reach on two grounds, and one of them was wrong.
+
+Borzoi reads 524,288 bases and answers in 6,144 bins of 32, so **one pass is 2,111 GMAC for
+196,608 bases of output: 10.7 GMAC per kb, against this viewer's own 29-track model at 11.7**. Per
+base it is the cheaper of the two, because the window it fills is a hundred times wider. From the
+measured rates in §34.10 that is 1.4–2.7 s a pass on a discrete GPU and 7.2–13.5 s on an integrated
+one — for 197 kb; a conv of its own shape timed here runs at 160 GMAC/s on four processor threads,
+which lands in the same band.
+
+What does bite is **memory, not arithmetic**. Fourteen of its tensors are larger than WebGPU's
+default `maxStorageBufferBindingSize` of 128 MiB: the stem alone is 1,024 MiB (524,288 bases × 512
+filters, before its pool), the four widest res-tower blocks are 608 to 132 MiB, and each of the
+eight attention matrices is 512 MiB. A convolution is local, so the big ones can be cut: slicing the
+input into eight with a halo of `kernel − 1` and concatenating the results was measured here to give
+**the same numbers bit for bit** — `max |difference| 0.000e+00` — at 128 MiB a tensor and about 3 %
+of a pass in extra time. The attention matrices take the same treatment per head, untested. On an
+adapter that offers more than the default, none of this is needed, and §26.9's panel already reports
+what the machine will allow.
+
+The head decides the download. All 7,611 human tracks cost 89.8 GMAC and **178 MiB of output a
+pass**; ten tracks cost 0.12 GMAC and 0.23 MiB, and slicing the head sheds about 58 MB of the 744 MB
+of weights. So a published Borzoi is a *track subset*, which is what the catalogue is for.
+
+The one genuine design change is **granularity**: the smallest unit of work becomes a 524 kb pass,
+so the tile is 196 kb rather than 1.8 kb. That makes browsing cheaper per screen, not dearer, and is
+why the grid is written in tiles and bins rather than in bases.
+
+**Converted, and as far as it got.** Borzoi's fold 0 was taken from Calico's bucket, loaded, sliced
+to six K562 tracks — DNase twice, CAGE and RNA on both strands — and written as one 878 MB ONNX
+with `output.bin = 32`. It is held to the Keras model it came from at **r = 1.0000000000 on every
+track**, worst absolute difference 1.3 × 10⁻⁶ on a range of 0.257; and the `DNASE_K562` track it
+predicts over 196 kb of chr21 correlates at **Pearson 0.957** with the measured signal of the very
+ENCODE experiment that target names, where the minus-strand RNA track, as a control, reaches 0.374.
+The weights are right and the geometry is right.
+
+It does not **run** in a browser's WebAssembly heap, and measuring why changed what is worth doing
+about it. Peak resident memory for one pass: 4,814 MB in float32, **4,536 MB in float16**, 3,688 MB
+with the processor's arena turned off. About 2.8 GB of that is activations, and the peak is reached
+*before* the transformer — truncating the graph after the convolution tower's last pooling gives the
+same figure as the whole model. A 32-bit heap offers about 2 GB.
+
+So **half precision is published** — 878 MB of weights become 439 MB, at r = 0.999996 or better on
+every track against the float32 model — but it is not what makes this run: it moves 4,814 MB to
+4,536 MB, because the weights were never the large term. And the stem split this section proposes is
+**not applied**, because it cannot close the gap either: the stem chain holds at most three 512 MiB
+tensors, so cutting all of it eight ways saves about 1.3 GB and leaves roughly 3.2 GB. Fitting
+Borzoi into a 32-bit heap means streaming the whole convolution tower, which is a different piece of
+work from patching one layer, and the arithmetic says so before any of it is written.
+
+What half precision *is* for is the **GPU**, where activations live in video memory rather than the
+heap and halving them is the difference between 5.6 GB and 2.8 GB. Whether that is enough was not
+testable here: this project's container has a software adapter, which took part of the graph and
+left the rest on the processor. The other lever, not pulled, is the input: Borzoi's memory scales
+with it, so rebuilding at 131,072 bases rather than 524,288 would cut activations about fourfold and
+fit — at the price of running the model outside the context length it was trained at, which is a
+scientific choice and not an engineering one.
+
+Borzoi also has **no K562 ATAC**: its 232 ATAC targets are all single-cell types, so the
+accessibility track for K562 is DNase, which is the one that compares with a ChromBPNet lane.
+
+### 34.11 Refused, and not yet built
+
+**Refused**: a hosted inference endpoint, for §13's reason and a second one — it would upload the
+sequence; a stride or a fade in the form (§34.3); reverse-complement averaging; the feature in the
+standalone file (§34.5).
+
+**Not yet built**: per-group outputs, which would let a lane run only the groups it draws — worth
+≤ 9 % on this model, whose trunk dominates, and much more on the 345- and 532-track ones;
+a pool of WebAssembly workers, which scaled almost linearly in the survey (1.91, 0.96, 0.53 s a
+window for one, two and four) at a copy of the model each; predicting a *region* a feature set names
+rather than a window or a sequence; a model whose output is anything but per-base coverage.
+
+### 34.12 Validation
+
+The three states a lane reports, the queue between a lane and the model (order kept, duplicates
+asked once, the oldest dropped when it overflows), and what *this window* resolves to over a whole
+genome, across a junction and inside one sequence, are unit-tested with the rest.
+
+`gcp-export` is held to the checkpoint in yeastNN's own suite: parity with PyTorch, the track order,
+the clamp's removal as a no-op, the metadata, the inverse transform. Here, the grid's arithmetic
+(every base covered, the weights summing to one, the ends refused, a circle wrapped), the lane (what
+it draws, asks for, caps and blends), the model and catalogue readers (including the refusals), and
+the command line's second implementation of the blend are unit-tested, each file marked
+`// @dev-feature predict` and run by `npm run test:dev` (§29.6).
+
+With the real weights, on the demo's own FASTA whose chromosomes XV and XVI were the training's
+held-out test: onnxruntime reproduces PyTorch to 9.5 × 10⁻⁷, onnxruntime-web's WebAssembly to
+9.9 × 10⁻⁶ and its WebGPU provider to 1.7 × 10⁻⁵ on an RTX A4000; the app's own one-hot encoding is
+PyTorch's to the bit; and the predicted tracks' per-base correlation with the demo's observed ones is
+0.65 for ATAC, 0.67–0.69 for MNase, 0.62–0.65 for RNA and 0.41–0.45 for Pol II — in line with the
+checkpoint's own validation figure of 0.626. These are predictions of the biology, not of noise.
+
+**A second architecture, by other hands.** Two of ENCODE's BPNet models — JUN ChIP-seq in A549
+(ENCSR604CKQ) and ZNF561 in HEK293 (ENCSR125ULS) — were converted from their TensorFlow
+SavedModels, given the recombination their model card documents (softmax over both strands
+together, scaled by `exp(logcounts)`) inside the ONNX graph rather than in whatever reads it, and
+published beside the yeast checkpoint. Each is held to the graph it came from on windows through
+the original TensorFlow: r = 1.0000000000 on each strand, worst absolute difference 4.7 × 10⁻¹⁰ and
+1.7 × 10⁻⁹ against ranges of 8 × 10⁻⁴ and 1 × 10⁻³, and the window totals equal `exp(logcounts)`
+exactly. Run against the *other* model's reference answer the same check gives r = 0.19, which is
+what makes the first number worth printing.
+
+What the conversion needed from the viewer was `input.layout` and nothing else: the geometry,
+the track names, the two strands as two tracks and the 0.11 M parameter count are all read from the
+file. Both were then driven in the browser together on GRCh38 chr21 — four lanes from two models,
+each model's own grid of 800 bp tiles, filling in by browsing into a window neither had been run
+over. The recipe is published with them.
+
+**ChromBPNet, held to the authors' own genome-wide track.** ENCODE's ChromBPNet for ATAC-seq in
+K562 (ENCSR868FGK) was converted the same way — one input rather than three, one unstranded track
+rather than two strands, 6.6 M parameters a fold. ENCODE publishes this model's *own* predictions
+as a bigWig, which is a stronger thing to be held to than a reimplementation of its head: it was
+made by the pipeline that trained it.
+
+Against that track, a single fold is **not** what is published. Over six selected regions of
+chr21, each fold's profile matches at r = 0.95–0.98 but its per-window totals scatter between
+0.87× and 1.28×; the five folds averaged match at r = 0.9993. Averaged **before** the
+recombination — the mean of the logits and of the log-counts, one softmax and one exponential over
+those means — they match at **r = 0.99999999**, worst absolute difference 0.039 on a peak of 32.3,
+which is bigWig's own float rounding. The 2.6 % the naive average is high by is Jensen's
+inequality, not a bug, and finding it is the reason to check against a published track rather than
+against one's own arithmetic. So the published checkpoint is the five folds in one graph, and the
+bias-corrected head beside it, matched to its own track (ENCFF048MVW) the same way; one fold is
+published too, a fifth of the download and a fifth of the work, with the scatter above written in
+its description.
+
+Through the viewer's own blend rather than one window at a time, over a 50 kb slice, the agreement
+with that track is Spearman 0.982 — the difference being the cross-fade, which is what a lane
+draws and a single centred window is not.
