@@ -83,7 +83,11 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   r = 0.957, and published with its weights in half precision — 439 MB rather than 878, at
   r = 0.999996 or better per track. It has yet to run in a browser all the same: one pass needs
   about 2.8 GB of activations whatever the weights weigh, against the 2 GB a 32-bit heap offers, so
-  it wants a GPU that can hold them.
+  it wants a GPU that can hold them. **A model the processor cannot run is no longer refused on that
+  account**: the check that the GPU agrees with the processor needs to run the model on the
+  processor, and a model too large for that used to fail to open — denying the reader the one
+  runtime that could run it, to guard against a fault neither runtime had been shown to have. Now
+  the accelerator is kept, and the card says the check was not made.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

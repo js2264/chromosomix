@@ -270,7 +270,17 @@ export class ModelSession {
     // handed different sequences and would disagree for that reason alone.
     const reference = await ModelSession.open(bytes, 'wasm', session.layout)
     try {
-      const want = await reference.run(input, 1, length)
+      let want: ReadonlyArray<Float32Array>
+      try {
+        want = await reference.run(input, 1, length)
+      } catch (error) {
+        // Told apart from every other failure on purpose. The processor's
+        // runtime holds the model and its working tensors in one 32-bit heap,
+        // so a model that fits an accelerator's memory can still be beyond it
+        // — and then this check cannot be made, which is a different thing
+        // from the accelerator being wrong (§34.5).
+        throw new ReferenceUnavailable(String(error))
+      }
       const got = await session.run(input, 1, length)
       let worst = 0
       let scale = 0
@@ -293,3 +303,55 @@ export class ModelSession {
 
 /** How far a provider may differ from WebAssembly before it is dropped. */
 export const AGREEMENT_TOLERANCE = 0.01
+
+/**
+ * The processor could not run the model, so the accelerator cannot be checked
+ * against it.
+ *
+ * Not a failure of the model or of the accelerator: WebAssembly's heap is
+ * 32-bit and holds the weights and every working tensor at once, which a large
+ * model exceeds while the same model is comfortable on a GPU whose memory is
+ * counted in gigabytes.
+ */
+export class ReferenceUnavailable extends Error {
+  constructor(readonly reason: string) {
+    super(`the processor could not run this model as a reference: ${reason}`)
+    this.name = 'ReferenceUnavailable'
+  }
+}
+
+/**
+ * What to do with an accelerator, given how the check went (§34.5).
+ *
+ * Three outcomes, and the middle one is why this exists at all: an accelerator
+ * that **disagrees** is dropped, because it would otherwise draw plausible and
+ * wrong tracks with nothing to say so. One that **could not be checked** is
+ * kept, and says it was not checked — refusing it instead would mean a model
+ * too large for the reference runtime cannot be opened at all, which is the
+ * opposite of what the check is for: it would deny the reader the one runtime
+ * that can run their model, to protect them from a fault neither runtime has
+ * been shown to have.
+ */
+export function agreementVerdict(
+  worst: number | null,
+  unavailable: string | null,
+): { keepAccelerator: boolean; note?: string } {
+  if (unavailable !== null) {
+    return {
+      keepAccelerator: true,
+      note:
+        'This model is too large to run on the processor, so the usual check that this machine’s ' +
+        'GPU agrees with it could not be made. The tracks are the GPU’s alone; compare them with ' +
+        'measured data before trusting a detail.',
+    }
+  }
+  if (worst !== null && !(worst <= AGREEMENT_TOLERANCE)) {
+    return {
+      keepAccelerator: false,
+      note:
+        'This machine’s GPU returned different values from the processor for the same window ' +
+        `(by ${(worst * 100).toFixed(1)} % of the range), so the tracks are predicted on the processor instead.`,
+    }
+  }
+  return { keepAccelerator: true }
+}

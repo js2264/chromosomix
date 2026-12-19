@@ -14,7 +14,7 @@
 
 import { packHalf } from './f16'
 import type { PredictRequest, PredictResponse, RunResult } from './protocol'
-import { AGREEMENT_TOLERANCE, ModelSession } from './runtime'
+import { ModelSession, ReferenceUnavailable, agreementVerdict } from './runtime'
 
 /** Windows per `run` call, between which a cancel is seen and progress is sent. */
 const BATCH = 4
@@ -44,11 +44,19 @@ async function open(request: Extract<PredictRequest, { kind: 'open' }>): Promise
     // One window through both providers. A GPU that disagrees is dropped: it
     // would otherwise draw plausible, wrong tracks with nothing to say so.
     const probe = blankWindow(request.inputLength)
-    disagreement = await ModelSession.disagreement(modelBytes, opened, probe, request.inputLength)
-    if (!(disagreement <= AGREEMENT_TOLERANCE)) {
-      note =
-        `This machine’s GPU returned different values from the processor for the same window ` +
-        `(by ${(disagreement * 100).toFixed(1)} % of the range), so the tracks are predicted on the processor instead.`
+    let unavailable: string | null = null
+    try {
+      disagreement = await ModelSession.disagreement(modelBytes, opened, probe, request.inputLength)
+    } catch (error) {
+      // Only the reference failing is survivable; anything else — including
+      // the accelerator's own run — is this model not working here, and is
+      // reported as such rather than hidden behind a note about a check.
+      if (!(error instanceof ReferenceUnavailable)) throw error
+      unavailable = error.reason
+    }
+    const verdict = agreementVerdict(disagreement ?? null, unavailable)
+    note = verdict.note
+    if (!verdict.keepAccelerator) {
       await opened.close()
       opened = await ModelSession.open(modelBytes, 'wasm', layout)
     }

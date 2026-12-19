@@ -20163,6 +20163,18 @@ WebGPU is in use, opens the session at optimisation level `basic`, which is corr
 measured. A model exported without the clamp — a no-op at fp32, which is what `gcp-export` writes —
 needs none of this and runs at full optimisation.
 
+**A model the reference cannot run is kept, not refused.** The check needs a second session on
+WebAssembly, whose heap is 32-bit and holds the weights and every working tensor at once; Borzoi
+needs about 3.7 GB for one window and cannot run there at all, while sitting comfortably on a GPU
+whose memory is counted in gigabytes. Until this was found, such a model failed to open —
+`std::bad_alloc`, raised by the reference, reported as though the model were broken — and the reader
+was denied the one runtime that *could* run it, to guard against a fault neither runtime had been
+shown to have. So the three outcomes are now told apart: the accelerator **agrees** and nothing is
+said; it **disagrees** and is dropped, as before; or the reference **could not run**, and the
+accelerator is kept with a line on the card saying the check was not made and to compare against
+measured data before trusting a detail. Only the reference's own failure is survivable — the
+accelerator failing is the model not working here, and is reported as itself.
+
 **The standalone file has no model runtime** (§19). Inlining it made the single file 93 MB and broke
 its self-containment check, and a page opened from `file://` can fetch neither a catalogue nor a
 model, so the feature is compiled out there: no task, no card, no runtime. Every other target carries
