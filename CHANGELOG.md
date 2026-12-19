@@ -80,8 +80,10 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   needs; §34.10b records what else it would need, measured — and what happened when it was tried:
   Borzoi's fold 0 is converted and published with its head sliced to six K562 tracks, matching the
   Keras model it came from at r = 1.0000000000 and the measured ENCODE DNase it predicts at
-  r = 0.957, but 878 MB of weights beside a 1 GiB activation will not fit a WebAssembly heap, so it
-  has yet to run outside a GPU large enough to hold it.
+  r = 0.957, and published with its weights in half precision — 439 MB rather than 878, at
+  r = 0.999996 or better per track. It has yet to run in a browser all the same: one pass needs
+  about 2.8 GB of activations whatever the weights weigh, against the 2 GB a 32-bit heap offers, so
+  it wants a GPU that can hold them.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

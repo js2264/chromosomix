@@ -20376,14 +20376,29 @@ predicts over 196 kb of chr21 correlates at **Pearson 0.957** with the measured 
 ENCODE experiment that target names, where the minus-strand RNA track, as a control, reaches 0.374.
 The weights are right and the geometry is right.
 
-It does not yet **run** here. Both the command line's WebAssembly runtime and the browser on this
-project's software GPU fail inside `OrtRun` with `std::bad_alloc`: 878 MB of weights and a 1,024 MiB
-activation do not fit a 32-bit heap together, and the adapter took only some of the graph, leaving
-the rest on the processor. That is the gate this section predicts, met where it was predicted. What
-is **not** known is whether it runs on a real adapter, where the activations would stay on the GPU
-and the heap would hold the weights alone; nothing here can answer that, and the fix the section
-describes — splitting the stem, and the four widest tower blocks — is not applied to the published
-file. Borzoi also has **no K562 ATAC**: its 232 ATAC targets are all single-cell types, so the
+It does not **run** in a browser's WebAssembly heap, and measuring why changed what is worth doing
+about it. Peak resident memory for one pass: 4,814 MB in float32, **4,536 MB in float16**, 3,688 MB
+with the processor's arena turned off. About 2.8 GB of that is activations, and the peak is reached
+*before* the transformer — truncating the graph after the convolution tower's last pooling gives the
+same figure as the whole model. A 32-bit heap offers about 2 GB.
+
+So **half precision is published** — 878 MB of weights become 439 MB, at r = 0.999996 or better on
+every track against the float32 model — but it is not what makes this run: it moves 4,814 MB to
+4,536 MB, because the weights were never the large term. And the stem split this section proposes is
+**not applied**, because it cannot close the gap either: the stem chain holds at most three 512 MiB
+tensors, so cutting all of it eight ways saves about 1.3 GB and leaves roughly 3.2 GB. Fitting
+Borzoi into a 32-bit heap means streaming the whole convolution tower, which is a different piece of
+work from patching one layer, and the arithmetic says so before any of it is written.
+
+What half precision *is* for is the **GPU**, where activations live in video memory rather than the
+heap and halving them is the difference between 5.6 GB and 2.8 GB. Whether that is enough was not
+testable here: this project's container has a software adapter, which took part of the graph and
+left the rest on the processor. The other lever, not pulled, is the input: Borzoi's memory scales
+with it, so rebuilding at 131,072 bases rather than 524,288 would cut activations about fourfold and
+fit — at the price of running the model outside the context length it was trained at, which is a
+scientific choice and not an engineering one.
+
+Borzoi also has **no K562 ATAC**: its 232 ATAC targets are all single-cell types, so the
 accessibility track for K562 is DNase, which is the one that compares with a ChromBPNet lane.
 
 ### 34.11 Refused, and not yet built

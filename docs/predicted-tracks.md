@@ -683,14 +683,41 @@ GPU both fail the same way — `std::bad_alloc` inside `OrtRun`, about thirty se
 adapter left part of the graph on the processor. That is the gate §11.5 predicts, met exactly
 where it predicts it.
 
-Two things follow, and neither is a conclusion about Borzoi:
+### 11.5.2 Half precision, and why the stem split was not worth writing
 
-1. **A real adapter was never tried.** On one, the activations stay in GPU memory and the heap
-   holds the weights alone. Nothing measured here says whether that is enough; the status bar's
-   GPU panel reports the number that decides it.
-2. **The published file is unsplit.** The 1 GiB stem was shown to cut into eight 128 MiB pieces
-   with identical output, and the four widest tower blocks take the same treatment, but that
-   surgery is not in the file on the bucket.
+The obvious next move was to make it smaller. Half precision does that cleanly: 878 MB of weights
+become **439 MB**, at r = 0.999996 or better on every track against the float32 model (worst
+absolute difference 6.9 × 10⁻⁴ on a range of 0.257). It is published in half.
+
+It did not make it run — and measuring showed why, and also why the stem split would not have
+either. Peak resident memory for one pass:
+
+| | holding the model | one pass |
+|---|---|---|
+| float32 | 1,502 MB | 4,814 MB |
+| float16 | 1,743 MB | 4,536 MB |
+| float16, processor arena off | — | 3,688 MB |
+
+The weights were never the large term. About **2.8 GB is activations**, and the peak is reached
+*before* the transformer: truncate the graph after the convolution tower's last pooling and the
+figure is unchanged at 4,536 MB. A 32-bit heap offers about 2 GB.
+
+The stem convolution does cut into eight pieces with a 14-base halo for bit-identical output — that
+was measured. But the stem chain holds at most three 512 MiB tensors, so splitting all of it eight
+ways saves about 1.3 GB and leaves roughly 3.2 GB: still 1.1 GB over. Fitting Borzoi into a 32-bit
+heap would mean streaming the whole convolution tower, which is a different piece of work, and the
+arithmetic says so before any of it is written. Doing the split anyway would have been an hour spent
+to still not run.
+
+What half precision *is* for is the GPU, where activations sit in video memory rather than the heap
+and halving them is the difference between 5.6 GB and 2.8 GB. Whether that suffices was not
+testable here: this container has a software adapter, which took part of the graph and left the rest
+on the processor. The status bar's GPU panel reports the number that decides it on a real machine.
+
+One other lever exists and was not pulled: Borzoi's memory scales with its input, so rebuilding it
+at 131,072 bases rather than 524,288 would cut activations about fourfold and fit comfortably. That
+runs the model outside the context length it was trained at, which is a scientific choice rather
+than an engineering one, and not one to make quietly.
 
 There is also a smaller finding worth recording: the accelerator's agreement check (§34.5) runs
 the model a second time on WebAssembly, which is the runtime that cannot hold this model. A model
