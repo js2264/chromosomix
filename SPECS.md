@@ -20226,6 +20226,22 @@ been run over, and no others**:
 a few hundred megabytes for a whole yeast genome at base resolution and would not do for a larger
 one.
 
+**The model is kept too, under its digest.** The windows were cached from the start and the model
+was not — while the task's own form had been promising *each one file that is downloaded once and
+kept*. Nothing consulted a cache: every open was a fresh `fetch`, and a browser will not hold a
+439 MB cross-origin response in its HTTP cache, so going back and forward and running again paid for
+the whole download a second time. It is now stored beside the windows in the same Cache Storage,
+keyed by its **digest** rather than its address — so two catalogues listing one file share one copy,
+exactly as the windows' keys already did, and a model republished elsewhere keeps the windows it
+made.
+
+The digest is checked coming *out* of the cache as well as going in. That costs about a second
+against the tens a fetch costs, and it keeps one rule instead of two: nothing is opened that has not
+been held against what its catalogue says it is. Bytes that fail are dropped and fetched again. A
+model a catalogue gives no digest for is never kept, there being no key to keep it under; and the
+write is awaited rather than left running, because a reader who re-runs at once would otherwise race
+it and download the model again, which is the thing this is for.
+
 ### 34.7 The task: *Predicted coverage*
 
 A 1D task (§18) in a **venue of its own**, `predict`: it runs neither in the analysis worker nor in

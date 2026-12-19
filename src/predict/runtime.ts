@@ -28,6 +28,7 @@
 import type { BaseLayout } from './grid'
 import type { InferenceSession, Tensor } from 'onnxruntime-web'
 
+import { cachedModel, forgetModel, keepModel } from './cache'
 import { geluClipHazard, graphNodes, readModel } from './onnx'
 import { TARGET } from '../version'
 
@@ -123,12 +124,30 @@ export async function gpuAdapter(): Promise<string | null> {
   }
 }
 
-/** Fetch a model, checking its digest where the catalogue gave one. */
+/**
+ * Fetch a model, checking its digest where the catalogue gave one — and keep
+ * it under that digest, so the next open is a read and not a download (§34.6).
+ *
+ * The digest is checked on the way *out of* the cache as well as into it. It
+ * costs about a second against the tens a 439 MB fetch costs, and it keeps one
+ * rule rather than two: nothing is opened that has not been held against what
+ * its catalogue says it is. Bytes that fail are dropped and fetched again.
+ */
 export async function fetchModel(
   url: string,
   sha256: string | undefined,
   onProgress?: (done: number, total: number) => void,
 ): Promise<Uint8Array> {
+  if (sha256 !== undefined) {
+    const held = await cachedModel(sha256)
+    if (held !== null) {
+      if ((await digest(held)) === sha256) {
+        onProgress?.(held.length, held.length)
+        return held
+      }
+      await forgetModel(sha256)
+    }
+  }
   const response = await fetch(url)
   if (!response.ok) throw new Error(`The model could not be read (HTTP ${response.status}).`)
   const total = Number(response.headers.get('content-length') ?? 0)
@@ -161,6 +180,12 @@ export async function fetchModel(
         'This model’s contents do not match the digest its catalogue gives, so it was not loaded.',
       )
     }
+    // Awaited, though the model is already in hand: left running, the write
+    // races the next open — a reader who re-runs at once would download it
+    // again, which is the thing this is for — and a page navigated away from
+    // mid-write keeps nothing. It costs one write against the download that
+    // has just finished.
+    await keepModel(sha256, bytes)
   }
   return bytes
 }

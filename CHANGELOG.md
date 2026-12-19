@@ -93,6 +93,9 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   smallest checkpoint here; it matches the Keras ensemble at r = 1.0000000000, and over COL6A2 it
   scores all 40 annotated exon boundaries above 0.5. Its window is chosen rather than inherited —
   the network is fully convolutional, so 20 kb in and 10 kb out is a decision, not a constraint.
+  **A model is now kept between opens**, under its digest, beside the windows it makes: the form had
+  been promising *downloaded once and kept* while nothing consulted a cache, so going back and
+  forward and running again fetched the whole file a second time.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

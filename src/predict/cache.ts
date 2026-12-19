@@ -46,6 +46,68 @@ function keyFor(model: string, reference: string, contig: string, k: number): st
 }
 
 /**
+ * A model's own bytes, kept under its digest (§34.6).
+ *
+ * The *windows* were cached from the start and the model was not, which the
+ * task's own form had been promising all along — *each one file that is
+ * downloaded once and kept*. It was downloaded every time: nothing consulted
+ * a cache, and a browser will not hold a 439 MB cross-origin response in its
+ * HTTP cache, so going back and forward meant fetching it again.
+ *
+ * Keyed by the digest rather than the address, so two catalogues listing one
+ * file share one copy — which is the same thing the windows' keys do, and the
+ * reason a model's cached windows survive it being published somewhere else.
+ */
+function modelKey(digest: string): string {
+  return `${KEY_ORIGIN}/model/${digest}`
+}
+
+/** The model of this digest, if this browser still has it. */
+export async function cachedModel(digest: string): Promise<Uint8Array | null> {
+  if (digest === '') return null
+  try {
+    const store = globalThis.caches
+    if (store === undefined) return null
+    const cache = await store.open(CACHE_NAME)
+    const hit = await cache.match(modelKey(digest))
+    if (hit === undefined) return null
+    return new Uint8Array(await hit.arrayBuffer())
+  } catch {
+    return null
+  }
+}
+
+/** Drop a kept model — for bytes that no longer match the digest they are under. */
+export async function forgetModel(digest: string): Promise<void> {
+  try {
+    const store = globalThis.caches
+    if (store === undefined) return
+    const cache = await store.open(CACHE_NAME)
+    await cache.delete(modelKey(digest))
+  } catch {
+    // Nothing kept, or nothing to delete.
+  }
+}
+
+/** Keep a model's bytes under its digest; over quota, keep nothing. */
+export async function keepModel(digest: string, bytes: Uint8Array): Promise<void> {
+  if (digest === '') return
+  try {
+    const store = globalThis.caches
+    if (store === undefined) return
+    const cache = await store.open(CACHE_NAME)
+    await cache.put(
+      modelKey(digest),
+      new Response(bytes.slice().buffer as ArrayBuffer, {
+        headers: { 'content-type': 'application/octet-stream' },
+      }),
+    )
+  } catch {
+    // Over quota, or no storage: the model is simply fetched again.
+  }
+}
+
+/**
  * The windows' cache, where the browser has one.
  *
  * Absent in a worker without `caches` — a `file://` page has none, and neither
@@ -168,21 +230,40 @@ export async function listWindows(model: string, reference: string): Promise<Map
   return out
 }
 
-/** How many windows the cache holds, and roughly how many bytes — for *What this browser is remembering*. */
-export async function cacheUsage(): Promise<{ windows: number; bytes: number }> {
+/**
+ * What the cache holds, for *What this browser is remembering*.
+ *
+ * Models are counted apart from windows: one of them is the size of thousands,
+ * so a single checkpoint folded into the window count would read as a browser
+ * remembering far more work than it has.
+ */
+export async function cacheUsage(): Promise<{
+  windows: number
+  bytes: number
+  models: number
+  modelBytes: number
+}> {
+  const empty = { windows: 0, bytes: 0, models: 0, modelBytes: 0 }
   try {
     const store = globalThis.caches
-    if (store === undefined) return { windows: 0, bytes: 0 }
+    if (store === undefined) return empty
     const cache = await store.open(CACHE_NAME)
-    const keys = await cache.keys()
-    let bytes = 0
-    for (const key of keys) {
+    const prefix = `${KEY_ORIGIN}/model/`
+    const usage = { ...empty }
+    for (const key of await cache.keys()) {
       const hit = await cache.match(key)
-      bytes += Number(hit?.headers.get('content-length') ?? 0)
+      const size = Number(hit?.headers.get('content-length') ?? 0)
+      if (key.url.startsWith(prefix)) {
+        usage.models++
+        usage.modelBytes += size
+      } else {
+        usage.windows++
+        usage.bytes += size
+      }
     }
-    return { windows: keys.length, bytes }
+    return usage
   } catch {
-    return { windows: 0, bytes: 0 }
+    return empty
   }
 }
 
