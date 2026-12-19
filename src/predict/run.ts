@@ -112,7 +112,7 @@ export function extentWindows(
   params: Params,
   model: PredictModel,
 ): Array<{ contig: string; windows: number[] }> {
-  const grid = gridOf({ input: model.input.length, output: model.output.length, offset: model.output.offset })
+  const grid = gridOf({ input: model.input.length, output: model.output.length, offset: model.output.offset, bin: model.output.bin })
   const context = host.context()
   const contigs = context?.contigs ?? []
   if (params.scope === 'window') {

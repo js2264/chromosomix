@@ -627,7 +627,39 @@ the thing a lane draws and a single window is not — and worth knowing: a lane'
 lower than a per-window prediction's, because a base near a tile edge is a weighted mean of two
 windows' opinions of it.
 
-### 11.5 What a third model would need
+### 11.5 Borzoi, and the binned lane
+
+The survey said a 32 bp-binned model did not fit. The binning was the weak half of that argument:
+spreading a bin's value across its bases is what a step-function lane draws, and it is now what the
+viewer does (`output.bin`, §34.2). The strong half turned out to point the other way.
+
+**Arithmetic.** One Borzoi pass is 2,111 GMAC for 196,608 bases of output — **10.7 GMAC per kb,
+against the yeast model's 11.7**. Per base, the bigger model is the cheaper one, because its window
+is a hundred times wider. From the rates in §34.10: 1.4–2.7 s a pass on a discrete GPU, 7.2–13.5 s
+on an integrated one, each buying 197 kb.
+
+**Memory.** This is the real gate. Fourteen tensors exceed WebGPU's default 128 MiB binding: the
+stem is 1,024 MiB, four res-tower blocks are 608–132 MiB, and the eight attention matrices are
+512 MiB each. Convolutions are local, so they cut — slicing the stem into eight pieces with a
+14-base halo gave the same answer **bit for bit** (`max |difference| 0.000e+00`) at 128 MiB and ~3 %
+more time. Attention splits per head by the same argument, untested here.
+
+**The head.** All 7,611 tracks cost 89.8 GMAC and 178 MiB of output a pass; ten cost 0.12 GMAC and
+0.23 MiB, and slicing sheds ~58 MB of the 744 MB of weights. A published Borzoi should be a track
+subset — for K562, that is DNase, CAGE and RNA (Borzoi has **no K562 ATAC**: its 232 ATAC targets
+are all single-cell types, so DNase is the accessibility assay there, and the one that compares
+with the ChromBPNet lane).
+
+**Granularity** is the one genuine design change: the smallest unit of work becomes a 524 kb pass
+and the tile 196 kb rather than 1.8 kb, which makes browsing cheaper per screen rather than dearer.
+
+The viewer's half of this is done and tested, against a binned model built for the purpose whose
+answer can be checked by counting: GC fraction in 32 bp bins. Through the lane and through the
+command line's separate blend, 38,731 bases away from a seam match a hand count of G and C in each
+base's own bin exactly, 1,221 whole bins are flat, and the 2,292 bases inside a cross-fade are
+blended rather than stepped.
+
+### 11.6 What a third model would need
 
 A model is openable here if its output is **per-base coverage over a fixed central window** of a
 fixed-length one-hot input, and it can say so in `gcp-onnx/1` metadata. ChromBPNet fits as BPNet

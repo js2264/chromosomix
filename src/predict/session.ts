@@ -128,6 +128,7 @@ export class PredictSession {
         input: open.model.input.length,
         output: open.model.output.length,
         offset: open.model.output.offset,
+        bin: open.model.output.bin,
       })
       return {
         model: open.model,
@@ -207,7 +208,7 @@ export class PredictSession {
       )
       await this.closeModel(oldest.set)
     }
-    const grid = gridOf({ input: model.input.length, output: model.output.length, offset: model.output.offset })
+    const grid = gridOf({ input: model.input.length, output: model.output.length, offset: model.output.offset, bin: model.output.bin })
     const reference = await PredictEngine.referenceKeyOf(contigs)
     const engine = new PredictEngine(
       {
@@ -241,7 +242,12 @@ export class PredictSession {
       spec: {
         set,
         tracks: model.tracks.length,
-        geometry: { input: model.input.length, output: model.output.length, offset: model.output.offset },
+        geometry: {
+          input: model.input.length,
+          output: model.output.length,
+          offset: model.output.offset,
+          bin: model.output.bin,
+        },
         contigs,
         circular: [...circular],
         space: model.output.space,

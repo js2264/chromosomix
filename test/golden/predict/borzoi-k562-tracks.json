@@ -1,0 +1,56 @@
+[
+ {
+  "index": 306,
+  "name": "CAGE_K562_PLUS",
+  "identifier": "CNhs11250+",
+  "description": "CAGE:chronic myelogenous leukemia cell line:K562",
+  "scale": 1.0,
+  "clip_soft": "384",
+  "sum_stat": "sum"
+ },
+ {
+  "index": 307,
+  "name": "CAGE_K562_MINUS",
+  "identifier": "CNhs11250-",
+  "description": "CAGE:chronic myelogenous leukemia cell line:K562",
+  "scale": 1.0,
+  "clip_soft": "384",
+  "sum_stat": "sum"
+ },
+ {
+  "index": 1397,
+  "name": "DNASE_K562",
+  "identifier": "ENCFF413AHU",
+  "description": "DNASE:K562",
+  "scale": 2.0,
+  "clip_soft": "32",
+  "sum_stat": "mean"
+ },
+ {
+  "index": 1901,
+  "name": "DNASE_K562_2",
+  "identifier": "ENCFF971AHO",
+  "description": "DNASE:K562",
+  "scale": 2.0,
+  "clip_soft": "32",
+  "sum_stat": "mean"
+ },
+ {
+  "index": 6122,
+  "name": "RNA_K562_PLUS",
+  "identifier": "ENCFF980ZHM+",
+  "description": "RNA:K562",
+  "scale": 0.3,
+  "clip_soft": "384",
+  "sum_stat": "sum_sqrt"
+ },
+ {
+  "index": 6123,
+  "name": "RNA_K562_MINUS",
+  "identifier": "ENCFF980ZHM-",
+  "description": "RNA:K562",
+  "scale": 0.3,
+  "clip_soft": "384",
+  "sum_stat": "sum_sqrt"
+ }
+]

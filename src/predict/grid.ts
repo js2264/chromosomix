@@ -63,16 +63,51 @@ export interface Grid {
   output: number
   /** Where the output starts within the input. */
   offset: number
+  /**
+   * Bases each predicted value covers: 1 for a model that answers per base,
+   * 32 for one that answers in bins (§34.2).
+   */
+  bin: number
+  /** Values per track per window: `output / bin`. */
+  cells: number
   /** Bases of overlap on each side. */
   fade: number
   /** The step between windows: `output − 2 · fade`. */
   tile: number
 }
 
-/** The grid for a model's window geometry. */
-export function gridOf(geometry: { input: number; output: number; offset: number }): Grid {
-  const fade = geometry.output > 4 * FADE ? FADE : Math.floor(geometry.output / 4)
-  return { ...geometry, fade, tile: geometry.output - 2 * fade }
+/**
+ * The grid for a model's window geometry.
+ *
+ * The fade is rounded to a whole number of bins. A binned model whose tile was
+ * not a multiple of its bin would put every window's bins at a different phase,
+ * so a lane's steps would not line up between neighbours and a base's two
+ * windows would disagree about where its bin begins — a seam of exactly the
+ * kind the fade exists to remove. At one base per value this rounds to the
+ * same number it always did.
+ */
+export function gridOf(geometry: {
+  input: number
+  output: number
+  offset: number
+  bin?: number
+}): Grid {
+  const bin = Math.max(1, Math.floor(geometry.bin ?? 1))
+  const cells = Math.floor(geometry.output / bin)
+  const fade = Math.min(Math.round(FADE / bin), Math.floor(cells / 4)) * bin
+  const { input, output, offset } = geometry
+  return { input, output, offset, bin, cells, fade, tile: output - 2 * fade }
+}
+
+/**
+ * Which of a window's values covers output position `j`.
+ *
+ * The weight ({@link weightAt}) stays a function of the *base*, not of the
+ * bin: a binned window is a step function and its blend with the neighbour
+ * should not be, and two neighbours' per-base weights still sum to one.
+ */
+export function cellAt(grid: Grid, j: number): number {
+  return grid.bin === 1 ? j : Math.floor(j / grid.bin)
 }
 
 /** The bases window `k`'s output covers, half-open; it may start before 0. */

@@ -44,7 +44,7 @@ export interface PredictModel {
    */
   input: { name: string; length: number; layout: BaseLayout; maxNFraction: number }
   /** Output length and its offset within the input, in bases. */
-  output: { length: number; offset: number; space: 'arcsinh' | 'cpm' }
+  output: { length: number; offset: number; space: 'arcsinh' | 'cpm'; bin: number }
   /** Output tensor name → the tracks it holds, in order. */
   outputs: Record<string, string[]>
   /**
@@ -97,6 +97,20 @@ export function describeModel(json: string | undefined): PredictModel | string {
   const offset = Number(output.offset)
   if (!(inputLength > 0 && outputLength > 0 && offset >= 0 && offset + outputLength <= inputLength)) {
     return 'This model’s window geometry is inconsistent: its output does not fit inside its input.'
+  }
+  // How many bases one predicted value stands for. Absent is 1 — every model
+  // written before this field was read answers per base, which is what leaving
+  // it out meant. A binned model emits `length / bin` values a track and the
+  // lane draws each across its own bases (§34.2).
+  const bin = output.bin === undefined ? 1 : Number(output.bin)
+  if (!(Number.isInteger(bin) && bin >= 1)) {
+    return `This model’s output bin is ${JSON.stringify(output.bin)}, and a bin is a whole number of bases.`
+  }
+  if (outputLength % bin !== 0) {
+    return (
+      `This model predicts ${outputLength} bases in bins of ${bin}, which does not divide: a window’s ` +
+      'bins must cover its output exactly.'
+    )
   }
   if (input.alphabet !== undefined && input.alphabet !== 'ACGT') {
     return `This model reads the alphabet ${JSON.stringify(input.alphabet)}, and this viewer encodes A, C, G and T.`
@@ -181,7 +195,7 @@ export function describeModel(json: string | undefined): PredictModel | string {
       layout,
       maxNFraction: Number.isFinite(maxN) && maxN >= 0 ? maxN : 0.05,
     },
-    output: { length: outputLength, offset, space },
+    output: { length: outputLength, offset, space, bin },
     outputs,
     scale,
     params: Number(meta.params) > 0 ? Number(meta.params) : 0,

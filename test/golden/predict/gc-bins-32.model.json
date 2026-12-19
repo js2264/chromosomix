@@ -1,0 +1,39 @@
+{
+ "format": "gcp-onnx/1",
+ "experiment": {
+  "name": "GC in 32 bp bins",
+  "source": "built to exercise the viewer\u2019s binned path, not trained on anything",
+  "architecture": "none \u2014 a slice, a sum and a mean"
+ },
+ "tracks": [
+  "GC_BIN32"
+ ],
+ "descriptions": {
+  "GC_BIN32": "Fraction of bases that are G or C, in bins of 32"
+ },
+ "groups": {
+  "composition": [
+   "GC_BIN32"
+  ]
+ },
+ "input": {
+  "name": "sequence",
+  "layout": "batch,length,4",
+  "length": 8192,
+  "alphabet": "ACGT",
+  "unknown": "zeros",
+  "max_n_fraction": 0.05
+ },
+ "output": {
+  "length": 4096,
+  "offset": 2048,
+  "bin": 32,
+  "space": "cpm",
+  "names": {
+   "coverage": [
+    "GC_BIN32"
+   ]
+  }
+ },
+ "params": 0
+}

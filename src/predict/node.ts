@@ -24,7 +24,7 @@
  */
 
 import type { PredictModel } from './model'
-import { gridOf, oneHot, unknownFraction, windowResidues, type BaseLayout, type Grid } from './grid'
+import { gridOf, oneHot, unknownFraction, windowResidues, type BaseLayout, type Grid, cellAt } from './grid'
 import { toUnits, type PredictUnits } from './model'
 
 /** Which runtime answered, for the run's notes. */
@@ -133,7 +133,7 @@ export async function predictSequence(
   report?: (done: number, total: number) => void,
   batchSize = 4,
 ): Promise<PredictedSequence> {
-  const grid = gridOf({ input: model.input.length, output: model.output.length, offset: model.output.offset })
+  const grid = gridOf({ input: model.input.length, output: model.output.length, offset: model.output.offset, bin: model.output.bin })
   const count = Math.max(0, Math.ceil(length / grid.tile))
   const total = new Float64Array(tracks.length * length)
   const weight = new Float64Array(length)
@@ -202,7 +202,7 @@ function addBatch(
       if (w <= 0) continue
       weight[position] += w
       for (let t = 0; t < tracks.length; t++) {
-        total[t * length + position] += w * flat[tracks[t] * grid.output + j]
+        total[t * length + position] += w * flat[tracks[t] * grid.cells + cellAt(grid, j)]
       }
     }
   }

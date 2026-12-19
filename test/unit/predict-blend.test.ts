@@ -211,3 +211,87 @@ describe('the blend an export is written from', () => {
     expect(neighboursOf([99], 100)).toEqual([98, 99])
   })
 })
+
+// ---------------------------------------------------------------------------
+// A binned model
+// ---------------------------------------------------------------------------
+
+/**
+ * What a bin means on the way out: one predicted value standing for 32 bases.
+ *
+ * The lane and the export both read a window's values through `cellAt`, so a
+ * bin is drawn flat across its own bases — and the cross-fade still runs per
+ * base, so where two windows overlap their steps are averaged into a ramp
+ * rather than meeting as a cliff.
+ */
+describe('a window whose values are bins', () => {
+  const BIN = 32
+  const BINNED = { input: 8_192, output: 4_096, offset: 2_048, bin: BIN }
+  const binned = gridOf(BINNED)
+  const SEQ = 40_000
+
+  /** Window `k`'s bins, each a value of its own so any smearing shows. */
+  const bins = (k: number): Uint16Array => {
+    const out = new Float32Array(1 * binned.cells)
+    for (let c = 0; c < binned.cells; c++) out[c] = k * 100 + c / 16
+    return packHalf(out)
+  }
+
+  const held = (ks: readonly number[]): HeldWindow[] =>
+    ks.map((k) => ({ k, values: bins(k) }))
+
+  const spansOf = (ks: readonly number[]) =>
+    blendTrack({
+      contig: 'I',
+      length: SEQ,
+      grid: binned,
+      circular: false,
+      tracks: 1,
+      track: 0,
+      scale: 1,
+      space: 'cpm' as const,
+      units: 'cpm' as const,
+      windows: held(ks),
+    })
+
+  it('draws each bin flat across its own bases', () => {
+    const spans = spansOf([1])
+    expect(spans.length).toBe(1)
+    const { start, values } = spans[0]
+    // Inside the window, away from either fade, a run of 32 bases is one value.
+    const at = binned.fade + 3 * BIN - (start % BIN === 0 ? 0 : 0)
+    const first = values[at]
+    for (let d = 0; d < BIN; d++) {
+      // The bases of one bin, found by stepping from a bin boundary.
+      const base = at - (at % BIN) + d
+      expect(values[base]).toBeCloseTo(values[at - (at % BIN)], 6)
+    }
+    expect(first).toBeGreaterThan(0)
+    // …and the next bin is a different value, so nothing has been flattened.
+    const next = at - (at % BIN) + BIN
+    expect(values[next]).not.toBeCloseTo(values[at - (at % BIN)], 6)
+  })
+
+  it('averages two windows across the overlap rather than stepping', () => {
+    const one = spansOf([2])
+    const both = spansOf([2, 3])
+    expect(one.length).toBe(1)
+    expect(both.length).toBe(1)
+    // Where only window 2 reaches, the two agree; where 3 also reaches, the
+    // blend has moved towards 3's much larger values.
+    const deep = binned.tile * 2 + binned.fade + 500 - both[0].start
+    const seam = binned.tile * 3 - both[0].start
+    expect(both[0].values[deep]).toBeCloseTo(one[0].values[deep + (one[0].start - both[0].start)], 3)
+    expect(both[0].values[seam]).toBeGreaterThan(one[0].values[seam + (one[0].start - both[0].start)])
+  })
+
+  it('covers a sequence with no holes, as the per-base grid does', () => {
+    const all = [...Array(windowCount(binned, SEQ)).keys()]
+    const spans = spansOf(all)
+    const covered = spans.reduce((n, s) => n + (s.end - s.start), 0)
+    expect(covered).toBe(SEQ)
+    for (const span of spans) {
+      for (const v of span.values) expect(Number.isNaN(v)).toBe(false)
+    }
+  })
+})

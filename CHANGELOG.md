@@ -72,6 +72,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   averaged before the recombination, which is what ENCODE's own predicted-signal track is: it
   reproduces that track at r = 0.99999999, where any single fold's per-window totals scatter between
   0.87× and 1.28×. Its bias-corrected head is a second checkpoint, so the two can be open together.
+  **A model may answer in bins rather than per base** (`output.bin`): a window then carries one value
+  per bin, the lane draws each flat across its own bases, and the fade is rounded to whole bins so
+  every window's bins fall on one grid. The cross-fade stays per base, so where two windows overlap
+  their steps are averaged into a ramp instead of meeting as a cliff. Absent, a bin is one base, so
+  every model written before this reads exactly as it did. This is what a 32 bp model like Borzoi
+  needs; §34.10b records what else it would need, measured.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

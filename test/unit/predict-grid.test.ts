@@ -11,20 +11,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import {
-  FADE,
-  gridOf,
-  inputOf,
-  offsetIn,
-  oneHot,
-  outputOf,
-  overhang,
-  unknownFraction,
-  weightAt,
-  windowCount,
-  windowResidues,
-  windowsOver,
-} from '../../src/predict/grid'
+import { FADE, cellAt, gridOf, inputOf, offsetIn, oneHot, outputOf, overhang, unknownFraction, weightAt, windowCount, windowResidues, windowsOver } from '../../src/predict/grid'
 
 /** The 29-track model's geometry: 16 kb in, the central 2 kb out. */
 const GEOMETRY = { input: 16000, output: 2000, offset: 7000 }
@@ -224,6 +211,81 @@ describe('one-hot, as the model wants it', () => {
       // The first window's room is untouched; the second is written whole.
       expect([...out.slice(0, 20)].every((value) => value === 9)).toBe(true)
       expect([...out.slice(20)].reduce((sum, value) => sum + value, 0)).toBe(4)
+    }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Models that answer in bins
+// ---------------------------------------------------------------------------
+
+/**
+ * A model need not answer per base. Borzoi predicts a bin every 32 bases, and
+ * the lane draws each across its own bases (§34.2, §34.3). What must hold is
+ * that the tiling still falls on whole bins — otherwise two neighbouring
+ * windows disagree about where a base's bin begins — and that the cross-fade
+ * stays a function of the base, so a step function's seams are still smoothed.
+ */
+describe('a model that answers in bins', () => {
+  const borzoi = gridOf({ input: 524_288, output: 196_608, offset: 163_840, bin: 32 })
+
+  it('counts its values in bins, not bases', () => {
+    expect(borzoi.bin).toBe(32)
+    expect(borzoi.cells).toBe(196_608 / 32)
+    expect(borzoi.cells).toBe(6_144)
+  })
+
+  it('fades a whole number of bins, so tiles stay in phase', () => {
+    expect(borzoi.fade % borzoi.bin).toBe(0)
+    expect(borzoi.tile % borzoi.bin).toBe(0)
+    // FADE is 100 bases, which is three bins and a bit; three is what fits.
+    expect(borzoi.fade).toBe(96)
+    expect(borzoi.tile).toBe(196_608 - 192)
+  })
+
+  it('leaves a per-base model exactly as it was', () => {
+    const plain = gridOf({ input: 16_000, output: 2_000, offset: 7_000 })
+    expect(plain.bin).toBe(1)
+    expect(plain.cells).toBe(2_000)
+    expect(plain.fade).toBe(FADE)
+    expect(plain.tile).toBe(2_000 - 2 * FADE)
+    // And naming the bin explicitly says the same thing.
+    expect(gridOf({ input: 16_000, output: 2_000, offset: 7_000, bin: 1 })).toEqual(plain)
+  })
+
+  it('maps a base to the value that covers it', () => {
+    expect(cellAt(borzoi, 0)).toBe(0)
+    expect(cellAt(borzoi, 31)).toBe(0)
+    expect(cellAt(borzoi, 32)).toBe(1)
+    expect(cellAt(borzoi, 196_607)).toBe(6_143)
+    // Every base of the output lands on a value the window actually has.
+    for (const j of [0, 1, 999, 100_000, 196_607]) {
+      expect(cellAt(borzoi, j)).toBeLessThan(borzoi.cells)
+    }
+  })
+
+  it('cross-fades by the base, so a step function has no seam', () => {
+    // Two neighbours' weights still sum to one across their overlap, which is
+    // what makes the blend an average — and they vary *within* a bin, so the
+    // join between two windows' steps is a ramp rather than a jump.
+    const tile = borzoi.tile
+    for (const p of [tile - 50, tile - 1, tile, tile + 1, tile + 50]) {
+      const a = weightAt(borzoi, offsetIn(borzoi, 0, p, 1_000_000, false))
+      const b = weightAt(borzoi, offsetIn(borzoi, 1, p, 1_000_000, false))
+      expect(a + b).toBeCloseTo(1, 10)
+    }
+    expect(weightAt(borzoi, 0)).toBeLessThan(weightAt(borzoi, 31))
+  })
+
+  it('tiles a sequence with every base covered, as the per-base grid does', () => {
+    const length = 2_000_000
+    const count = windowCount(borzoi, length)
+    expect(count * borzoi.tile).toBeGreaterThanOrEqual(length)
+    for (const p of [0, 1, borzoi.tile - 1, borzoi.tile, length - 1]) {
+      const ks = windowsOver(borzoi, length, p, p + 1)
+      expect(ks.length).toBeGreaterThan(0)
+      const covered = ks.some((k) => offsetIn(borzoi, k, p, length, false) >= 0)
+      expect(covered).toBe(true)
     }
   })
 })

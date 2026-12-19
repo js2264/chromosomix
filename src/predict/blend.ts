@@ -18,7 +18,7 @@
  */
 
 import { halfAt } from './f16'
-import { outputOf, weightAt, type Grid } from './grid'
+import { outputOf, weightAt, type Grid, cellAt } from './grid'
 import { toUnits, type PredictUnits } from './model'
 
 /** One run of predicted sequence: where it is, and a value for every base of it. */
@@ -63,7 +63,7 @@ export function blendTrack(options: {
   if (length <= 0 || windows.length === 0) return []
   const total = new Float64Array(length)
   const weight = new Float64Array(length)
-  const width = tracks * grid.output
+  const width = tracks * grid.cells
   for (const window of windows) {
     const values = window.values
     if (values === null || values.length !== width) continue
@@ -77,7 +77,7 @@ export function blendTrack(options: {
       const w = weightAt(grid, j)
       if (w <= 0) continue
       weight[position] += w
-      total[position] += w * halfAt(values, track * grid.output + j)
+      total[position] += w * halfAt(values, track * grid.cells + cellAt(grid, j))
     }
   }
   // …and out as runs of consecutive bases that got any weight at all.

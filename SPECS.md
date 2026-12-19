@@ -19993,6 +19993,16 @@ graph, so a head read gives the shape of the file and a tail read gives the meta
 model lists its tracks in the form without being fetched. The walker (`predict/onnx.ts`) parses
 exactly the fields it needs and stops; it also lists the graph's node types, for §34.5's hazard.
 
+**A value need not be a base.** `output.bin` is how many bases one predicted value stands for: 1,
+and absent means 1, for a model that answers per base; 32 for one that answers in bins, as Borzoi
+does. A window then carries `output.length / bin` values a track, the lane draws each flat across
+its own bases, and the **fade is rounded to a whole number of bins** so every window's bins fall on
+one grid — otherwise two neighbours would disagree about where a base's bin begins, which is a seam
+of exactly the kind the fade exists to remove. The cross-fade itself stays a function of the base,
+not of the bin: a binned window is a step function and the join between two of them should not be,
+so the weights still vary within a bin and still sum to one across the overlap. A bin that does not
+divide the output is refused by name.
+
 **The input's layout is the model's to state**, because the two conventions in use disagree about
 which axis is which and nothing in an ONNX file settles it. `input.layout` is `batch,4,length`
 (channels-first, as PyTorch writes it) or `batch,length,4` (channels-last, as Keras does); absent, it
@@ -20328,6 +20338,35 @@ the interior and across a fade, the command's numbers agree to the sixth digit a
 | A frame of a lane | **0** reads and **0** passes for what is held; the windows it lacks are asked for once per 4 s, and queued (§34.4) |
 | The graphics adapter | asked **once** per page, by name only; no device, no shader (§26.9) |
 | A whole yeast genome, 29 tracks | 6 728 windows: minutes on a GPU, about an hour on WebAssembly |
+
+### 34.10b Borzoi, measured
+
+The survey put a binned model out of reach on two grounds, and one of them was wrong.
+
+Borzoi reads 524,288 bases and answers in 6,144 bins of 32, so **one pass is 2,111 GMAC for
+196,608 bases of output: 10.7 GMAC per kb, against this viewer's own 29-track model at 11.7**. Per
+base it is the cheaper of the two, because the window it fills is a hundred times wider. From the
+measured rates in §34.10 that is 1.4–2.7 s a pass on a discrete GPU and 7.2–13.5 s on an integrated
+one — for 197 kb; a conv of its own shape timed here runs at 160 GMAC/s on four processor threads,
+which lands in the same band.
+
+What does bite is **memory, not arithmetic**. Fourteen of its tensors are larger than WebGPU's
+default `maxStorageBufferBindingSize` of 128 MiB: the stem alone is 1,024 MiB (524,288 bases × 512
+filters, before its pool), the four widest res-tower blocks are 608 to 132 MiB, and each of the
+eight attention matrices is 512 MiB. A convolution is local, so the big ones can be cut: slicing the
+input into eight with a halo of `kernel − 1` and concatenating the results was measured here to give
+**the same numbers bit for bit** — `max |difference| 0.000e+00` — at 128 MiB a tensor and about 3 %
+of a pass in extra time. The attention matrices take the same treatment per head, untested. On an
+adapter that offers more than the default, none of this is needed, and §26.9's panel already reports
+what the machine will allow.
+
+The head decides the download. All 7,611 human tracks cost 89.8 GMAC and **178 MiB of output a
+pass**; ten tracks cost 0.12 GMAC and 0.23 MiB, and slicing the head sheds about 58 MB of the 744 MB
+of weights. So a published Borzoi is a *track subset*, which is what the catalogue is for.
+
+The one genuine design change is **granularity**: the smallest unit of work becomes a 524 kb pass,
+so the tile is 196 kb rather than 1.8 kb. That makes browsing cheaper per screen, not dearer, and is
+why the grid is written in tiles and bins rather than in bases.
 
 ### 34.11 Refused, and not yet built
 

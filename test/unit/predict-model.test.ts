@@ -108,7 +108,7 @@ describe('reading a model', () => {
       layout: 'channels-first',
       maxNFraction: 0.05,
     })
-    expect(described.output).toEqual({ length: 2000, offset: 7000, space: 'arcsinh' })
+    expect(described.output).toEqual({ length: 2000, offset: 7000, space: 'arcsinh', bin: 1 })
     // A Float32Array, so the scales are the float32 of what the file said.
     expect(described.scale[0]).toBeCloseTo(9.84, 5)
     expect(described.scale[1]).toBe(2.5)
@@ -367,5 +367,77 @@ describe('a ChromBPNet, as published', () => {
     // Two tracks against one: the lane count is the file's, not the reader's.
     expect(model.tracks.length).toBe(1)
     expect(bpnet.tracks.length).toBe(2)
+  })
+})
+
+/**
+ * `output.bin`: how many bases one predicted value stands for (§34.2). Absent
+ * is one, which is what every model written before this field was read meant
+ * by leaving it out.
+ */
+describe('the bin a model answers in', () => {
+  const described = (output: Record<string, unknown>) =>
+    describeModel(
+      JSON.stringify({
+        format: 'gcp-onnx/1',
+        tracks: ['A'],
+        input: { length: 8192, alphabet: 'ACGT' },
+        output: { length: 4096, offset: 2048, space: 'cpm', ...output },
+      }),
+    )
+
+  it('is one where the metadata leaves it out', () => {
+    const model = described({})
+    expect(typeof model).not.toBe('string')
+    expect(typeof model === 'object' ? model.output.bin : 0).toBe(1)
+  })
+
+  it('is read where the model names it', () => {
+    const model = described({ bin: 32 })
+    expect(typeof model === 'object' ? model.output.bin : 0).toBe(32)
+  })
+
+  it('refuses a bin that does not divide the output', () => {
+    const refused = described({ bin: 30 })
+    expect(typeof refused).toBe('string')
+    expect(String(refused)).toMatch(/4096 bases in bins of 30/)
+  })
+
+  it('refuses a bin that is not a whole number of bases', () => {
+    for (const bad of [0, -32, 1.5, 'wide']) {
+      const refused = described({ bin: bad })
+      expect(typeof refused).toBe('string')
+      expect(String(refused)).toMatch(/whole number of bases/)
+    }
+  })
+})
+
+/**
+ * The binned model the viewer's binned path was driven with: GC fraction in
+ * 32 bp bins, in Borzoi's output geometry. Its metadata is committed because
+ * it is the only published description in this repository with a bin in it,
+ * and because what it pins — bins of 32, channels-last, a window centred in
+ * its input — is what a real binned model will bring (§34.2, §34.10b).
+ */
+describe('a model that answers in bins, as published', () => {
+  const gc = readFileSync(new URL('../golden/predict/gc-bins-32.model.json', import.meta.url), 'utf8')
+
+  it('reads its bin and lays a grid of whole bins', () => {
+    const model = describeModel(gc)
+    expect(typeof model).not.toBe('string')
+    if (typeof model === 'string') return
+    expect(model.output.bin).toBe(32)
+    expect(model.input.layout).toBe('channels-last')
+    const grid = gridOf({
+      input: model.input.length,
+      output: model.output.length,
+      offset: model.output.offset,
+      bin: model.output.bin,
+    })
+    expect(grid.cells).toBe(model.output.length / 32)
+    expect(grid.fade % 32).toBe(0)
+    expect(grid.tile % 32).toBe(0)
+    // Its output sits centrally, as a window's should.
+    expect(model.output.offset).toBe(model.input.length - model.output.offset - model.output.length)
   })
 })

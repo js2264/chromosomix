@@ -31,7 +31,7 @@
 
 import { contigIndexOf } from '../../genome/naming'
 import { halfAt } from '../../predict/f16'
-import { VIEW_CAP, gridOf, offsetIn, weightAt, windowCount, windowsOver, type Grid } from '../../predict/grid'
+import { VIEW_CAP, gridOf, offsetIn, weightAt, windowCount, windowsOver, type Grid, cellAt } from '../../predict/grid'
 import { toUnits, type PredictUnits } from '../../predict/model'
 import type { Region, TrackSampleSet, TrackSamples } from '../types'
 import { fmt } from '../../units'
@@ -64,7 +64,7 @@ export interface PredictedSetSpec {
   /** Tracks per window, in output order. */
   tracks: number
   /** The model's window geometry; the grid is derived from it here as in the page. */
-  geometry: { input: number; output: number; offset: number }
+  geometry: { input: number; output: number; offset: number; bin?: number }
   /** The reference's sequences, as the session names them. */
   contigs: Array<{ name: string; length: number }>
   /**
@@ -173,7 +173,7 @@ export class PredictedSet {
 
   /** Take windows the page computed or found in its cache. */
   add(windows: readonly PredictedWindow[]): void {
-    const width = this.spec.tracks * this.grid.output
+    const width = this.spec.tracks * this.grid.cells
     for (const window of windows) {
       const contig = this.contig(window.contig)
       if (contig === undefined) continue
@@ -392,7 +392,7 @@ export class PredictedSet {
   ): TrackSamples | null {
     const byContig = this.held.get(contig.name)
     if (byContig === undefined) return null
-    const { tile, output } = this.grid
+    const { tile, cells } = this.grid
     const { scale, space } = this.spec
     const t = row.track
     const n = end - start
@@ -425,7 +425,7 @@ export class PredictedSet {
         const w = weightAt(this.grid, j)
         if (w <= 0) continue
         held.used = clock
-        sum += w * halfAt(held.values, t * output + j)
+        sum += w * halfAt(held.values, t * cells + cellAt(this.grid, j))
         weight += w
       }
       values[p - start] = weight > 0 ? toUnits(sum / weight, scale[t], space, row.units) : Number.NaN
