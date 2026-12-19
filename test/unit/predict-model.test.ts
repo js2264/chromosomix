@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { catalogueIndex, parseCatalogue } from '../../src/predict/catalogue'
-import { gridOf, oneHot } from '../../src/predict/grid'
+import { FADE, gridOf, oneHot } from '../../src/predict/grid'
 import { describeModel, toUnits } from '../../src/predict/model'
 import { geluClipHazard, graphNodes, metadataByRange, readModel } from '../../src/predict/onnx'
 
@@ -481,5 +481,47 @@ describe('Borzoi, as published', () => {
     // One pass covers more than a screen, where the yeast model's covers 1.8 kb.
     const yeast = gridOf({ input: 16_000, output: 2_000, offset: 7_000 })
     expect(grid.tile / yeast.tile).toBeGreaterThan(100)
+  })
+})
+
+/**
+ * SpliceAI, as published: the first model here whose window is *chosen* rather
+ * than inherited. It is fully convolutional with a 5,000-base crop at each
+ * end, so it takes any length and returns it less 10,000 — the context it
+ * needs. 20,000 in and 10,000 out is this catalogue's choice, and the geometry
+ * has to hold together whatever the choice was (§34.2).
+ */
+describe('SpliceAI, as published', () => {
+  const spliceai = readFileSync(new URL('../golden/predict/spliceai-10k.model.json', import.meta.url), 'utf8')
+
+  it('is two per-base tracks on a window of its own choosing', () => {
+    const model = describeModel(spliceai)
+    expect(typeof model).not.toBe('string')
+    if (typeof model === 'string') return
+    expect(model.tracks).toEqual(['SPLICE_ACCEPTOR', 'SPLICE_DONOR'])
+    expect(model.output.bin).toBe(1)
+    expect(model.input.layout).toBe('channels-last')
+    // The context is 10 kb, half on each side, so the output sits centrally.
+    expect(model.input.length - model.output.length).toBe(10_000)
+    expect(model.output.offset).toBe(5_000)
+    expect(model.output.offset).toBe(model.input.length - model.output.offset - model.output.length)
+  })
+
+  it('tiles between the per-base and the binned models', () => {
+    const model = describeModel(spliceai)
+    if (typeof model === 'string') throw new Error(model)
+    const grid = gridOf({
+      input: model.input.length,
+      output: model.output.length,
+      offset: model.output.offset,
+      bin: model.output.bin,
+    })
+    expect(grid.cells).toBe(10_000)
+    expect(grid.fade).toBe(FADE)
+    expect(grid.tile).toBe(10_000 - 2 * FADE)
+    const yeast = gridOf({ input: 16_000, output: 2_000, offset: 7_000 })
+    const borzoi = gridOf({ input: 524_288, output: 196_608, offset: 163_840, bin: 32 })
+    expect(grid.tile).toBeGreaterThan(yeast.tile)
+    expect(grid.tile).toBeLessThan(borzoi.tile)
   })
 })

@@ -1,0 +1,43 @@
+{
+ "format": "gcp-onnx/1",
+ "experiment": {
+  "name": "SpliceAI \u00b7 acceptor and donor",
+  "source": "Illumina SpliceAI, the five models of the `spliceai` package, averaged",
+  "architecture": "Dilated residual convolutions (Jaganathan et al. 2019); 10 kb of context"
+ },
+ "tracks": [
+  "SPLICE_ACCEPTOR",
+  "SPLICE_DONOR"
+ ],
+ "descriptions": {
+  "SPLICE_ACCEPTOR": "Probability this base is a splice acceptor, averaged over the five models",
+  "SPLICE_DONOR": "Probability this base is a splice donor, averaged over the five models"
+ },
+ "groups": {
+  "splicing": [
+   "SPLICE_ACCEPTOR",
+   "SPLICE_DONOR"
+  ]
+ },
+ "input": {
+  "name": "sequence",
+  "layout": "batch,length,4",
+  "length": 20000,
+  "alphabet": "ACGT",
+  "unknown": "zeros",
+  "max_n_fraction": 0.05
+ },
+ "output": {
+  "length": 10000,
+  "offset": 5000,
+  "bin": 1,
+  "space": "cpm",
+  "names": {
+   "output_0": [
+    "SPLICE_ACCEPTOR",
+    "SPLICE_DONOR"
+   ]
+  }
+ },
+ "params": 3493935
+}

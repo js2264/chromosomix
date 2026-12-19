@@ -20413,6 +20413,30 @@ scientific choice and not an engineering one.
 Borzoi also has **no K562 ATAC**: its 232 ATAC targets are all single-cell types, so the
 accessibility track for K562 is DNase, which is the one that compares with a ChromBPNet lane.
 
+### 34.10c SpliceAI, and a window that is chosen
+
+Every model before this one brought its window with it. SpliceAI does not: it is fully
+convolutional, with `Cropping1D(5000, 5000)` at its end, so it takes any length and returns it less
+the 10 kb of context it needs. The published checkpoint pins **20,000 bases in, 10,000 out**, which
+is a choice — small enough to be granular as a lane fills in, large enough that the context is a
+third of the work rather than all of it. Nothing stops another being published at another size.
+
+It is the five models the `spliceai` package ships, merged into one graph and averaged **after**
+their softmax — `np.mean([models[m].predict(x) for m in range(5)], axis=0)`, which is what the
+package's own command line computes, and the opposite convention from ChromBPNet's. Following each
+model's own is the whole of why a published checkpoint reproduces its authors' numbers. Of its three
+output channels — neither, acceptor, donor — the last two become tracks.
+
+Held to the Keras ensemble: **r = 1.0000000000** on both tracks, worst absolute difference
+3.0 × 10⁻⁷. And held to biology, which no comparison of arithmetic can do: over COL6A2 on chr21,
+every one of the **40 annotated exon boundaries** in a 10 kb window scores above 0.5, most above
+0.95. A model whose weights had landed in the wrong places could not do that.
+
+At 3.5 M parameters and **14 MB** it is the smallest thing in the catalogue, and the first whose
+signal is single-base spikes rather than coverage: at a 10 kb view a lane shows bucket means, so a
+0.99 at one base reads as 0.2 across three. The min and max travel with every bucket, as they do for
+a bigWig (§8.2), and zooming in gives the base its own value back.
+
 ### 34.11 Refused, and not yet built
 
 **Refused**: a hosted inference endpoint, for §13's reason and a second one — it would upload the

@@ -87,7 +87,12 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   account**: the check that the GPU agrees with the processor needs to run the model on the
   processor, and a model too large for that used to fail to open — denying the reader the one
   runtime that could run it, to guard against a fault neither runtime had been shown to have. Now
-  the accelerator is kept, and the card says the check was not made.
+  the accelerator is kept, and the card says the check was not made. **SpliceAI** is published too —
+  the probability that each base is a splice acceptor or donor, the five models the `spliceai`
+  package ships averaged after their softmax as its own command line does. At 14 MB it is the
+  smallest checkpoint here; it matches the Keras ensemble at r = 1.0000000000, and over COL6A2 it
+  scores all 40 annotated exon boundaries above 0.5. Its window is chosen rather than inherited —
+  the network is fully convolutional, so 20 kb in and 10 kb out is a decision, not a constraint.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫
