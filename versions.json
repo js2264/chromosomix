@@ -271,10 +271,10 @@
   "pulls": [
     {
       "number": 214,
-      "commit": "d6c9b4b",
+      "commit": "db3df63",
       "title": "Tracks predicted from the sequence, as a Predicted card of their own (dev feature, §34)",
       "branch": "js/festive-newton-1axun0",
-      "date": "2026-12-19T11:11:07Z"
+      "date": "2026-12-19T12:05:50Z"
     }
   ]
 }
