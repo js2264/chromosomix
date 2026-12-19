@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { catalogueIndex, parseCatalogue } from '../../src/predict/catalogue'
-import { FADE, gridOf, oneHot } from '../../src/predict/grid'
+import { FADE, VIEW_CAP, gridOf, oneHot } from '../../src/predict/grid'
 import { describeModel, toUnits } from '../../src/predict/model'
 import { geluClipHazard, graphNodes, metadataByRange, readModel } from '../../src/predict/onnx'
 
@@ -523,5 +523,120 @@ describe('SpliceAI, as published', () => {
     const borzoi = gridOf({ input: 524_288, output: 196_608, offset: 163_840, bin: 32 })
     expect(grid.tile).toBeGreaterThan(yeast.tile)
     expect(grid.tile).toBeLessThan(borzoi.tile)
+  })
+})
+
+/**
+ * Yorzoi, as published: Borzoi's architecture retrained for yeast, and the
+ * first channels-last model here that was never near Keras (§34.13). The
+ * layout is not an artefact of a converter — the PyTorch forward method's
+ * first act is `x.permute(0, 2, 1)`, so `(N, L, 4)` is what it wants, and the
+ * docstring saying `(N, 4, L)` describes the tensor after that permute.
+ * Reading `input.layout` rather than assuming is what makes it openable.
+ */
+describe('Yorzoi, as published', () => {
+  const yorzoi = readFileSync(new URL('../golden/predict/yorzoi-yeast-rna.model.json', import.meta.url), 'utf8')
+
+  it('is six strand-specific tracks in 10 bp bins', () => {
+    const model = describeModel(yorzoi)
+    expect(typeof model).not.toBe('string')
+    if (typeof model === 'string') return
+    expect(model.input.length).toBe(4_992)
+    expect(model.input.layout).toBe('channels-last')
+    expect(model.output.length).toBe(3_000)
+    expect(model.output.bin).toBe(10)
+    // Three experiments, each on both strands, in the order the head slices them.
+    expect(model.tracks).toEqual([
+      'RNA_SRR21628668_PLUS',
+      'RNA_SRR21628668_MINUS',
+      'RNA_JS274_PLUS',
+      'RNA_JS274_MINUS',
+      'RNA_JS571_PLUS',
+      'RNA_JS571_MINUS',
+    ])
+    // 4,992 rather than 5,000: a U-net that halves five times only survives
+    // lengths that halve five times, and the output is 300 bins either way.
+    expect(model.input.length % 32).toBe(0)
+    expect(model.output.offset).toBe(model.input.length - model.output.offset - model.output.length)
+  })
+
+  it('tiles in bins on a window small enough for a yeast chromosome', () => {
+    const model = describeModel(yorzoi)
+    if (typeof model === 'string') throw new Error(model)
+    const grid = gridOf({
+      input: model.input.length,
+      output: model.output.length,
+      offset: model.output.offset,
+      bin: model.output.bin,
+    })
+    expect(grid.cells).toBe(300)
+    expect(grid.fade).toBe(FADE)
+    expect(grid.tile).toBe(3_000 - 2 * FADE)
+    expect(grid.tile % grid.bin).toBe(0)
+    // The whole point of the yeast retraining: chrI is 230,218 bases, and the
+    // human Borzoi's input alone is more than twice that.
+    const borzoi = gridOf({ input: 524_288, output: 196_608, offset: 163_840, bin: 32 })
+    expect(grid.input).toBeLessThan(230_218)
+    expect(borzoi.input).toBeGreaterThan(230_218)
+  })
+})
+
+/**
+ * Enformer, as published: the widest window in the catalogue, and the first
+ * whose bin is *coarser* than the fade the module asks for (§34.13). 128 bp
+ * bins against a 100-base fade — so the fade is a bin, not a hundred bases,
+ * and what decides that is rounding.
+ */
+describe('Enformer, as published', () => {
+  const enformer = readFileSync(new URL('../golden/predict/enformer-k562.model.json', import.meta.url), 'utf8')
+
+  it('reads 196 kb and answers for the central 115 kb', () => {
+    const model = describeModel(enformer)
+    expect(typeof model).not.toBe('string')
+    if (typeof model === 'string') return
+    expect(model.input.length).toBe(196_608)
+    expect(model.input.layout).toBe('channels-last')
+    expect(model.output.length).toBe(114_688)
+    expect(model.output.bin).toBe(128)
+    expect(model.tracks).toEqual(['DNASE_K562', 'CAGE_K562', 'H3K4ME3_K562', 'CTCF_K562', 'POLR2A_K562'])
+    expect(model.output.offset).toBe(model.input.length - model.output.offset - model.output.length)
+  })
+
+  it('fades by one bin, because the bin is wider than the fade', () => {
+    const model = describeModel(enformer)
+    if (typeof model === 'string') throw new Error(model)
+    const grid = gridOf({
+      input: model.input.length,
+      output: model.output.length,
+      offset: model.output.offset,
+      bin: model.output.bin,
+    })
+    expect(grid.cells).toBe(896)
+    // A hundred bases is less than a bin, so the fade is the one bin that
+    // rounding leaves — more bases than FADE, not fewer.
+    expect(grid.fade).toBe(128)
+    expect(grid.fade).toBeGreaterThan(FADE)
+    expect(grid.fade / grid.bin).toBe(1)
+    expect(grid.tile).toBe(114_688 - 256)
+    expect(grid.tile % grid.bin).toBe(0)
+  })
+
+  it('covers a gene and its enhancers in one window', () => {
+    const model = describeModel(enformer)
+    if (typeof model === 'string') throw new Error(model)
+    const grid = gridOf({
+      input: model.input.length,
+      output: model.output.length,
+      offset: model.output.offset,
+      bin: model.output.bin,
+    })
+    const borzoi = gridOf({ input: 524_288, output: 196_608, offset: 163_840, bin: 32 })
+    const yeast = gridOf({ input: 16_000, output: 2_000, offset: 7_000 })
+    // Borzoi reads more and answers for more; Enformer's output is still the
+    // second widest here by a long way, and both dwarf a per-base model's.
+    expect(grid.tile).toBeLessThan(borzoi.tile)
+    expect(grid.tile / yeast.tile).toBeGreaterThan(60)
+    // Whole windows of a view: VIEW_CAP tiles is megabases, not kilobases.
+    expect(grid.tile * VIEW_CAP).toBeGreaterThan(5_000_000)
   })
 })

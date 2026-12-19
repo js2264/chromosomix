@@ -85,6 +85,14 @@ export interface Grid {
  * windows would disagree about where its bin begins — a seam of exactly the
  * kind the fade exists to remove. At one base per value this rounds to the
  * same number it always did.
+ *
+ * At least one bin, because rounding is what decides it: Enformer's bins are
+ * 128 bases and {@link FADE} is 100, so the nearest whole number of bins is
+ * already the one that rounding up gives, and a model binned any coarser than
+ * 200 would round to *no* fade at all — abutting windows and the seam this
+ * module exists to remove, arrived at by arithmetic rather than by choice. The
+ * floor stands aside for a window with fewer than four bins in it, where a
+ * fade on each side would eat the tile.
  */
 export function gridOf(geometry: {
   input: number
@@ -94,7 +102,7 @@ export function gridOf(geometry: {
 }): Grid {
   const bin = Math.max(1, Math.floor(geometry.bin ?? 1))
   const cells = Math.floor(geometry.output / bin)
-  const fade = Math.min(Math.round(FADE / bin), Math.floor(cells / 4)) * bin
+  const fade = Math.min(Math.max(1, Math.round(FADE / bin)), Math.floor(cells / 4)) * bin
   const { input, output, offset } = geometry
   return { input, output, offset, bin, cells, fade, tile: output - 2 * fade }
 }

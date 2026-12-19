@@ -724,13 +724,51 @@ the model a second time on WebAssembly, which is the runtime that cannot hold th
 too large for the reference cannot currently be checked against it, and so cannot be opened on the
 GPU either — a model that outgrows its own safety check is a case §34.5 was not written for.
 
+### 11.5.3 SpliceAI, Yorzoi and Enformer: the rest of the catalogue
+
+**SpliceAI** was the first whose window is *chosen* rather than inherited — fully convolutional with
+a 5,000-base crop at each end, so it takes any length and returns it less the 10 kb of context it
+needs. 20,000 in and 10,000 out is this catalogue's pick. 14 MB, 3.5 M parameters, the smallest
+thing here, and the first whose signal is single-base spikes rather than coverage. Over COL6A2 on
+chr21 all 40 annotated exon boundaries score above 0.5.
+
+**Yorzoi** is Borzoi's architecture retrained for yeast — 19.3 M parameters, **4,992 bases in and
+3,000 out in 10 bp bins**, six tracks from three experiments on both strands. It is the only model
+in the catalogue whose window is small enough for every yeast chromosome; the human Borzoi's input
+alone is more than twice the length of chromosome I. Three facts about it had to be found by running
+it rather than by reading it: its input is channels-last despite a docstring that says otherwise
+(its forward method permutes first), its length is 4,992 rather than 5,000 because the U-net's five
+halvings only survive lengths that halve five times, and its 162 channels are two strands of 81
+experiments in the same order — which is written down only in a separate annotation file.
+
+**Enformer** is the other end: **196,608 bases in, 114,688 out in 128 bp bins**, 251.2 M parameters,
+989 MB. One window covers 115 kb, which is the only window here wide enough to hold a gene together
+with its enhancers. Its DNase track predicts ENCFF413AHU — the same ENCODE file Borzoi's DNase track
+predicts — so the two can be read against each other on one locus.
+
+Two things about it are worth knowing before you reach for it. Its bin is **wider than the fade**,
+the first in the catalogue that is: 128 bases against 100, so windows overlap by one bin. And its
+weights are float32 where Borzoi's are half, which is why the file is more than twice the size. That
+was measured rather than assumed — half precision clamps a batch-norm variance of 2.87 × 10⁶ down to
+float16's ceiling and the predictions collapse (r = 0.48), and even ignoring that, the casts the
+conversion inserts made the graph peak *higher*: 4,243 MB against 3,781 MB. There was no trade to
+make.
+
+What one pass asks for is 604 MB in its largest single tensor and 3.8 GB in all — less per buffer
+than Borzoi, about the same in total. If Borzoi runs on your machine, this should too; the download
+is the part you will notice, and only the first time (§6).
+
 ### 11.6 What a third model would need
 
-A model is openable here if its output is **per-base coverage over a fixed central window** of a
-fixed-length one-hot input, and it can say so in `gcp-onnx/1` metadata. ChromBPNet fits as BPNet
-does — same heads, same recombination, one strand instead of two. What does **not** fit yet is a
-model whose output is anything else: per-region scalars, variant effects, a contact map, or an
-output whose length depends on its input. That is a limit of the lane, which draws a track, rather
-than of the runtime.
+A model is openable here if its output is **coverage over a fixed central window** — per base, or in
+bins of a fixed width — of a fixed-length one-hot input, and it can say so in `gcp-onnx/1` metadata.
+Six architectures now fit: the yeast U-net, BPNet, ChromBPNet, Borzoi and Yorzoi, SpliceAI, and
+Enformer, between them spanning 0.5 MB to 989 MB, 0.11 M to 251 M parameters, windows of 1 kb to
+196 kb, and bins of 1 to 128 bases. Nothing in the viewer knows any of their names.
 
-The three scripts and their README are published beside the models, under `checkpoints/recipes/`.
+What does **not** fit is a model whose output is anything else: per-region scalars, variant effects,
+a contact map, or an output whose length depends on its input. That is a limit of the lane, which
+draws a track, rather than of the runtime.
+
+Every conversion script is published beside the models it made, under `checkpoints/recipes/`, each
+with the notes of what went wrong on the way.

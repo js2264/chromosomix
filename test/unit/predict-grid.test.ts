@@ -243,6 +243,31 @@ describe('a model that answers in bins', () => {
     expect(borzoi.tile).toBe(196_608 - 192)
   })
 
+  it('still fades a bin where the bin is wider than the fade', () => {
+    // Enformer: 128 bp bins against a 100-base fade, so the nearest whole
+    // number of bins is one and the fade is wider than FADE, not narrower.
+    const enformer = gridOf({ input: 196_608, output: 114_688, offset: 40_960, bin: 128 })
+    expect(enformer.fade).toBe(128)
+    expect(enformer.fade).toBeGreaterThan(FADE)
+    expect(enformer.tile).toBe(114_688 - 256)
+    // And a model binned coarsely enough for the rounding to reach zero keeps
+    // one bin anyway: no fade is a seam, which is what the fade is for.
+    const coarse = gridOf({ input: 100_000, output: 64_000, offset: 18_000, bin: 1_000 })
+    expect(Math.round(FADE / 1_000)).toBe(0)
+    expect(coarse.fade).toBe(1_000)
+    expect(coarse.tile).toBe(64_000 - 2_000)
+    expect(coarse.tile).toBeLessThan(coarse.output)
+  })
+
+  it('gives up the fade only where a window has too few bins to spare one', () => {
+    // Fewer than four values in the window and a fade on each side would eat
+    // the tile, so the floor stands aside and the windows abut.
+    const tiny = gridOf({ input: 4_000, output: 300, offset: 1_850, bin: 100 })
+    expect(tiny.cells).toBe(3)
+    expect(tiny.fade).toBe(0)
+    expect(tiny.tile).toBe(tiny.output)
+  })
+
   it('leaves a per-base model exactly as it was', () => {
     const plain = gridOf({ input: 16_000, output: 2_000, offset: 7_000 })
     expect(plain.bin).toBe(1)

@@ -20453,6 +20453,59 @@ signal is single-base spikes rather than coverage: at a 10 kb view a lane shows 
 0.99 at one base reads as 0.2 across three. The min and max travel with every bucket, as they do for
 a bigWig (§8.2), and zooming in gives the base its own value back.
 
+### 34.10d Yorzoi and Enformer: the narrowest retraining and the widest window
+
+Two more architectures, at opposite ends of the range.
+
+**Yorzoi** is Borzoi's architecture retrained for *S. cerevisiae* by the Tom Ellis lab — 19.3 M
+parameters against the human model's 186 M, because the genome it reads is 250 times smaller.
+**4,992 bases in, the central 3,000 out in 10 bp bins.** Its interest here is not the architecture,
+which §34.10b already covers, but that it is the first model whose published 162 channels are
+*two strands of 81 experiments*, plus first and then minus in the same order — stated nowhere in the
+code, and checked against the `track_annotation.json` of the authors' own repository. The checkpoint
+keeps three of the 81 on both strands: one Illumina run and two Nanopore SCRAMBLE strains.
+
+Three things about it are not what its repository says. Its forward method's docstring says
+`(N, 4, L)` and its first act is `x.permute(0, 2, 1)`, so what it wants is `(N, L, 4)` — the
+docstring describes the tensor *after* the permute, and `input.layout` (§34.4) is what makes the
+difference invisible to everything downstream. Its input length is 4,992 rather than the 5,000 the
+README implies, because a U-net that halves five times only survives lengths that halve five times:
+5,000 gives 625 on the way down against 624 on the way up, and fails on the skip connection. And
+unlike the human Borzoi, whose 524 kb input is more than twice the length of yeast chromosome I,
+**every yeast chromosome is long enough for it** — which is the point of the retraining, and the
+reason the two cannot be swapped for one another on the same reference.
+
+**Enformer** reads **196,608 bases and answers for the central 114,688 in 128 bp bins** — 896 of
+them, the widest window in the catalogue and the only one that sees a gene together with the
+enhancers that drive it. 251.2 M parameters. Its head is sliced from 5,313 tracks to five K562
+experiments, one of which (DNase, ENCFF413AHU) is the same ENCODE file Borzoi's DNase track
+predicts, so the two checkpoints can be read against one another on the same locus — different
+architectures, different training, one ground truth.
+
+Its bin is the first that is **coarser than the fade** (§34.3): 128 bases against 100, so the
+nearest whole number of bins is one and the overlap is 128 bases rather than 100 — wider than
+`FADE`, not narrower. A model binned any coarser than 200 would round to *no* fade at all, which is
+the seam the fade exists to remove arrived at by arithmetic rather than by choice, so the rounding
+has a floor of one bin; it stands aside only for a window with fewer than four bins in it, where a
+fade on each side would eat the tile.
+
+**Its weights stay float32, and that was measured, not assumed.** Borzoi is shipped in half
+precision (§34.10b) and the same conversion was tried here. It fails twice over. The batch norm at
+`_trunk.6.1.0` holds a running variance of **2.87 × 10⁶**, past float16's ceiling of 65,504; the
+converter clamps rather than overflows, so that layer divides by the wrong number and the
+predictions collapse — r = 0.48 on DNase, peaks 27× low. An operator block list does not save it,
+because the converter rewrites every float initializer before the block list is consulted and the
+exporter had already turned those constants into `Cast` chains, so they reach the node as
+activations rather than as weights. And setting accuracy aside there was nothing to win: measured,
+one pass, arena off, **float32 peaks at 3,781 MB and float16 at 4,243 MB**, because every cast the
+conversion inserts is an allocation of its own. So the file is 989 MB — the largest here by a factor
+of two — and the numbers are exact.
+
+What one pass needs is **604 MB in its largest single tensor** (`[1, 768, 196608]`, the stem's
+convolution, which six live tensors share the shape of) and 3.8 GB in all. That is *less* per buffer
+than Borzoi's 1,024 MiB and about the same in total, so a machine that runs Borzoi should run this;
+what differs is the download, which is a one-time cost against the model cache (§34.6).
+
 ### 34.11 Refused, and not yet built
 
 **Refused**: a hosted inference endpoint, for §13's reason and a second one — it would upload the
@@ -20522,3 +20575,19 @@ its description.
 Through the viewer's own blend rather than one window at a time, over a 50 kb slice, the agreement
 with that track is Spearman 0.982 — the difference being the cross-fade, which is what a lane
 draws and a single centred window is not.
+
+**Borzoi, SpliceAI, Yorzoi and Enformer** are each held to the model they were converted from, on
+windows through the original: **r = 1.0000000000** on every track of every one of them, with worst
+absolute differences of 3.0 × 10⁻⁷ for SpliceAI and 3.2 × 10⁻⁵ against a range of 19.2 — 1.7 × 10⁻⁶
+relative — for Enformer. Borzoi's DNase track was then held to the measurement rather than to the
+graph, reaching Pearson 0.957 against ENCFF413AHU where its RNA-minus track as a control reaches
+0.374. Yorzoi was driven in the browser over yeast chromosome XV, three windows and six lanes with
+the strand asymmetry an RNA-seq track should have.
+
+Enformer cannot be run to completion on a machine without a GPU, and was not: its stem alone asks
+for a 604 MB buffer, which this repository's own software WebGPU adapter refuses. What was verified
+of it in the app is everything up to that point — the catalogue entry, the geometry read from the
+file, the five tracks offered by name, the 989 MB fetched, and the runtime's own refusal surfaced in
+the task row rather than swallowed. That last is the §34.5 behaviour that the agreement check used
+to pre-empt: the error now comes from the GPU attempt, which is the one that matters, instead of
+from a reference run that was never going to fit.

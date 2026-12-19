@@ -96,6 +96,19 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   **A model is now kept between opens**, under its digest, beside the windows it makes: the form had
   been promising *downloaded once and kept* while nothing consulted a cache, so going back and
   forward and running again fetched the whole file a second time.
+  Two more architectures join them, at opposite ends of the range (§34.10d). **Yorzoi** is Borzoi
+  retrained for yeast — 19.3 M parameters, 4,992 bases in and 3,000 out in 10 bp bins, six tracks
+  from three experiments on both strands, and the only model here whose window is short enough for
+  every yeast chromosome. **Enformer** is the widest: 196,608 bases in and 114,688 out in 128 bp
+  bins, so one window holds a gene together with its enhancers, and its DNase track predicts the same
+  ENCODE file Borzoi's does, which lets two architectures be read against one ground truth. Both
+  match the model they were converted from at r = 1.0000000000 on every track. Enformer's bin is the
+  first that is wider than the fade, so windows overlap by one bin rather than a hundred bases, and
+  **a fade now has a floor of one bin** — a model binned coarser than 200 bases used to round to no
+  overlap at all, which is the seam the fade exists to remove. Its weights stay float32, and that was
+  measured: half precision clamps a batch-norm variance of 2.87 × 10⁶ to float16's ceiling and the
+  predictions collapse, and the casts the conversion inserts make the graph peak higher rather than
+  lower (4,243 MB against 3,781 MB).
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫
