@@ -174,6 +174,13 @@ export interface MapPanelProps {
   uri: string
   source: SourceSpec
   /**
+   * A reader for this cell's address, where the session has one of its own
+   * (§34.19): a predicted map or a 3D model's distances, served from the page
+   * rather than from a file. `undefined`, or `null` from it, and the cell makes
+   * the file reader it always made.
+   */
+  clientFor?(uri: string): ReaderClient | null
+  /**
    * What this panel may spend on one block, now.
    *
    * A function, not a number: the share shrinks as maps are added and the panel

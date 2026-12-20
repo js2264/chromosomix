@@ -2003,26 +2003,109 @@ export class Session {
     const set = uri.slice(PREDICTED_SCHEME.length)
     const held = this.predictedReaders.get(set)
     if (held !== undefined) return held
-    const model = this.analysis.contactModel()
-    if (model === null || model.set !== set) return null
-    const contigs = this.analysis.predictReference(set)
-    const session = this.analysis.predictSession()
-    if (contigs === null || contigs.length === 0 || session === null) return null
-    const worker = new PredictedMapWorker(
-      {
-        set,
-        title: model.title,
-        contigs,
-        bin: this.analysis.predictBin(set) ?? 1,
-        symmetric: model.symmetric,
-      },
-      (whichSet, contig, start, end, onProgress) => session.contacts(whichSet, contig, start, end, onProgress),
-      uri,
-    )
-    const client = new ReaderClient(worker as unknown as Worker)
-    client.onNotice = (done, total, note) => this.notice(done, total, note)
+    const client = this.computedClientFor(uri)
+    if (client === null) return null
     this.predictedReaders.set(set, client)
     return client
+  }
+
+  /**
+   * Put a computed map in a cell of the deck (§34.19).
+   *
+   * **The door this feature should have had from the start.** §34.14 built the
+   * predicted square as a switch on the lower triangle and §34.15 gave it a
+   * tab of its own, and both were bespoke: a reader who wanted it beside the
+   * measured map, or in a cell, or named, or dragged somewhere else had no way
+   * to say so, because none of what the deck already does for a cooler reached
+   * it. A cell does all of that — the grip, the eye, the rename, the pills, the
+   * close, the reorder (§16.9) — and a computed map is a map, so it goes in
+   * one.
+   *
+   * `false` where there is no deck to put it in, or where the address names
+   * nothing this tab can compute; the caller then says so in its own words.
+   */
+  showComputedMap(uri: string): boolean {
+    if (!this.deck.possible) return false
+    const client = this.computedClientFor(uri)
+    if (client === null) return false
+    // Made only to ask whether it *could* be made: the cell builds its own.
+    client.terminate()
+    this.deck.ensure().showMap({ uri, source: { kind: 'remote', url: uri } })
+    this.syncCompareCard()
+    return true
+  }
+
+  /**
+   * A **fresh** client for a computed address, or `null` where nothing here can
+   * compute it (§34.19).
+   *
+   * Fresh rather than the cached one, because the two seams that call it own
+   * what they are given: a second map terminates its client when it is replaced
+   * and a deck cell when its cell closes, and terminating the client the main
+   * view is reading through would take the picture with it. The windows behind
+   * it are shared regardless — they live in the engine's cache, not in the
+   * client — so a second client over the same model costs a protocol object and
+   * no arithmetic.
+   *
+   * @internal the compare and deck seams build their own readers.
+   */
+  computedClientFor(uri: string, bin?: number): ReaderClient | null {
+    const worker = this.computedWorkerFor(uri, bin)
+    if (worker === null) return null
+    const client = new ReaderClient(worker as unknown as Worker)
+    client.onNotice = (done, total, note) => this.notice(done, total, note)
+    return client
+  }
+
+  /**
+   * The object that answers the reader's protocol for a computed address.
+   *
+   * **`bin` is the whole trick of putting one beside a measured map** (§34.19).
+   * A cooler's bin size is a fact about its file and two files that disagree
+   * about it cannot share a grid — *"one grid cannot be two resolutions"*, which
+   * is what the comparison gate says and is right to say. A computed map has no
+   * file and therefore no bin size of its own: it is a function of position,
+   * evaluated wherever it is asked. So when it is opened beside something, it
+   * is opened **at that thing's resolution**, the gate passes on the truth
+   * rather than on an exception, and no resampling machinery is needed anywhere
+   * downstream — the resampling is what the producer was always doing.
+   */
+  private computedWorkerFor(uri: string, bin?: number): Pick<Worker, 'postMessage' | 'terminate'> | null {
+    const at = (own: number): number => (bin !== undefined && bin > 0 ? bin : own)
+    if (uri.startsWith(PREDICTED_SCHEME)) {
+      const set = uri.slice(PREDICTED_SCHEME.length)
+      const model = this.analysis.contactModel()
+      if (model === null || model.set !== set) return null
+      const contigs = this.analysis.predictReference(set)
+      const session = this.analysis.predictSession()
+      if (contigs === null || contigs.length === 0 || session === null) return null
+      return new PredictedMapWorker(
+        {
+          set,
+          title: model.title,
+          contigs,
+          bin: at(this.analysis.predictBin(set) ?? 1),
+          symmetric: model.symmetric,
+        },
+        (whichSet, contig, start, end, onProgress) => session.contacts(whichSet, contig, start, end, onProgress),
+        uri,
+      )
+    }
+    if (!uri.startsWith(STRUCTURE_SCHEME)) return null
+    const asked = parseStructureUri(uri)
+    const entry = this.annotations?.store.byId(asked.id)
+    if (entry === undefined || entry.kind !== 'structure' || entry.status !== 'ready') return null
+    const payload = entry.payload
+    if (payload === undefined || payload.kind !== 'features' || payload.data.model === undefined) return null
+    const spec = structureSpecFor({
+      id: asked.id,
+      label: entry.label,
+      set: payload.data,
+      reading: asked.reading,
+      haplotype: asked.haplotype,
+    })
+    if (spec === null) return null
+    return new StructureMapWorker({ ...spec, bin: at(spec.bin) }, payload.data, payload.data.model)
   }
 
   /**
@@ -2039,22 +2122,8 @@ export class Session {
   private structureClientFor(uri: string): ReaderClient | null {
     const held = this.structureReaders.get(uri)
     if (held !== undefined) return held
-    const asked = parseStructureUri(uri)
-    const entry = this.annotations?.store.byId(asked.id)
-    if (entry === undefined || entry.kind !== 'structure' || entry.status !== 'ready') return null
-    const payload = entry.payload
-    if (payload === undefined || payload.kind !== 'features' || payload.data.model === undefined) return null
-    const spec = structureSpecFor({
-      id: asked.id,
-      label: entry.label,
-      set: payload.data,
-      reading: asked.reading,
-      haplotype: asked.haplotype,
-    })
-    if (spec === null) return null
-    const worker = new StructureMapWorker(spec, payload.data, payload.data.model)
-    const client = new ReaderClient(worker as unknown as Worker)
-    client.onNotice = (done, total, note) => this.notice(done, total, note)
+    const client = this.computedClientFor(uri)
+    if (client === null) return null
     this.structureReaders.set(uri, client)
     return client
   }
@@ -5220,7 +5289,15 @@ export class Session {
       // The model as a map of its own (§34.17), from the row the model is on:
       // the command palette offers the first, and this offers *this one*,
       // which is the question a reader with three models loaded is asking.
-      onBrowse: (entry, reading) => this.openStructureMap(structureUri(entry.id), reading),
+      // **A cell of the deck first** (§34.19): a model's distances are a map,
+      // so they go where a map goes, with the grip that drags the cell
+      // anywhere — including the lower corner. Only where there is no deck to
+      // put one in does it take the tab instead.
+      onBrowse: (entry, reading) => {
+        const uri = structureUri(entry.id, reading)
+        if (this.showComputedMap(uri)) return
+        this.openStructureMap(structureUri(entry.id), reading)
+      },
     })
     this.structureCard = card
     return card.el

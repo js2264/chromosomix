@@ -134,6 +134,7 @@ import { fileLabel } from '../ui/labels'
 import { routeFor } from '../browse/route'
 import { placementOn } from '../annotations/types'
 import { paintSequencePicker, sequencePicker, shownSequence } from './sequencePicker'
+import type { ReaderClient } from '../worker/client'
 
 /** The id the lock knows the session's own map by. */
 const LEAD = 'lead'
@@ -420,6 +421,12 @@ export interface PanelDeckProps {
    * resolves itself into an entry of a collection asks again under the address
    * it ended up at.
    */
+  /**
+   * A reader for a cell's address, where the session has one of its own
+   * (§34.19) — a predicted map, a 3D model's distances. Passed to each map
+   * cell; `null` from it leaves the cell making a file reader.
+   */
+  clientFor?(uri: string): ReaderClient | null
   mapLabel?(uri: string): string
   /** The reader typed a name into a companion's heading, or emptied the box. */
   onRenameMap?(uri: string, name: string | null): void
@@ -1918,6 +1925,10 @@ export class PanelDeck {
     slot.panel = new MapPanel({
       uri: ref.uri,
       source: source ?? { kind: 'remote', url: splitPath(ref.uri) },
+      // **A computed map is a map** (§34.19): a cell asks the session for a
+      // reader before making a file one, so a model's square sits in a cell of
+      // the deck with nothing else changed.
+      ...(this.props.clientFor === undefined ? {} : { clientFor: this.props.clientFor }),
       // Divided between the cells that hold a **file**, not between the cells.
       // An empty card has no worker and no block, so counting it would shrink
       // every real panel's allowance to pay for rectangles that cost nothing —

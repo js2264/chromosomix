@@ -21099,3 +21099,44 @@ asks. It is now set by `setPredictedSquare` on every re-derive.
 
 Together they made a control that reported itself on, drew the map's own reading, and said nothing
 — which is the worst of the three ways to be wrong.
+
+### 34.19 A synthetic map is a map
+
+§18.5 settled this once for tracks — *a synthetic track is a track* — and that
+sentence is why a predicted lane is drawn, scaled, grouped, exported and
+printed by the code that does those things for a bigWig. The contact side never
+got the matching sentence. §34.14 built the predicted square as a **switch on
+the lower triangle** and §34.15 gave it a **tab of its own**, and both were
+bespoke: a reader who wanted it beside the measured map, or in a cell, or
+named, or dragged somewhere else, had no way to say so, because none of what
+the deck already does for a cooler reached it. Two of §34.14b's bugs exist only
+because that path was its own.
+
+**The seam was three lines.** `predicted:` and `structure:` were already
+*readers* — that was §34.15's and §34.17's whole point — so what stood between
+them and every map affordance in the app was three places that built a
+`new ReaderClient()` directly instead of asking the session for one:
+`SessionCompare.open`, its prefetch, and the deck's map cell. A cell now takes
+`clientFor`, the session answers it, and a computed map sits in the deck with
+the grip, the eye, the rename, the pills, the close and the reorder that
+§16.9 gives every other map.
+
+**A run lands a cell.** A contact model finishing opens its square as a map of
+its own, beside the one it was run against, and says so. A structure's
+**browse** does the same. The palette commands stay as a second door, and the
+tab of §34.15 stays as what a shared link resolves to.
+
+**And the resolution problem dissolves.** The comparison gate refuses a second
+map whose bin size differs — *"one grid cannot be two resolutions"* — which is
+exactly Orca at 4 kb against a Hi-C at 5 kb, and is right about files. A
+computed map has no file and therefore **no bin size of its own**: it is a
+function of position, evaluated wherever it is asked. So it is opened at the
+resolution of the map it is going beside, the gate passes on the truth rather
+than on an exception, and no resampling machinery is needed in the comparison
+path at all — resampling is what the producer was already doing, in
+`fillContacts` and `fillStructure`.
+
+What remains of §34.14's bespoke path — the `predicted` switch in
+`LowerReading`, `predictedSquare`, `adoptPredicted`, `PredictedSquare` — is now
+a second way to do one thing, and a second way is what produced the bug. It
+goes once the drag route has been driven in a browser.

@@ -254,6 +254,9 @@ export class SessionAnalysis {
         // so what is left to refresh is the drawer: its estimate reads the rate
         // this machine measured, and its form the model's tracks.
         changed: () => this.workspace?.refresh(),
+        // §34.19: a predicted square lands in a cell of the deck like any
+        // other map, rather than only under a switch of its own.
+        showComputedMap: (uri) => this.session.showComputedMap(uri),
       })
     }
     return this.predictor

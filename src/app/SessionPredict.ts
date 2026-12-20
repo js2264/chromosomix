@@ -31,6 +31,7 @@ import { DEFAULT_CATALOGUE, checkpointLine } from '../predict/catalogue'
 import type { PredictModel } from '../predict/model'
 import { PredictSession } from '../predict/session'
 import { extentWindows, readCatalogue, readModelDescription, tracksFor } from '../predict/run'
+import { PREDICTED_SCHEME } from '../predict/mapReader'
 
 /** What this needs of the session, named so nothing imports `Session`. */
 export interface PredictSessionHost {
@@ -44,6 +45,11 @@ export interface PredictSessionHost {
   window(): { contig: string; start: number; end: number } | null
   /** Redraw the column, for the Predicted card's note and its rows. */
   changed(): void
+  /**
+   * Put a computed map in a cell of the deck (§34.19), answering whether there
+   * was a deck to put it in. Absent where the host has none.
+   */
+  showComputedMap?(uri: string): boolean
 }
 
 /** A catalogue read, kept for as long as the session is. */
@@ -253,6 +259,17 @@ export class SessionPredict {
     // run ends here rather than going on to lanes it has no values for.
     if (chosen.model.output.kind === 'matrix') {
       notes.push(...(await this.square(opened.set, onProgress, cancelled)))
+      // **And it lands as a map of its own** (§34.19). A square the model
+      // predicts is a map, so it goes where every other map goes: a cell of
+      // the deck, with the grip that drags it anywhere — beside the measured
+      // one, or into its lower corner. The lower triangle is one place a map
+      // can be put, not a mode the prediction has to be in.
+      if (this.host.showComputedMap?.(`${PREDICTED_SCHEME}${opened.set}`) === true) {
+        notes.push(
+          'Opened as a map of its own, in a cell beside this one. Drag its row on the Contact maps ' +
+            'card to put it anywhere, including the lower triangle.',
+        )
+      }
       this.host.changed()
       return this.result(task, params, framing, notes, started)
     }

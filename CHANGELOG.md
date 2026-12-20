@@ -211,6 +211,17 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   the predicted map could be switched on, say it was on, and quietly go on drawing the map's own
   reading, which is why both halves of the square looked identical. The equality list is now a named
   function with a test on it, and the callback is refreshed on every re-derive.
+- **A predicted map, and a 3D model's distances, are maps like any other (§34.19).** §18.5 settled
+  this once for tracks — *a synthetic track is a track* — and the contact side never got the matching
+  sentence. A contact model finishing now opens its square as **a map of its own, in a cell beside
+  the one it was run against**, and a structure's **browse** does the same: with the grip, the eye,
+  the rename, the pills, the close and the reordering §16.9 gives every cooler, so it can be dragged
+  anywhere, including the lower corner. What stood in the way was three places that built a file
+  reader directly instead of asking the session for one. And the resolution problem dissolves rather
+  than being worked around: the comparison gate refuses two files that disagree about bin size —
+  rightly, *one grid cannot be two resolutions* — but a computed map has no file and no bin size of
+  its own, so it is opened at the resolution of the map it goes beside, and the gate passes on the
+  truth.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫
