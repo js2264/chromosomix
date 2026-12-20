@@ -35,9 +35,12 @@ import { defaultStyle } from '../annotations/types'
 import { PredictEngine } from './engine'
 import { gridOf } from './grid'
 import type { Checkpoint } from './catalogue'
+import { coverageSpace } from './model'
 import type { PredictModel, PredictUnits } from './model'
 import type { PredictedSpan } from './blend'
 import { drain, WindowQueue } from './queue'
+import { windowsForSquare } from './contacts'
+import type { Grid } from './grid'
 import { logoIdOf, predictedNote, rowIdOf, setIdOf } from './run'
 
 /** A run's progress, as the drawer shows it. */
@@ -69,6 +72,10 @@ interface Open {
   filling: boolean
   /** When it was last run or browsed into, so the cap knows which to let go. */
   used: number
+  /** The model's own tiling, built once where the model is opened. */
+  grid: Grid
+  /** Sequence lengths, for the windows a square needs. */
+  lengths: Map<string, number>
 }
 
 export class PredictSession {
@@ -129,6 +136,7 @@ export class PredictSession {
         output: open.model.output.length,
         offset: open.model.output.offset,
         bin: open.model.output.bin,
+        kind: open.model.output.kind,
       })
       return {
         model: open.model,
@@ -208,7 +216,13 @@ export class PredictSession {
       )
       await this.closeModel(oldest.set)
     }
-    const grid = gridOf({ input: model.input.length, output: model.output.length, offset: model.output.offset, bin: model.output.bin })
+    const grid = gridOf({
+    input: model.input.length,
+    output: model.output.length,
+    offset: model.output.offset,
+    bin: model.output.bin,
+    kind: model.output.kind,
+  })
     const reference = await PredictEngine.referenceKeyOf(contigs)
     const engine = new PredictEngine(
       {
@@ -237,7 +251,10 @@ export class PredictSession {
           : '') +
         '.',
     )
-    await client.request<'predict-set'>({
+    // A contact model makes no set in the annotations worker: its windows are
+    // squares that no lane reads, and the page holds them for the map (§34.14).
+    if (model.output.kind !== 'matrix') {
+      await client.request<'predict-set'>({
       kind: 'predict-set',
       spec: {
         set,
@@ -250,11 +267,20 @@ export class PredictSession {
         },
         contigs,
         circular: [...circular],
-        space: model.output.space,
+        space: coverageSpace(model),
         scale: [...model.scale],
       },
-    })
+      })
+    }
     this.models.set(set, {
+      grid: gridOf({
+        input: model.input.length,
+        output: model.output.length,
+        offset: model.output.offset,
+        bin: model.output.bin,
+        kind: model.output.kind,
+      }),
+      lengths: new Map(contigs.map((contig) => [contig.name, contig.length])),
       checkpoint,
       model,
       engine,
@@ -474,6 +500,37 @@ export class PredictSession {
     if (at < 0) return null
     const spans = await open.engine.exportTrack(at, open.units, onProgress)
     return { spans, track, units: open.units, model: open.model, checkpoint: open.checkpoint }
+  }
+
+  /**
+   * The predicted squares covering a stretch, for the map to draw (§34.14).
+   *
+   * Returns the grid they are on with them, because a square is read against
+   * that grid: which windows exist, how far one reaches, and where each cell
+   * of a view falls inside them. `null` where this set is not a contact
+   * model's, which is every other model in the catalogue.
+   */
+  async contacts(
+    set: string,
+    contig: string,
+    start: number,
+    end: number,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<{ grid: Grid; held: Map<number, Float32Array> } | null> {
+    const open = this.models.get(set)
+    if (open === undefined || open.model.output.kind !== 'matrix') return null
+    open.used = ++this.clock
+    const length = open.lengths.get(contig) ?? 0
+    if (length <= 0) return null
+    const windows = windowsForSquare(open.grid, length, start, end)
+    const held = await open.engine.contacts(contig, windows, onProgress)
+    this.bump(open)
+    return { grid: open.grid, held }
+  }
+
+  /** Whether this set's model answers with a contact map rather than tracks. */
+  isContactModel(set: string): boolean {
+    return this.models.get(set)?.model.output.kind === 'matrix'
   }
 
   /** Stop every run; the windows already made stay. */

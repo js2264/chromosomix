@@ -41,6 +41,8 @@
  */
 export type BaseLayout = 'channels-first' | 'channels-last'
 
+import { contactGridOf } from './contacts'
+
 /** Bases of overlap on each side of a window's output, cross-faded with the neighbour's. */
 export const FADE = 100
 
@@ -99,7 +101,14 @@ export function gridOf(geometry: {
   output: number
   offset: number
   bin?: number
+  /**
+   * What the window's values are. A `matrix` model tiles differently, and
+   * `predict/contacts.ts` owns that rule — this is where the choice is made,
+   * so no caller has to remember to make it.
+   */
+  kind?: 'coverage' | 'matrix'
 }): Grid {
+  if (geometry.kind === 'matrix') return contactGridOf({ ...geometry, bin: geometry.bin ?? 1 })
   const bin = Math.max(1, Math.floor(geometry.bin ?? 1))
   const cells = Math.floor(geometry.output / bin)
   const fade = Math.min(Math.max(1, Math.round(FADE / bin)), Math.floor(cells / 4)) * bin

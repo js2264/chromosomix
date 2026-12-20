@@ -1,0 +1,42 @@
+{
+ "format": "gcp-onnx/1",
+ "experiment": {
+  "name": "Orca \u00b7 H1-ESC \u00b7 contact map (1 Mb)",
+  "source": "jzhoulab/orca, orca_h1esc.net0.statedict, the 1 Mb module",
+  "architecture": "Orca (Zhou et al. 2022): 1D encoder, outer sum, 2D dilated decoder"
+ },
+ "tracks": [
+  "CONTACT_H1ESC"
+ ],
+ "descriptions": {
+  "CONTACT_H1ESC": "Orca prediction of micro-C contact frequency in H1-ESC, as log fold over the distance-expected background"
+ },
+ "groups": {
+  "contact maps": [
+   "CONTACT_H1ESC"
+  ]
+ },
+ "input": {
+  "name": "sequence",
+  "layout": "batch,4,length",
+  "length": 1000000,
+  "alphabet": "ACGT",
+  "unknown": "zeros",
+  "max_n_fraction": 0.05
+ },
+ "output": {
+  "kind": "matrix",
+  "length": 1000000,
+  "offset": 0,
+  "bin": 4000,
+  "cells": 250,
+  "space": "log-over-expected",
+  "symmetric": true,
+  "names": {
+   "contacts": [
+    "CONTACT_H1ESC"
+   ]
+  }
+ },
+ "params": 4790325
+}

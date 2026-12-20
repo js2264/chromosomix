@@ -20576,6 +20576,23 @@ Through the viewer's own blend rather than one window at a time, over a 50 kb sl
 with that track is Spearman 0.982 — the difference being the cross-fade, which is what a lane
 draws and a single centred window is not.
 
+**Orca is held to the model it came from and to the symmetry a map must have.**
+The ONNX reproduces PyTorch at **r = 1.0000000000**, worst absolute difference
+4.3 × 10⁻⁶ on a range of 3.36, and the square it returns is symmetric to within
+float. Read from the other strand — the window reverse-complemented — it
+reproduces itself flipped on both axes at **r = 0.981**, which is an invariance
+a contact map must obey and which nothing in the conversion could have arranged.
+On real chr21 sequence the log fold sits near 0 at short range and falls to
+−0.39 by a megabase, which is what an O/E map looks like; on a shuffle of the
+same window it saturates to a uniform +2.6, which is what a model being asked
+about sequence it was never trained on looks like.
+
+What is **not** checked here is the prediction against observed micro-C: the
+authors' preprocessed maps are a 34 GB download and no public region read would
+be a fair test of a conversion that already matches its source exactly. That
+comparison is the feature itself — an observed map above the diagonal and this
+below it — and it is the reader's to make on their own file.
+
 **Attribution is held to the biology and to a second implementation.** ENCODE's
 BPNet for JUN predicts where an AP-1 heterodimer binds, and the sequence AP-1
 binds is TGA(C/G)TCA — which the model was never told. Over the loudest of the
@@ -20689,3 +20706,72 @@ extent puts it rather than at the foot, because a score is signed and a lane
 that drew negatives off its own end would hide exactly the bases the model
 dislikes. The complement is **not** taken on a reversed piece as the sequence
 lane takes it (§27.2): a score belongs to the base the model read.
+
+### 34.14 A contact map predicted from the sequence
+
+Every model before this one answers with a value per base. **Orca** (Zhou et al.
+2022) answers with a value per *pair* of bins — a contact map — and no lane can
+draw that. What can is the square the viewer already draws a cooler in.
+
+**It goes in the lower-left triangle, and that is not a workaround.** §5.10
+gives the mirror half of a square to a second *reading*, with its own score, its
+own O/E and its own colour scale; §5.7 gives it to a second *file*. A prediction
+is a third thing to put there, and it belongs for a reason the other two make
+plain: Orca's output is **log fold over the distance-expected background**,
+which is exactly what the viewer's own O/E reading of an observed map computes.
+The two numbers mean the same thing, so the measurement above the diagonal and
+the prediction below it can be read against each other at every position — which
+is the only way to find out whether the prediction is any good.
+
+**The format says which kind of answer a model gives.** `output.kind` is
+`coverage` or `matrix`; absent is `coverage`, because every model written before
+this field gave a value per base, which is what leaving it out meant. A `matrix`
+model names exactly one track — a map is one plane, and a file claiming two
+would be drawn as one map with the wrong numbers in it — answers in
+`log-over-expected`, and has no offset, since a map answers for the whole window
+it reads. Every path that draws coverage asks for the space through one function
+that refuses a matrix model by name, so a map handed to a lane is a sentence
+rather than a picture.
+
+**The geometry.** 1,000,000 bases in, a 250 × 250 symmetric square out: 250 bins
+of exactly 4,000 bases, because the encoder's pools are 4, 4, 5, 5, 5 and 2.
+19 MB of weights, 4.79 M parameters, and **826 MB of peak memory for one pass** —
+a quarter of Borzoi's and the lightest of the large models here, which is not
+what the output's size would suggest.
+
+**The tiling is §34.3's, in two dimensions, with a different fade.** The grid is
+anchored to the sequence and never to the view, for the reason it always was. But
+a coverage window predicts its centre with context on both sides and needs a
+hundred bases of overlap to hide a seam, while a contact window predicts *pairs*,
+and a pair against the window's edge has no context beyond it at all. So the fade
+is a **quarter of the window at each end**, the windows step by about half a
+megabase, and a cell's weight is the product of its two coordinates' own ramps —
+the same ramp, so two neighbours' weights still sum to one where they overlap.
+
+The consequence has to be said rather than discovered: with a tile of 504,000
+bases, **every pair of positions within 504 kb of each other falls inside some
+window and no pair further apart falls inside any**. A predicted square is a band
+along the diagonal and blank beyond it. That is the 1 Mb model's own limit — it
+reads a megabase and cannot answer for what it has not read — and the square says
+so in words rather than leaving a reader to wonder which blanks are work in
+progress.
+
+**A cell is the mean of the fold, not of its logarithm.** Where two windows
+answer, and where a view's cell is wider than the model's bin, the values are
+averaged after exponentiating. Averaging logs is a geometric mean, and for a
+quantity whose whole point is *how many times more contact than expected* that
+answers a different question, and always answers it lower.
+
+**Refused, and why.** A square of two different sequences, or of several on one
+axis, or above bin level where a cell is a whole contig: a predicted contact
+between two chromosomes is a question this model has never been asked, and a
+picture that answered it would be an invention. The line is `axisCoordsFor`'s
+own, the one it draws for the ruler.
+
+**What it does on sequence that is not real DNA.** It saturates. On a shuffle of
+a real window — same base composition, no structure — the prediction is a
+uniform **+2.6 at every separation**, where the same window's real sequence gives
+a log fold hovering about 0 at short range and falling to −0.39 by a megabase. So
+an assembly gap would read as a strong uniform contact rather than as nothing,
+and the `max_n_fraction` guard matters here more than it does for a coverage
+model, where an unreadable window merely goes blank.

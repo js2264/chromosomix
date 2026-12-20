@@ -23,6 +23,7 @@
  * should not have to guess at.
  */
 
+import { coverageSpace } from './model'
 import type { PredictModel } from './model'
 import { gridOf, oneHot, unknownFraction, windowResidues, type BaseLayout, type Grid, cellAt } from './grid'
 import { toUnits, type PredictUnits } from './model'
@@ -133,7 +134,13 @@ export async function predictSequence(
   report?: (done: number, total: number) => void,
   batchSize = 4,
 ): Promise<PredictedSequence> {
-  const grid = gridOf({ input: model.input.length, output: model.output.length, offset: model.output.offset, bin: model.output.bin })
+  const grid = gridOf({
+    input: model.input.length,
+    output: model.output.length,
+    offset: model.output.offset,
+    bin: model.output.bin,
+    kind: model.output.kind,
+  })
   const count = Math.max(0, Math.ceil(length / grid.tile))
   const total = new Float64Array(tracks.length * length)
   const weight = new Float64Array(length)
@@ -163,7 +170,7 @@ export async function predictSequence(
     for (let at = 0; at < length; at++) {
       const w = weight[at]
       values[t * length + at] =
-        w > 0 ? toUnits(total[t * length + at] / w, model.scale[tracks[t]], model.output.space, units) : Number.NaN
+        w > 0 ? toUnits(total[t * length + at] / w, model.scale[tracks[t]], coverageSpace(model), units) : Number.NaN
     }
   }
   return { contig, values, windows: count - gaps, gaps }

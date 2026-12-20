@@ -122,6 +122,19 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   follow the view, because the score is a sum over it. Held to the biology: over the loudest AP-1
   site in a 1.2 Mb slice of chr21, ENCODE's BPNet for JUN — never told what AP-1 binds — puts six of
   its seven top-scoring bases on the seven of TGACTCA on the plus strand, and none on the minus.
+  And a model may now answer with a **contact map** rather than with tracks (`output.kind` of
+  `matrix`, §34.14). **Orca**'s 1 Mb module is published: 1,000,000 bases in, a 250 × 250 symmetric
+  square out in 4,000 bp bins, predicting micro-C in H1-ESC as log fold over the distance-expected
+  background — which is the same quantity the viewer's own O/E reading computes, so a prediction and
+  a measurement can be read against each other in one square, the observed above the diagonal and
+  the predicted below. 19 MB, 4.79 M parameters and 826 MB of peak memory a pass, a quarter of
+  Borzoi's. Held to the PyTorch model at r = 1.0000000000 and to the symmetry a contact map must
+  obey: read from the other strand it reproduces itself flipped on both axes at r = 0.981. Its
+  windows are tiled as §34.3 tiles a track's, anchored to the sequence, but fading over a quarter of
+  the window at each end rather than a hundred bases — a pair against a window's edge has no context
+  beyond it, where a base merely has a seam — so windows step by half a megabase and **every pair
+  within 504 kb of each other is predicted and no pair further apart is**, which is the 1 Mb model's
+  own reach and is said in words rather than left as a blank to puzzle over.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

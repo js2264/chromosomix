@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
 
 import { catalogueIndex, parseCatalogue } from '../../src/predict/catalogue'
 import { FADE, VIEW_CAP, gridOf, oneHot } from '../../src/predict/grid'
-import { describeModel, toUnits } from '../../src/predict/model'
+import { coverageSpace, describeModel, toUnits } from '../../src/predict/model'
 import { geluClipHazard, graphNodes, metadataByRange, readModel } from '../../src/predict/onnx'
 
 // ---------------------------------------------------------------------------
@@ -108,7 +108,7 @@ describe('reading a model', () => {
       layout: 'channels-first',
       maxNFraction: 0.05,
     })
-    expect(described.output).toEqual({ length: 2000, offset: 7000, space: 'arcsinh', bin: 1 })
+    expect(described.output).toEqual({ kind: 'coverage', length: 2000, offset: 7000, space: 'arcsinh', bin: 1, cells: 2000 })
     // A Float32Array, so the scales are the float32 of what the file said.
     expect(described.scale[0]).toBeCloseTo(9.84, 5)
     expect(described.scale[1]).toBe(2.5)
@@ -638,5 +638,71 @@ describe('Enformer, as published', () => {
     expect(grid.tile / yeast.tile).toBeGreaterThan(60)
     // Whole windows of a view: VIEW_CAP tiles is megabases, not kilobases.
     expect(grid.tile * VIEW_CAP).toBeGreaterThan(5_000_000)
+  })
+})
+
+/**
+ * Orca, as published: the first model here whose answer is not a track at all
+ * (§34.14). A 250 × 250 contact map for one window of a megabase — which no
+ * lane can draw, and which the square's lower triangle can.
+ */
+describe('Orca, as published', () => {
+  const orca = readFileSync(new URL('../golden/predict/orca-h1esc-1m.model.json', import.meta.url), 'utf8')
+
+  it('says it answers with a matrix, and in the space an O/E reading computes', () => {
+    const model = describeModel(orca)
+    expect(typeof model).not.toBe('string')
+    if (typeof model === 'string') return
+    expect(model.output.kind).toBe('matrix')
+    expect(model.output.space).toBe('log-over-expected')
+    expect(model.input.length).toBe(1_000_000)
+    expect(model.output.length).toBe(1_000_000)
+    expect(model.output.bin).toBe(4_000)
+    expect(model.output.cells).toBe(250)
+    expect(model.output.symmetric).toBe(true)
+    // A map answers for the whole window it reads: there is no centre to crop to.
+    expect(model.output.offset).toBe(0)
+    // One plane, one name.
+    expect(model.tracks).toEqual(['CONTACT_H1ESC'])
+  })
+
+  it('cannot be drawn as coverage, and says so rather than being drawn wrongly', () => {
+    const model = describeModel(orca)
+    if (typeof model === 'string') throw new Error(model)
+    expect(() => coverageSpace(model)).toThrow(/contact map/)
+  })
+
+  it('tiles on its own grid: half-megabase steps, a quarter-window fade', () => {
+    const model = describeModel(orca)
+    if (typeof model === 'string') throw new Error(model)
+    const grid = gridOf({
+      input: model.input.length,
+      output: model.output.length,
+      offset: model.output.offset,
+      bin: model.output.bin,
+      kind: model.output.kind,
+    })
+    expect(grid.cells).toBe(250)
+    expect(grid.tile).toBe(504_000)
+    // And emphatically not the coverage rule, which would fade by one bin.
+    const asCoverage = gridOf({ input: 1_000_000, output: 1_000_000, offset: 0, bin: 4_000 })
+    expect(asCoverage.tile).toBeGreaterThan(grid.tile)
+    expect(grid.fade).toBeGreaterThan(asCoverage.fade * 10)
+  })
+
+  it('is refused where its description claims a second track', () => {
+    const two = JSON.parse(orca) as Record<string, unknown>
+    two.tracks = ['CONTACT_H1ESC', 'SOMETHING_ELSE']
+    const answer = describeModel(JSON.stringify(two))
+    expect(typeof answer).toBe('string')
+    if (typeof answer === 'string') expect(answer).toMatch(/a map is one plane/)
+  })
+
+  it('is refused where its map claims a coverage space', () => {
+    const wrong = JSON.parse(orca) as { output: Record<string, unknown> }
+    wrong.output.space = 'cpm'
+    const answer = describeModel(JSON.stringify(wrong))
+    expect(typeof answer).toBe('string')
+    if (typeof answer === 'string') expect(answer).toMatch(/log fold over the distance-expected/)
   })
 })

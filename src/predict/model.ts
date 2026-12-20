@@ -43,8 +43,29 @@ export interface PredictModel {
    * two shapes hold the same number of floats.
    */
   input: { name: string; length: number; layout: BaseLayout; maxNFraction: number }
-  /** Output length and its offset within the input, in bases. */
-  output: { length: number; offset: number; space: 'arcsinh' | 'cpm'; bin: number }
+  /**
+   * Output length and its offset within the input, in bases.
+   *
+   * `kind` is what the answer *is* (§34.14). `coverage` is a value per base or
+   * per bin, per track — every model written before this field, which is why
+   * absent means `coverage`. `matrix` is a value per **pair** of bins: a
+   * contact map, `cells × cells` of them, which no lane can draw and which goes
+   * to the lower triangle of a square instead. The two share this geometry
+   * because they share the window that produced it; what differs is the shape
+   * of what comes back, and every reader of this format branches on this field
+   * rather than guessing from the tensor's rank.
+   */
+  output: {
+    kind: PredictOutputKind
+    length: number
+    offset: number
+    space: PredictSpace
+    bin: number
+    /** Values per track across the output: `length / bin`. */
+    cells: number
+    /** A `matrix` model whose answer is symmetric; absent for coverage. */
+    symmetric?: boolean
+  }
   /** Output tensor name → the tracks it holds, in order. */
   outputs: Record<string, string[]>
   /**
@@ -56,8 +77,50 @@ export interface PredictModel {
   params: number
 }
 
+/**
+ * A coverage model's space, refusing a model that has none.
+ *
+ * The lane, the blend, the export and the command line all take `arcsinh` or
+ * `cpm` and have no reading of anything else; `log-over-expected` is a contact
+ * map's space and belongs to a square (§34.14). The compiler finds every such
+ * site, and this turns what it finds into a sentence rather than a cast — a
+ * matrix model handed to a lane is a bug, and a bug that says so is cheaper
+ * than one that draws a map's numbers as a track.
+ */
+export function coverageSpace(model: PredictModel): 'arcsinh' | 'cpm' {
+  const { kind, space } = model.output
+  if (kind !== 'coverage' || space === 'log-over-expected') {
+    throw new Error(
+      `${model.name} answers with a contact map, not with coverage, so there is no lane to draw it in. ` +
+        'Open it on a map instead.',
+    )
+  }
+  return space
+}
+
 /** What a model's tracks are drawn in. */
 export type PredictUnits = 'cpm' | 'arcsinh'
+
+/**
+ * What kind of answer a model gives.
+ *
+ * Not a detail of the format but the thing that decides where the answer can
+ * go: `coverage` becomes rows of the Predicted card, `matrix` becomes the lower
+ * triangle of a square (§34.14). A reader that cannot draw one of them says so
+ * by name rather than drawing it wrongly.
+ */
+export type PredictOutputKind = 'coverage' | 'matrix'
+
+/**
+ * The space a model's values are in.
+ *
+ * `arcsinh` and `cpm` are coverage's two; `log-over-expected` is a contact
+ * map's, the log ratio of a contact to what the distance alone would predict,
+ * which is what the viewer's own O/E reading of an observed map computes
+ * (§5.10). That they are the same quantity is the whole reason a prediction and
+ * a measurement can share a square.
+ */
+export type PredictSpace = 'arcsinh' | 'cpm' | 'log-over-expected'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -92,6 +155,18 @@ export function describeModel(json: string | undefined): PredictModel | string {
   const input = isRecord(meta.input) ? meta.input : null
   const output = isRecord(meta.output) ? meta.output : null
   if (input === null || output === null) return 'This model does not describe its input and output.'
+  // What the answer is, before anything that depends on it. Absent is
+  // `coverage`: every model written before this field gave a value per base,
+  // which is what leaving it out meant (§34.14).
+  const kind: PredictOutputKind =
+    output.kind === undefined || output.kind === 'coverage'
+      ? 'coverage'
+      : output.kind === 'matrix'
+        ? 'matrix'
+        : 'unknown' as PredictOutputKind
+  if (kind !== 'coverage' && kind !== 'matrix') {
+    return `This model's output is of kind ${JSON.stringify(output.kind)}, and this viewer draws coverage and contact maps.`
+  }
   const inputLength = Number(input.length)
   const outputLength = Number(output.length)
   const offset = Number(output.offset)
@@ -122,8 +197,29 @@ export function describeModel(json: string | undefined): PredictModel | string {
       'writes batch,4,length or batch,length,4.'
     )
   }
-  const space = output.space === 'cpm' ? 'cpm' : output.space === 'arcsinh' ? 'arcsinh' : null
+  const spaces: PredictSpace[] = ['cpm', 'arcsinh', 'log-over-expected']
+  const space = spaces.find((known) => known === output.space) ?? null
   if (space === null) return `This model’s outputs are in an unknown space, ${JSON.stringify(output.space)}.`
+
+  const cells = outputLength / bin
+  if (kind === 'matrix') {
+    // A map answers for pairs of its own bins, so one track is one plane of
+    // `cells × cells`: there is no sense in which a second track could share
+    // the square, and a file claiming otherwise is a file this viewer would
+    // draw as one map with the wrong numbers in it.
+    if (tracks.length !== 1) {
+      return `This model gives a contact map and names ${tracks.length} tracks; a map is one plane, so it must name one.`
+    }
+    if (space !== 'log-over-expected') {
+      return (
+        `This model gives a contact map in ${JSON.stringify(space)}, and this viewer draws a predicted map as ` +
+        'log fold over the distance-expected background, which is what its own O/E reading computes.'
+      )
+    }
+    if (offset !== 0) {
+      return 'This model gives a contact map whose output is offset inside its input; a map answers for the whole window it reads.'
+    }
+  }
 
   const names = isRecord(output.names) ? output.names : { coverage: tracks }
   const outputs: Record<string, string[]> = {}
@@ -195,7 +291,15 @@ export function describeModel(json: string | undefined): PredictModel | string {
       layout,
       maxNFraction: Number.isFinite(maxN) && maxN >= 0 ? maxN : 0.05,
     },
-    output: { length: outputLength, offset, space, bin },
+    output: {
+      kind,
+      length: outputLength,
+      offset,
+      space,
+      bin,
+      cells,
+      ...(output.symmetric === true ? { symmetric: true } : {}),
+    },
     outputs,
     scale,
     params: Number(meta.params) > 0 ? Number(meta.params) : 0,

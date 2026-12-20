@@ -22,8 +22,10 @@ import type { AnnotationClient } from '../annotations/worker/client'
 import type { PredictedWindow } from '../annotations/worker/predicted'
 import { planAttribution, type Attribution } from './attribution'
 import { blendTrack, type PredictedSpan } from './blend'
+import { unpackHalf } from './f16'
 import { WindowCache, listWindows, referenceKey } from './cache'
 import { oneHot, unknownFraction, windowCount, windowResidues, type Grid } from './grid'
+import { coverageSpace } from './model'
 import type { PredictModel, PredictUnits } from './model'
 import type { AttributeResult, OpenResult, PredictRequest, PredictResponse, RunResult } from './protocol'
 import { digest, fetchModel, type Provider } from './runtime'
@@ -165,7 +167,7 @@ export class PredictEngine {
           tracks: model.tracks.length,
           track,
           scale: model.scale[track] ?? 1,
-          space: model.output.space,
+          space: coverageSpace(model),
           units,
           windows: [...read].map(([k, values]) => ({ k, values })),
         }),
@@ -221,7 +223,7 @@ export class PredictEngine {
         tracks: model.tracks.length,
         cells: grid.cells,
         bin: grid.bin,
-        space: model.output.space,
+        space: coverageSpace(model),
         scale: [...model.scale],
         batch: MUTANTS_PER_PASS,
       },
@@ -246,6 +248,35 @@ export class PredictEngine {
     } finally {
       this.running = null
     }
+  }
+
+  /**
+   * The predicted squares covering a stretch, made if they are not held (§34.14).
+   *
+   * The same path a lane's windows take — the same cache, the same batching,
+   * the same Stop — and then read back as floats, because what draws them is
+   * the square on the page rather than a lane in the annotations worker.
+   *
+   * A window the model could not read is simply absent from the answer, as a
+   * gap is absent from a lane: the square draws nothing there, which is the
+   * truth, and `fillContacts` reports how much of the view that was.
+   */
+  async contacts(
+    contig: string,
+    windows: readonly number[],
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<Map<number, Float32Array>> {
+    if (windows.length === 0) return new Map()
+    await this.ensureWindows(contig, windows, onProgress)
+    const held = await this.cache.read(contig, windows)
+    const out = new Map<number, Float32Array>()
+    for (const [k, packed] of held) {
+      if (packed === null) continue
+      const values = new Float32Array(packed.length)
+      unpackHalf(packed, values)
+      out.set(k, values)
+    }
+    return out
   }
 
   /** The reference's key, for a cache shared across sessions on one assembly. */
@@ -502,6 +533,10 @@ export class PredictEngine {
   /** Hand windows to the annotations worker, where the lanes read them. */
   private async deliver(windows: readonly PredictedWindow[]): Promise<void> {
     if (windows.length === 0) return
+    // A contact model's windows are squares, not tracks: no lane reads them and
+    // the annotations worker holds no set for them (§34.14). They are made,
+    // cached and read back here, by the square that draws them.
+    if (this.spec.model.output.kind === 'matrix') return
     await this.annotations.request<'predict-windows'>({
       kind: 'predict-windows',
       set: this.spec.set,
