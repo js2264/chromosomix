@@ -192,6 +192,7 @@ import { VERSION } from '../version'
 import type { MapId } from '../annotations/placement'
 import { setHoverPlace } from './hoverLocus'
 import { Scale } from '../render/scale'
+import { drawLogo, logoScale } from '../render/logo'
 import { basesAreDrawable, baseAt, drawSequence } from '../render/sequence'
 import {
   FRAME_ROW,
@@ -723,6 +724,8 @@ interface Lane {
     junctions?: FeatureSet | null
     /** A BAM's depth drawn as a fraction modified: the code it is of (§8.13). */
     modCode?: string
+    /** An attribution lane's letters, drawn over its bars as a logo (§34.13). */
+    logo?: { contig: string; start: number; bases: Uint8Array; scores: Float32Array }
   }>
   /**
    * Residues to draw, for a FASTA zoomed in far enough to show them.
@@ -4283,7 +4286,7 @@ export class BrowserView {
       // **Ribbons tile, they do not overlay** — the same rule, from the same
       // module, read here for the same reason the heatmap one is.
       const nested = nestsAsRibbons(lane.profiles.map(({ entry: member }) => member))
-      for (const [at, { entry: member, profile, junctions }] of lane.profiles.entries()) {
+      for (const [at, { entry: member, profile, junctions, logo }] of lane.profiles.entries()) {
         const laneFrame = bands?.[at] ?? frame
         const extent = extentFor(member, profile.extent, groups)
         const limits = resolveLimits(member.style.limits, extent, scaleOf(member.style), unitOf(member.style))
@@ -4317,6 +4320,24 @@ export class BrowserView {
           drawTrack(ctx, laneFrame, profile, paint)
         }
         else drawTrackScaling(ctx, laneFrame, profile, paint, scaledTo(limits, dragged))
+        // An attribution lane is this lane, lettered (§34.13): the bars are the
+        // scores and the glyphs over them are the bases those scores are of,
+        // each stretched to its own. Only where there is room for a letter —
+        // the same threshold the sequence lane steps at, so the two change
+        // together — and only where the reader has text on at all.
+        if (logo !== undefined && this.text) {
+          const { zero, unit } = logoScale(laneFrame.thickness, limits)
+          drawLogo(
+            ctx,
+            laneFrame,
+            laneAxis,
+            [{ contig: logo.contig, start: logo.start, end: logo.start + logo.bases.length, bases: logo.bases }],
+            logo,
+            zero,
+            unit,
+            { font: scaleFont(BASE_FONT), opacity: member.style.opacity },
+          )
+        }
         // …and, over the blank it leaves, the tiles a model is working on
         // right now (§34.4). After the data, so a tile that has landed is
         // never drawn over by a placeholder for its neighbour.
@@ -5091,6 +5112,7 @@ export class BrowserView {
         profile: profileOf(lane.frame, axis, samples, scaleOf(member.style)),
         ...(member.kind === 'alignments' ? { junctions: junctionsOfSamples(samples) } : {}),
         ...(samples?.mods === undefined ? {} : { modCode: samples.mods.code }),
+        ...(samples?.logo === undefined ? {} : { logo: samples.logo }),
       })
       lane.pending = this.cache.pendingOf(member.id, sampling?.scope ?? 'browser') ?? lane.pending
     }

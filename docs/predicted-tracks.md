@@ -772,3 +772,47 @@ draws a track, rather than of the runtime.
 
 Every conversion script is published beside the models it made, under `checkpoints/recipes/`, each
 with the notes of what went wrong on the way.
+
+### 11.7 Why, not just how much: the attribution logo
+
+Tick **attribution** in the form and the run does a second thing: it scores
+every base of the view by changing it and re-reading, and puts a **sequence
+logo** under each lane — the reference letters, each as tall as the difference
+it makes, up where the base holds the predicted signal up and down where the
+model would predict more without it.
+
+The method is in-silico mutagenesis, and it is the only one available: the
+usual attributions (DeepLIFT, DeepSHAP, gradient × input) need a backward pass,
+and onnxruntime's inference build has no autograd — there is no gradient to be
+had from a `.onnx` file in a browser. So the question is asked directly instead
+of being linearised. Three substitutions at each base, each a whole window
+through the model, and the score is how far the track's total over the region
+falls. Slower than a gradient by the length of the region; exact where a
+gradient is an approximation; and it works on every checkpoint already
+published, including other people's, which no baked-in backward graph would.
+
+**Attention would not do it.** Three of the seven models have a transformer,
+but the conv tower pools before it runs: Borzoi's attention is over 128 bases a
+position, Yorzoi's over 32. A logo needs a letter per base, so no attention map
+in any of them has the resolution — and four of the seven models have no
+attention at all. Attention is also routing rather than contribution; a head can
+attend hard at a position that contributes nothing.
+
+Three things to know when you use it:
+
+- **At most 150 bases.** That is 450 windows through the model — a second on
+  BPNet, most of a minute on the 29-track yeast model, hours on Borzoi. Zoom in
+  until the sequence's letters are legible, which is the only width a logo can
+  be read at anyway. A wider view is refused with the number, not quietly
+  scored in part.
+- **Every ticked track is scored by one run.** The mutants go through the model
+  once and it answers for all its tracks, so six logos cost what one costs.
+- **It does not follow the view.** The score is a sum over the region, so moving
+  the region changes every score. The logo is drawn where it was computed and
+  nowhere else; browse away and it is blank, browse back and it is there.
+
+Does it work? ENCODE's BPNet for JUN predicts where an AP-1 heterodimer binds,
+and AP-1 binds TGA(C/G)TCA — which the model was never told. Over the loudest
+AP-1 site in a 1.2 Mb slice of chr21, **six of the seven top-scoring bases on
+the plus strand are the seven of the motif**, and none of the minus strand's
+are, which is the asymmetry a stranded ChIP model should show.

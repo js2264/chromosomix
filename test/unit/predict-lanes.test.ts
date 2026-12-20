@@ -440,3 +440,127 @@ describe('a predicted lane', () => {
     expect(answer.regions[0].contig).toBe('I')
   })
 })
+
+/**
+ * An attribution row's samples (§34.13).
+ *
+ * A logo row is a view onto the same set as the coverage row beside it: no
+ * second model, no second run, and one run's scores read by every track's row.
+ * What it has to get right is what it hands over — see the detach below, which
+ * is a bug this suite now owns rather than a story.
+ */
+describe('an attribution row', () => {
+  const scored = (set: PredictedSet): void => {
+    set.setAttribution({
+      contig: 'I',
+      start: 10_000,
+      tracks: TRACKS,
+      length: 4,
+      // Track 0 rises, track 1 falls: two rows of one run, told apart.
+      scores: new Float32Array([1, 2, 3, 4, -1, -2, -3, -4]),
+      bases: new Uint8Array([65, 67, 71, 84]),
+    })
+  }
+
+  it('draws its own track’s scores, not the other’s', () => {
+    const set = makeSet()
+    scored(set)
+    const seen = [{ contig: 'I', start: 10_000, end: 10_004 }]
+    const first = set.sample({ set: 'set', track: 0, units: 'cpm', attribution: true }, seen, 1, true, null)
+    const second = set.sample({ set: 'set', track: 1, units: 'cpm', attribution: true }, seen, 1, true, null)
+    expect([...(first.regions[0]?.values ?? [])]).toEqual([1, 2, 3, 4])
+    expect([...(second.regions[0]?.values ?? [])]).toEqual([-1, -2, -3, -4])
+    expect(first.extent).toEqual({ min: 1, max: 4 })
+    expect(second.extent).toEqual({ min: -4, max: -1 })
+  })
+
+  it('carries the letters of its own region, for the logo', () => {
+    const set = makeSet()
+    scored(set)
+    const answer = set.sample(
+      { set: 'set', track: 0, units: 'cpm', attribution: true },
+      [{ contig: 'I', start: 10_000, end: 10_004 }],
+      1,
+      true,
+      null,
+    )
+    expect(answer.logo?.start).toBe(10_000)
+    expect([...(answer.logo?.bases ?? [])]).toEqual([65, 67, 71, 84])
+    expect([...(answer.logo?.scores ?? [])]).toEqual([1, 2, 3, 4])
+  })
+
+  it('hands over copies, so one row’s answer cannot detach the next row’s', () => {
+    // The worker posts a reply with `transfersFor`, which transfers
+    // `value.buffer` — and the buffer behind a subarray is the whole array it
+    // views. A view here would give the first row the run's entire scores,
+    // leaving this set holding detached memory and the second row's reply
+    // unpostable: a lane stuck at *fetching…* for ever. So: no shared buffers,
+    // between the two answers or with what the set keeps.
+    const set = makeSet()
+    scored(set)
+    const seen = [{ contig: 'I', start: 10_000, end: 10_004 }]
+    const first = set.sample({ set: 'set', track: 0, units: 'cpm', attribution: true }, seen, 1, true, null)
+    const second = set.sample({ set: 'set', track: 1, units: 'cpm', attribution: true }, seen, 1, true, null)
+    const held = set.attributed()
+    expect(held).not.toBeNull()
+    for (const answer of [first, second]) {
+      expect(answer.logo?.scores.buffer).not.toBe(held?.scores.buffer)
+      expect(answer.logo?.bases.buffer).not.toBe(held?.bases.buffer)
+    }
+    expect(first.logo?.scores.buffer).not.toBe(second.logo?.scores.buffer)
+    expect(first.logo?.bases.buffer).not.toBe(second.logo?.bases.buffer)
+    // Each a buffer of its own length, not a view onto a longer one.
+    expect(first.logo?.scores.buffer.byteLength).toBe(4 * 4)
+  })
+
+  it('says so rather than drawing zeros before a run has scored anything', () => {
+    const set = makeSet()
+    const answer = set.sample(
+      { set: 'set', track: 0, units: 'cpm', attribution: true },
+      [{ contig: 'I', start: 10_000, end: 10_004 }],
+      1,
+      true,
+      null,
+    )
+    expect(answer.note).toMatch(/not attributed yet/)
+    expect(answer.regions).toEqual([])
+    expect(answer.logo).toBeUndefined()
+  })
+
+  it('asks for no windows and reports no tiles: it is a result, not a lane that fills in', () => {
+    const set = makeSet()
+    scored(set)
+    const asked: number[][] = []
+    const seen = [{ contig: 'I', start: 10_000, end: 10_004 }]
+    const answer = set.sample(
+      { set: 'set', track: 0, units: 'cpm', attribution: true },
+      seen,
+      1,
+      true,
+      (_s, _c, windows) => asked.push(windows),
+      seen,
+    )
+    expect(asked).toEqual([])
+    expect(answer.note).toBeUndefined()
+  })
+
+  it('draws nothing where it was not computed, rather than zero', () => {
+    const set = makeSet()
+    scored(set)
+    const answer = set.sample(
+      { set: 'set', track: 0, units: 'cpm', attribution: true },
+      [{ contig: 'I', start: 9_998, end: 10_006 }],
+      1,
+      true,
+      null,
+    )
+    const region = answer.regions[0]
+    // Four values for eight bases asked about: the unscored ones yield no
+    // interval at all rather than an interval of zero, which is how a lane
+    // draws nothing there. Zero is a real score — the base that makes no
+    // difference — so it has to look different from a base nobody asked about.
+    expect([...(region?.values ?? [])]).toEqual([1, 2, 3, 4])
+    expect(region?.starts[0]).toBe(10_000)
+    expect(region?.ends[3]).toBe(10_004)
+  })
+})

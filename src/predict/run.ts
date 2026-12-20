@@ -150,6 +150,17 @@ export function rowIdOf(set: string, track: string): string {
   return `${set}:${track}`
 }
 
+/**
+ * The id of a track's **attribution** row (§34.13).
+ *
+ * A suffix on the coverage row's own id rather than an id of its own, so the
+ * two sort next to each other in the Predicted card without the card having to
+ * know what attribution is: a logo belongs under the lane it explains.
+ */
+export function logoIdOf(set: string, track: string): string {
+  return `${rowIdOf(set, track)}:logo`
+}
+
 /** A line for the Predicted card, naming the model its rows came from. */
 export function predictedNote(open: OpenPrediction | null): string | null {
   if (open === null) return null

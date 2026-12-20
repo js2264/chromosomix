@@ -30,6 +30,7 @@
  */
 
 import { contigIndexOf } from '../../genome/naming'
+import type { Attribution } from '../../predict/attribution'
 import { halfAt } from '../../predict/f16'
 import { VIEW_CAP, gridOf, offsetIn, weightAt, windowCount, windowsOver, type Grid, cellAt } from '../../predict/grid'
 import { toUnits, type PredictUnits } from '../../predict/model'
@@ -84,6 +85,16 @@ export interface PredictedRow {
   set: string
   track: number
   units: PredictUnits
+  /**
+   * A row of **attribution** rather than of coverage (§34.13).
+   *
+   * The same set and the same track, read differently: not the signal the
+   * model predicts here but how much each base of a scored region contributes
+   * to it. There is no second model and no second set — one mutagenesis run
+   * scores every track at once — so an attribution row is a view onto what the
+   * set already holds, exactly as a coverage row is.
+   */
+  attribution?: boolean
 }
 
 /** One window, as the page sends it: its values, track-major, half precision — or a gap. */
@@ -149,6 +160,15 @@ export function laneState(counts: {
 export class PredictedSet {
   readonly grid: Grid
   private readonly held = new Map<string, Map<number, Held>>()
+  /**
+   * Scores from mutagenesis, one run's worth (§34.13).
+   *
+   * One per set, not one per track: a run substitutes bases and reads every
+   * track's answer, so all of them are scored together or none is. A second
+   * run replaces the first — the region is the measurement, and two regions'
+   * scores are not comparable, so there is nothing to merge.
+   */
+  private attribution: Attribution | null = null
   private readonly asked = new Map<string, number>()
   private readonly round: ReadonlySet<string>
   private bytes = 0
@@ -296,6 +316,61 @@ export class PredictedSet {
     let max = Number.NEGATIVE_INFINITY
     const now = Date.now()
 
+    // An attribution row is a **result**, not a lane that fills in (§34.13):
+    // its scores exist over the region one run scored and nowhere else, so it
+    // asks for no windows, counts no tiles and reports nothing in flight.
+    // Browsing past it draws blank, which is the truth — the scores there have
+    // not been computed and will not be unless they are asked for, because the
+    // objective is a sum over a fixed region and moving it changes every score.
+    if (row.attribution === true) {
+      for (const region of regions) {
+        const contig = this.contig(region.contig)
+        if (contig === undefined) continue
+        const start = Math.max(0, Math.floor(region.start))
+        const end = Math.min(contig.length, Math.ceil(region.end))
+        if (!(end > start)) continue
+        const samples = this.attributionSamples(row, region.contig, contig, start, end, exact)
+        if (samples === null) continue
+        for (const value of samples.values) {
+          if (!Number.isFinite(value)) continue
+          if (value < min) min = value
+          if (value > max) max = value
+        }
+        out.push(samples)
+      }
+      const scored = this.attribution
+      return {
+        basesPerPixel,
+        regions: out,
+        extent: min <= max ? { min, max } : null,
+        ...(scored === null
+          ? { note: 'not attributed yet' }
+          : {
+              // **Copies, not views.** `handle` posts a reply with
+              // `transfersFor`, which walks the payload for typed arrays and
+              // transfers `value.buffer` — and the buffer behind a `subarray`
+              // is the *whole* array it is a view of. So a view here would
+              // hand the run's entire scores to the first row that asked,
+              // detaching what this set holds: the second logo row's reply
+              // would then carry detached buffers, `postMessage` would refuse
+              // the whole message, and that row's request would never settle —
+              // a lane stuck at *fetching…* for good, which is exactly what it
+              // did. The same trap this file's neighbour documents for feature
+              // sets, and the same answer: own your bytes before you give them
+              // away. 61 bases of float and byte is nothing to copy.
+              logo: {
+                contig: scored.contig,
+                start: scored.start,
+                bases: scored.bases.slice(),
+                scores: scored.scores.slice(
+                  row.track * scored.length,
+                  (row.track + 1) * scored.length,
+                ),
+              },
+            }),
+      }
+    }
+
     // **What to work to**: the stretches on screen, and not the margin around
     // them. Counted separately from what is drawn, because the two spans are
     // deliberately different — see this method's own note.
@@ -429,6 +504,53 @@ export class PredictedSet {
         weight += w
       }
       values[p - start] = weight > 0 ? toUnits(sum / weight, scale[t], space, row.units) : Number.NaN
+    }
+    return bucketed(asked, start, end, values, exact ? 1 : Math.max(1, Math.ceil(n / MAX_INTERVALS)))
+  }
+
+  /** Take a mutagenesis run's scores; a later run replaces an earlier one. */
+  setAttribution(attribution: Attribution | null): void {
+    this.attribution = attribution
+  }
+
+  /** What has been attributed, for the card's line and the row's extent. */
+  attributed(): Attribution | null {
+    return this.attribution
+  }
+
+  /**
+   * One track's scores over the region, per base and in no units but their own.
+   *
+   * `NaN` everywhere outside the scored region, which is what a track lane
+   * draws as nothing at all rather than as zero — and the distinction matters
+   * here more than anywhere else in this file, because zero is a real score: it
+   * is what a base that makes no difference gets, and it has to look different
+   * from a base nobody asked about.
+   *
+   * Not converted by {@link PredictedRow.units}: a score is a difference of two
+   * CPM totals, so it is in CPM already, and putting a difference through the
+   * model's arcsinh would be a number with no meaning — `asinh(a) − asinh(b)`
+   * is not `asinh(a − b)`, and the row's own scale would silently compress
+   * exactly the large scores a logo is for.
+   */
+  private attributionSamples(
+    row: PredictedRow,
+    asked: string,
+    contig: { name: string; length: number },
+    start: number,
+    end: number,
+    exact: boolean,
+  ): TrackSamples | null {
+    const held = this.attribution
+    if (held === null || held.contig !== contig.name) return null
+    const n = end - start
+    if (n <= 0) return null
+    const values = new Float32Array(n).fill(Number.NaN)
+    const row0 = row.track * held.length
+    const from = Math.max(start, held.start)
+    const to = Math.min(end, held.start + held.length)
+    for (let p = from; p < to; p++) {
+      values[p - start] = held.scores[row0 + (p - held.start)] ?? Number.NaN
     }
     return bucketed(asked, start, end, values, exact ? 1 : Math.max(1, Math.ceil(n / MAX_INTERVALS)))
   }

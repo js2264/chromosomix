@@ -7,15 +7,24 @@
  * predicted rows — a Predicted card of its own, beside the Tracks card (§34.8)
  * — which go on filling in as the reader browses past the extent that was run.
  *
- * **Four questions, and no more.** Which checkpoint; which of its tracks; over
- * what; and in which units. The tiling is not a setting — the grid is the
- * model's output length and this app's fade (§34.3) — and neither is averaging
- * a window with its reverse complement, which doubles the cost for a hundredth
- * of a correlation point (measured in yeastNN's `tiling_study.py`). A task whose
- * form offers a knob that should never be turned is a task that invites a worse
- * answer.
+ * **Five questions, and no more.** Which checkpoint; which of its tracks; over
+ * what; whether to say *why*; and in which units. The tiling is not a setting —
+ * the grid is the model's output length and this app's fade (§34.3) — and
+ * neither is averaging a window with its reverse complement, which doubles the
+ * cost for a hundredth of a correlation point (measured in yeastNN's
+ * `tiling_study.py`). A task whose form offers a knob that should never be
+ * turned is a task that invites a worse answer.
+ *
+ * The fifth arrived later than the other four and earns its place by not being
+ * a knob on them: **attribution** (§34.13) asks the model a different question —
+ * not *how much signal is here* but *which bases is it reading* — and answers it
+ * with a second kind of row, a sequence logo under each lane. It is off by
+ * default because it costs three forward passes a base where coverage costs one
+ * a window, and it is a tickbox rather than a choice of method because there is
+ * only one method a forward pass can implement.
  */
 
+import { ALTERNATIVES, ATTRIBUTION_CAP } from '../../predict/attribution'
 import { DEFAULT_CATALOGUE } from '../../predict/catalogue'
 import { VIEW_CAP } from '../../predict/grid'
 import { fmt } from '../../units'
@@ -30,6 +39,8 @@ export interface PredictedParams {
   sequences: string[] | null
   scope: 'window' | 'sequences'
   units: 'cpm' | 'arcsinh'
+  /** Score each base by mutating it, and draw a logo under each lane (§34.13). */
+  attribution: boolean
 }
 
 /** Windows per second to price a run with before a machine has run one. */
@@ -93,6 +104,14 @@ const PARAMS: readonly ParamSpec[] = [
     key: 'sequences',
     label: 'sequences',
     when: (params) => params.scope === 'sequences',
+  },
+  {
+    kind: 'toggle',
+    key: 'attribution',
+    label: 'attribution',
+    default: false,
+    hint: 'Also score every base of the view by changing it and re-reading, and draw a sequence logo under each lane. Three passes a base, so it needs a view zoomed in to the letters.',
+    when: (params) => params.scope === 'window',
   },
   {
     kind: 'choice',
@@ -174,16 +193,38 @@ function estimate(context: Parameters<AnalysisTask['estimate']>[0], params: Para
     }
   }
   const windows = Math.max(1, Math.ceil(bases / tile))
-  const seconds = (windows * rate) / 1000
+  // Attribution's own passes, which dwarf the coverage run's: three a base,
+  // against one a window. It is priced on the same measured rate, and refused
+  // where the view is wider than it can score rather than quietly scoring part
+  // of it (§34.13).
+  let mutants = 0
+  if (params.attribution === true && params.scope === 'window') {
+    if (bases > ATTRIBUTION_CAP) {
+      return {
+        ...free,
+        refusal:
+          `Attribution scores every base three times over, so it takes at most ${ATTRIBUTION_CAP} bases — ` +
+          `this view is ${fmt.bp(bases)}. Zoom in until the sequence's letters are legible, which is the ` +
+          'only width a logo can be read at, or untick attribution.',
+      }
+    }
+    mutants = bases * ALTERNATIVES
+  }
+  const seconds = ((windows + mutants) * rate) / 1000
   const time = seconds < 90 ? `${Math.max(1, Math.round(seconds))} s` : `${(seconds / 60).toFixed(seconds < 600 ? 1 : 0)} min`
   const measured = Number(params.rateMs) > 0 ? 'this machine’s own rate' : 'a rate this machine has not measured yet'
+  const logo =
+    mutants === 0
+      ? ''
+      : ` Attribution adds ${mutants.toLocaleString()} more — three substitutions at each of ${bases.toLocaleString()} bases — ` +
+        'and scores every ticked track at once, so it costs the same however many are ticked.'
   return {
-    class: windows > 64 ? 'scan' : 'bounded',
+    class: windows + mutants > 64 ? 'scan' : 'bounded',
     requests: 0,
     bytes: 0,
     note:
       `${windows.toLocaleString()} windows of sequence through the model, about ${time} at ` +
-      `${measured}. The model itself is downloaded once and kept.`,
+      `${measured}. The model itself is downloaded once and kept.${logo}`,
   }
 }
 

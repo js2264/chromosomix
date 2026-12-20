@@ -38,7 +38,7 @@ import type { Checkpoint } from './catalogue'
 import type { PredictModel, PredictUnits } from './model'
 import type { PredictedSpan } from './blend'
 import { drain, WindowQueue } from './queue'
-import { predictedNote, rowIdOf, setIdOf } from './run'
+import { logoIdOf, predictedNote, rowIdOf, setIdOf } from './run'
 
 /** A run's progress, as the drawer shows it. */
 export type PredictProgress = (done: number, total: number, note?: string) => void
@@ -278,7 +278,12 @@ export class PredictSession {
   }
 
   /** Make a row for each track asked for, on the Predicted card. */
-  async addRows(set: string, tracks: readonly string[], colourOf: (track: string) => string): Promise<void> {
+  async addRows(
+    set: string,
+    tracks: readonly string[],
+    colourOf: (track: string) => string,
+    logos = false,
+  ): Promise<void> {
     const open = this.models.get(set) ?? null
     const store = this.store()
     const client = this.annotations()
@@ -286,7 +291,7 @@ export class PredictSession {
     // Rows for tracks nobody asked for this time go, so a second run with
     // fewer ticked leaves the card showing what was asked for.
     for (const [id, track] of [...open.rows]) {
-      if (tracks.includes(track)) continue
+      if (tracks.includes(track) && (logos || !id.endsWith(':logo'))) continue
       store.remove(id)
       open.rows.delete(id)
     }
@@ -324,6 +329,97 @@ export class PredictSession {
           `${open.checkpoint.title}${description === undefined ? '' : ` · ${description}`}`,
         revision: (store.byId(id)?.revision ?? 0) + 1,
       })
+
+      // The logo under it, where attribution was asked for (§34.13). Drawn as
+      // bars from zero rather than filled to the axis, because a score is
+      // signed: a base can hold the signal down as well as up, and an area
+      // chart of a signed quantity reads as though the negatives were absences.
+      if (!logos) continue
+      const logoId = logoIdOf(open.set, track)
+      open.rows.set(logoId, track)
+      if (store.byId(logoId) === undefined) {
+        store.begin({
+          card: 'predicted',
+          kind: 'track',
+          id: logoId,
+          label: `${track} · attribution`,
+          source: {
+            kind: 'computed',
+            name: `${track} · attribution`,
+            task: 'predicted',
+            recipe: {
+              checkpoint: open.checkpoint.id,
+              catalogue: open.checkpoint.catalogue,
+              track,
+              attribution: true,
+            },
+            framing: open.checkpoint.title,
+          },
+          style: { ...defaultStyle('track', colourOf(track)), mode: 'bar' },
+        })
+      }
+      await client.request<'predict-row'>({
+        kind: 'predict-row',
+        entry: logoId,
+        row: { set: open.set, track: index, units: open.units, attribution: true },
+      })
+      store.update(logoId, {
+        status: 'ready',
+        summary: `how much each base of the scored region holds ${track} up — mutagenesis, in CPM`,
+        revision: (store.byId(logoId)?.revision ?? 0) + 1,
+      })
+    }
+  }
+
+  /**
+   * Score a region's bases for every track of a model (§34.13).
+   *
+   * One run, every track: the mutants go through the model once and it answers
+   * for all of them, so this takes no track argument. The scores go to the
+   * annotations worker, where the logo rows read them, and the extent comes
+   * back so the caller can say what was scored.
+   */
+  async attribute(
+    set: string,
+    region: { contig: string; start: number; end: number },
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<{ contig: string; start: number; end: number; peak: number } | string> {
+    const open = this.models.get(set)
+    if (open === undefined) return 'No model is open.'
+    const client = this.annotations()
+    if (client === null) return 'The annotations worker is not running.'
+    open.used = ++this.clock
+    const answer = await open.engine.attribute(region, onProgress)
+    if (typeof answer === 'string') return answer
+    await client.request<'predict-attribution'>({
+      kind: 'predict-attribution',
+      set: open.set,
+      attribution: answer.attribution,
+    })
+    // **Then tell the rows their data changed.** A logo row is made before the
+    // scores exist — the run makes the rows, predicts, and only then scores —
+    // so a lane that drew it in between has cached the empty answer and will
+    // not ask again by itself. The revision is the store's own way of saying a
+    // row's values are not what they were, and it is what makes the second and
+    // later logos fill in rather than sit at *fetching* for good.
+    const store = this.store()
+    if (store !== null) {
+      for (const id of open.rows.keys()) {
+        if (!id.endsWith(':logo')) continue
+        store.update(id, { revision: (store.byId(id)?.revision ?? 0) + 1 })
+      }
+    }
+    this.bump(open)
+    let peak = 0
+    for (const score of answer.attribution.scores) {
+      const size = Math.abs(score)
+      if (size > peak) peak = size
+    }
+    return {
+      contig: answer.attribution.contig,
+      start: answer.attribution.start,
+      end: answer.attribution.start + answer.attribution.length,
+      peak,
     }
   }
 

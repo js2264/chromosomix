@@ -852,6 +852,12 @@ async function dispatch(request: AnnotationRequest): Promise<unknown> {
       set.add(request.windows)
       return set.stats()
     }
+    case 'predict-attribution': {
+      const set = predictedSets.get(request.set)
+      if (set === undefined) throw new Error('This prediction is no longer open. Run the task again.')
+      set.setAttribution(request.attribution)
+      return null
+    }
     case 'predict-drop':
       predictedSets.delete(request.set)
       return null

@@ -12,8 +12,11 @@
  * mid-flight.
  */
 
+import { ALTERNATIVES, scoresFrom, totalOver, writeMutants } from './attribution'
 import { packHalf } from './f16'
-import type { PredictRequest, PredictResponse, RunResult } from './protocol'
+import { gridOf, oneHot } from './grid'
+import { toUnits } from './model'
+import type { AttributeResult, PredictRequest, PredictResponse, RunResult } from './protocol'
 import { ModelSession, ReferenceUnavailable, agreementVerdict } from './runtime'
 
 /** Windows per `run` call, between which a cancel is seen and progress is sent. */
@@ -90,17 +93,8 @@ async function run(request: Extract<PredictRequest, { kind: 'run' }>): Promise<v
     const count = Math.min(BATCH, request.count - from)
     const slice = input.subarray(from * windowFloats, (from + count) * windowFloats)
     const outputs = await held.run(slice, count, request.length)
-    // One window's values, track after track, in the order the model's outputs
-    // were declared — which is the order its metadata lists them in.
-    const perWindow = outputs.reduce((total, values) => total + values.length / count, 0)
     for (let row = 0; row < count; row++) {
-      const values = new Float32Array(perWindow)
-      let at = 0
-      for (const tensor of outputs) {
-        const width = tensor.length / count
-        values.set(tensor.subarray(row * width, (row + 1) * width), at)
-        at += width
-      }
+      const values = windowValues(outputs, count, row)
       const window = request.windows[from + row]
       out.push({ contig: window.contig, k: window.k, values: packHalf(values) })
     }
@@ -116,6 +110,118 @@ async function run(request: Extract<PredictRequest, { kind: 'run' }>): Promise<v
   )
 }
 
+/**
+ * One window's values out of however many tensors the model returned, track
+ * after track, in the order the outputs were declared — which is the order its
+ * metadata lists them in.
+ */
+function windowValues(outputs: ReadonlyArray<Float32Array>, count: number, row: number): Float32Array {
+  const width = outputs.reduce((total, values) => total + values.length / count, 0)
+  const values = new Float32Array(width)
+  let at = 0
+  for (const tensor of outputs) {
+    const each = tensor.length / count
+    values.set(tensor.subarray(row * each, (row + 1) * each), at)
+    at += each
+  }
+  return values
+}
+
+/**
+ * Score a region's bases by mutating each of them (§34.13).
+ *
+ * The reference window is encoded once and every mutant is a copy of it with
+ * four floats rewritten, so what this costs is forward passes and nothing else.
+ * The mutants go through in batches, between which a cancel is seen — a run of
+ * 450 passes is a minute on the yeast model and has to be stoppable — and the
+ * objective is totalled in CPM, per track, over the same fixed region for every
+ * one of them.
+ */
+async function attribute(request: Extract<PredictRequest, { kind: 'attribute' }>): Promise<void> {
+  const held = session
+  if (held === null) throw new Error('No model is open in this session.')
+  const residues = new Uint8Array(request.residues)
+  const inputLength = residues.length
+  const grid = gridOf({ input: inputLength, output: request.cells * request.bin, offset: 0, bin: request.bin })
+  const plan = { at: request.at, bases: request.bases }
+
+  const reference = new Float32Array(4 * inputLength)
+  oneHot(residues, reference, 0, held.layout)
+
+  // The totals the drops are measured from: the sequence as it is.
+  const refOut = await held.run(reference, 1, inputLength)
+  const refValues = windowValues(refOut, 1, 0)
+  const refTotals: number[] = []
+  for (let track = 0; track < request.tracks; track++) {
+    refTotals.push(totalCpm(refValues, grid, track, request, request.from))
+  }
+
+  const all = request.bases * ALTERNATIVES
+  const batch = Math.max(1, Math.min(request.batch, all))
+  const scratch = new Float32Array(4 * inputLength * batch)
+  const totals: number[][] = Array.from({ length: request.tracks }, () => [])
+  const of: Array<{ base: number }> = []
+  const started = performance.now()
+  let passes = 0
+  let next = 0
+  for (;;) {
+    if (cancelled.has(request.id)) {
+      post({ type: 'error', id: request.id, message: 'cancelled', cancelled: true })
+      return
+    }
+    const made = writeMutants(reference, scratch, plan, residues, held.layout, next, batch, inputLength)
+    if (made.filled === 0) break
+    next = made.next
+    const outputs = await held.run(scratch.subarray(0, made.filled * 4 * inputLength), made.filled, inputLength)
+    for (let row = 0; row < made.filled; row++) {
+      const values = windowValues(outputs, made.filled, row)
+      for (let track = 0; track < request.tracks; track++) {
+        totals[track].push(totalCpm(values, grid, track, request, request.from))
+      }
+    }
+    of.push(...made.of)
+    passes += made.filled
+    post({ type: 'progress', id: request.id, done: passes, total: all })
+  }
+
+  const payload: AttributeResult = {
+    scores: scoresFrom(refTotals, totals, of, request.bases),
+    reference: Float32Array.from(refTotals),
+    bases: residues.slice(request.at, request.at + request.bases),
+    msPerWindow: (performance.now() - started) / Math.max(1, passes),
+  }
+  post({ type: 'result', id: request.id, payload }, [
+    payload.scores.buffer,
+    payload.reference.buffer,
+    payload.bases.buffer,
+  ])
+}
+
+/**
+ * One track's total over the region, in CPM.
+ *
+ * Converted value by value before being summed, because the model's arcsinh is
+ * not linear: the sinh of a sum is not the sum of the sinhs, and totalling in
+ * the model's own space and converting once would be a different number
+ * altogether — larger, by more the louder the region.
+ */
+function totalCpm(
+  values: Float32Array,
+  grid: ReturnType<typeof gridOf>,
+  track: number,
+  request: Extract<PredictRequest, { kind: 'attribute' }>,
+  from: number,
+): number {
+  if (request.space === 'cpm') return totalOver(values, grid, track, from, request.bases)
+  const scale = request.scale[track] ?? 1
+  let sum = 0
+  for (let j = from; j < from + request.bases; j++) {
+    const cell = grid.bin === 1 ? j : Math.floor(j / grid.bin)
+    sum += toUnits(values[track * grid.cells + cell] ?? 0, scale, 'arcsinh', 'cpm')
+  }
+  return sum
+}
+
 self.onmessage = async (event: MessageEvent<PredictRequest>) => {
   const request = event.data
   try {
@@ -125,6 +231,9 @@ self.onmessage = async (event: MessageEvent<PredictRequest>) => {
         break
       case 'run':
         await run(request)
+        break
+      case 'attribute':
+        await attribute(request)
         break
       case 'close':
         await session?.close()
@@ -144,6 +253,6 @@ self.onmessage = async (event: MessageEvent<PredictRequest>) => {
       message: error instanceof Error ? error.message : String(error),
     })
   } finally {
-    if (request.kind === 'run') cancelled.delete(request.id)
+    if (request.kind === 'run' || request.kind === 'attribute') cancelled.delete(request.id)
   }
 }

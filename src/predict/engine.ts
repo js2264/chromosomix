@@ -20,13 +20,26 @@
 
 import type { AnnotationClient } from '../annotations/worker/client'
 import type { PredictedWindow } from '../annotations/worker/predicted'
+import { planAttribution, type Attribution } from './attribution'
 import { blendTrack, type PredictedSpan } from './blend'
 import { WindowCache, listWindows, referenceKey } from './cache'
 import { oneHot, unknownFraction, windowCount, windowResidues, type Grid } from './grid'
 import type { PredictModel, PredictUnits } from './model'
-import type { OpenResult, PredictRequest, PredictResponse, RunResult } from './protocol'
+import type { AttributeResult, OpenResult, PredictRequest, PredictResponse, RunResult } from './protocol'
 import { digest, fetchModel, type Provider } from './runtime'
 import { spawnPredictWorker } from '../worker/spawn'
+
+/**
+ * Mutants per forward pass in an attribution run.
+ *
+ * The same 4 the window loop uses, and for the same reason: a batch's
+ * activations scale with it, and a laptop's integrated GPU is the machine this
+ * has to work on. Measured on the processor, 4 is already most of what
+ * batching buys — 5.2 ms a window alone against 2.6 ms in a batch on BPNet,
+ * with the larger models showing no gain at all because one window of them
+ * already saturates the arithmetic.
+ */
+const MUTANTS_PER_PASS = 4
 
 /** What the engine was opened against. */
 export interface EngineSpec {
@@ -160,6 +173,79 @@ export class PredictEngine {
     }
     onProgress?.(names.length, names.length, '')
     return out
+  }
+
+  /**
+   * Score every base of a region by mutating it (§34.13).
+   *
+   * One window, chosen by {@link planAttribution} so that the region sits
+   * wholly inside its output and every mutant is read in the same context. The
+   * window's residues cross to the model worker once; the mutants are built and
+   * run there, because a region of 150 bases is 450 encoded windows and posting
+   * those would be the expensive part of the whole exercise.
+   *
+   * Returns `null` where the window cannot be read at all — the ends of a
+   * linear chromosome, where there is more `N` than the model was trained on —
+   * which is the same refusal a predicted window makes there, for the same
+   * reason: a score computed against padding is a score of the padding.
+   */
+  async attribute(
+    region: { contig: string; start: number; end: number },
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<{ attribution: Attribution; reference: Float32Array } | string> {
+    const { grid, model } = this.spec
+    const length = this.spec.contigs.find((contig) => contig.name === region.contig)?.length ?? 0
+    const plan = planAttribution(grid, length, region)
+    if (typeof plan === 'string') return plan
+    const circular = new Set(this.spec.circular)
+    const residues = await windowResidues(grid, plan.k, length, circular.has(region.contig), async (start, end) => {
+      const answer = await this.annotations.request<'residues'>({
+        kind: 'residues',
+        entry: this.spec.sequence,
+        regions: [{ contig: region.contig, start, end }],
+      })
+      return answer[0] ?? undefined
+    })
+    if (residues === undefined || unknownFraction(residues) > model.input.maxNFraction) {
+      return 'The model cannot read this window — too much of it is unknown — so there is nothing here to attribute.'
+    }
+    const bases = plan.end - plan.start
+    const buffer = residues.slice().buffer
+    const { id, promise } = this.request<AttributeResult>(
+      {
+        kind: 'attribute',
+        residues: buffer,
+        at: plan.at + grid.offset,
+        from: plan.at,
+        bases,
+        tracks: model.tracks.length,
+        cells: grid.cells,
+        bin: grid.bin,
+        space: model.output.space,
+        scale: [...model.scale],
+        batch: MUTANTS_PER_PASS,
+      },
+      [buffer],
+      onProgress,
+    )
+    this.running = id
+    try {
+      const result = await promise
+      this.rateMs = result.msPerWindow
+      return {
+        attribution: {
+          contig: region.contig,
+          start: plan.start,
+          scores: result.scores,
+          tracks: model.tracks.length,
+          length: bases,
+          bases: result.bases,
+        },
+        reference: result.reference,
+      }
+    } finally {
+      this.running = null
+    }
   }
 
   /** The reference's key, for a cache shared across sessions on one assembly. */

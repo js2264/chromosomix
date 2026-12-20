@@ -43,6 +43,37 @@ export interface RunRequest {
   windows: Array<{ contig: string; k: number }>
 }
 
+/**
+ * Score every base of a region by mutating it (§34.13).
+ *
+ * The whole loop runs in the worker, not on the page. A region of 150 bases is
+ * 450 mutant windows, and the yeast model's window is 16,000 bases — posting
+ * those as encoded tensors would move 115 MB through the structured clone for
+ * one logo, to save a few lines here. What crosses instead is the window's
+ * residues once, and `tracks × bases` floats back.
+ */
+export interface AttributeRequest {
+  id: number
+  kind: 'attribute'
+  /** The window's input as residues: what to encode, and what each base is. */
+  residues: ArrayBuffer
+  /** Where the region starts in that input. */
+  at: number
+  /** Where it starts in the window's output, where the objective is summed. */
+  from: number
+  /** Bases to score. */
+  bases: number
+  /** The model's geometry, for summing a track over the region. */
+  tracks: number
+  cells: number
+  bin: number
+  /** The space the outputs are in, and each track's arcsinh scale, to total in CPM. */
+  space: 'arcsinh' | 'cpm'
+  scale: number[]
+  /** Mutants per forward pass; the worker clamps it to what it can allocate. */
+  batch: number
+}
+
 export interface CloseRequest {
   id: number
   kind: 'close'
@@ -54,7 +85,7 @@ export interface CancelRequest {
   target: number
 }
 
-export type PredictRequest = OpenRequest | RunRequest | CloseRequest | CancelRequest
+export type PredictRequest = OpenRequest | RunRequest | AttributeRequest | CloseRequest | CancelRequest
 
 /** What `open` answers: how the model will run, and what it disagreed by. */
 export interface OpenResult {
@@ -74,7 +105,19 @@ export interface RunResult {
   msPerWindow: number
 }
 
+/** What `attribute` answers: one score per base per track, and the reference it is a drop from. */
+export interface AttributeResult {
+  /** `tracks × bases` scores, track-major, in CPM. */
+  scores: Float32Array
+  /** The reference total per track over the region, in CPM. */
+  reference: Float32Array
+  /** The residues scored, for the logo's letters. */
+  bases: Uint8Array
+  /** Milliseconds a mutant window took, for the estimate's rate. */
+  msPerWindow: number
+}
+
 export type PredictResponse =
-  | { type: 'result'; id: number; payload: OpenResult | RunResult | null }
+  | { type: 'result'; id: number; payload: OpenResult | RunResult | AttributeResult | null }
   | { type: 'error'; id: number; message: string; cancelled?: boolean }
   | { type: 'progress'; id: number; done: number; total: number }

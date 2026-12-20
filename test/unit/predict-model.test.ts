@@ -528,7 +528,7 @@ describe('SpliceAI, as published', () => {
 
 /**
  * Yorzoi, as published: Borzoi's architecture retrained for yeast, and the
- * first channels-last model here that was never near Keras (§34.13). The
+ * first channels-last model here that was never near Keras (§34.10d). The
  * layout is not an artefact of a converter — the PyTorch forward method's
  * first act is `x.permute(0, 2, 1)`, so `(N, L, 4)` is what it wants, and the
  * docstring saying `(N, 4, L)` describes the tensor after that permute.
@@ -583,7 +583,7 @@ describe('Yorzoi, as published', () => {
 
 /**
  * Enformer, as published: the widest window in the catalogue, and the first
- * whose bin is *coarser* than the fade the module asks for (§34.13). 128 bp
+ * whose bin is *coarser* than the fade the module asks for (§34.10d). 128 bp
  * bins against a 100-base fade — so the fade is a bin, not a hundred bases,
  * and what decides that is rounding.
  */

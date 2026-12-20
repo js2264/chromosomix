@@ -20576,6 +20576,17 @@ Through the viewer's own blend rather than one window at a time, over a 50 kb sl
 with that track is Spearman 0.982 — the difference being the cross-fade, which is what a lane
 draws and a single centred window is not.
 
+**Attribution is held to the biology and to a second implementation.** ENCODE's
+BPNet for JUN predicts where an AP-1 heterodimer binds, and the sequence AP-1
+binds is TGA(C/G)TCA — which the model was never told. Over the loudest of the
+215 AP-1 sites in a 1.2 Mb slice of chr21, mutagenesis puts **six of its top
+seven bases on the seven of the motif** for the plus strand and **none** for the
+minus, which is the asymmetry a stranded ChIP model should show. The same run
+recomputed from scratch outside the app — same window the grid picks, same
+region, same objective — gives the plus strand's scores as −0.0232 to +0.0092
+and the minus strand's largest as 0.0030, against the −0.0232 and 0.00298 the
+two lanes printed as their own extents.
+
 **Borzoi, SpliceAI, Yorzoi and Enformer** are each held to the model they were converted from, on
 windows through the original: **r = 1.0000000000** on every track of every one of them, with worst
 absolute differences of 3.0 × 10⁻⁷ for SpliceAI and 3.2 × 10⁻⁵ against a range of 19.2 — 1.7 × 10⁻⁶
@@ -20591,3 +20602,90 @@ file, the five tracks offered by name, the 989 MB fetched, and the runtime's own
 the task row rather than swallowed. That last is the §34.5 behaviour that the agreement check used
 to pre-empt: the error now comes from the GPU attempt, which is the one that matters, instead of
 from a reference run that was never going to fit.
+
+### 34.13 Attribution: which bases the model is reading
+
+A predicted lane says *how much signal is here*. It does not say **why**, and
+the why is most of what a sequence model is for: a lane that rises over a
+promoter is only interesting once you can see that it rises because of the
+eight bases a factor binds. The task's fifth question asks for that, and the
+answer is a second row under each lane — a **sequence logo**, the reference
+letters each as tall as the difference it makes.
+
+**In silico mutagenesis, because it is the only method a forward pass can do.**
+The field's usual attributions — DeepLIFT, DeepSHAP, gradient × input — all
+need a backward pass, and onnxruntime's inference build has no autograd: there
+is no gradient to be had from a `.onnx` file in a browser, whatever the model.
+What there is, is the forward pass, and mutagenesis asks the question directly
+rather than by linearising it: *change this base, and see.* Three substitutions
+at each base, each a whole window through the model.
+
+That is slower than a gradient by the length of the region — 3 × 150 passes for
+150 bases against the 2 or 3 a backward pass would cost — and it is exact where
+a gradient is an approximation, since a saturated network's gradient can be zero
+at a base that matters enormously. It also works on **every checkpoint already
+published, including other people's**, which is the property that decided it:
+the alternative is a second graph baked into each file at conversion time, which
+nobody else's model will ever carry.
+
+**Attention is not the answer, and was checked rather than assumed.** Three of
+the seven models have a transformer, and its attention is read in the literature
+as *what the model is looking at*. It cannot serve here for three reasons, in
+order of weight. It has the wrong resolution by two orders of magnitude: the
+conv tower pools before the transformer runs, so Borzoi's attention is
+`[1, 8, 4096, 4096]` over 128 bases a position and Yorzoi's `[1, 4, 156, 156]`
+over 32 — a logo needs a letter per base, and no attention map in any of them
+resolves one. Four of the seven models have no attention at all. And attention
+is routing, not contribution: a head can attend hard at a position whose value
+vector contributes nothing, relative-position bias puts much of the mass on
+*distance* rather than content, and there is no principled answer to which of
+Enformer's 88 matrices would be the explanation. Where attention would earn a
+lane is a different question — which distal regions a locus exchanges
+information with — and that is arcs or a map, not a track, so it belongs with
+Orca's output rather than here.
+
+**What is attributed.** One number per base: the drop in a track's total over
+the region when that base is changed, averaged over the three bases it could
+have been.
+
+    score(i) = total(reference) − mean over b ≠ ref(i) of total(base i := b)
+
+Positive means the base the reference has is holding the signal **up**; negative
+means the model would predict more without it. The total is in **CPM**, the
+coverage itself, converted value by value before being summed — the model's
+arcsinh is not linear, and totalling in its own space would be a different
+number altogether, larger the louder the region. An `N` is skipped: there is
+nothing it could have been instead, and a score for it would be a score for the
+model's padding.
+
+**One run scores every track.** The mutants go through the model once and it
+answers for all of its tracks, so attributing six costs exactly what attributing
+one costs. That is why the form asks *whether* to attribute rather than *which
+track* to attribute.
+
+**The region is fixed when the run starts, and does not follow the view.** The
+objective is a sum over an interval, so moving the interval changes every score,
+not only the scores of bases that came into view: a logo that re-scored itself
+as you panned would be a different measurement every frame, each costing
+minutes. So attribution is a **result with an extent**, like anything else a
+task computes — drawn where it was computed and nowhere else, asking for no
+windows and reporting no tiles in flight. §34.4 is about coverage, not this.
+
+**At most 150 bases**, which is 450 windows through the model: a second on
+BPNet, most of a minute on the 29-track yeast model on an integrated GPU, and
+hours on Borzoi or Enformer. Wider is refused with the number rather than
+quietly scored in part, and the estimate prices the passes on the same measured
+rate the coverage run uses. 150 is also about what a screen can letter
+(`LETTER_MIN_WIDTH` is 6 px): a logo is worth computing where it is worth
+reading, and the two limits agreeing is not a coincidence.
+
+**The lane is the lane, lettered.** An attribution row is an ordinary track lane
+whose values are scores, so it autoscales, flips, exports and prints with no
+special case, and at a width where no letter would be legible it is simply that
+lane — a bar per base, the honest drawing of the same numbers. The glyphs go on
+top once there is room, at the same threshold the sequence lane steps at, each
+scaled into the pixels between the axis and its own value. Zero sits where the
+extent puts it rather than at the foot, because a score is signed and a lane
+that drew negatives off its own end would hide exactly the bases the model
+dislikes. The complement is **not** taken on a reversed piece as the sequence
+lane takes it (§27.2): a score belongs to the base the model read.

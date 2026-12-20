@@ -229,7 +229,8 @@ export class SessionPredict {
     const tracks = tracksFor(params, chosen.model)
     if (tracks.length === 0) throw new Error('Tick at least one of the model’s tracks to make.')
     const store = this.host.store()
-    await this.predict.addRows(opened.set, tracks, () => store?.nextColour() ?? '#d55e00')
+    const wantsLogo = params.attribution === true && params.scope === 'window'
+    await this.predict.addRows(opened.set, tracks, () => store?.nextColour() ?? '#d55e00', wantsLogo)
     this.host.changed()
 
     const extent = extentWindows(
@@ -266,8 +267,50 @@ export class SessionPredict {
         '.',
     )
     notes.push('Browsing past this fills in by itself, a window at a time.')
+    if (wantsLogo) notes.push(...(await this.attribute(opened.set, onProgress, cancelled)))
     this.host.changed()
     return this.result(task, params, framing, notes, started)
+  }
+
+  /**
+   * Score the view's bases, after its coverage is predicted (§34.13).
+   *
+   * After, and not instead: the logo is read against the lane it explains, so
+   * the lane has to be there. The region is the window on screen at the moment
+   * the run reaches here, and it is fixed from then on — the scores are a sum
+   * over it, so a logo that followed the view would be a different measurement
+   * every frame.
+   *
+   * A refusal is a note, not a thrown error. The coverage run has already
+   * succeeded by this point and its rows are on the card; failing the whole
+   * task because a logo would not fit would throw away work the reader can use.
+   */
+  private async attribute(
+    set: string,
+    onProgress: (done: number, total: number, note?: string) => void,
+    cancelled: () => boolean,
+  ): Promise<string[]> {
+    const window = this.host.window()
+    if (window === null) {
+      return ['No one window is on screen, so there was nothing to attribute.']
+    }
+    const answer = await this.predict.attribute(set, window, (done, total) => {
+      if (cancelled()) this.predict.cancel()
+      onProgress(done, total, 'scoring each base')
+    })
+    if (typeof answer === 'string') return [answer]
+    const bases = answer.end - answer.start
+    // The *largest effect*, not the largest contribution: a score is signed,
+    // and the base that moves the prediction most can be one the model would
+    // rather not have. Saying "worth" of a number that is often negative is
+    // the kind of wording a reader only catches after drawing the wrong
+    // conclusion from it.
+    return [
+      `${bases.toLocaleString()} bases scored by mutagenesis over ${answer.contig}:` +
+        `${(answer.start + 1).toLocaleString()}–${answer.end.toLocaleString()}; ` +
+        `the largest effect, up or down, is ${answer.peak.toPrecision(3)} CPM of the region's total. ` +
+        'The logos are drawn where they were computed and nowhere else.',
+    ]
   }
 
   /**

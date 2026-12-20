@@ -875,6 +875,18 @@ export interface TrackSampleSet {
    */
   mods?: { code: string; codes: string[] }
   /**
+   * The letters an **attribution** lane draws, with the scores they belong to
+   * (§34.13).
+   *
+   * Only a predicted lane scored by mutagenesis has one. The values of such a
+   * lane are already in {@link regions} — it is an ordinary track lane, and it
+   * autoscales and exports as one — and this is what turns those bars into a
+   * sequence logo: the residue under each, as the model read it. Carried here
+   * rather than read from the reference at draw time because the scores are of
+   * the sequence the run was given, which an edit since can have changed.
+   */
+  logo?: { contig: string; start: number; bases: Uint8Array; scores: Float32Array }
+  /**
    * Stretches whose values are **being computed right now** (§34.4).
    *
    * Only a predicted lane has any: its values are not read from anywhere but

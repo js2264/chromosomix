@@ -109,6 +109,19 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   measured: half precision clamps a batch-norm variance of 2.87 × 10⁶ to float16's ceiling and the
   predictions collapse, and the casts the conversion inserts make the graph peak higher rather than
   lower (4,243 MB against 3,781 MB).
+  Finally, a predicted lane can now say **why** as well as how much (§34.13). Tick **attribution**
+  and the run scores every base of the view by changing it to each of the three bases it is not and
+  re-reading the model, then draws a **sequence logo** under each lane: the reference letters, each
+  as tall as the difference it makes, up where the base holds the predicted signal up and down where
+  the model would predict more without it. In-silico mutagenesis rather than a gradient, because
+  onnxruntime's inference build has no autograd — there is no backward pass to be had from a `.onnx`
+  file in a browser — and because it works on every checkpoint already published, other people's
+  included. One run scores every ticked track, so six logos cost what one costs. At most 150 bases,
+  which is 450 windows through the model and about what a screen can letter; wider is refused with
+  the number rather than quietly scored in part. The region is fixed when the run starts and does not
+  follow the view, because the score is a sum over it. Held to the biology: over the loudest AP-1
+  site in a 1.2 Mb slice of chr21, ENCODE's BPNet for JUN — never told what AP-1 binds — puts six of
+  its seven top-scoring bases on the seven of TGACTCA on the plus strand, and none on the minus.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

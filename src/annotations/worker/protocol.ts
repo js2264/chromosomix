@@ -28,6 +28,7 @@ import type {
 } from '../types'
 import type { SeqPart } from '../../genome/sequenceEdit'
 import type { BinVector } from './binVector'
+import type { Attribution } from '../../predict/attribution'
 import type { PredictedRow, PredictedSetSpec, PredictedWindow } from './predicted'
 import type { AnalysisFraming, Params, TaskResult } from '../../analysis/types'
 import type { TaskInputs } from '../../analysis/worker/protocol'
@@ -216,6 +217,7 @@ export interface AnnotationResultMap {
   'predict-set': null
   'predict-row': null
   'predict-windows': { windows: number; bytes: number }
+  'predict-attribution': null
   'predict-drop': null
   residues: Array<Uint8Array | null>
   edit: null
@@ -369,6 +371,7 @@ export type AnnotationRequest =
   | { id: number; kind: 'predict-set'; spec: PredictedSetSpec }
   | { id: number; kind: 'predict-row'; entry: string; row: PredictedRow }
   | { id: number; kind: 'predict-windows'; set: string; windows: PredictedWindow[] }
+  | { id: number; kind: 'predict-attribution'; set: string; attribution: Attribution | null }
   | { id: number; kind: 'predict-drop'; set: string }
   /**
    * The residues of a few windows of a loaded reference, whole: what a sequence
