@@ -46,6 +46,17 @@ export interface Checkpoint {
   trained?: string
   metric?: { name: string; value: number }
   description?: string
+  /**
+   * What this checkpoint answers with, where the catalogue says (§34.20).
+   *
+   * Optional, and absent from every index published before the Predictions
+   * card existed — so a reader of an older catalogue still sees every model
+   * listed under both tasks, and the run refuses a mismatch by name once the
+   * model has described itself. An index that says lets the form offer only
+   * the models the task can use, which is the better answer and not one that
+   * can be demanded of a file somebody else is hosting.
+   */
+  kind?: 'coverage' | 'matrix'
   /** The catalogue that listed it. */
   catalogue: string
 }
@@ -96,6 +107,10 @@ export function parseCatalogue(json: unknown, index: string): Checkpoint[] | str
     if (Number(item.bytes) > 0) entry.bytes = Number(item.bytes)
     if (typeof item.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(item.sha256)) entry.sha256 = item.sha256.toLowerCase()
     if (Number(item.tracks) > 0) entry.tracks = Number(item.tracks)
+    // Only the two words this means anything as: anything else is a catalogue
+    // saying something this viewer has no reading of, and is better ignored
+    // than guessed at — the model itself will say when it is described.
+    if (item.kind === 'coverage' || item.kind === 'matrix') entry.kind = item.kind
     for (const key of ['species', 'assembly', 'trained', 'description'] as const) {
       if (typeof item[key] === 'string' && item[key] !== '') entry[key] = item[key] as string
     }

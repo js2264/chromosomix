@@ -409,7 +409,9 @@ describe('the cards', () => {
   it('come out in the order the panel draws them', () => {
     const order: string[] = []
     for (const task of TASKS) if (!order.includes(task.group)) order.push(task.group)
-    expect(order).toEqual(['2d', '3d', '1d', 'metagenome'])
+    // `predict` last: neither a dimension nor a kind of file, but where the
+    // numbers come from — and the newest card (§34.20).
+    expect(order).toEqual(['2d', '3d', '1d', 'metagenome', 'predict'])
   })
 
   it('reads the 2D card outward from the axis', () => {
@@ -460,9 +462,6 @@ describe('the cards', () => {
       'restriction',
       'peaks',
       'composition',
-      // Beside the composition, which reads the same residues: this one hands
-      // them to a model and gets coverage back (§34), a dev feature.
-      'predicted',
       'oriter',
       'metaplot',
       'trackcorr',
@@ -477,5 +476,32 @@ describe('the cards', () => {
     // A MAG is a bin of an assembly, not a dimension: *split-MAG detection*
     // belongs beside *MAG purity* rather than beside *compartments*.
     expect(idsIn('metagenome')).toEqual(['magqc', 'magnetwork', 'magpurity', 'magsplit'])
+  })
+})
+
+describe('the Predictions card', () => {
+  // §34.20: one task branched on the checkpoint, so a reader learned the shape
+  // of the answer *after* choosing the model, from a form offering a tracks
+  // list a contact model has no use for. Two tasks put the choice first.
+  it('holds the two shapes a sequence model answers in', () => {
+    expect(TASKS.filter((held) => held.group === 'predict').map((held) => held.id)).toEqual([
+      'predicted',
+      'predictedmap',
+    ])
+  })
+
+  it('keeps the coverage task id, because runs are stored under it', () => {
+    const task = TASKS.find((held) => held.id === 'predicted')
+    expect(task?.title).toBe('Predicted tracks')
+    expect(task?.group).toBe('predict')
+  })
+
+  it('does not offer a contact model a tracks list or units', () => {
+    const map = TASKS.find((held) => held.id === 'predictedmap')
+    const keys = (map?.params ?? []).map((param) => param.key)
+    expect(keys).toContain('checkpoint')
+    expect(keys).not.toContain('tracks')
+    expect(keys).not.toContain('units')
+    expect(keys).not.toContain('attribution')
   })
 })

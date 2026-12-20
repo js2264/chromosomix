@@ -50,7 +50,7 @@ import { PAIRS_QC_TASK } from "./tasks/pairsqc";
 import { MAP_REPORT_TASK } from "./tasks/mapreport";
 import { PEAKS_TASK } from "./tasks/peaks";
 import { COMPOSITION_TASK } from "./tasks/composition";
-import { PREDICTED_TASK } from "./tasks/predicted";
+import { PREDICTED_MAP_TASK, PREDICTED_TASK } from "./tasks/predicted";
 import { DOTPLOT_TASK } from "./tasks/dotplot";
 import { GROUP_SIGNAL_TASK } from "./tasks/groupsignal";
 import { ORITER_TASK } from "./tasks/oriter";
@@ -149,7 +149,6 @@ export const TASKS: readonly AnalysisTask[] = [
   COMPOSITION_TASK,
   // Beside the composition, which also reads the reference and nothing else:
   // this one hands those residues to a model and gets coverage back (§34).
-  PREDICTED_TASK,
   ORITER_TASK,
   METAPLOT_TASK,
   TRACK_CORRELATION_TASK,
@@ -167,6 +166,13 @@ export const TASKS: readonly AnalysisTask[] = [
   MAG_NETWORK_TASK,
   MAG_PURITY_TASK,
   MAG_SPLIT_TASK,
+
+  // **Predictions, last** (§34.20): neither a dimension nor a kind of file but
+  // a *source* of numbers, and the newest one. The tracks first and the map
+  // after, in the order a reader meets them — most published checkpoints
+  // answer with coverage, and a contact model is the special case.
+  PREDICTED_TASK,
+  PREDICTED_MAP_TASK,
 ];
 
 /**
@@ -223,5 +229,6 @@ export const TASK_GROUP_LABELS: Record<TaskGroup, string> = {
   "3d": "3D tasks",
   "1d": "1D tasks",
   metagenome: "Metagenome",
+  predict: "Predictions",
 };
 

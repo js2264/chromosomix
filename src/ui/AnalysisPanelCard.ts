@@ -58,6 +58,9 @@ const TASK_GROUP_ICONS: Record<TaskGroup, IconName> = {
   '3d': 'box',
   '1d': 'chart-line',
   metagenome: 'library',
+  // A model reading a sequence and answering about it.
+  // A network: what these answers come out of.
+  predict: 'waypoints',
 };
 
 /**
@@ -79,6 +82,9 @@ const PILL_NAMES: Record<TaskGroup, { label: string; noun: string }> = {
   '2d': { label: '2D', noun: '2D' },
   '3d': { label: '3D', noun: '3D' },
   metagenome: { label: 'meta', noun: 'metagenome' },
+  // `pred` on the pill, beside three two-letter neighbours and `meta`;
+  // *prediction* in the sentence, where there is room for the word.
+  predict: { label: 'pred', noun: 'prediction' },
 };
 
 /** `1D`, `1D or 3D`, `1D, 2D or 3D`: the pressed pills' cards, for a sentence. */

@@ -232,6 +232,16 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   was red while the Windows one, which installs binaries and compiles nothing, was green. `BH` is
   pinned to 1.87.0-1, the version the vendored patch was written against, with a note to drop the pin
   when BiocParallel carries a patch for newer Boost.
+- **A Predictions card, with the tracks and the map as two tasks (§34.20).** One task branched on the
+  checkpoint, so you learned the shape of the answer *after* choosing the model — from a form
+  offering a tracks list a contact model has no use for and a units control that means nothing to a
+  log fold. Now **Predicted tracks** and **Predicted contact map**, each asking only what its own
+  answer needs and each listing only the models it can use, from a new optional `kind` in a catalogue
+  entry; a catalogue that does not say lists its models under both and the run refuses a mismatch by
+  name. They sit on a card of their own — `predict` is not a fifth dimension beside 1D, 2D and 3D, it
+  is *where the numbers come from*, and it answers in both shapes. And a predicted **map** now has a
+  row on the Predicted card, above the lanes, with the eye that brings its cell back: a contact model
+  makes no lane, so that card used to be empty for the one model whose answer it is named after.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

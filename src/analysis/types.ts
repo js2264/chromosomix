@@ -1502,7 +1502,13 @@ export interface ContextGenome {
 export interface PredictContext {
   /** The catalogue these checkpoints came from. */
   catalogue: string
-  checkpoints: ReadonlyArray<{ value: string; label: string; hint?: string }>
+  checkpoints: ReadonlyArray<{
+    value: string
+    label: string
+    hint?: string
+    /** What it answers with, where the catalogue says (§34.20). */
+    kind?: 'coverage' | 'matrix'
+  }>
   /** The chosen model's tracks, once it has been described. */
   tracks: ReadonlyArray<{ value: string; label: string; hint?: string; group?: string }>
   /** Why there is no list, when there is none: fetching, or a refusal. */
@@ -1670,7 +1676,18 @@ export type TaskVenue = 'analysis' | 'annotations' | 'predict'
  * beside *compartments*. It is absent on a file that has no genomes, so the
  * card never appears where it would mean nothing.
  */
-export type TaskGroup = '2d' | '3d' | '1d' | 'metagenome'
+/**
+ * Which card of the Analysis panel a task sits on.
+ *
+ * `predict` is **not** a fifth dimension beside 1D, 2D and 3D: it is what a
+ * sequence model answers, and it answers in both shapes — a coverage model
+ * gives lanes and a contact model gives a square (§34.20). Grouping them by
+ * the shape of the answer put the two halves of one feature on two cards and
+ * left a reader to discover which they had chosen *after* choosing it.
+ * Grouping them by where the numbers come from puts them together, which is
+ * how a reader looks for them.
+ */
+export type TaskGroup = '2d' | '3d' | '1d' | 'metagenome' | 'predict'
 
 export interface AnalysisTask {
   /** Stable. Storage, provenance and the config all key on it; never a title. */

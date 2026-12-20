@@ -240,22 +240,86 @@ function estimate(context: Parameters<AnalysisTask['estimate']>[0], params: Para
   }
 }
 
+/**
+ * The models a task will offer, by what they answer with (§34.20).
+ *
+ * A catalogue that says keeps each task to the models it can use. One that
+ * does not — every index published before the Predictions card existed — lists
+ * every model under both, and the run refuses a mismatch by name once the
+ * model has described itself. Hiding a model a reader can see in the
+ * catalogue, on a guess, would be worse than listing it and saying no.
+ */
+function checkpointsOf(kind: 'coverage' | 'matrix') {
+  return (context: AnalysisContext) =>
+    (context.predict?.checkpoints ?? []).filter((entry) => entry.kind === undefined || entry.kind === kind)
+}
+
+/** The parameters of one of the two tasks: the shared list, narrowed to its kind. */
+function paramsFor(kind: 'coverage' | 'matrix'): readonly ParamSpec[] {
+  return PARAMS.flatMap((param) => {
+    if (param.key === 'checkpoint' && param.kind === 'choice') {
+      return [{ ...param, from: checkpointsOf(kind) }]
+    }
+    // A contact model has one output and no choice of tracks, and nothing to
+    // attribute: a square has no lane to put a logo under. Both controls are
+    // left out rather than shown with one answer in them.
+    if (kind === 'matrix' && (param.key === 'tracks' || param.key === 'attribution' || param.key === 'units')) {
+      return []
+    }
+    return [param]
+  })
+}
+
+const SEQUENCE_NEEDED = 'Load a FASTA or a .2bit for the model to read.'
+
+const availability = (context: AnalysisContext) =>
+  context.entries.some((entry) => entry.kind === 'sequence') ? READY : waitingFor(SEQUENCE_NEEDED)
+
+/**
+ * **Two tasks, not one that branches** (§34.20).
+ *
+ * There was one task, *Predicted coverage*, and what it produced depended on
+ * which checkpoint you picked: tracks from a coverage model, a square from a
+ * contact model. A reader therefore discovered the shape of the answer *after*
+ * choosing, from a form that offered them a tracks list a contact model has no
+ * use for and a units control that means nothing to a log fold. Splitting it
+ * puts the choice first, where it belongs, and lets each form ask only what
+ * its own answer needs.
+ *
+ * The id of the coverage task is unchanged. Stored results, provenance and
+ * saved workspaces key on it (§18.4), and a rename that silently orphaned a
+ * reader's runs would be a worse bargain than a title that no longer matches
+ * its id.
+ */
 export const PREDICTED_TASK: AnalysisTask = {
   id: 'predicted',
-  title: 'Predicted coverage',
+  title: 'Predicted tracks',
   blurb: 'Coverage a sequence model predicts from the reference, as tracks.',
-  keywords: ['predict', 'model', 'neural', 'ATAC', 'MNase', 'ChIP', 'deep learning'],
-  group: '1d',
+  keywords: ['predict', 'model', 'neural', 'ATAC', 'MNase', 'ChIP', 'deep learning', 'coverage'],
+  group: 'predict',
   // Neither venue: the model runs in a worker of its own, which the page owns
   // because it owns the GPU session and the window cache (§34.5).
   venue: 'predict',
   dev: 'predict',
   version: 1,
-  availability: (context: AnalysisContext) =>
-    context.entries.some((entry) => entry.kind === 'sequence')
-      ? READY
-      : waitingFor('Load a FASTA or a .2bit for the model to read.'),
-  params: PARAMS,
+  availability,
+  params: paramsFor('coverage'),
   outputs: ['profile'],
+  estimate,
+}
+
+/** The same machinery, asked for a square (§34.14, §34.20). */
+export const PREDICTED_MAP_TASK: AnalysisTask = {
+  id: 'predictedmap',
+  title: 'Predicted contact map',
+  blurb: 'A contact map a sequence model predicts from the reference, with no Hi-C behind it.',
+  keywords: ['predict', 'model', 'neural', 'Orca', 'contact map', 'deep learning', 'attention'],
+  group: 'predict',
+  venue: 'predict',
+  dev: 'predict',
+  version: 1,
+  availability,
+  params: paramsFor('matrix'),
+  outputs: ['matrix'],
   estimate,
 }

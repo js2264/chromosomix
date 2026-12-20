@@ -19,6 +19,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { openingWords } from '@/predict/session'
 import { rememberVerdict, resetVerdicts, verdictFor } from '@/predict/verdicts'
+import { TASKS } from '@/analysis/registry'
 
 describe('what opening the model cost', () => {
   it('says nothing about a model that opened quickly', () => {
@@ -109,5 +110,45 @@ describe('the check, paid once per model', () => {
     rememberVerdict('b', {})
     expect(verdictFor('a')?.provider).toBe('wasm')
     expect(verdictFor('b')?.provider).toBeUndefined()
+  })
+})
+
+describe('the shape a predicted task asks for', () => {
+  // §34.20: one task branched on the checkpoint, so a reader learned what they
+  // would get *after* choosing. Two tasks put the choice first, and each lists
+  // only the models it can use — where the catalogue says what they are.
+  const offered = (kind: 'coverage' | 'matrix') => {
+    const task = TASKS.find((held) => held.id === (kind === 'matrix' ? 'predictedmap' : 'predicted'))
+    const param = (task?.params ?? []).find((held) => held.key === 'checkpoint')
+    const held = param !== undefined && 'from' in param ? param.from : undefined
+    // `from` may be a literal name or a provider; these tasks use a provider.
+    const from = typeof held === 'function' ? (held as (context: unknown) => ReadonlyArray<{ value: string }>) : null
+    const context = {
+      predict: {
+        checkpoints: [
+          { value: 'orca', label: 'Orca', kind: 'matrix' },
+          { value: 'gcp', label: 'Yeast 29', kind: 'coverage' },
+          { value: 'old', label: 'An older catalogue' },
+        ],
+      },
+    }
+    return (from?.(context) ?? []).map((entry) => entry.value)
+  }
+
+  it('offers a contact model only to the map task', () => {
+    expect(offered('matrix')).toContain('orca')
+    expect(offered('coverage')).not.toContain('orca')
+  })
+
+  it('offers a coverage model only to the tracks task', () => {
+    expect(offered('coverage')).toContain('gcp')
+    expect(offered('matrix')).not.toContain('gcp')
+  })
+
+  it('offers a model of unstated shape to both, rather than hiding it', () => {
+    // An index published before the Predictions card says nothing about kind.
+    // Listing it and refusing by name beats hiding it on a guess.
+    expect(offered('coverage')).toContain('old')
+    expect(offered('matrix')).toContain('old')
   })
 })

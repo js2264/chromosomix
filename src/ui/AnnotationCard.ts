@@ -170,6 +170,22 @@ export interface AnnotationCardProps {
    * finishes, and four short lines is a legend.
    */
   notes?(): string[]
+  /**
+   * The **maps** a model has made, which the Predicted card lists above its
+   * lanes (§34.20).
+   *
+   * A contact model answers with a square and makes no lane, so under §34.8's
+   * rule — a predicted row belongs to the Predicted card and to no other — its
+   * answer had no row anywhere and a reader who ran one found the card empty.
+   * These are not annotation entries and never will be: a map is a map (§34.19)
+   * and lives in the deck. What belongs here is the *record* that this model
+   * made one, with the eye that brings its cell back.
+   */
+  predictedMaps?(): ReadonlyArray<{ id: string; label: string; note?: string; shown: boolean }>
+  /** Show or hide a predicted map's cell, from its row's eye. */
+  onToggleMap?(id: string): void
+  /** Put a predicted map away, from its row's ×. */
+  onCloseMap?(id: string): void
 }
 
 /**
@@ -520,6 +536,9 @@ export class AnnotationCard {
     const batch = this.batchBar(entries)
     this.list.replaceChildren(
       ...(batch === null ? [] : [batch]),
+      // **Above the lanes**, because a square is the whole answer where a
+      // contact model made it and there are no lanes under it at all (§34.20).
+      ...(this.props.variant === 'predicted' ? (this.props.predictedMaps?.() ?? []).map((map) => this.mapRow(map)) : []),
       ...entries.map((entry, index) => this.row(entry, index, entries.length)),
     )
 
@@ -1140,6 +1159,37 @@ export class AnnotationCard {
    */
   /** The Predicted card's line: which model its rows came from. */
   private readonly modelNotes = el('div', { class: 'ann-model-notes' })
+
+  /**
+   * One predicted **map** on the Predicted card (§34.20).
+   *
+   * Deliberately not the lane row: a map has no height, no scale, no flip and
+   * no colour ramp of this card's kind, and offering five controls that do
+   * nothing would be worse than four that do. What it has is a name, a line
+   * saying what made it, an eye that brings its cell back or puts it away, and
+   * an ×. The grip is on the Contact maps card, where every map's is (§16.9),
+   * because that is the card dragging is about.
+   */
+  private mapRow(map: { id: string; label: string; note?: string; shown: boolean }): HTMLElement {
+    const row = el('div', { class: `ann-row ann-ready ann-map-row${map.shown ? ' is-shown' : ''}` })
+    row.appendChild(
+      el(
+        'div',
+        { class: 'ann-head' },
+        el('span', { class: 'ann-map-mark', text: '◩', title: 'A map this model predicted' }),
+        el('span', { class: 'ann-name ann-name-static', text: map.label, title: map.label }),
+        iconButton(
+          map.shown ? 'eye' : 'eye-off',
+          map.shown ? 'Put this map away' : 'Show this map in a cell',
+          () => this.props.onToggleMap?.(map.id),
+          { size: 14 },
+        ),
+        iconButton('x', 'Remove this map', () => this.props.onCloseMap?.(map.id), { class: 'btn-close', size: 14 }),
+      ),
+    )
+    if (map.note !== undefined) row.appendChild(el('p', { class: 'ann-note', text: map.note }))
+    return row
+  }
 
   private trackRows(): AnnotationEntry[] {
     // Each card lists its own rows: a predicted row belongs to the Predicted

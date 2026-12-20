@@ -2010,6 +2010,32 @@ export class Session {
   }
 
   /**
+   * The predicted maps this session holds, for the Predicted card (§34.20).
+   *
+   * Read from the deck rather than kept: a cell is where a computed map lives
+   * (§34.19), so the deck is the truth about which exist and which are shown,
+   * and a second list beside it would be a second truth to keep in step.
+   */
+  predictedMapRows(): Array<{ id: string; label: string; note?: string; shown: boolean }> {
+    const rows: Array<{ id: string; label: string; note?: string; shown: boolean }> = []
+    const seen = new Set<string>()
+    const add = (id: string, uri: string, shown: boolean): void => {
+      if (!uri.startsWith(PREDICTED_SCHEME) || seen.has(uri)) return
+      seen.add(uri)
+      const model = this.analysis.contactModel()
+      rows.push({
+        id,
+        label: model !== null && uri === `${PREDICTED_SCHEME}${model.set}` ? model.title : this.mapLabel(uri),
+        note: 'A contact map this model predicted — no Hi-C behind it.',
+        shown,
+      })
+    }
+    for (const map of this.deck.grid?.companionMaps() ?? []) add(map.id, map.uri, true)
+    for (const held of this.deck.hidden) add(held.id, held.picked.uri, false)
+    return rows
+  }
+
+  /**
    * Put a computed map in a cell of the deck (§34.19).
    *
    * **The door this feature should have had from the start.** §34.14 built the
@@ -5225,6 +5251,17 @@ export class Session {
       variant: 'predicted',
       context: 'browser',
       notes: () => this.analysis.predictedNotes(),
+      // **The squares, above the lanes** (§34.20). A contact model answers with
+      // a map and makes no lane at all, so without this a reader who ran one
+      // found the Predicted card empty — the answer was in the deck and the
+      // card that is *about* this model said nothing of it.
+      predictedMaps: () => this.predictedMapRows(),
+      onToggleMap: (id) => this.deck.toggleMap(id),
+      onCloseMap: (id) => {
+        if (this.deck.takeHidden(id) !== null) this.syncCompareCard()
+        else this.deck.grid?.closeCell(id)
+        this.annotations?.store.noteTicks()
+      },
       ...this.syntheticRowHooks(),
     })
     card.setMapOnly(this.mapOnly)

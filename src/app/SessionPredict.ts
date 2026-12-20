@@ -102,6 +102,10 @@ export class SessionPredict {
       value: checkpoint.id,
       label: checkpointLine(checkpoint),
       ...(checkpoint.description === undefined ? {} : { hint: checkpoint.description }),
+      // Carried so each task can list only the models it can use (§34.20);
+      // absent from an older catalogue, and then both tasks list it and the
+      // run refuses a mismatch by name.
+      ...(checkpoint.kind === undefined ? {} : { kind: checkpoint.kind }),
     }))
     const chosen = typeof params.checkpoint === 'string' ? params.checkpoint : ''
     const model = this.models.get(`${address}\u0000${chosen}`)
@@ -243,6 +247,22 @@ export class SessionPredict {
     const contigs = (context?.contigs ?? []).map((contig) => ({ name: contig.name, length: contig.length }))
     if (contigs.length === 0) throw new Error('This session has no sequences to predict over.')
     const units = params.units === 'arcsinh' ? 'arcsinh' : 'cpm'
+    // **The task says which shape it wants** (§34.20). A catalogue that
+    // declares `kind` keeps the wrong models out of the form; an older one
+    // does not, so the refusal is here, by name, naming the task that *can*
+    // run it — rather than running the wrong half of a branch and handing
+    // back lanes a square has none of.
+    const wants = task.id === 'predictedmap' ? 'matrix' : 'coverage'
+    const gives = chosen.model.output.kind ?? 'coverage'
+    if (gives !== wants) {
+      throw new Error(
+        gives === 'matrix'
+          ? `${chosen.checkpoint.title} answers with a contact map, not tracks. Run it from ` +
+            '**Predicted contact map**, on the same card.'
+          : `${chosen.checkpoint.title} answers with tracks, not a contact map. Run it from ` +
+            '**Predicted tracks**, on the same card.',
+      )
+    }
     const notes: string[] = []
     const opened = await this.predict.start(
       chosen.checkpoint,

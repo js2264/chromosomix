@@ -21140,3 +21140,41 @@ What remains of §34.14's bespoke path — the `predicted` switch in
 `LowerReading`, `predictedSquare`, `adoptPredicted`, `PredictedSquare` — is now
 a second way to do one thing, and a second way is what produced the bug. It
 goes once the drag route has been driven in a browser.
+
+### 34.20 Predictions, as a card of its own
+
+There was one task, *Predicted coverage*, and what it produced depended on
+which checkpoint you picked: lanes from a coverage model, a square from a
+contact model. A reader therefore discovered the **shape of the answer after
+choosing**, from a form that offered them a tracks list a contact model has no
+use for, a units control that means nothing to a log fold, and an attribution
+switch for a picture with no lane to put a logo under. The branch was in the
+runner and the cost was on the reader.
+
+**Two tasks.** *Predicted tracks* and *Predicted contact map*, each asking only
+what its own answer needs, and each listing only the models it can use — from
+a new optional `kind` on a catalogue entry. A catalogue that does not say
+(every index published before this card existed) lists its models under both,
+and the run refuses a mismatch **by name**, naming the task that can run it:
+hiding a model a reader can see in the catalogue, on a guess, would be worse
+than listing it and saying no.
+
+The coverage task keeps the id `predicted`. Stored results, provenance and
+saved workspaces key on an id (§18.4), and a rename that silently orphaned a
+reader's runs is a worse bargain than a title that no longer matches its id.
+
+**A card of its own, last.** `predict` is not a fifth dimension beside 1D, 2D
+and 3D — it is *where the numbers come from*, and it answers in both shapes.
+Grouping these by the shape of the answer put the two halves of one feature on
+two cards and left a reader to find the second one. Grouping them by their
+source puts them together, which is how a reader looks for them: **Predictions**,
+after the metagenome card, with `pred` on its pill.
+
+**And a predicted map has a row on the Predicted card.** §34.8's rule is that a
+predicted row belongs to the Predicted card and to no other — but a contact
+model makes no row at all, so a reader who ran one found that card empty while
+its answer sat in the deck. The squares are now listed above the lanes, with
+the eye that brings a cell back and the × that puts it away. Not as lane rows:
+a map has no height, no flip and no ramp of that card's kind, and five controls
+that do nothing is worse than two that do. The grip stays on the Contact maps
+card, where every map's is (§16.9), because that is the card dragging is about.
