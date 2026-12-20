@@ -501,6 +501,18 @@ export class AnnotationCard {
     )
   }
 
+  /**
+   * Draw the card again, from outside.
+   *
+   * The card watches the annotation store and redraws itself when it changes,
+   * which is every row it has — except a predicted **map** (§34.20), which is
+   * a cell of the deck and in no store. The deck calls this when one is made
+   * or put away; everything else still comes through the store.
+   */
+  refresh(): void {
+    this.render()
+  }
+
   private render(): void {
     if (this.holdsFocus()) {
       this.pending = true

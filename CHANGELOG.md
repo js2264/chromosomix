@@ -242,6 +242,8 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   is *where the numbers come from*, and it answers in both shapes. And a predicted **map** now has a
   row on the Predicted card, above the lanes, with the eye that brings its cell back: a contact model
   makes no lane, so that card used to be empty for the one model whose answer it is named after.
+  A predicted map also draws in the **45° turned view** over the sequence, like any cooler — that
+  needed no code at all, which is what §34.19 was for.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

@@ -2058,6 +2058,8 @@ export class Session {
     client.terminate()
     this.deck.ensure().showMap({ uri, source: { kind: 'remote', url: uri } })
     this.syncCompareCard()
+    // The Predicted card watches the annotation store, and a cell is not in it.
+    this.predictedCard?.refresh()
     return true
   }
 
@@ -5245,6 +5247,7 @@ export class Session {
    */
   private predictedCardFor(store: AnnotationStore, loader: AnnotationLoader): HTMLElement[] {
     if (!devFeature('predict') || !HAS_PREDICT) return []
+    this.predictedCard?.destroy()
     const card = new AnnotationCard({
       store,
       loader,
@@ -5256,17 +5259,32 @@ export class Session {
       // found the Predicted card empty — the answer was in the deck and the
       // card that is *about* this model said nothing of it.
       predictedMaps: () => this.predictedMapRows(),
-      onToggleMap: (id) => this.deck.toggleMap(id),
+      onToggleMap: (id) => {
+        this.deck.toggleMap(id)
+        this.predictedCard?.refresh()
+      },
       onCloseMap: (id) => {
         if (this.deck.takeHidden(id) !== null) this.syncCompareCard()
         else this.deck.grid?.closeCell(id)
-        this.annotations?.store.noteTicks()
+        this.predictedCard?.refresh()
       },
       ...this.syntheticRowHooks(),
     })
     card.setMapOnly(this.mapOnly)
+    this.predictedCard = card
     return [card.el]
   }
+
+  /**
+   * The Predicted card, held so the **deck** can repaint it (§34.20).
+   *
+   * Every other row on it is an annotation, and the card redraws itself when
+   * the store changes. A predicted *map* is not an annotation — it is a cell
+   * of the deck — so nothing the card watches moves when one is made, and the
+   * row it should have grown appeared only after some unrelated edit. Held
+   * here, and refreshed where the deck changes.
+   */
+  private predictedCard: AnnotationCard | null = null
 
   /**
    * What a synthetic row on the Tracks card asks of the analysis workspace

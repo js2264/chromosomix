@@ -69,7 +69,7 @@ const TASK_GROUP_ICONS: Record<TaskGroup, IconName> = {
  * one line reads as a list shuffled. The Metagenome card, which is not a
  * dimension, comes last either way.
  */
-const PILL_ORDER: readonly TaskGroup[] = ['1d', '2d', '3d', 'metagenome']
+const PILL_ORDER: readonly TaskGroup[] = ['1d', '2d', '3d', 'metagenome', 'predict']
 
 /**
  * What a pill says, and what its card's tasks are called in a sentence — its

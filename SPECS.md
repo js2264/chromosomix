@@ -21178,3 +21178,21 @@ the eye that brings a cell back and the × that puts it away. Not as lane rows:
 a map has no height, no flip and no ramp of that card's kind, and five controls
 that do nothing is worse than two that do. The grip stays on the Contact maps
 card, where every map's is (§16.9), because that is the card dragging is about.
+
+**The turn needed nothing** (§34.20). A predicted map on its own, turned 45°
+over the sequence, works because `isTurnable` asks only for a bin-level block
+on one sequence with matching extents — which is exactly what a computed
+reader answers. Driven: Orca over chrIV, opened as `predicted:…` in a tab of
+its own, **383 × 383 bins at 4 kb** (the model's own, there being no map
+beside it to match), drawn as a triangle over a separation axis with the
+reference's GC lane under it. That is the reward for §34.19: a thing that is
+a map gets every presentation a map has, and the ones nobody wrote for it work
+first time.
+
+Driving it did find two gaps of its own, both in the new card. `PILL_ORDER`
+listed four groups and the fifth pill therefore never rendered, so the card
+was reachable only by scrolling to it. And the Predicted card redraws when the
+annotation store changes — which is every row it has except a predicted
+**map**, since a map is a cell of the deck and in no store, so the row it
+should have grown appeared only after some unrelated edit. The deck now
+repaints the card where it changes one.
