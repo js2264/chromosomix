@@ -28,20 +28,35 @@
  * and an invention in the shape of data. Refused by name, which is what §10
  * asks of a refusal — the reader is told the model's reach rather than shown a
  * square of nothing.
+ *
+ * **The file-shaped half now lives elsewhere.** §34.17 wanted a second
+ * computed map — a 3D model's distances — and everything in here that was
+ * about *being a file* rather than about *being a prediction* was wanted
+ * unchanged, so it moved to `worker/computed.ts`. What is left is the two
+ * things only a prediction knows: the one-sequence reach, and the fill that
+ * runs the forward passes.
  */
 
-import { parseRegionString } from '../metacooler/range'
 import type { Extent, ParsedRange } from '../types'
-import type {
-  AxisGroup,
-  ContigsResult,
-  GenomesResult,
-  MatrixResult,
-  OpenResult,
-  WorkerResponse,
-} from '../worker/protocol'
+import {
+  type Binned,
+  type ComputedAxis,
+  type ComputedMapSpec,
+  ComputedMapWorker,
+  binTable,
+  contigIndexOfBin,
+  contigOfBin,
+  contigsResultFor as computedContigsResultFor,
+  genomesResultFor,
+  openResultFor as computedOpenResultFor,
+  rangeFor as computedRangeFor,
+} from '../worker/computed'
+import type { ContigsResult, OpenResult, WorkerResponse } from '../worker/protocol'
 import { fillContacts, reach, type Axis } from './contacts'
 import type { Grid } from './grid'
+
+export { binTable, contigOfBin, genomesResultFor }
+export type { Binned }
 
 /**
  * The address a predicted map is opened at: `predicted:` and the model's set.
@@ -84,39 +99,18 @@ export type ContactsFor = (
   onProgress?: (done: number, total: number) => void,
 ) => Promise<{ grid: Grid; held: Map<number, Float32Array> } | null>
 
-/** One sequence's place in the bin table. */
-interface Binned {
-  name: string
-  length: number
-  /** First bin of this sequence. */
-  from: number
-  /** One past its last. */
-  to: number
-}
-
-/**
- * The bin table a predicted map is read in.
- *
- * Every sequence cut into whole bins, the last one short where the length does
- * not divide — a cooler's own rule, so a reader who knows one knows this.
- */
-export function binTable(contigs: ReadonlyArray<{ name: string; length: number }>, bin: number): Binned[] {
-  const out: Binned[] = []
-  let at = 0
-  for (const contig of contigs) {
-    const bins = Math.max(1, Math.ceil(contig.length / bin))
-    out.push({ name: contig.name, length: contig.length, from: at, to: at + bins })
-    at += bins
+/** What the generic reader is told about a predicted map. */
+function specFor(spec: PredictedMapSpec, uri: string): ComputedMapSpec {
+  return {
+    uri,
+    title: spec.title,
+    format: 'predicted',
+    contigs: spec.contigs,
+    bin: spec.bin,
+    symmetric: spec.symmetric,
+    noFile: (kind) =>
+      `A predicted map answers for its own squares and nothing else; it has no file to be asked for ${kind}.`,
   }
-  return out
-}
-
-/** The sequence a bin belongs to, or `null` past the end of the table. */
-export function contigOfBin(table: readonly Binned[], bin: number): Binned | null {
-  for (const entry of table) {
-    if (bin >= entry.from && bin < entry.to) return entry
-  }
-  return null
 }
 
 /**
@@ -153,250 +147,80 @@ export function axisOf(table: readonly Binned[], extent: Extent, bin: number, pe
   return { edges, contig: sequence.name }
 }
 
-/** The axis runs a block carries, which here is always one sequence. */
-function groupsFor(table: readonly Binned[], extent: Extent, cells: number): AxisGroup[] {
-  const sequence = sequenceOf(table, extent)
-  if (typeof sequence === 'string') return []
-  return [
-    {
-      label: sequence.name,
-      name: sequence.name,
-      start: 0,
-      end: cells,
-      unitStart: sequence.from,
-      unitBin: sequence.from,
-      unitLength: sequence.length,
-    },
-  ]
-}
-
-/**
- * The map a model describes, as an `open` answers it.
- *
- * `binsize` is the model's own, and `nBins` the reference cut into them. The
- * layout is a plain one-genome map: a predicted map has no cells, no weights,
- * no resolutions to step between, and saying so here is what keeps every
- * control that offers those from offering them.
- */
+/** The map a model describes, as an `open` answers it. */
 export function openResultFor(spec: PredictedMapSpec, uri: string): OpenResult {
-  const table = binTable(spec.contigs, spec.bin)
-  const nBins = table.length === 0 ? 0 : (table[table.length - 1]?.to ?? 0)
-  return {
-    uri,
-    layout: { kind: 'cool', group: '/' },
-    // The attribute block a cooler would carry, with this map's own answers
-    // and `null` for the three a prediction has no number for: nothing is
-    // stored, so there are no non-zeros and no sum, and the format is itself.
-    info: {
-      format: 'predicted',
-      'format-url': null,
-      'format-version': 1,
-      'bin-size': spec.bin,
-      'bin-type': 'fixed',
-      ordering: null,
-      assembly: null,
-      'storage-mode': spec.symmetric ? 'symmetric-upper' : 'square',
-      nbins: nBins,
-      nnz: null,
-      sum: null,
-      ngenomes: null,
-      ncontigs: spec.contigs.length,
-    },
-    metadata: { predicted: spec.title },
-    binsize: spec.bin,
-    shape: [nBins, nBins],
-    nGenomes: 1,
-    nContigs: spec.contigs.length,
-    nBins,
-    unassigned: null,
-    displayExtent: [0, nBins],
-    entries: [],
-    entryGroup: '',
-    cells: [],
-    activeCells: [],
-    cellNnz: null,
-    hasGenomes: false,
-    // No weights, and that is not a gap: a prediction is already a ratio to the
-    // distance expected, which is what balancing a measured map is *for*.
-    hasWeights: false,
-    weightColumns: [],
-    weightColumn: null,
-    scoreColumns: [],
-    sourceBytes: 0,
-    contacts: null,
-    // Nothing was read from anywhere. `local` is the nearer of the two: the
-    // bytes this map is made of never left the machine, because there were
-    // none.
-    sourceKind: 'local',
-  }
+  return computedOpenResultFor(specFor(spec, uri))
 }
 
-/**
- * A region string resolved to bins of this map, as `range` answers it.
- *
- * The same arithmetic a cooler's reader does, over the bin table this map was
- * given: the reference's sequences cut into the model's own bins. A name the
- * reference does not have is refused by name rather than resolved to the
- * nearest thing, which is the one way a map can be quietly wrong (§5.9).
- */
+/** A region string resolved to bins of this map, as `range` answers it. */
 export function rangeFor(spec: PredictedMapSpec, text: string): ParsedRange | string {
-  const table = binTable(spec.contigs, spec.bin)
-  let name: string
-  let from: number | null
-  let to: number | null
-  try {
-    ;[name, from, to] = parseRegionString(text)
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error)
-  }
-  const entry = table.find((contig) => contig.name === name)
-  if (entry === undefined) {
-    return `This reference has no sequence called ${name}. It has ${table.map((c) => c.name).join(', ')}.`
-  }
-  const start = Math.max(0, from ?? 0)
-  const end = Math.min(entry.length, to ?? entry.length)
-  if (!(end > start)) return `${text} is empty.`
-  return {
-    kind: 'contig',
-    label: entry.name,
-    // Half-open in bins, the first bin the window touches to one past the last.
-    extent: [entry.from + Math.floor(start / spec.bin), entry.from + Math.ceil(end / spec.bin)],
-  }
-}
-
-/**
- * The genomes table, which a predicted map has none of.
- *
- * Asked for all the same — the router reads it on the way to a region view —
- * so it is answered rather than refused: one empty table, nothing displayable,
- * no density. `hasGenomes` already said this; the empty answer is what saying
- * it twice looks like.
- */
-export function genomesResultFor(): GenomesResult {
-  return {
-    table: { length: 0, columns: [], data: {} },
-    display: new Int32Array(0),
-    density: new Float64Array(0),
-  }
+  const answer = computedRangeFor(specFor(spec, ''), text)
+  // One word of the generic refusal is wrong here: it is the *reference* that
+  // has no such sequence, not a file, and a reader looking at a prediction has
+  // a reference in mind rather than a map.
+  return typeof answer === 'string' ? answer.replace('This map has no sequence', 'This reference has no sequence') : answer
 }
 
 /** The contigs table, which for a predicted map is the reference's own. */
 export function contigsResultFor(spec: PredictedMapSpec): ContigsResult {
-  const lengths = new Float64Array(spec.contigs.length)
-  for (const [at, contig] of spec.contigs.entries()) lengths[at] = contig.length
-  return {
-    table: {
-      length: spec.contigs.length,
-      columns: ['name', 'length'],
-      data: { name: spec.contigs.map((contig) => contig.name), length: lengths },
-    },
-  }
+  return computedContigsResultFor(specFor(spec, ''))
 }
 
 /**
  * A reader's worker, answering from a model.
  *
- * Shaped like a `Worker` because that is the seam `ReaderClient` takes one
- * through (`new ReaderClient(worker)`), which means its caching, its
- * correlation of ids and its cancellation all go on working unchanged — a
- * predicted map is a map that happens to be computed, not a second way of
- * being a map.
+ * The generic computed reader with the one fill only a prediction can supply:
+ * the squares the session makes from forward passes, resampled onto the cells
+ * the block asked for.
  */
 export class PredictedMapWorker implements Pick<Worker, 'postMessage' | 'terminate'> {
-  onmessage: ((event: MessageEvent<WorkerResponse>) => void) | null = null
-  onerror: ((event: ErrorEvent) => void) | null = null
+  private readonly inner: ComputedMapWorker
   private readonly table: Binned[]
 
   constructor(
     private readonly spec: PredictedMapSpec,
     private readonly contacts: ContactsFor,
-    private readonly uri: string,
+    uri: string,
   ) {
     this.table = binTable(spec.contigs, spec.bin)
+    this.inner = new ComputedMapWorker(specFor(spec, uri), (block) => this.fill(block))
+  }
+
+  get onmessage(): ((event: MessageEvent<WorkerResponse>) => void) | null {
+    return this.inner.onmessage
+  }
+
+  set onmessage(handler: ((event: MessageEvent<WorkerResponse>) => void) | null) {
+    this.inner.onmessage = handler
+  }
+
+  get onerror(): ((event: ErrorEvent) => void) | null {
+    return this.inner.onerror
+  }
+
+  set onerror(handler: ((event: ErrorEvent) => void) | null) {
+    this.inner.onerror = handler
   }
 
   postMessage(message: unknown): void {
-    void this.handle(message as { id: number; kind: string } & Record<string, unknown>)
+    this.inner.postMessage(message)
   }
 
   terminate(): void {
-    this.onmessage = null
+    this.inner.terminate()
   }
 
-  private reply(response: WorkerResponse): void {
-    // Through a microtask, as a real worker's message is: a client that got its
-    // answer inside its own `postMessage` would resolve before it had recorded
-    // what it was waiting for.
-    queueMicrotask(() => this.onmessage?.({ data: response } as MessageEvent<WorkerResponse>))
-  }
-
-  private fail(id: number, message: string): void {
-    this.reply({ type: 'error', id, error: { name: 'ViewerError', message, code: 'unsupported', detail: {} } })
-  }
-
-  private async handle(request: { id: number; kind: string } & Record<string, unknown>): Promise<void> {
-    const { id, kind } = request
-    try {
-      if (kind === 'open') {
-        this.reply({ type: 'result', id, kind: 'open', payload: openResultFor(this.spec, this.uri) })
-        return
-      }
-      if (kind === 'contigs') {
-        this.reply({ type: 'result', id, kind: 'contigs', payload: contigsResultFor(this.spec) })
-        return
-      }
-      if (kind === 'genomes') {
-        this.reply({ type: 'result', id, kind: 'genomes', payload: genomesResultFor() })
-        return
-      }
-      if (kind === 'range') {
-        const parsed = rangeFor(this.spec, String(request.range ?? ''))
-        if (typeof parsed === 'string') {
-          this.fail(id, parsed)
-          return
-        }
-        // The answer *is* the parsed range, not a record holding one.
-        this.reply({ type: 'result', id, kind: 'range', payload: parsed })
-        return
-      }
-      if (kind === 'matrix') {
-        const payload = await this.matrix(request)
-        if (typeof payload === 'string') {
-          this.fail(id, payload)
-          return
-        }
-        this.reply({ type: 'result', id, kind: 'matrix', payload })
-        return
-      }
-      if (kind === 'cancel') {
-        this.reply({ type: 'result', id, kind: 'cancel', payload: null })
-        return
-      }
-      // Everything else a reader can be asked — a contigs table, a scan, a
-      // pairs file, an export of stored pixels — is about a file, and there is
-      // no file. Named rather than answered with an empty one.
-      this.fail(
-        id,
-        `A predicted map answers for its own squares and nothing else; it has no file to be asked for ${String(kind)}.`,
-      )
-    } catch (error) {
-      this.fail(id, error instanceof Error ? error.message : String(error))
-    }
-  }
-
-  /** One block of the predicted square, or the sentence that refuses it. */
-  private async matrix(
-    request: Record<string, unknown>,
-  ): Promise<MatrixResult | string> {
-    const rows = request.rows as Extent
-    const cols = (request.cols as Extent | undefined) ?? rows
-    const perCell = Math.max(1, Math.floor((request.binsPerCell as number | undefined) ?? 1))
-    if (request.wrap !== undefined) {
-      return 'A predicted map has no circle to read round: the model reads a straight window of sequence.'
-    }
-    const rowAxis = axisOf(this.table, rows, this.spec.bin, perCell)
+  /**
+   * One block of the predicted square, or the sentence that refuses it.
+   *
+   * The generic axis is permissive — it will hand over a block spanning two
+   * chromosomes — so the policy is checked here, where the reason for it is: a
+   * window model reads one window of one sequence.
+   */
+  private async fill(block: { rows: ComputedAxis; cols: ComputedAxis; into: Float32Array }): Promise<string | null> {
+    const rowAxis = axisOf(this.table, block.rows.extent, this.spec.bin, block.rows.perCell)
     if (typeof rowAxis === 'string') return rowAxis
-    const colAxis = axisOf(this.table, cols, this.spec.bin, perCell)
+    const colAxis = axisOf(this.table, block.cols.extent, this.spec.bin, block.cols.perCell)
     if (typeof colAxis === 'string') return colAxis
     if (rowAxis.contig !== colAxis.contig) {
       return (
@@ -406,18 +230,18 @@ export class PredictedMapWorker implements Pick<Worker, 'postMessage' | 'termina
     }
 
     const from = Math.min(rowAxis.edges[0] ?? 0, colAxis.edges[0] ?? 0)
-    const to = Math.max(
-      rowAxis.edges[rowAxis.edges.length - 1] ?? 0,
-      colAxis.edges[colAxis.edges.length - 1] ?? 0,
-    )
+    const to = Math.max(rowAxis.edges[rowAxis.edges.length - 1] ?? 0, colAxis.edges[colAxis.edges.length - 1] ?? 0)
     const answer = await this.contacts(this.spec.set, rowAxis.contig, from, to)
     if (answer === null) {
       return 'That model is no longer open. Run Predicted coverage again to make its squares.'
     }
-    const nrows = rowAxis.edges.length - 1
-    const ncols = colAxis.edges.length - 1
-    const values = new Float32Array(nrows * ncols)
-    const fill = fillContacts({ grid: answer.grid, rows: rowAxis, cols: colAxis, held: answer.held, into: values })
+    const fill = fillContacts({
+      grid: answer.grid,
+      rows: rowAxis,
+      cols: colAxis,
+      held: answer.held,
+      into: block.into,
+    })
     if (fill.filled === 0) {
       const kb = Math.round(reach(answer.grid) / 1000).toLocaleString()
       return (
@@ -425,16 +249,9 @@ export class PredictedMapWorker implements Pick<Worker, 'postMessage' | 'termina
         'everything in this square is further than that — or the window could not be read at all.'
       )
     }
-    return {
-      nrows,
-      ncols,
-      values,
-      rowExtent: rows,
-      colExtent: cols,
-      rowGroups: groupsFor(this.table, rows, nrows),
-      colGroups: groupsFor(this.table, cols, ncols),
-      level: 'bin',
-      ...(perCell === 1 ? {} : { binsPerCell: perCell }),
-    }
+    return null
   }
 }
+
+// Kept for the one caller that works in table indices rather than entries.
+export { contigIndexOfBin }

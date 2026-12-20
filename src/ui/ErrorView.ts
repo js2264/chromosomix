@@ -196,6 +196,17 @@ const GUIDANCE: Record<ErrorCode, Guidance> = {
       'The end must not be before the start, and neither may fall outside the contig.',
     ],
   },
+  'computed-map': {
+    // Not *not available*: it is available, and it has just said no to this
+    // particular question. The §34.15 and §34.17 maps are computed from
+    // something held in the tab, so their refusals are about reach and about
+    // what is in memory — never about a file, and never about metacooler.
+    title: 'This map is computed, not read',
+    advice: [
+      'A computed map — what a sequence model predicts, what a 3D model’s distances imply — is worked out as you look at it, from something held in this tab. Nothing is stored and nothing is fetched.',
+      'So it does not survive a reload, it answers only for what its producer can reach, and the questions that are about a file — a scan, stored pixels, a pairs file — have no answer at all.',
+    ],
+  },
   unsupported: {
     title: 'Not available in the viewer',
     advice: [

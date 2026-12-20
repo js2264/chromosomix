@@ -70,6 +70,13 @@ export interface StructureCardOptions {
    * file was not made here.
    */
   createdAt?(entry: AnnotationEntry): string | undefined
+  /**
+   * Open this model as a map of its own (§34.17): the reading, from the row.
+   *
+   * Absent where no map view can be opened — a build with no reader — and the
+   * buttons are left off rather than wired to nothing.
+   */
+  onBrowse?(entry: AnnotationEntry, reading: 'contacts' | 'distance'): void
 }
 
 export class StructureCard {
@@ -259,6 +266,30 @@ export class StructureCard {
       )
     }
     const refusal = ready && payload?.kind === 'features' ? pdbRefusal(payload.data) : null
+    const placed = ready && payload?.kind === 'features' && payload.data.model !== undefined
+    if (this.options.onBrowse !== undefined) {
+      nodes.push(
+        el('span', { class: 'field-label', text: 'browse' }),
+        disabledUnless(
+          placed,
+          button('contacts', () => this.options.onBrowse?.(entry, 'contacts'), {
+            class: 'btn structure-browse-contacts',
+            title:
+              'Open the model as a contact map of its own — 1/d³ between every pair of bins, cis and trans, ' +
+              'with no Hi-C file behind it',
+          }),
+        ),
+        disabledUnless(
+          placed,
+          button('distances', () => this.options.onBrowse?.(entry, 'distance'), {
+            class: 'btn structure-browse-distance',
+            title:
+              'The same map read the other way round: the distances themselves, in the file’s own units, ' +
+              'where near is small',
+          }),
+        ),
+      )
+    }
     nodes.push(
       el('span', { class: 'field-label', text: 'export' }),
       disabledUnless(

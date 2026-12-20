@@ -20913,3 +20913,103 @@ arithmetic baked in here. And a shuffled control says nothing: as with Orca
 (§34.14), a model asked about sequence that is not DNA answers out of its
 distribution rather than neutrally, so the honest comparison is one real locus
 against another.
+
+### 34.17 A 3D model, browsable as a map
+
+§34.15 built a map view served by a computation. It was written for one
+producer, and there was always going to be a second: *Model versus map*
+(§25.6) already turns a structure into squares — the model's distances at the
+map's bins, and `1/dᵅ` beside them — but they are **figures**. A few hundred
+cells, drawn once, at one window, beside a contact map that has to be open for
+the task to run at all. The same squares are now a map: at every window, with
+the navigation, the ladder, the readout, the tracks beside it, the deck and the
+PDF that every other map gets, and with no contact map open anywhere. A model
+read from a `.3dg` is a hypothesis about contacts whether or not anybody has
+measured them.
+
+**So the file-shaped half moved out.** `worker/computed.ts` is everything a
+reader owes that is about *being a file* and nothing about what the numbers
+are: the bin table, the `open` attributes, `contigs`, `genomes`, a region
+string resolved against the table, the cells of each axis of a block, the axis
+runs, and the refusals. A producer supplies one callback, `FillBlock`, handed
+both axes and the array to write into. §34.15's prediction rides on it
+unchanged; this is the second rider.
+
+**The axes are general and the policy is not.** A block's axis here may cross
+from one sequence into the next, and the two axes may be different sequences,
+because that is what a cooler's axis does and the generic half has no reason to
+forbid it. Whether a producer can *answer* such a block is the producer's own
+question, so the refusal lives in the fill — which is how §34.15 keeps its
+sentence about a window model that has never been asked what two chromosomes do
+to each other, while this one answers.
+
+**And answering it is the point.** A 3D model places every bead of every
+sequence in one space, so the distance from a bead of chrI to a bead of chrII
+is a number the model actually gives. It is the only thing in this app that can
+fill a whole-genome square from a model rather than from counts, and a picture
+of two territories not touching is a claim worth being able to look at.
+
+**Two readings, chosen in the address.** `structure:<id>` is `1/dᵅ` with α = 3
+— the reading that makes it a *map*, because it runs the same way round as a
+contact map, so the colour scale, the log, P(s) and §34.14's lower triangle all
+mean what they mean everywhere else. α is fixed: a map has no form to set it
+in, and a pure power reorders nothing and leaves every O/E alone. `structure:<id>/distance`
+is the distances themselves, in whatever units the file was written in — near
+is **small** there, the opposite of a contact map, which is exactly why it is
+the reading a reader asks for by name. A phased model is two maps, not one:
+`structure:<id>/contacts/1` is the second haplotype, because maternal and
+paternal are two physical copies and a mean of their positions is a place
+neither of them is.
+
+**The bin table is the model's own reach.** Every sequence cut into bins of the
+bead spacing, and each one running as far as its own last placed bead, rounded
+up to a whole bead. Not an assembly's lengths: a `.3dg` of one cell may stop
+two megabases short of a telomere, and a table that ran to the end would offer
+a reader a stretch of map the model has nothing to say about. A bin no bead
+landed in is **absent**, and drawn transparent, rather than interpolated.
+
+**A coarsened cell is the mean of the fold, not the fold of the mean.**
+§34.14's lesson on different numbers: contacts add, so a cell covering eight
+bins is the mean of `1/dᵅ` over the pairs it covers and never
+`1/d(centroid, centroid)ᵅ`, which understates the near diagonal. Over a very
+wide view the pairs are *sampled* — evenly spaced, centred, deterministic, and
+every one of them visited whenever a budget of 64 M pairs affords it, which is
+every view of a model small enough to need no pooling at all.
+
+**The diagonal is blank in the contact reading**, and that is the honest
+answer rather than a hole: a bead has no distance to itself, so `1/0³` is not
+a number the model gives. The distance reading has a zero there, because that
+one is defined.
+
+**Reached from the row the model is on.** The Structures card grows `browse ·
+contacts · distances` beside its `export · bed3d · PDB`, which is the question
+a reader with three models loaded is actually asking — *that* one, there. The
+palette carries *A 3D model as a map* as well, greyed with a hint where nothing
+is loaded, so a reader who has not met this finds out it exists.
+
+**Nothing is read and nothing is awaited.** The whole model becomes four
+arrays over its bins — a 5,709-bead genome is 160 kB — when the map is opened,
+so every block afterwards is arithmetic: a pan lands in the frame it was asked
+for, and the file panel reads **local file (0 B)**, which is true.
+
+**One refusal was wrong, in both maps.** A computed address with nothing behind
+it — a reload, which does not restore the model, or a link into a tab that has
+run no checkpoint — fell through to the reader that reads *files*, which tried
+to fetch `structure:a1`, failed, and put up **That host will not let this page
+read the file** over a paragraph about CORS and Content-Range. Every word true
+about something, and none of it about what was wrong. Such an address now
+resolves to a reader that refuses everything in one sentence naming what is
+missing, under an error code of its own — `computed-map`, *This map is
+computed, not read* — because `unsupported`'s advice is to run the equivalent
+metacooler command, and there is no file for metacooler to run it on either.
+A computed address is also not a path: taking its last segment named a tab
+`distance`, a word that says neither which model nor that it is one.
+
+**Verified by driving it.** A two-territory model of 540 beads at 10 kb, loaded
+into a browser session with a sizes file and nothing else: the whole-genome
+square is **540 × 540 bins over chrI + chrII**, the two cis blocks carry a
+decaying diagonal with domains, and the trans quadrant tops out at **0.0032
+against 1.01 in cis** — three orders of magnitude, which is what separated
+territories should say. The distance reading of the same model opens in the
+deck beside the structure cell drawing it, bright on the diagonal and dark far
+from it: the same picture, read the other way round.

@@ -162,6 +162,15 @@ import { circleResolverFrom } from './circleIndex'
 import type { LowerPresentation } from '../ui/LowerReading'
 import { PredictedSquare } from '../ui/PredictedSquare'
 import { PREDICTED_SCHEME, PredictedMapWorker } from '../predict/mapReader'
+import {
+  STRUCTURE_SCHEME,
+  StructureMapWorker,
+  parseStructureUri,
+  structureSpecFor,
+  structureUri,
+  type StructureReading,
+} from '../structure/mapReader'
+import { AbsentMapWorker } from '../worker/computed'
 import type { MatrixResult } from '../worker/protocol'
 import { rereading, type LowerRead } from '../ui/compare'
 import { binsForLength } from '../analysis/context'
@@ -1950,8 +1959,29 @@ export class Session {
     // is nothing to tell: it asks for blocks and gets blocks.
     const where = uri ?? this.store.state?.uri ?? ''
     if (where.startsWith(PREDICTED_SCHEME)) {
-      const predicted = this.predictedClientFor(where)
-      if (predicted !== null) return predicted
+      return (
+        this.predictedClientFor(where) ??
+        this.absentClientFor(
+          where,
+          `No contact model is open here for ${where.slice(PREDICTED_SCHEME.length)}. A predicted map is ` +
+            'computed from a checkpoint this tab is holding, so run Predicted coverage with that checkpoint ' +
+            'again, then open its map.',
+        )
+      )
+    }
+    // **And a 3D model's map is read by one of its own** (§34.17). The same
+    // seam, a different producer: beads instead of forward passes, and no
+    // await anywhere in it, because the model was in memory before the map was
+    // opened.
+    if (where.startsWith(STRUCTURE_SCHEME)) {
+      return (
+        this.structureClientFor(where) ??
+        this.absentClientFor(
+          where,
+          'No 3D model is loaded here under that row. A model’s map is computed from the beads this tab is ' +
+            'holding, so load the structure again and press browse on its row.',
+        )
+      )
     }
     if (this.reader === null) {
       this.reader = new ReaderClient()
@@ -1992,6 +2022,57 @@ export class Session {
     const client = new ReaderClient(worker as unknown as Worker)
     client.onNotice = (done, total, note) => this.notice(done, total, note)
     this.predictedReaders.set(set, client)
+    return client
+  }
+
+  /**
+   * The client that serves `structure:<id>[/reading[/hap]]` (§34.17).
+   *
+   * Built the first time the address is asked for and kept per address, so the
+   * two readings of one model are two clients over one set of beads rather than
+   * one client that changes its mind. `null` where the id names no loaded
+   * structure — a link carrying a model's map into a session that has not
+   * loaded the file, which is the ordinary way to arrive at a stale address;
+   * the open then fails by the usual path and says so, rather than drawing an
+   * empty square.
+   */
+  private structureClientFor(uri: string): ReaderClient | null {
+    const held = this.structureReaders.get(uri)
+    if (held !== undefined) return held
+    const asked = parseStructureUri(uri)
+    const entry = this.annotations?.store.byId(asked.id)
+    if (entry === undefined || entry.kind !== 'structure' || entry.status !== 'ready') return null
+    const payload = entry.payload
+    if (payload === undefined || payload.kind !== 'features' || payload.data.model === undefined) return null
+    const spec = structureSpecFor({
+      id: asked.id,
+      label: entry.label,
+      set: payload.data,
+      reading: asked.reading,
+      haplotype: asked.haplotype,
+    })
+    if (spec === null) return null
+    const worker = new StructureMapWorker(spec, payload.data, payload.data.model)
+    const client = new ReaderClient(worker as unknown as Worker)
+    client.onNotice = (done, total, note) => this.notice(done, total, note)
+    this.structureReaders.set(uri, client)
+    return client
+  }
+
+  /**
+   * The client a computed address gets when nothing here can compute it.
+   *
+   * Kept per address like the real ones, so the refusal is made once and every
+   * question the view asks gets the same sentence. Without this the address
+   * fell through to the reader that reads files, which tried to *fetch*
+   * `structure:a1` and then blamed the host for its CORS headers — a true
+   * sentence about the wrong thing (§34.17).
+   */
+  private absentClientFor(uri: string, message: string): ReaderClient {
+    const held = this.absentReaders.get(uri)
+    if (held !== undefined) return held
+    const client = new ReaderClient(new AbsentMapWorker(message) as unknown as Worker)
+    this.absentReaders.set(uri, client)
     return client
   }
 
@@ -5136,6 +5217,10 @@ export class Session {
       // is: a change of resolution replaces the workspace under the same card,
       // and carries its runs across to the new one.
       createdAt: (entry) => this.analysis.workspace?.createdAt(entry.id),
+      // The model as a map of its own (§34.17), from the row the model is on:
+      // the command palette offers the first, and this offers *this one*,
+      // which is the question a reader with three models loaded is asking.
+      onBrowse: (entry, reading) => this.openStructureMap(structureUri(entry.id), reading),
     })
     this.structureCard = card
     return card.el
@@ -8503,6 +8588,12 @@ export class Session {
   /** A client per predicted map, kept while its model is open (§34.15). */
   private readonly predictedReaders = new Map<string, ReaderClient>()
 
+  /** A client per structure map address, kept while the row is loaded (§34.17). */
+  private readonly structureReaders = new Map<string, ReaderClient>()
+
+  /** A client per computed address with nothing behind it, so it refuses once (§34.17). */
+  private readonly absentReaders = new Map<string, ReaderClient>()
+
   private lowerProps(state: ViewState): {
     lower?: LowerPresentation
     lowerRead?: LowerRead
@@ -8558,6 +8649,74 @@ export class Session {
       view: 'region',
       region: `${where.contig}:${where.start}-${where.end}`,
     })
+  }
+
+  /**
+   * The 3D models that can be opened as maps (§34.17).
+   *
+   * One entry per loaded structure row and haplotype — a phased file is two
+   * maps, because maternal and paternal are two physical copies and a mean of
+   * their positions is a place neither of them is. Empty in every session that
+   * has loaded no model, which is what greys the command.
+   */
+  structureMapOffers(): Array<{ uri: string; title: string }> {
+    const rows = this.annotations?.store.entries ?? []
+    const out: Array<{ uri: string; title: string }> = []
+    for (const entry of rows) {
+      if (entry.kind !== 'structure' || entry.status !== 'ready') continue
+      const payload = entry.payload
+      if (payload === undefined || payload.kind !== 'features') continue
+      const model = payload.data.model
+      if (model === undefined) continue
+      const haplotypes = model.haplotypes.length > 1 ? model.haplotypes.map((_, at) => at) : [-1]
+      for (const haplotype of haplotypes) {
+        const spec = structureSpecFor({
+          id: entry.id,
+          label: entry.label,
+          set: payload.data,
+          reading: 'contacts',
+          haplotype,
+        })
+        if (spec === null) continue
+        const hap = haplotype < 0 ? '' : ` · ${model.haplotypes[haplotype]}`
+        out.push({ uri: structureUri(entry.id, 'contacts', haplotype), title: `${entry.label}${hap}` })
+      }
+    }
+    return out
+  }
+
+  /**
+   * Open a 3D model as a map of its own (§34.17).
+   *
+   * Lands on the sequence the reader is already looking at where that sequence
+   * is one the model covers, and on the model's first sequence otherwise.
+   * Unlike the predicted map there is nothing to budget: the beads are already
+   * in memory and a whole-genome square of them is arithmetic, so the landing
+   * is not clipped to a megabase.
+   */
+  openStructureMap(uri?: string, reading: StructureReading = 'contacts'): void {
+    const offers = this.structureMapOffers()
+    const chosen = uri ?? offers[0]?.uri
+    if (chosen === undefined) return
+    const asked = parseStructureUri(chosen)
+    const target = structureUri(asked.id, reading, asked.haplotype)
+    const client = this.structureClientFor(target)
+    if (client === null) return
+    const entry = this.annotations?.store.byId(asked.id)
+    const payload = entry?.payload
+    if (payload === undefined || payload.kind !== 'features' || payload.data.model === undefined) return
+    const spec = structureSpecFor({
+      id: asked.id,
+      label: entry?.label ?? '',
+      set: payload.data,
+      reading,
+      haplotype: asked.haplotype,
+    })
+    if (spec === null) return
+    const here = this.store.state?.region?.split(':')[0]?.trim() ?? ''
+    const contig = spec.contigs.find((held) => held.name === here) ?? spec.contigs[0]
+    if (contig === undefined) return
+    this.navigate({ uri: target, view: 'region', region: `${contig.name}:1-${contig.length}` })
   }
 
   /**

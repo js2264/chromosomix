@@ -156,6 +156,27 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   Drawn as a **square** and not a mirrored triangle, because attention is row-normalised and what
   *i* draws from *j* is not what *j* draws from *i* — and never offered for the predicted-map
   triangle, which is for two readings of the same quantity.
+- **A 3D model can be browsed as a map of its own (§34.17).** *Model versus map* (§25.6) already
+  drew a structure's distances as a figure — a few hundred cells, at one window, beside a contact
+  map that had to be open. Now the same squares are a map: at every window, with the navigation, the
+  ladder, the readout, the deck, the tracks beside it and the PDF every other map gets, and with no
+  contact map open anywhere. **browse · contacts · distances** beside each row of the Structures
+  card, and *A 3D model as a map* in the command palette. `contacts` is `1/d³`, the reading that
+  runs the same way round as a contact map so the colour scale, the log, O/E and P(s) all mean what
+  they usually mean; `distances` is the distances themselves, in the file's own units, where near is
+  **small**. A phased model is two maps, one per haplotype, because maternal and paternal are two
+  physical copies. Unlike a predicted map it answers **between two chromosomes**: a 3D model places
+  every bead in one space, so it is the only thing here that can fill a whole-genome square from a
+  model rather than from counts, and two territories not touching is a claim you can now look at.
+  The bin table is the model's own reach, bead by bead, and not an assembly's lengths; a bin no bead
+  landed in is blank rather than interpolated; a cell covering several bins is the mean of `1/d³`
+  over the pairs it covers, never `1/d³` of the mean, which would flatten the near diagonal. Nothing
+  is read and nothing is fetched — the model becomes four arrays when the map opens, so a pan is
+  arithmetic and the file panel says **0 B**. The file-shaped half of §34.15's reader is now shared
+  by both: a bin table, an `open`, a region string, the axis runs and the refusals, with one
+  callback for the numbers. And opening a `structure:` or `predicted:` address with nothing behind
+  it — after a reload, which restores neither — now says what is missing, instead of blaming the
+  host's CORS headers for a file that never existed.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

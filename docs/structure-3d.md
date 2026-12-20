@@ -701,6 +701,31 @@ the model at the map's bins per haplotype (`MatrixOutput`), and the same as `1/d
 slope); a **table** of Spearman correlations per chromosome between `1/d^α` and the observed
 contacts (`TableOutput`). No new output kind.
 
+### 8.1b The model as a map to browse — built with §34.17
+
+The squares of §8.1 are figures: a few hundred cells, at one window, beside a contact map that has
+to be open for the task to run. §34.15 built a map view served by a computation rather than by a
+file, so the same squares are now also a **map** — at every window, with the navigation, the ladder,
+the readout, the deck and the PDF, and with no contact map open anywhere.
+
+`src/structure/mapReader.ts` supplies the one thing only a model knows (where the beads are) to the
+generic computed reader in `src/worker/computed.ts`, which owes everything that is about *being a
+file*: the bin table, `open`, `contigs`, `genomes`, a region string, the axis runs, the refusals.
+
+- **`structure:<id>`** — `1/dᵅ`, α = 3 fixed. The reading that makes it a map: it runs the same way
+  round as a contact map, so the colour scale, the log, P(s) and the lower triangle all mean what
+  they mean elsewhere. **`structure:<id>/distance`** — the distances themselves, where near is
+  small. **`structure:<id>/contacts/1`** — the second haplotype of a phased model.
+- **Trans is answered**, and that is the point: a 3D model places every bead of every sequence in
+  one space, so a chrI × chrII square is a number the model gives. A window model (§34.15) refuses
+  exactly this block, for exactly the right reason.
+- **The bin table is the model's own reach**, each sequence as far as its last placed bead, rounded
+  up to a whole bead — not an assembly's lengths, which would offer map the model is silent about.
+- **A coarsened cell is the mean of the fold**, over pairs sampled evenly within the cell and
+  exhaustively whenever the budget allows, which is every unpooled view.
+- Reached from `browse · contacts · distances` on the Structures card row, and from *A 3D model as
+  a map* in the palette.
+
 ### 8.2 The model as tracks
 
 Three `ProfileOutput`s resampled onto the framing's bins, which "a synthetic track is a track"

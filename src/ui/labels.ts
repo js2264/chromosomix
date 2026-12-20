@@ -10,6 +10,7 @@
  */
 
 import { NameIndex } from '../genome/naming'
+import { isComputedUri } from '../worker/computed'
 import { fmt } from './dom'
 
 /** Split a `file::group` URI into its two parts, without validating either. */
@@ -25,6 +26,12 @@ export function splitUri(raw: string): { path: string; group: string } {
 /** The last path segment of a URI: the file's own name, without any entry. */
 export function fileBaseLabel(uri: string): string {
   const { path } = splitUri(uri)
+  // **A computed map's address is not a path** (§34.17). `structure:a1/distance`
+  // has a slash in it and no segment of it is a file name, so taking the last
+  // one named a tab `distance` — a word that says neither which model nor that
+  // it is a model at all. Kept whole, which is what `predicted:orca` already
+  // got by having no slash to be cut at.
+  if (isComputedUri(path)) return path
   const last = path.split(/[\\/]/).pop() ?? path
   // A query string or a fragment is never part of a name: a presigned URL
   // carries its signature in the one and a Drive API address its `alt=media`,

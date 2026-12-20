@@ -25,7 +25,7 @@
  * step round their stand-ins.
  */
 
-import { PREDICTED_SCHEME } from '../predict/mapReader'
+import { isComputedUri } from '../worker/computed'
 import { el } from '../ui/dom'
 import { begin } from '../perf/rendered'
 import {
@@ -558,7 +558,9 @@ export class SessionRouter {
     // never read: the model's own client answers the open without looking at
     // it. Returning `null` instead would put the reader on the file picker,
     // asking them to find a file that does not exist and never will.
-    if (uri.startsWith(PREDICTED_SCHEME)) return { kind: 'remote', url: uri }
+    // A model's map (§34.17) is the same: nothing was read, so there is nothing
+    // to find.
+    if (isComputedUri(uri)) return { kind: 'remote', url: uri }
     const remote = inferSource(uri)
     if (remote !== null) return remote
     this.resolving = uri

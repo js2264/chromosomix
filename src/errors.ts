@@ -30,6 +30,7 @@ export type ErrorCode =
   | 'bad-range'
   | 'genome-coordinate-suffix'
   | 'unsupported'
+  | 'computed-map'
   | 'bigwig-no-overlap'
   | 'remote-no-ranges'
   | 'remote-compressed'

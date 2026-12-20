@@ -2455,6 +2455,21 @@ export class App implements SessionHost {
         run: () => this.current?.openPredictedMap?.(),
       },
       {
+        id: 'structure-map',
+        group: 'View',
+        title: 'A 3D model as a map',
+        hint:
+          'Browse a loaded 3D model as a contact map of its own — 1/d³ between every pair of bins, cis and ' +
+          'trans, with no Hi-C file behind it. Load a structure first; each row’s own buttons offer the ' +
+          'distances as well.',
+        // Offered always and greyed where nothing is loaded, as the palette's
+        // own doctrine asks. Called optionally, as every command that reaches
+        // into a session must be: a DOM test's stand-in implements the parts
+        // its own test needs.
+        enabled: (this.current?.structureMapOffers?.() ?? []).length > 0,
+        run: () => this.current?.openStructureMap?.(),
+      },
+      {
         id: 'connect-folder',
         group: 'File',
         // *Connect*, because that is what happens to a folder everywhere else in
