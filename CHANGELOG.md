@@ -177,6 +177,30 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   callback for the numbers. And opening a `structure:` or `predicted:` address with nothing behind
   it — after a reload, which restores neither — now says what is missing, instead of blaming the
   host's CORS headers for a file that never existed.
+- **Opening a model says what it is doing, and the slow part is paid once (§34.18).** The progress bar
+  filled to 100 % and then nothing visibly happened for a long time — longest for Enformer, 989 MB of
+  fp32. Three things were happening and none of them said so: the bytes being hashed, onnxruntime
+  reading the graph, and the agreement check of §34.5, which opens the model a *second* time on
+  WebAssembly and runs a window through each provider so a GPU that miscompiles an activation cannot
+  quietly draw wrong tracks. None of them can be given a percentage, so each is now named while it
+  runs — *reading the graph*, *checking this machine's GPU against its processor* — and timed, with
+  the run's notes ending in where the wait went: **Opened in 79 s: 5 s reading the graph, 74 s
+  checking the GPU against the processor.** That is measured, on the 60 MB yeast model in a browser
+  with a software adapter, and the split is the surprise: the check is 93 % of the wait after the bar
+  fills. So it is now paid **once per model rather than once per open** — the verdict is kept for the
+  life of the page, keyed by the model's bytes, and a reader who runs a second model and comes back
+  to the first, or goes back and forward and runs again, does not pay it twice. A model dropped to
+  the processor is reopened on the processor by name, so skipping the check can never promote a GPU
+  back; and the verdict is kept in memory only, never stored, because a stored one would outlive a
+  driver update and the failure it would then cause is the silent one the check exists to prevent.
+- **The predicted map says how much of the view it covers (§34.14).** `contactNote` had always
+  worked out that a window model reaches only so far either side of the diagonal, and nothing read
+  it: the sentence was computed and dropped. It now sits under the lower triangle's key, and it says
+  the band in cells of the picture in front of you rather than only in the model's kilobases —
+  because on chr9:85–121.5 Mb drawn 146 cells across at 250 kb, Orca's 504 kb reach is a band a few
+  cells wide, which looks exactly like the triangle above it and is a very good way to go looking for
+  a bug that is not there. The note now reads: *predicted within 504 kb of the diagonal — as far as
+  one window reaches. That is 7 cells of 146 here: zoom to about 1 Mb to see it.*
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

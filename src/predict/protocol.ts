@@ -96,6 +96,15 @@ export interface OpenResult {
   note?: string
   /** Output tensor names, in order. */
   outputs: string[]
+  /**
+   * Seconds each phase of the open took, in the order they happened (§34.18).
+   *
+   * Reported because on a gigabyte of weights they are *minutes*, and because
+   * which of them is the minute differs by model and by machine: a reader who
+   * waited deserves to be told where the wait went, and the one who has to
+   * decide whether to turn the check off needs the number to decide on.
+   */
+  timings?: Array<{ phase: string; seconds: number }>
 }
 
 /** What `run` answers: the windows, packed as halves, track-major. */
@@ -120,4 +129,18 @@ export interface AttributeResult {
 export type PredictResponse =
   | { type: 'result'; id: number; payload: OpenResult | RunResult | AttributeResult | null }
   | { type: 'error'; id: number; message: string; cancelled?: boolean }
-  | { type: 'progress'; id: number; done: number; total: number }
+  | {
+      type: 'progress'
+      id: number
+      done: number
+      total: number
+      /**
+       * What is happening, where a count would say nothing (§34.18).
+       *
+       * A `run`'s progress is windows out of windows and needs no words. An
+       * `open`'s is a sequence of named waits with no numerator — reading the
+       * graph, checking the accelerator — and the longest of them, on a
+       * gigabyte of weights, is minutes. Said rather than left blank.
+       */
+      note?: string
+    }

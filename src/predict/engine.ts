@@ -29,6 +29,7 @@ import { coverageSpace } from './model'
 import type { PredictModel, PredictUnits } from './model'
 import type { AttributeResult, OpenResult, PredictRequest, PredictResponse, RunResult } from './protocol'
 import { digest, fetchModel, type Provider } from './runtime'
+import { rememberVerdict, verdictFor } from './verdicts'
 import { spawnPredictWorker } from '../worker/spawn'
 
 /**
@@ -86,7 +87,11 @@ export class PredictEngine {
   private nextId = 1
   private readonly pending = new Map<
     number,
-    { resolve(value: unknown): void; reject(reason: unknown): void; onProgress?: (done: number, total: number) => void }
+    {
+      resolve(value: unknown): void
+      reject(reason: unknown): void
+      onProgress?: (done: number, total: number, note?: string) => void
+    }
   >()
   private readonly cache: WindowCache
   /**
@@ -307,7 +312,7 @@ export class PredictEngine {
       const entry = this.pending.get(response.id)
       if (entry === undefined) return
       if (response.type === 'progress') {
-        entry.onProgress?.(response.done, response.total)
+        entry.onProgress?.(response.done, response.total, response.note)
         return
       }
       this.pending.delete(response.id)
@@ -328,7 +333,7 @@ export class PredictEngine {
   private request<T>(
     payload: DistributiveOmit<PredictRequest, 'id'>,
     transfer: Transferable[] = [],
-    onProgress?: (done: number, total: number) => void,
+    onProgress?: (done: number, total: number, note?: string) => void,
   ): { id: number; promise: Promise<T> } {
     const worker = this.ensure()
     const id = this.nextId++
@@ -346,31 +351,66 @@ export class PredictEngine {
   /**
    * Fetch and open the model, once per engine.
    *
-   * `onProgress` reports the download, which is the slow half on a first visit:
-   * 60 MB over the network, then a second or two of compiling.
+   * **Four waits, not one** (§34.18). The download has a percentage and had
+   * always reported itself; the three after it had none and said nothing, and
+   * on a large model they are the longer half — hashing what was fetched where
+   * the catalogue gave no digest, reading the graph, and checking an
+   * accelerator against WebAssembly, which opens the model a second time. So
+   * `onProgress` is handed a *note* as well as a count, and every one of them
+   * is named as it starts.
    */
-  async open(onProgress?: (done: number, total: number) => void): Promise<OpenResult> {
+  async open(onProgress?: (done: number, total: number, note?: string) => void): Promise<OpenResult> {
     if (this.opening === null) {
       this.opening = (async () => {
         const bytes = await fetchModel(this.modelUrl, this.sha256, onProgress)
         if (this.spec.digest === '') {
           // A model listed without a digest is still cached under one: its own.
+          // A gigabyte of weights takes a second or so to hash, which is worth
+          // a word rather than a pause with the bar full.
+          onProgress?.(0, 0, 'checking what was fetched')
           ;(this.spec as { digest: string }).digest = await digest(bytes)
         }
         const buffer = bytes.slice().buffer
+        // **Checked once per model, not once per open** (§34.18). The check is
+        // the longer half of the wait on any sizeable model — it reads the
+        // graph a second time on the other runtime and runs a window through
+        // each — and its answer cannot change under a live page: the same
+        // weights, the same runtime, the same GPU. A model that was dropped to
+        // the processor is reopened *on* the processor rather than dropped
+        // again, so skipping the check never promotes one back.
+        const known = verdictFor(this.spec.digest)
         const { promise } = this.request<OpenResult>(
           {
             kind: 'open',
             bytes: buffer,
-            verify: true,
+            ...(known?.provider === undefined ? {} : { provider: known.provider }),
+            verify: known === null,
             inputLength: this.spec.grid.input,
             layout: this.spec.model.input.layout,
           },
           [buffer],
+          onProgress,
         )
         const info = await promise
-        this.info = info
-        return info
+        if (known === null) {
+          rememberVerdict(this.spec.digest, {
+            ...(info.info.provider === 'wasm' ? { provider: 'wasm' as const } : {}),
+            ...(info.disagreement === undefined ? {} : { disagreement: info.disagreement }),
+            ...(info.note === undefined ? {} : { note: info.note }),
+          })
+        }
+        // The sentence the check produced is said every time, because it is
+        // about this run as much as about the first one.
+        const answer: OpenResult =
+          known === null
+            ? info
+            : {
+                ...info,
+                ...(known.disagreement === undefined ? {} : { disagreement: known.disagreement }),
+                ...(known.note === undefined ? {} : { note: known.note }),
+              }
+        this.info = answer
+        return answer
       })()
     }
     return this.opening

@@ -167,7 +167,10 @@ export class PredictedSquare {
         this.empty.add(key)
         return
       }
-      this.held = { key, answer: { values, fill, note: contactNote(fill, answer.grid) } }
+      // The block's own width, so the note can say the band in cells of *this*
+      // picture rather than only in the model's kilobases.
+      const note = contactNote(fill, answer.grid, request.data.nrows)
+      this.held = { key, answer: { values, fill, note } }
       this.onReady()
     } catch {
       // A model that will not run says so through the task that opened it; a

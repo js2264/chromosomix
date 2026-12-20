@@ -229,3 +229,38 @@ describe('what a reader is told about a half-blank square', () => {
     expect(note).toMatch(/still being computed/)
   })
 })
+
+describe('what the note says about this view', () => {
+  const orca = contactGridOf({ input: 1_000_000, output: 1_000_000, offset: 0, bin: 4_000 })
+
+  it('counts the band in cells of the picture, not only in the model’s kilobases', () => {
+    // The real case: chr9:85,000,000–121,500,000 drawn 146 cells across at
+    // 250 kb. Orca reaches 504 kb, which is a band of a few cells against a
+    // hundred and forty-six — a hairline that looks exactly like the triangle
+    // above it, and is what sent somebody looking for a bug.
+    const said = contactNote({ filled: 998, blank: 20_318, beyond: 20_240 }, orca, 146)
+    expect(said).toContain('504 kb of the diagonal')
+    expect(said).toContain('of 146 here')
+    expect(said).toContain('zoom to about 1 Mb')
+  })
+
+  it('says only the reach where the band is wide enough to see', () => {
+    // Zoomed in: the same reach now covers most of the picture.
+    const said = contactNote({ filled: 3_000, blank: 1_000, beyond: 900 }, orca, 100)
+    expect(said).toBe('predicted within 504 kb of the diagonal — as far as one window reaches')
+  })
+
+  it('says only the reach when it is not told how wide the picture is', () => {
+    const said = contactNote({ filled: 998, blank: 20_318, beyond: 20_240 }, orca)
+    expect(said).toBe('predicted within 504 kb of the diagonal — as far as one window reaches')
+  })
+
+  it('still says nothing where the square is complete', () => {
+    expect(contactNote({ filled: 100, blank: 0, beyond: 0 }, orca, 10)).toBeUndefined()
+  })
+
+  it('still says what is coming where the rest is being computed', () => {
+    const said = contactNote({ filled: 50, blank: 50, beyond: 0 }, orca, 10)
+    expect(said).toBe('50% predicted · the rest is still being computed')
+  })
+})

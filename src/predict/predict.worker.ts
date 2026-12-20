@@ -36,14 +36,44 @@ function blankWindow(length: number): Float32Array {
   return new Float32Array(4 * length)
 }
 
+/**
+ * Opening a model, phase by phase, each of them said out loud (§34.18).
+ *
+ * The download has a percentage and reports itself. What follows it had none
+ * and said nothing, and on a gigabyte of weights it is the *longer* half:
+ * onnxruntime parses the graph, deserialises every weight, plans the memory
+ * and — on an accelerator — compiles shaders and uploads the lot. Then the
+ * agreement check opens the model a **second** time on WebAssembly and runs a
+ * window through each provider, because a GPU that miscompiles an activation
+ * would otherwise draw plausible, wrong tracks with nothing to say so (§34.5).
+ * For Enformer, 989 MB of fp32, that is two gigabyte-scale graph loads and two
+ * forward passes between the progress bar reaching 100 % and the first tile
+ * appearing.
+ *
+ * None of it can be given a percentage: onnxruntime reports nothing from
+ * inside a session create. What it can be given is a name and, afterwards, a
+ * number — so the phases are announced as they start and timed as they end,
+ * and the run's own note says where the wait went.
+ */
 async function open(request: Extract<PredictRequest, { kind: 'open' }>): Promise<void> {
   await session?.close()
   modelBytes = new Uint8Array(request.bytes)
   const layout = request.layout ?? 'channels-first'
+  const timings: Array<{ phase: string; seconds: number }> = []
+  let at = performance.now()
+  /** Close off the phase that was running and announce the next one. */
+  const phase = (done: string, next?: string): void => {
+    timings.push({ phase: done, seconds: (performance.now() - at) / 1000 })
+    at = performance.now()
+    if (next !== undefined) post({ type: 'progress', id: request.id, done: 0, total: 0, note: next })
+  }
+
+  post({ type: 'progress', id: request.id, done: 0, total: 0, note: 'reading the graph' })
   let opened = await ModelSession.open(modelBytes, request.provider, layout)
   let disagreement: number | undefined
   let note: string | undefined
   if (request.verify && opened.info.provider !== 'wasm') {
+    phase('reading the graph', 'checking this machine’s GPU against its processor')
     // One window through both providers. A GPU that disagrees is dropped: it
     // would otherwise draw plausible, wrong tracks with nothing to say so.
     const probe = blankWindow(request.inputLength)
@@ -60,9 +90,15 @@ async function open(request: Extract<PredictRequest, { kind: 'open' }>): Promise
     const verdict = agreementVerdict(disagreement ?? null, unavailable)
     note = verdict.note
     if (!verdict.keepAccelerator) {
+      phase('checking the GPU against the processor', 'reading the graph again, for the processor')
       await opened.close()
       opened = await ModelSession.open(modelBytes, 'wasm', layout)
+      phase('reading the graph again')
+    } else {
+      phase('checking the GPU against the processor')
     }
+  } else {
+    phase('reading the graph')
   }
   session = opened
   post({
@@ -73,6 +109,7 @@ async function open(request: Extract<PredictRequest, { kind: 'open' }>): Promise
       ...(disagreement === undefined ? {} : { disagreement }),
       ...(note === undefined ? {} : { note }),
       outputs: opened.outputNames,
+      timings,
     },
   })
 }

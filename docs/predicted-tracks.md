@@ -911,3 +911,47 @@ They were made by surgery on the published checkpoints — no retraining, no
 re-export — and the check that settles it is that a row still sums to one.
 Borzoi publishes its last layer alone, because holding all eight costs 6.7 GB
 against 3.8; the recipe takes a flag for the others.
+
+## 12. What happens after the progress bar fills (§34.18)
+
+Opening a model is four waits, not one, and until now only the first of them
+had anything to say. On a large checkpoint — Enformer is 989 MB of fp32 — the
+three after it are the longer half, and they are spent at a bar sitting at
+100 %.
+
+1. **fetching the model — N %.** The download. Cached, so it happens once per
+   checkpoint per browser.
+2. **checking what was fetched.** Only where the catalogue listed no digest:
+   the bytes are hashed so the model can be cached under one. About a second a
+   gigabyte.
+3. **reading the graph.** onnxruntime parses the protobuf, deserialises every
+   weight, plans the memory, and on a GPU compiles the shaders and uploads the
+   lot. No percentage exists for this: the runtime reports nothing from inside
+   a session create.
+4. **checking this machine's GPU against its processor.** §34.5's agreement
+   check. It opens the model a **second** time on WebAssembly and runs one
+   window through each provider, because onnxruntime-web's WebGPU provider
+   silently miscompiles an activation and a GPU that disagrees has to be
+   dropped rather than left drawing plausible, wrong numbers. Where the verdict
+   drops it, the model is read a **third** time for the processor.
+
+The run's notes end with where the wait went:
+
+> Opened in 79 s: 5 s reading the graph, 74 s checking the GPU against the
+> processor.
+
+That is a real measurement, of the 60 MB yeast model in a browser with a
+software adapter — and the split is the surprise. The check is **93 % of the
+wait after the bar fills**. A software adapter exaggerates the GPU half of it;
+what does not change on real silicon is that the check opens the whole model
+again on the *other* runtime and runs a pass there, which on a gigabyte-scale
+fp32 model is expensive wherever it happens.
+
+So it is paid **once per model, not once per open**. The verdict is remembered
+for the life of the page, keyed by the model's own bytes: run a second model
+and come back to the first, or go back and forward and run again — a new engine
+over the same weights — and the check does not run twice. A model that was
+dropped to the processor is reopened *on* the processor by name, so skipping
+the check can never put a GPU back. Nothing is stored on disk: a remembered
+verdict would outlive a driver update, and the failure that would cause is the
+silent one the check exists to prevent. A reload re-checks, which is cheap.

@@ -21013,3 +21013,70 @@ against 1.01 in cis** — three orders of magnitude, which is what separated
 territories should say. The distance reading of the same model opens in the
 deck beside the structure cell drawing it, bright on the diagonal and dark far
 from it: the same picture, read the other way round.
+
+### 34.18 The wait nobody could see
+
+A reader watching a model open sees a progress bar fill to 100 % and then
+**nothing happen for a long time** — longest for Enformer, whose 989 MB of fp32
+is the largest checkpoint published here. Something is happening. Three things
+are, and none of them said so.
+
+**What is in the gap.** Where the catalogue gave no digest, the bytes are
+hashed — a gigabyte takes about a second. Then onnxruntime reads the graph:
+protobuf parse, every weight deserialised, memory planned, and on an
+accelerator shaders compiled and the weights uploaded. Then §34.5's agreement
+check runs, and it is not a cheap postscript: it opens the model a **second**
+time on WebAssembly and runs one window through each provider, because a GPU
+that silently miscompiles an activation would otherwise draw plausible, wrong
+tracks with nothing on them to say so. Where the verdict drops the
+accelerator, the model is read a **third** time for the processor.
+
+**None of it can be given a percentage.** onnxruntime reports nothing from
+inside a session create, and the check is two opaque calls. What they can be
+given is a *name* while they run and a *number* once they are done, which is
+what they now get: the worker announces each phase as it starts and times it as
+it ends, `progress` carries a note beside its count, and the run's notes end
+with where the wait went — *Opened in 79 s: 5 s reading the graph, 74 s
+checking the GPU against the processor.*
+
+**Measured, and the split is the surprise.** Opening the 60 MB yeast model in a
+browser with a software adapter: 2 s downloading, **5 s reading the graph**,
+**74 s checking the GPU against the processor**. The check is **93 % of the
+wait after the bar fills**, and it is the part that had no name at all.
+Swiftshader exaggerates the GPU half of it; what does not change on real
+silicon is that the check opens the whole model again on the *other* runtime
+and runs a forward pass there — which for a gigabyte-scale fp32 model is the
+expensive half wherever it runs.
+
+**So it is paid once per model, not once per open.** The verdict is kept for
+the life of the page, keyed by the model's digest, and a later open of the same
+bytes skips the check: a reader who runs a second model and comes back to the
+first, or goes back and forward and runs again — a new engine over the same
+weights — pays it once. A model that was dropped to the processor is reopened
+*on* the processor by name, so skipping the check can never promote a GPU back.
+The sentence the check produced is repeated on every run, because it is about
+that run as much as about the first.
+
+**In memory, and deliberately not in `localStorage`.** A stored verdict would
+outlive a driver update, a browser update and a machine the laptop was never
+checked on, and the failure it would then cause is the silent one the check
+exists to prevent. A reload is cheap; being wrong about this is not.
+
+### 34.14b How much of the view a prediction covers
+
+§34.14 computes a sentence for this and §34.14's own code dropped it. `contactNote` knew that a
+window model reaches `tile` bases either side of the diagonal and said so; `MatrixPanel` read
+`predicted.values` and never `predicted.note`, so the key under the lower triangle said nothing at
+all.
+
+What that costs is specific and was found by a reader rather than by a test. Orca over
+chr9:85,000,000–121,500,000, drawn 146 cells across at 250 kb a cell: **998 of 21,316 cells are
+filled — 4.7 %, a band about seven cells wide**, because 504 kb of reach is two cells on a 250 kb
+grid. The triangle is then 95 % the map's own reading and looks exactly like the triangle above it.
+Nothing was wrong; nothing said so either.
+
+So the note goes under the key, and it is said in the terms of the picture rather than of the model:
+a reach is a fact about the checkpoint, and what a reader needs is a fact about what is in front of
+them. Below a band of twelve cells it adds the count and the width that would show it — *That is 7
+cells of 146 here: zoom to about 1 Mb to see it* — and above it the reach alone, which is already
+legible.

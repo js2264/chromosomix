@@ -202,12 +202,33 @@ export function fillContacts(options: {
  * fixed distance from the diagonal should be told that is the model's reach
  * and not a gap waiting to fill.
  */
-export function contactNote(fill: ContactFill, grid: Grid): string | undefined {
+/**
+ * A band this many cells wide or narrower is one a reader will not see, and is
+ * told about in the cells it occupies rather than in the model's kilobases.
+ */
+const BAND_WORTH_SAYING = 12
+
+export function contactNote(fill: ContactFill, grid: Grid, cells?: number): string | undefined {
   if (fill.filled === 0) return 'nothing predicted here yet'
   if (fill.blank === 0) return undefined
   const kb = Math.round(reach(grid) / 1000)
   if (fill.beyond >= fill.blank / 2) {
-    return `predicted within ${kb.toLocaleString()} kb of the diagonal — as far as one window reaches`
+    const far = `predicted within ${kb.toLocaleString()} kb of the diagonal — as far as one window reaches`
+    // **And how wide that is *here*.** A reach is a fact about the model; what
+    // a reader needs is a fact about the picture in front of them. At
+    // chr9:85–121.5 Mb on a 250 kb grid, Orca's 504 kb is two cells of a
+    // hundred and forty-six — a hairline that looks exactly like the triangle
+    // above it, which is what sent somebody looking for a bug that was not
+    // there. So the band is counted in the cells it is drawn in, and the width
+    // that would show it is named.
+    if (cells === undefined || !(cells > 0)) return far
+    const band = Math.max(1, Math.round(fill.filled / cells))
+    if (band > BAND_WORTH_SAYING) return far
+    const span = Math.round((2 * reach(grid)) / 100_000) / 10
+    return (
+      `${far}. That is ${band === 1 ? 'one cell' : `${band} cells`} of ${cells.toLocaleString()} here: ` +
+      `zoom to about ${span} Mb to see it.`
+    )
   }
   const share = Math.round((100 * fill.filled) / (fill.filled + fill.blank))
   return `${share}% predicted · the rest is still being computed`

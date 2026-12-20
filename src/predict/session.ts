@@ -47,6 +47,28 @@ import { logoIdOf, predictedNote, rowIdOf, setIdOf } from './run'
 /** A run's progress, as the drawer shows it. */
 export type PredictProgress = (done: number, total: number, note?: string) => void
 
+/** A phase worth naming in the note: anything that took this long or more. */
+const WORTH_SAYING = 1.5
+
+/**
+ * What opening the model cost, phase by phase, or `null` where it was quick.
+ *
+ * Quiet about a small model — a second and a half is the floor, and the 19 MB
+ * Orca checkpoint never reaches it — and plain about a large one, because the
+ * reader who has just waited two minutes at a full progress bar is owed the
+ * breakdown rather than a reassurance.
+ */
+export function openingWords(timings: ReadonlyArray<{ phase: string; seconds: number }> | undefined): string | null {
+  if (timings === undefined) return null
+  const total = timings.reduce((sum, held) => sum + held.seconds, 0)
+  if (!(total >= WORTH_SAYING)) return null
+  const said = timings
+    .filter((held) => held.seconds >= WORTH_SAYING)
+    .map((held) => `${Math.round(held.seconds)} s ${held.phase}`)
+  const spent = `Opened in ${Math.round(total)} s`
+  return said.length === 0 ? `${spent}.` : `${spent}: ${said.join(', ')}.`
+}
+
 /**
  * How many models may be open at once.
  *
@@ -241,7 +263,14 @@ export class PredictSession {
       reference,
     )
     onProgress?.(0, 1, 'fetching the model')
-    const info = await engine.open((done, total) => {
+    // **Every wait, named** (§34.18). The download has a percentage; the three
+    // that follow it have none, and on a gigabyte of weights they are the
+    // longer half, so the worker and the engine send a word instead.
+    const info = await engine.open((done, total, note) => {
+      if (note !== undefined) {
+        onProgress?.(0, 1, note)
+        return
+      }
       onProgress?.(0, 1, total > 0 ? `fetching the model — ${Math.round((100 * done) / total)} %` : 'fetching the model')
     })
     if (info.note !== undefined) notes.push(info.note)
@@ -252,6 +281,13 @@ export class PredictSession {
           : '') +
         '.',
     )
+    // Where the wait went, after the fact. Which phase was the minute differs
+    // by model and by machine — Enformer's 989 MB spends it reading the graph,
+    // twice over where the GPU is checked — and the reader who waited for it
+    // is the one who should be told, not least because the check is the part
+    // they could decide to live without.
+    const spent = openingWords(info.timings)
+    if (spent !== null) notes.push(spent)
     // A contact model makes no set in the annotations worker: its windows are
     // squares that no lane reads, and the page holds them for the map (§34.14).
     if (model.output.kind !== 'matrix') {

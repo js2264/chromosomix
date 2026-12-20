@@ -5708,6 +5708,12 @@ export class MatrixPanel {
     if (predicted !== null) {
       lowerValues = predicted.values
       lowerMoved = this.lowerReading.adoptPredicted(data, predicted.values)
+      // **And what it covers goes under the key** (§34.14). `contactNote` has
+      // always said how far the model reaches; nothing read it, so a reader
+      // looking at thirty megabases — where a 504 kb reach is two cells of a
+      // hundred and forty-six — saw a triangle that looked exactly like the
+      // one above it and was told nothing at all.
+      this.predictedNote = predicted.note ?? null
     } else if (!compared && this.lowerReading.inForce(lowerSource)) {
       const block = this.lowerReading.operand(data, lowerSource)
       if (block === data || alignable(data, block)) {
@@ -5715,6 +5721,7 @@ export class MatrixPanel {
         lowerValues = this.lowerReading.derived?.values ?? null
       }
     }
+    if (predicted === null) this.predictedNote = null
     if (lowerValues === null) this.lowerReading.clear()
     this.lowerBlock =
       lowerValues !== null && lowerSource !== undefined && this.options.lower?.read != null ? lowerSource : null
@@ -6190,6 +6197,14 @@ export class MatrixPanel {
     return keyWords(base, this.units, this.derived?.smoothing ?? null)
   }
 
+  /** What the predicted square covers of this view, for under the lower key (§34.14). */
+  private predictedNote: string | null = null
+
+  /** That note in the shape a key takes one, or nothing to add. */
+  private predictedWords(): { note?: string } {
+    return this.predictedNote === null ? {} : { note: this.predictedNote }
+  }
+
   private keyFor(scale: ColorScale, prefix = this.lowerSquare === null ? '' : this.upperMark()): KeyContent {
     const title = keyTitle([this.keyWords()], scale.transform, prefix)
     return { ...keyContent(scale, title, (value) => trimNumber(value, 3)), ...this.keyNote() }
@@ -6263,7 +6278,7 @@ export class MatrixPanel {
         ctx,
         right,
         box.y + box.height + 4,
-        this.lowerReading.keyFor(lowerPainted, this.secondMark(), {}),
+        this.lowerReading.keyFor(lowerPainted, this.secondMark(), this.predictedWords()),
         style,
       )
     }
@@ -7431,7 +7446,7 @@ export class MatrixPanel {
       if (lowerEffective !== null) {
         if (!sameColorScale(lowerEffective, this.lowerPainted)) {
           this.lowerPainted = { ...lowerEffective }
-          this.keyLower.set(this.lowerReading.keyFor(lowerEffective, this.secondMark(), {}))
+          this.keyLower.set(this.lowerReading.keyFor(lowerEffective, this.secondMark(), this.predictedWords()))
           this.placeKey()
         }
         this.lowerReading.showBounds(lowerEffective)
