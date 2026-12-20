@@ -13,6 +13,7 @@
  * in the registry's offered list (§29.2), so nothing asks.
  */
 
+import { gridOf } from '../predict/grid'
 import type {
   AnalysisContext,
   AnalysisFraming,
@@ -124,7 +125,27 @@ export class SessionPredict {
       tracks,
       window: this.host.window(),
       ...(note === undefined ? {} : { note }),
-      ...(open === null ? {} : { rateMs: open.rateMs, tile: open.tile }),
+      ...(open === null ? {} : { rateMs: open.rateMs }),
+      // **The chosen model's tile, open or not.** It used to come only from an
+      // open model, so the first run of any checkpoint was priced on a guess of
+      // 1.8 kb — right for the yeast model and wrong by two orders of magnitude
+      // for Borzoi or Orca, whose windows are 196 kb and 504 kb. The form has
+      // already described the model by this point (it is listing its tracks
+      // from that description), so the geometry is there to be read.
+      ...(typeof model === 'object' && model !== null
+        ? {
+            tile: gridOf({
+              input: model.input.length,
+              output: model.output.length,
+              offset: model.output.offset,
+              bin: model.output.bin,
+              kind: model.output.kind,
+            }).tile,
+            kind: model.output.kind,
+          }
+        : open === null
+          ? {}
+          : { tile: open.tile }),
     }
   }
 

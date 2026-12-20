@@ -1509,8 +1509,16 @@ export interface PredictContext {
   note?: string
   /** Milliseconds a window took on this machine, so the estimate is measured. */
   rateMs?: number
-  /** Bases one window predicts, from the open model's geometry. */
+  /** Bases one window predicts, from the chosen model's geometry. */
   tile?: number
+  /**
+   * What the chosen model answers with (§34.14).
+   *
+   * `matrix` has no lanes and so no browse-fill: the cap that refuses a window
+   * wider than a view would fill in by itself is about coverage, and applying
+   * it to a square refuses the one view a predicted map is ever asked for.
+   */
+  kind?: 'coverage' | 'matrix'
   /**
    * The stretch a `window`-scoped run would predict, and `null` where the view
    * is not one stretch — the whole genome, or across a junction (§34.7).

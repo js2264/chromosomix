@@ -8480,8 +8480,21 @@ export class Session {
       () => this.analysis.predictSession(),
       () => this.rederive(),
     )
-    const binsize = this.file?.info.binsize ?? 0
-    const answer = this.square.valuesFor({ set, data, binsize, level: 'bin' })
+    // The block's own level and pooling, never assumed: a cell above bin level
+    // *is* a whole contig, and `axisCoordsFor` refuses it — which is the
+    // refusal wanted, since a predicted contact between two chromosomes is a
+    // question this model has never been asked. Saying `bin` here regardless
+    // would have turned that refusal into wrong coordinates.
+    // `binsize` is on the block only for a cross-rung read; otherwise the open
+    // map's, which is the same number.
+    const binsize = data.binsize ?? this.file?.info.binsize ?? 0
+    const answer = this.square.valuesFor({
+      set,
+      data,
+      binsize,
+      level: data.level,
+      fraction: data.binsPerCell ?? 1,
+    })
     return answer === null ? null : { values: answer.values, note: answer.note }
   }
 
@@ -10640,7 +10653,19 @@ export class Session {
     // sequence under its midpoint, which is what the other one does, made
     // *this window* mean all of chromosome X on a 12.16 Mb view of S288c.
     const range = this.browser?.framedWindow() ?? null
-    return range === null ? null : { contig: range.contig, start: range.start, end: range.end }
+    if (range !== null) return { contig: range.contig, start: range.start, end: range.end }
+    // **A map is a window too** (§34.14). The browser's frame is the 1D view's,
+    // and a contact model is run on a square — where there is no browser, the
+    // window is the region the map is drawn over, when that is one sequence of
+    // one file. Without this the form said *the view crosses more than one
+    // sequence* while the map sat squarely on a megabase of chr21, which is the
+    // one place a predicted map was ever going to be asked for.
+    const state = this.store.state
+    if (state === null) return null
+    if (state.view !== 'region' || state.region === undefined || state.region2 !== undefined) return null
+    const assembly = this.assembly ?? (this.file === null ? null : this.assemblyOfFile(this.file))
+    if (assembly === null) return null
+    return minimapRange(state.region, assembly)
   }
 
   /** @internal SessionRouter empties the column through it; the DOM tests call it. */

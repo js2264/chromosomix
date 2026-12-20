@@ -150,7 +150,16 @@ function estimate(context: Parameters<AnalysisTask['estimate']>[0], params: Para
   // estimate is a price, and a price nobody measured is a guess with a decimal
   // point on it.
   const rate = Number(params.rateMs) > 0 ? Number(params.rateMs) : GUESS_MS_PER_WINDOW
-  const tile = Number(params.tile) > 0 ? Number(params.tile) : GUESS_TILE
+  // The form's own value, else the chosen model's, else a guess. The middle
+  // term is the one that matters: a checkpoint is described before it is run,
+  // so its window is knowable on the first press rather than only on the
+  // second (§34.14).
+  const tile =
+    Number(params.tile) > 0
+      ? Number(params.tile)
+      : Number(context.predict?.tile) > 0
+        ? Number(context.predict?.tile)
+        : GUESS_TILE
   const names = Array.isArray(params.sequences)
     ? new Set(params.sequences.filter((item): item is string => typeof item === 'string'))
     : null
@@ -182,7 +191,10 @@ function estimate(context: Parameters<AnalysisTask['estimate']>[0], params: Para
       }
     }
     bases = Math.max(0, window.end - window.start)
-    if (bases > WINDOW_CAP * tile) {
+    // A contact model has no lanes, so nothing fills in as the reader browses
+    // and there is no *now* for this cap to be about (§34.14). Applying it
+    // refused the one view a predicted map is ever asked for.
+    if (context.predict?.kind !== 'matrix' && bases > WINDOW_CAP * tile) {
       return {
         ...free,
         note:
