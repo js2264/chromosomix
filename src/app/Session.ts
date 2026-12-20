@@ -160,6 +160,8 @@ import {
 } from '../state/readerOrder'
 import { circleResolverFrom } from './circleIndex'
 import type { LowerPresentation } from '../ui/LowerReading'
+import { PredictedSquare } from '../ui/PredictedSquare'
+import type { MatrixResult } from '../worker/protocol'
 import { rereading, type LowerRead } from '../ui/compare'
 import { binsForLength } from '../analysis/context'
 import { isCancellation, ReaderClient, type Cancellable } from '../worker/client'
@@ -8308,9 +8310,27 @@ export class Session {
     const set = LOWER_KEYS.some((key) => key !== 'lower' && state[key] !== undefined)
     const fallback = this.scaleOf({ uri: state.uri, view: state.view })
     const arms = this.armsOf(state).arms
+    // The predicted triangle is offered only where a contact model has been
+    // run (§34.14): a switch for a picture that cannot exist is worse than no
+    // switch, and a link carrying `pred2` into a session with no such model
+    // finds the triangle the mirror it has always been.
+    const contact = this.analysis.contactModel()
     return {
       on: state.lower === true,
       set,
+      ...(contact === null
+        ? {}
+        : {
+            predicted: {
+              on: state.pred2 === true,
+              set: contact.set,
+              model: contact.title,
+              onToggle: (want: boolean) => {
+                this.store.patch({ pred2: want ? true : undefined })
+                this.rederive()
+              },
+            },
+          }),
       onToggle: (on, seed) => {
         // Off keeps the reading in the link, so switching it back on finds it
         // as it was left. A first switch-on starts it from the upper's, so the
@@ -8423,13 +8443,46 @@ export class Session {
   }
 
   /** The lower reading and its second read, for a view that offers it. */
-  private lowerProps(state: ViewState): { lower?: LowerPresentation; lowerRead?: LowerRead } {
+  /** The predicted map, held across views so a pan back costs no pass (§34.14). */
+  private square: PredictedSquare | null = null
+
+  private lowerProps(state: ViewState): {
+    lower?: LowerPresentation
+    lowerRead?: LowerRead
+    predictedSquare?: (data: MatrixResult) => { values: Float32Array; note: string | undefined } | null
+  } {
     const lower = this.lowerPresentation(state)
     const lowerRead = this.lowerReadOf(state)
     return {
       ...(lower === undefined ? {} : { lower }),
       ...(lowerRead === undefined ? {} : { lowerRead }),
+      ...(lower?.predicted == null ? {} : { predictedSquare: (data) => this.predictedSquareFor(lower.predicted!.set ?? '', data) }),
     }
+  }
+
+  /**
+   * The predicted map for a block, made if it is not held (§34.14).
+   *
+   * The square is kept across views so a pan back is free, and asking for a
+   * view it has not got starts the forward passes and redraws when they land.
+   * The bin size and the level come from what the map is actually drawing,
+   * because the prediction has to be resampled onto exactly the cells the
+   * upper triangle is on, or `alignable` would refuse the merge — and the two
+   * would be a picture of two different places.
+   */
+  private predictedSquareFor(
+    set: string,
+    data: MatrixResult,
+  ): { values: Float32Array; note: string | undefined } | null {
+    const session = this.analysis.predictSession()
+    if (session === null || set === '') return null
+    this.square ??= new PredictedSquare(
+      () => this.analysis.predictSession(),
+      () => this.rederive(),
+    )
+    const binsize = this.file?.info.binsize ?? 0
+    const answer = this.square.valuesFor({ set, data, binsize, level: 'bin' })
+    return answer === null ? null : { values: answer.values, note: answer.note }
   }
 
   /**

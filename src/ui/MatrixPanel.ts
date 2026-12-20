@@ -554,6 +554,16 @@ export interface MatrixPanelOptions {
    */
   lower?: LowerPresentation
   /**
+   * The predicted contact map for a block, where one has been made (§34.14).
+   *
+   * A function rather than values, because the prediction is made by forward
+   * passes that a draw cannot wait for: this is asked on every derive, answers
+   * with what is held, and starts what is not. The panel learns nothing about
+   * models from it — it gets `nrows × ncols` floats at the block's own extents,
+   * exactly as a second file's read would arrive.
+   */
+  predictedSquare?: (data: MatrixResult) => { values: Float32Array; note: string | undefined } | null
+  /**
    * Values computed here rather than read (`render/derive.ts`).
    *
    * The normalisation arrives through {@link MatrixPanelOptions.scores}, because
@@ -5688,7 +5698,17 @@ export class MatrixPanel {
     const lowerSource = compared ? undefined : second
     let lowerValues: Float32Array | null = null
     let lowerMoved = false
-    if (!compared && this.lowerReading.inForce(lowerSource)) {
+    // A predicted map takes the triangle over (§34.14): it is the more
+    // specific request, and there is one triangle. Its values are already the
+    // quantity an O/E reading computes, so they are *not* put through the
+    // lower reading's derivation — deriving an O/E of an O/E would be a ratio
+    // of a ratio, and the scale beneath it would be of nothing nameable.
+    const wantsPredicted = !compared && this.options.lower?.predicted?.on === true
+    const predicted = wantsPredicted ? (this.options.predictedSquare?.(data) ?? null) : null
+    if (predicted !== null) {
+      lowerValues = predicted.values
+      lowerMoved = this.lowerReading.adoptPredicted(data, predicted.values)
+    } else if (!compared && this.lowerReading.inForce(lowerSource)) {
       const block = this.lowerReading.operand(data, lowerSource)
       if (block === data || alignable(data, block)) {
         lowerMoved = this.lowerReading.derive(block)

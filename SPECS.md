@@ -20762,6 +20762,25 @@ averaged after exponentiating. Averaging logs is a geometric mean, and for a
 quantity whose whole point is *how many times more contact than expected* that
 answers a different question, and always answers it lower.
 
+**The control is one switch, in the tab that already owns the triangle.** The
+Map card's `◣ lower` tab gains **predicted map** beside *own reading*, offered
+only where a contact model has been run — a switch for a picture that cannot
+exist is worse than no switch, and a link carrying `pred2` into a session with
+no such model finds the triangle the mirror it has always been, exactly as a
+link carrying a score the file does not have does. On, the prediction takes the
+triangle over and the reading's own five fields are put away: they would be
+five controls over a picture they do not touch. The two are exclusive because
+there is one triangle, and the prediction wins because asking for it is the
+more specific request.
+
+**The prediction is drawn, not derived.** Its values are already log fold over
+the distance expected, which is what a derivation would have been asked to
+compute: putting them through the lower reading's O/E would be a ratio of a
+ratio, and the scale beneath it would be of nothing nameable. So the square is
+taken as the triangle's values directly, and only the colour scale is synced —
+which gives a log fold about zero the diverging ramp and a symmetric range,
+which is right.
+
 **Refused, and why.** A square of two different sequences, or of several on one
 axis, or above bin level where a cell is a whole contig: a predicted contact
 between two chromosomes is a question this model has never been asked, and a

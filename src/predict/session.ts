@@ -528,6 +528,24 @@ export class PredictSession {
     return { grid: open.grid, held }
   }
 
+  /**
+   * The most recently used contact model, where one is open (§34.14).
+   *
+   * The most recent rather than the first, by the same clock the cap evicts
+   * on: a reader who opens a second contact model means the second one, and
+   * there is one lower triangle to put it in.
+   */
+  contactModel(): { set: string; title: string } | null {
+    let best: { set: string; title: string; used: number } | null = null
+    for (const open of this.models.values()) {
+      if (open.model.output.kind !== 'matrix') continue
+      if (best === null || open.used > best.used) {
+        best = { set: open.set, title: open.checkpoint.title, used: open.used }
+      }
+    }
+    return best === null ? null : { set: best.set, title: best.title }
+  }
+
   /** Whether this set's model answers with a contact map rather than tracks. */
   isContactModel(set: string): boolean {
     return this.models.get(set)?.model.output.kind === 'matrix'

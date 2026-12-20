@@ -226,6 +226,14 @@ export class SessionPredict {
       onProgress,
     )
     notes.push(...opened.notes)
+    // A contact model makes a square, not rows (§34.14): it is predicted over
+    // the window on screen and drawn in the map's lower triangle, so the
+    // run ends here rather than going on to lanes it has no values for.
+    if (chosen.model.output.kind === 'matrix') {
+      notes.push(...(await this.square(opened.set, onProgress, cancelled)))
+      this.host.changed()
+      return this.result(task, params, framing, notes, started)
+    }
     const tracks = tracksFor(params, chosen.model)
     if (tracks.length === 0) throw new Error('Tick at least one of the model’s tracks to make.')
     const store = this.host.store()
@@ -270,6 +278,64 @@ export class SessionPredict {
     if (wantsLogo) notes.push(...(await this.attribute(opened.set, onProgress, cancelled)))
     this.host.changed()
     return this.result(task, params, framing, notes, started)
+  }
+
+  /**
+   * The open contact model, where there is one (§34.14).
+   *
+   * What the Map card's ◣ tab needs to decide whether to offer a predicted
+   * triangle at all: its set, to ask for squares, and its title, to say whose
+   * prediction a reader is looking at. `null` is the ordinary session, which
+   * has run no such model.
+   */
+  contactModel(): { set: string; title: string } | null {
+    return this.predict.contactModel()
+  }
+
+  /** The session itself, for the square that reads its predicted windows. */
+  session(): PredictSession {
+    return this.predict
+  }
+
+  /**
+   * Predict the contact map over the window on screen (§34.14).
+   *
+   * The windows are made and cached here, with progress and a Stop, exactly as
+   * a lane's are; what draws them is the map's lower triangle, which reads them
+   * back from the same cache whenever it is asked for a block. So this reports
+   * what exists rather than what is on screen — the reader may be looking
+   * anywhere by the time it finishes.
+   */
+  private async square(
+    set: string,
+    onProgress: (done: number, total: number, note?: string) => void,
+    cancelled: () => boolean,
+  ): Promise<string[]> {
+    const window = this.host.window()
+    if (window === null) {
+      return [
+        'No one sequence is on screen, so there is no square to predict. ' +
+          'A contact map is read within one sequence; zoom to a region of one.',
+      ]
+    }
+    const answer = await this.predict.contacts(set, window.contig, window.start, window.end, (done, total) => {
+      if (cancelled()) this.predict.cancel()
+      onProgress(done, total, 'predicting the square')
+    })
+    if (answer === null) return ['This model is no longer open; run the task again.']
+    if (answer.held.size === 0) {
+      return [
+        'No window of this stretch could be read — too much of it is unknown for the model, ' +
+          'or it is shorter than the megabase one window needs.',
+      ]
+    }
+    const kb = Math.round(answer.grid.tile / 1000).toLocaleString()
+    return [
+      `${answer.held.size.toLocaleString()} ${answer.held.size === 1 ? 'square' : 'squares'} of ` +
+        `${(answer.grid.output / 1e6).toFixed(0)} Mb predicted. Show them under the diagonal from the ` +
+        'map’s ◣ lower tab; the prediction reaches ' + kb + ' kb either side of it, which is as far ' +
+        'as one window sees.',
+    ]
   }
 
   /**

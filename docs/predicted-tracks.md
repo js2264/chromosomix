@@ -816,3 +816,38 @@ and AP-1 binds TGA(C/G)TCA — which the model was never told. Over the loudest
 AP-1 site in a 1.2 Mb slice of chr21, **six of the seven top-scoring bases on
 the plus strand are the seven of the motif**, and none of the minus strand's
 are, which is the asymmetry a stranded ChIP model should show.
+
+### 11.8 A contact map under the diagonal
+
+Every model above answers with a value per base. **Orca** answers with a value
+per *pair* of bins — a contact map — and no lane can draw one. The square can.
+
+Run **Predicted coverage** with `Orca · H1-ESC · contact map (1 Mb)` chosen and
+it predicts the squares over the window you are looking at. Then, on the Map
+card's `◣ lower` tab, switch **predicted map** on: the file's own numbers stay
+above the diagonal and the prediction goes below it, on one square.
+
+The two are directly comparable, which is the point. Orca answers in log fold
+over the distance-expected background, and that is exactly what the viewer's own
+O/E reading of an observed map computes — so turn O/E on above the diagonal and
+both halves are the same quantity, measured one way and predicted the other.
+
+Three things to know:
+
+- **It only reaches 504 kb from the diagonal.** The 1 Mb module reads a megabase
+  and cannot answer for anything further apart than about half of one, so a
+  predicted square is a band along the diagonal and blank beyond it. That is the
+  model's reach, not a gap filling in, and the square says which.
+- **It is human, and hg38.** All three of Orca's trained models are; none will
+  run on yeast.
+- **It saturates on sequence that is not real DNA.** A shuffle of a real window
+  — same base composition, no structure — predicts a uniform strong contact
+  rather than nothing, so an assembly gap would read as a bright square. The
+  `max_n_fraction` guard matters here more than for a coverage model, where an
+  unreadable window merely goes blank.
+
+What it was held to: the PyTorch model at r = 1.0000000000, and the symmetry a
+contact map must obey — read from the other strand it reproduces itself flipped
+on both axes at r = 0.981. What it was **not** held to is observed micro-C: the
+authors' maps are a 34 GB download, and the comparison is the feature itself.
+Put your own map above the diagonal and judge it.

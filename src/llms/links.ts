@@ -235,6 +235,13 @@ export const LINK_KEYS: readonly LinkKey[] = [
   },
   { key: 'score2', values: 'as `score`', meaning: 'The lower triangle’s `score`.' },
   { key: 'oe2', values: 'as `oe`', meaning: 'The lower triangle’s `oe`.' },
+  {
+    key: 'pred2',
+    values: '`1`',
+    meaning:
+      'Draw a predicted contact map below the diagonal, where a contact model has been run (§34.14). ' +
+      'Without one the triangle is the mirror it has always been.',
+  },
   { key: 'smooth2', values: 'as `smooth`', meaning: 'The lower triangle’s `smooth`.' },
   { key: 'transform2', values: 'as `transform`', meaning: 'The lower triangle’s `transform`.' },
   { key: 'colormap2', values: 'as `colormap`', meaning: 'The lower triangle’s `colormap`.' },

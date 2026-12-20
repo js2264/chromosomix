@@ -19,6 +19,7 @@
 
 import { buildAnalysisContext } from '../analysis/context'
 import { SessionPredict } from './SessionPredict'
+import type { PredictSession } from '../predict/session'
 import { defaultParams } from '../analysis/types'
 import { recallParams } from '../analysis/memory'
 import type { RunTarget } from '../analysis/runner'
@@ -279,6 +280,16 @@ export class SessionAnalysis {
   /** The Predicted card's lines, one per open model, for the column. */
   predictedNotes(): string[] {
     return this.predictor?.notes() ?? []
+  }
+
+  /** The open contact model, for the map's lower triangle (§34.14). */
+  contactModel(): { set: string; title: string } | null {
+    return this.predictor?.contactModel() ?? null
+  }
+
+  /** The predict session itself, for the square that draws a predicted map. */
+  predictSession(): PredictSession | null {
+    return this.predictor?.session() ?? null
   }
 
   /** Let the model and its worker go with the session. */
