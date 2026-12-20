@@ -222,6 +222,16 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   rightly, *one grid cannot be two resolutions* — but a computed map has no file and no bin size of
   its own, so it is opened at the resolution of the map it goes beside, and the gate passes on the
   truth.
+- **Fixed: a computed map in a deck cell read through a file reader (§34.19).** The cell was given
+  the prop that supplies its reader and never used it, so a predicted square opened in a cell asked
+  the network for `predicted:…` and reported a DNS or TLS problem for an address that was never going
+  to be fetched.
+- **Fixed: the R widget's CI.** `BiocParallel` 1.46.0 vendors a patched Boost.Interprocess whose
+  `segment_manager.hpp` calls `construct_n` with two arguments, while Boost from 1.88 on declares it
+  with three — so the package would not compile against the current `BH`, which is why the Linux job
+  was red while the Windows one, which installs binaries and compiles nothing, was green. `BH` is
+  pinned to 1.87.0-1, the version the vendored patch was written against, with a note to drop the pin
+  when BiocParallel carries a patch for newer Boost.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫
