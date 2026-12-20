@@ -706,3 +706,55 @@ describe('Orca, as published', () => {
     if (typeof answer === 'string') expect(answer).toMatch(/log fold over the distance-expected/)
   })
 })
+
+/**
+ * Attention, as published: a map that is not a contact map (§34.16).
+ *
+ * The same `matrix` kind and the same square, but a different quantity — a
+ * transformer's own routing weights, where a *row* sums to one and a cell
+ * means nothing on its own. What has to hold is that the format lets it
+ * through, and that nothing downstream mistakes it for a contact.
+ */
+describe('attention, as published', () => {
+  const attention = readFileSync(new URL('../golden/predict/yorzoi-attention.model.json', import.meta.url), 'utf8')
+
+  it('is a matrix in its own space', () => {
+    const model = describeModel(attention)
+    expect(typeof model).not.toBe('string')
+    if (typeof model === 'string') return
+    expect(model.output.kind).toBe('matrix')
+    expect(model.output.space).toBe('attention')
+    expect(model.tracks).toEqual(['ATTENTION'])
+    // Yorzoi's window, at the resolution its transformer runs on.
+    expect(model.input.length).toBe(4_992)
+    expect(model.output.bin).toBe(32)
+    expect(model.output.cells).toBe(156)
+  })
+
+  it('is not symmetric, and says so', () => {
+    const model = describeModel(attention)
+    if (typeof model === 'string') throw new Error(model)
+    // What i gives j is not what j gives i, so a viewer must not mirror it.
+    expect(model.output.symmetric).toBeUndefined()
+  })
+
+  it('still has no lane to be drawn in', () => {
+    const model = describeModel(attention)
+    if (typeof model === 'string') throw new Error(model)
+    expect(() => coverageSpace(model)).toThrow(/contact map/)
+  })
+
+  it('tiles on the contact grid, as any matrix model does', () => {
+    const model = describeModel(attention)
+    if (typeof model === 'string') throw new Error(model)
+    const grid = gridOf({
+      input: model.input.length,
+      output: model.output.length,
+      offset: model.output.offset,
+      bin: model.output.bin,
+      kind: model.output.kind,
+    })
+    expect(grid.cells).toBe(156)
+    expect(grid.tile).toBe(4_992 - 2 * 39 * 32)
+  })
+})

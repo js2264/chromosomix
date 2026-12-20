@@ -877,3 +877,37 @@ In a browser on WebAssembly, the whole thing — 19 MB of weights fetched, the
 graph opened, both passes — took **1 minute 9 seconds**. Expect a wide view to
 be slower in proportion: the square only fills within 504 kb of the diagonal,
 but every megabase of view is another window.
+
+### 11.10 Where the model is looking
+
+The last thing a sequence model will tell you is not a prediction at all.
+Inside Borzoi, Yorzoi and Enformer there is a transformer, and a transformer's
+attention is a square: for each stretch of the window, which other stretches it
+draws from. Two of those are published as checkpoints of their own —
+`Yorzoi · attention · yeast` and `Borzoi · attention · K562` — and they open
+exactly as a predicted contact map does: run **Predicted coverage**, then
+**The predicted map** from the palette.
+
+What you get is a square of routing, not of contact. Yorzoi's is 156 × 156 at
+32 bp over 5 kb; Borzoi's is 512 × 512 at 1 kb over half a megabase.
+
+Three things to hold on to:
+
+- **It is not a contact map.** Attention is how a transformer moves
+  information, and the field's own result is that it is not an explanation —
+  a head can attend hard at a position that contributes nothing. Read it as
+  *where this model looks*, which is interesting, and not as *what touches
+  what*, which it does not say.
+- **Both halves are real.** A row of attention sums to one, so the square is
+  asymmetric: what *i* draws from *j* is not what *j* draws from *i*. The map
+  is drawn as a square rather than a mirrored triangle, and for the same reason
+  attention is never offered for the predicted-map triangle — that is for two
+  readings of the same quantity.
+- **Turn O/E on.** Most of the mass is the positional prior every one of these
+  models learns: nearby cells attend to each other. The viewer's own O/E
+  divides it out and leaves what is specific to this sequence.
+
+They were made by surgery on the published checkpoints — no retraining, no
+re-export — and the check that settles it is that a row still sums to one.
+Borzoi publishes its last layer alone, because holding all eight costs 6.7 GB
+against 3.8; the recipe takes a flag for the others.

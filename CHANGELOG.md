@@ -144,6 +144,18 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   are already a ratio to the distance expected), no resolutions to step between, no stored pixels,
   no contacts between two sequences, and 0 B of source. On chr21 at 4 kb a 1 Mb square is two
   forward passes and took 1 minute 9 seconds in a browser on WebAssembly, weights and all.
+  Finally, a model can answer with its own **attention** (§34.16): where it routes information,
+  rather than what it predicts. A fourth space, `attention`, on the `matrix` kind that already
+  existed — so the grid, the fill and the map reader all work on it unchanged. Two checkpoints are
+  published, Yorzoi's (156 × 156 at 32 bp) and Borzoi's last transformer layer (512 × 512 at 1 kb
+  over half a megabase), both exposed by surgery on the published files: a transformer's attention
+  is already in the graph, it is simply not an output. Dropping the coverage head lets everything
+  after the transformer be pruned, so the attention model is *smaller* than the model it came from —
+  348 MB against 439. Held to the one invariant that settles it: a row of attention sums to 1.0000,
+  or to 0.1250 where it has been pooled 8×, which reducing over the wrong axis breaks at once.
+  Drawn as a **square** and not a mirrored triangle, because attention is row-normalised and what
+  *i* draws from *j* is not what *j* draws from *i* — and never offered for the predicted-map
+  triangle, which is for two readings of the same quantity.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

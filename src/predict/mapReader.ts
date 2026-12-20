@@ -63,6 +63,16 @@ export interface PredictedMapSpec {
   contigs: ReadonlyArray<{ name: string; length: number }>
   /** The model's output bin, which is this map's resolution. */
   bin: number
+  /**
+   * Whether `a[i][j]` equals `a[j][i]`.
+   *
+   * A contact map is symmetric and the viewer may draw one triangle and mirror
+   * it. **Attention is not** (§34.16): a row of it sums to one, so what *i*
+   * gives *j* is not what *j* gives *i*, and mirroring would state a direction
+   * the model never computed. Such a map is `square` instead, and the two
+   * halves differ because the thing they show differs.
+   */
+  symmetric: boolean
 }
 
 /** The squares covering a stretch, as the session makes them. */
@@ -185,7 +195,7 @@ export function openResultFor(spec: PredictedMapSpec, uri: string): OpenResult {
       'bin-type': 'fixed',
       ordering: null,
       assembly: null,
-      'storage-mode': 'symmetric-upper',
+      'storage-mode': spec.symmetric ? 'symmetric-upper' : 'square',
       nbins: nBins,
       nnz: null,
       sum: null,

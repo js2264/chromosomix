@@ -36,6 +36,7 @@ import { PredictEngine } from './engine'
 import { gridOf } from './grid'
 import type { Checkpoint } from './catalogue'
 import { coverageSpace } from './model'
+import type { PredictSpace } from './model'
 import type { PredictModel, PredictUnits } from './model'
 import type { PredictedSpan } from './blend'
 import { drain, WindowQueue } from './queue'
@@ -535,15 +536,23 @@ export class PredictSession {
    * on: a reader who opens a second contact model means the second one, and
    * there is one lower triangle to put it in.
    */
-  contactModel(): { set: string; title: string } | null {
-    let best: { set: string; title: string; used: number } | null = null
+  contactModel(): { set: string; title: string; space: PredictSpace; symmetric: boolean } | null {
+    let best: { set: string; title: string; space: PredictSpace; symmetric: boolean; used: number } | null = null
     for (const open of this.models.values()) {
       if (open.model.output.kind !== 'matrix') continue
       if (best === null || open.used > best.used) {
-        best = { set: open.set, title: open.checkpoint.title, used: open.used }
+        best = {
+          set: open.set,
+          title: open.checkpoint.title,
+          space: open.model.output.space,
+          symmetric: open.model.output.symmetric === true,
+          used: open.used,
+        }
       }
     }
-    return best === null ? null : { set: best.set, title: best.title }
+    if (best === null) return null
+    const { used: _used, ...rest } = best
+    return rest
   }
 
   /**

@@ -36,6 +36,7 @@ const SPEC: PredictedMapSpec = {
     { name: 'chr22', length: 50_818_468 },
   ],
   bin: 4_000,
+  symmetric: true,
 }
 
 const grid = contactGridOf({ input: 1_000_000, output: 1_000_000, offset: 0, bin: 4_000 })
@@ -296,5 +297,16 @@ describe('the genomes table', () => {
     const worker = workerFor()
     const answer = await ask(worker, { kind: 'genomes' })
     expect(answer.type).toBe('result')
+  })
+})
+
+describe('a map that is not symmetric', () => {
+  const ASYMMETRIC: PredictedMapSpec = { ...SPEC, symmetric: false }
+
+  it('is stored as a square, so both halves are drawn', () => {
+    // Attention is row-normalised: what i gives j is not what j gives i, and
+    // mirroring one triangle would state a direction the model never computed.
+    expect(openResultFor(ASYMMETRIC, 'predicted:attn').info['storage-mode']).toBe('square')
+    expect(openResultFor(SPEC, 'predicted:orca').info['storage-mode']).toBe('symmetric-upper')
   })
 })

@@ -89,7 +89,7 @@ export interface PredictModel {
  */
 export function coverageSpace(model: PredictModel): 'arcsinh' | 'cpm' {
   const { kind, space } = model.output
-  if (kind !== 'coverage' || space === 'log-over-expected') {
+  if (kind !== 'coverage' || space === 'log-over-expected' || space === 'attention') {
     throw new Error(
       `${model.name} answers with a contact map, not with coverage, so there is no lane to draw it in. ` +
         'Open it on a map instead.',
@@ -119,8 +119,13 @@ export type PredictOutputKind = 'coverage' | 'matrix'
  * which is what the viewer's own O/E reading of an observed map computes
  * (§5.10). That they are the same quantity is the whole reason a prediction and
  * a measurement can share a square.
+ *
+ * `attention` is the fourth and the odd one: a transformer's own routing
+ * weights (§34.16), where a *row* sums to one rather than a cell meaning
+ * anything on its own. It is a map, and it goes in a square, but it is not a
+ * contact and must not be put opposite one as though it were.
  */
-export type PredictSpace = 'arcsinh' | 'cpm' | 'log-over-expected'
+export type PredictSpace = 'arcsinh' | 'cpm' | 'log-over-expected' | 'attention'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -197,7 +202,9 @@ export function describeModel(json: string | undefined): PredictModel | string {
       'writes batch,4,length or batch,length,4.'
     )
   }
-  const spaces: PredictSpace[] = ['cpm', 'arcsinh', 'log-over-expected']
+  // Every member of the union, as a value: widening the type alone leaves
+  // this list behind, and the only sign of it is a model refused by name.
+  const spaces: PredictSpace[] = ['cpm', 'arcsinh', 'log-over-expected', 'attention']
   const space = spaces.find((known) => known === output.space) ?? null
   if (space === null) return `This model’s outputs are in an unknown space, ${JSON.stringify(output.space)}.`
 
@@ -210,10 +217,10 @@ export function describeModel(json: string | undefined): PredictModel | string {
     if (tracks.length !== 1) {
       return `This model gives a contact map and names ${tracks.length} tracks; a map is one plane, so it must name one.`
     }
-    if (space !== 'log-over-expected') {
+    if (space !== 'log-over-expected' && space !== 'attention') {
       return (
-        `This model gives a contact map in ${JSON.stringify(space)}, and this viewer draws a predicted map as ` +
-        'log fold over the distance-expected background, which is what its own O/E reading computes.'
+        `This model gives a map in ${JSON.stringify(space)}, and this viewer draws a predicted map either as ` +
+        'log fold over the distance-expected background — what its own O/E reading computes — or as attention.'
       )
     }
     if (offset !== 0) {

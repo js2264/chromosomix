@@ -20,6 +20,7 @@
 import { buildAnalysisContext } from '../analysis/context'
 import { SessionPredict } from './SessionPredict'
 import type { PredictSession } from '../predict/session'
+import type { PredictSpace } from '../predict/model'
 import { defaultParams } from '../analysis/types'
 import { recallParams } from '../analysis/memory'
 import type { RunTarget } from '../analysis/runner'
@@ -283,7 +284,7 @@ export class SessionAnalysis {
   }
 
   /** The open contact model, for the map's lower triangle (§34.14). */
-  contactModel(): { set: string; title: string } | null {
+  contactModel(): { set: string; title: string; space: PredictSpace; symmetric: boolean } | null {
     return this.predictor?.contactModel() ?? null
   }
 

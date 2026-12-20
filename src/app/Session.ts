@@ -1979,7 +1979,13 @@ export class Session {
     const session = this.analysis.predictSession()
     if (contigs === null || contigs.length === 0 || session === null) return null
     const worker = new PredictedMapWorker(
-      { set, title: model.title, contigs, bin: this.analysis.predictBin(set) ?? 1 },
+      {
+        set,
+        title: model.title,
+        contigs,
+        bin: this.analysis.predictBin(set) ?? 1,
+        symmetric: model.symmetric,
+      },
       (whichSet, contig, start, end, onProgress) => session.contacts(whichSet, contig, start, end, onProgress),
       uri,
     )
@@ -8355,7 +8361,14 @@ export class Session {
     // run (§34.14): a switch for a picture that cannot exist is worse than no
     // switch, and a link carrying `pred2` into a session with no such model
     // finds the triangle the mirror it has always been.
-    const contact = this.analysis.contactModel()
+    // **Only a map in the same units may share the square** (§34.16). The
+    // triangle's whole justification is that both halves mean the same thing:
+    // an observed O/E above the diagonal and a predicted log fold below it.
+    // Attention is a map, and it goes in a square of its own, but it is not a
+    // contact and offering it here would put two different quantities on one
+    // picture under one reading.
+    const anyModel = this.analysis.contactModel()
+    const contact = anyModel?.space === 'log-over-expected' ? anyModel : null
     return {
       on: state.lower === true,
       set,

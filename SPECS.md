@@ -20851,3 +20851,65 @@ this container's *software* WebGPU adapter ran for over twenty minutes without
 finishing, which is a fact about swiftshader and not about the model: native
 onnxruntime does one pass in 2.6 s. A machine with no GPU at all is a better
 place to run these than a machine pretending to have one.
+
+### 34.16 Attention: where a model routes information
+
+§34.13 says why attention cannot do per-base attribution — the conv tower pools
+before the transformer runs, so it is the wrong resolution by two orders of
+magnitude; four of the seven models have none; and attention is routing rather
+than contribution. This is the question it *can* answer, and the one that was
+set aside for a square to exist first: **which stretches of a window exchange
+information with which**.
+
+**It is a map, so it goes where a map goes.** `output.kind` is already
+`matrix`; what is new is a fourth space, `attention`. §34.14's grid, §34.14's
+fill and §34.15's reader all work on it unchanged, because none of them asks
+what the numbers mean. One square of a sequence model's own routing, drawn
+where a cooler is drawn.
+
+**Exposed by surgery, not by retraining.** A transformer's attention is already
+in a published `.onnx` — a `Softmax` whose output a `MatMul` consumes — it is
+simply not an output. `recipes/attention/expose.py` makes it one: reduce over
+heads, pool to a drawable number of cells, average the chosen layers, cast,
+and declare it the graph's only output. Dropping the coverage head lets
+everything downstream of the transformer be pruned, so **the attention model is
+smaller and lighter than the model it was cut from** — 348 MB against Borzoi's
+439.
+
+**One invariant settles the conversion.** A row of attention is a softmax, so
+it sums to one, and the mean of such rows still does. Yorzoi's rows come back
+at **1.0000** exactly; Borzoi's, pooled 8×, at **0.1250**, which is what an
+average pool makes of a row that summed to one. Reducing over the wrong axis
+breaks both at once, which is why this is the check and not a correlation.
+
+**One layer, where the model is large, and the reason is measured.** Keeping
+every layer's attention alive costs **6,750 MB** against **3,830 MB** for one —
+the coverage path frees each 268 MB tensor as soon as its `MatMul` has read it,
+and this one must hold it until it has pooled it. So Borzoi publishes its last
+layer, closest to the output, and the others are a flag away in the recipe.
+Yorzoi, whose attention is 156 × 156, publishes the mean of all eight.
+
+Two other things that cost a run to find. Pooling **before** reducing the heads
+looks cheaper and is not: onnxruntime has no half-precision CPU kernel for
+`AveragePool`, so handing it the raw attention casts a 268 MB tensor to 536 MB.
+And node order is not what onnxruntime plans memory from — placing the branch
+beside its softmax rather than at the end of the graph changed nothing, which
+is worth knowing before anyone tries it again.
+
+**It is drawn as a square, not as a triangle.** A row of attention sums to one,
+so what *i* gives *j* is not what *j* gives *i*: the map's `storage-mode` is
+`square` and both halves are drawn, because the two halves differ and
+mirroring would state a direction the model never computed. For the same
+reason **attention is not offered for §34.14's lower triangle**: that
+triangle's whole justification is that both halves mean the same thing, and
+putting attention opposite an observed O/E would put two different quantities
+in one picture under one reading. A predicted contact map may share a square
+with a measurement; attention gets a square of its own.
+
+**What it is not.** Not a contact. Not a contribution. Much of its mass is the
+positional prior every one of these models learns, which the viewer's own O/E
+removes (§5.10) — a control the reader can see and turn off, rather than
+arithmetic baked in here. And a shuffled control says nothing: as with Orca
+(§34.14), a model asked about sequence that is not DNA answers out of its
+distribution rather than neutrally, so the honest comparison is one real locus
+against another.

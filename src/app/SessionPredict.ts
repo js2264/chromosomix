@@ -14,6 +14,7 @@
  */
 
 import { gridOf } from '../predict/grid'
+import type { PredictSpace } from '../predict/model'
 import type {
   AnalysisContext,
   AnalysisFraming,
@@ -309,7 +310,7 @@ export class SessionPredict {
    * prediction a reader is looking at. `null` is the ordinary session, which
    * has run no such model.
    */
-  contactModel(): { set: string; title: string } | null {
+  contactModel(): { set: string; title: string; space: PredictSpace; symmetric: boolean } | null {
     return this.predict.contactModel()
   }
 
