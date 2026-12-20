@@ -851,3 +851,29 @@ contact map must obey — read from the other strand it reproduces itself flippe
 on both axes at r = 0.981. What it was **not** held to is observed micro-C: the
 authors' maps are a 34 GB download, and the comparison is the feature itself.
 Put your own map above the diagonal and judge it.
+
+### 11.9 A map from sequence alone
+
+§11.8 puts a prediction under the diagonal of a Hi-C map you already have.
+There is a second way to look at one, and it needs no Hi-C at all.
+
+Open a reference — a FASTA or a `.2bit` — run **Predicted coverage** with
+`Orca · H1-ESC · contact map (1 Mb)`, then press <kbd>Ctrl</kbd>+<kbd>P</kbd>
+and choose **The predicted map**. What comes up is an ordinary map view: zoom,
+pan, the turn, O/E, colours, tracks beside it, a PDF to export, the 2D tasks
+down the side. The only thing unusual about it is that nothing was measured to
+make it. The file panel says **0 B**, because there is no file.
+
+It behaves like a map because, to everything downstream, it is one: the model
+is served through the same client interface a cooler is, with the reference cut
+into bins of the model's own width. What it does not have, it says: no
+balancing weights (the values are already a ratio to the distance expected), no
+resolutions to step between, no stored pixels to export, and no contacts
+between two different sequences — the 1 Mb model reads one window of one
+sequence and has never been asked what two chromosomes do to each other.
+
+**How long it takes.** On a 1 Mb window at 4 kb that is two forward passes.
+In a browser on WebAssembly, the whole thing — 19 MB of weights fetched, the
+graph opened, both passes — took **1 minute 9 seconds**. Expect a wide view to
+be slower in proportion: the square only fills within 504 kb of the diagonal,
+but every megabase of view is another window.

@@ -161,6 +161,7 @@ import {
 import { circleResolverFrom } from './circleIndex'
 import type { LowerPresentation } from '../ui/LowerReading'
 import { PredictedSquare } from '../ui/PredictedSquare'
+import { PREDICTED_SCHEME, PredictedMapWorker } from '../predict/mapReader'
 import type { MatrixResult } from '../worker/protocol'
 import { rereading, type LowerRead } from '../ui/compare'
 import { binsForLength } from '../analysis/context'
@@ -1940,12 +1941,52 @@ export class Session {
 
   private warming = false
 
-  private clientOf(): ReaderClient {
+  private clientOf(uri?: string): ReaderClient {
+    // **A predicted map is read by a client of its own** (§34.15). Everything
+    // downstream — the open, the contigs table, every block, the ladder, the
+    // export — goes through one object, so serving a model through a second
+    // client is the whole of what it takes to make the map view draw a
+    // prediction with no file behind it. The view cannot tell, because there
+    // is nothing to tell: it asks for blocks and gets blocks.
+    const where = uri ?? this.store.state?.uri ?? ''
+    if (where.startsWith(PREDICTED_SCHEME)) {
+      const predicted = this.predictedClientFor(where)
+      if (predicted !== null) return predicted
+    }
     if (this.reader === null) {
       this.reader = new ReaderClient()
       this.reader.onNotice = (done, total, note) => this.notice(done, total, note)
     }
     return this.reader
+  }
+
+  /**
+   * The client that serves `predicted:<set>`, built the first time it is asked
+   * for and kept while that model is open.
+   *
+   * `null` where the set names no open contact model — a link carrying a
+   * predicted map into a session that has not run one, which is the ordinary
+   * way to arrive at a stale address. The open then fails by the usual path
+   * and says so, rather than drawing an empty square.
+   */
+  private predictedClientFor(uri: string): ReaderClient | null {
+    const set = uri.slice(PREDICTED_SCHEME.length)
+    const held = this.predictedReaders.get(set)
+    if (held !== undefined) return held
+    const model = this.analysis.contactModel()
+    if (model === null || model.set !== set) return null
+    const contigs = this.analysis.predictReference(set)
+    const session = this.analysis.predictSession()
+    if (contigs === null || contigs.length === 0 || session === null) return null
+    const worker = new PredictedMapWorker(
+      { set, title: model.title, contigs, bin: this.analysis.predictBin(set) ?? 1 },
+      (whichSet, contig, start, end, onProgress) => session.contacts(whichSet, contig, start, end, onProgress),
+      uri,
+    )
+    const client = new ReaderClient(worker as unknown as Worker)
+    client.onNotice = (done, total, note) => this.notice(done, total, note)
+    this.predictedReaders.set(set, client)
+    return client
   }
 
   /**
@@ -2576,7 +2617,7 @@ export class Session {
     this.compare.carry(uri)
     this.opening = uri
     this.noteGrant(uri, source)
-    const client = this.clientOf()
+    const client = this.clientOf(uri)
     // A spinner until the worker has something to say, and a bar and a cancel
     // from the first word onward. Only the three indexless containers ever say
     // anything (§3.7, §3.8, §3.9); every other open resolves before the first
@@ -8446,6 +8487,9 @@ export class Session {
   /** The predicted map, held across views so a pan back costs no pass (§34.14). */
   private square: PredictedSquare | null = null
 
+  /** A client per predicted map, kept while its model is open (§34.15). */
+  private readonly predictedReaders = new Map<string, ReaderClient>()
+
   private lowerProps(state: ViewState): {
     lower?: LowerPresentation
     lowerRead?: LowerRead
@@ -8458,6 +8502,49 @@ export class Session {
       ...(lowerRead === undefined ? {} : { lowerRead }),
       ...(lower?.predicted == null ? {} : { predictedSquare: (data) => this.predictedSquareFor(lower.predicted!.set ?? '', data) }),
     }
+  }
+
+  /**
+   * The predicted map a contact model would draw, where one is open (§34.15).
+   *
+   * What the command needs to offer itself: a title to show, and the address
+   * to go to. `null` is every session that has not run a contact model, which
+   * is almost all of them.
+   */
+  predictedMapOffer(): { uri: string; title: string } | null {
+    const model = this.analysis.contactModel()
+    if (model === null) return null
+    const contigs = this.analysis.predictReference(model.set)
+    if (contigs === null || contigs.length === 0) return null
+    return { uri: `${PREDICTED_SCHEME}${model.set}`, title: model.title }
+  }
+
+  /**
+   * Open the predicted map as a map of its own (§34.15).
+   *
+   * Lands on the sequence the reader is already looking at, and on its first
+   * megabase where they are looking at nothing in particular: a whole human
+   * chromosome of predicted square is thousands of forward passes, and the
+   * reader asked to see a prediction, not to start one.
+   */
+  openPredictedMap(): void {
+    const offer = this.predictedMapOffer()
+    if (offer === null) return
+    const here = this.predictWindow()
+    const contigs = this.analysis.predictReference(offer.uri.slice(PREDICTED_SCHEME.length)) ?? []
+    const first = contigs[0]
+    const where =
+      here !== null
+        ? { contig: here.contig, start: here.start, end: here.end }
+        : first === undefined
+          ? null
+          : { contig: first.name, start: 0, end: Math.min(first.length, 1_000_000) }
+    if (where === null) return
+    this.navigate({
+      uri: offer.uri,
+      view: 'region',
+      region: `${where.contig}:${where.start}-${where.end}`,
+    })
   }
 
   /**

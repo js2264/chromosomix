@@ -135,6 +135,15 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   beyond it, where a base merely has a seam — so windows step by half a megabase and **every pair
   within 504 kb of each other is predicted and no pair further apart is**, which is the 1 Mb model's
   own reach and is said in words rather than left as a blank to puzzle over.
+  And a predicted map can now be opened as **a map of its own, with no file behind it** (§34.15):
+  a reference, a checkpoint, and a square that nothing was measured to make. *The predicted map* in
+  the command palette opens `predicted:<model>` — an ordinary map view, with navigation, the
+  resolution ladder, O/E, the colour scale, tracks beside it, the PDF it exports and the 2D tasks,
+  because the model is served through the same client a cooler is. The reference is cut into bins of
+  the model's own width, and what a prediction has not got it says: no balancing weights (the values
+  are already a ratio to the distance expected), no resolutions to step between, no stored pixels,
+  no contacts between two sequences, and 0 B of source. On chr21 at 4 kb a 1 Mb square is two
+  forward passes and took 1 minute 9 seconds in a browser on WebAssembly, weights and all.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

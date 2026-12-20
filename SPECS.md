@@ -20794,3 +20794,60 @@ a log fold hovering about 0 at short range and falling to −0.39 by a megabase.
 an assembly gap would read as a strong uniform contact rather than as nothing,
 and the `max_n_fraction` guard matters here more than it does for a coverage
 model, where an unreadable window merely goes blank.
+
+### 34.15 A map with no file behind it
+
+§34.14 put a prediction under the diagonal of a map that was already open. This
+is the other half, and the end of the road this feature has been walking: a
+square with **no file at all**. A reference, a checkpoint, and the picture is
+what the model says the Hi-C would look like. Nothing measured, nothing
+downloaded but the weights.
+
+**The model is the file.** The whole map view — navigation, the resolution
+ladder, the turn, O/E, the colour scale, the tracks beside it, the PDF it
+exports, the 2D tasks — is written against one thing: a client that answers
+`matrix`. So that is what a predicted map is. `ReaderClient` takes its worker
+by injection, which means a page-side object answering the reader's protocol
+from forward passes gets the client's caching, its correlation of ids and its
+cancellation for nothing, and `RegionView` cannot tell the difference because
+there is none to tell: it asks for blocks and gets blocks.
+
+**Its address is a scheme**, `predicted:<set>`, rather than a flag on the
+state. What is open really is a different map — its own bins, its own contigs
+table, its own resolution — so everything that routes on a uri routes this
+correctly without being told that models exist: the breadcrumb, the tab, the
+link a reader copies. The router hands it a source that names itself and is
+never read, because the open is answered without looking at one; returning
+nothing instead would have put the reader on the file picker, hunting for a
+file that does not exist and never will.
+
+**The bin table is the model's.** A cooler's bins come from its own file; these
+are the reference cut into bins of the model's output width, laid end to end,
+so a bin index means the same kind of thing it means in a cooler and every
+coordinate the UI computes is right without knowing where the numbers came
+from. `open` answers with that table's size, `contigs` with the reference's own
+names and lengths, `range` with a window resolved against it, and `matrix` with
+the prediction.
+
+**What it says it has not got.** No weights — a prediction is already a ratio
+to the distance expected, which is what balancing a measured map is *for*. No
+rungs and no cells: nothing to step between. No sum and no non-zero count:
+nothing was stored to count, and the file panel reads **0 B**, which is the
+truth. Everything else a reader can be asked — a pairs file, a scan, an export
+of stored pixels — is about a file, and is refused by name.
+
+**Reached from the palette**, where *The predicted map* is offered always and
+greyed where no contact model has been run, with the hint that says what to run
+first: a reader who has not met this should find out it exists. It opens on the
+sequence they are already looking at, and on its first megabase otherwise — a
+whole human chromosome of predicted square is thousands of forward passes, and
+the reader asked to see a prediction, not to start one.
+
+**Measured.** On chr21:31,500,000–32,500,000 at 4 kb, the square is 251 × 251
+cells over two windows of the model, and in a browser running onnxruntime's
+**WebAssembly** backend the whole run — fetching 19 MB of weights, opening the
+graph, two forward passes — took **1 minute 9 seconds**. The same work under
+this container's *software* WebGPU adapter ran for over twenty minutes without
+finishing, which is a fact about swiftshader and not about the model: native
+onnxruntime does one pass in 2.6 s. A machine with no GPU at all is a better
+place to run these than a machine pretending to have one.

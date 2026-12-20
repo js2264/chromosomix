@@ -546,6 +546,24 @@ export class PredictSession {
     return best === null ? null : { set: best.set, title: best.title }
   }
 
+  /**
+   * The reference a set was opened over, as a predicted map's bin table (§34.15).
+   *
+   * In the order the model was given them, which is the order the map's bins
+   * run in: a bin index is only a position if the table it indexes is the one
+   * the picture was drawn from.
+   */
+  referenceOf(set: string): Array<{ name: string; length: number }> | null {
+    const open = this.models.get(set)
+    if (open === undefined) return null
+    return [...open.lengths].map(([name, length]) => ({ name, length }))
+  }
+
+  /** The bases one of a set's output values covers: a predicted map's resolution. */
+  binOf(set: string): number | null {
+    return this.models.get(set)?.model.output.bin ?? null
+  }
+
   /** Whether this set's model answers with a contact map rather than tracks. */
   isContactModel(set: string): boolean {
     return this.models.get(set)?.model.output.kind === 'matrix'

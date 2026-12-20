@@ -2439,6 +2439,22 @@ export class App implements SessionHost {
         run: () => this.addFileDialog(),
       },
       {
+        id: 'predicted-map',
+        group: 'View',
+        title: 'The predicted map',
+        hint:
+          'Draw what a sequence model says this genome’s contacts should look like, as a map of its own — ' +
+          'no Hi-C file behind it. Run Predicted coverage with a contact model first.',
+        // Offered always and greyed where there is nothing to open, as the
+        // palette's own doctrine asks: a reader who has not met this should
+        // find out it exists, and the hint says what to do about it.
+        // Called optionally, as every command that reaches into a session
+        // must be: the palette is built against whatever session is current,
+        // and a test's stand-in implements the parts its own test needs.
+        enabled: this.current?.predictedMapOffer?.() != null,
+        run: () => this.current?.openPredictedMap?.(),
+      },
+      {
         id: 'connect-folder',
         group: 'File',
         // *Connect*, because that is what happens to a folder everywhere else in

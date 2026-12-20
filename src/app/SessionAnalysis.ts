@@ -287,6 +287,16 @@ export class SessionAnalysis {
     return this.predictor?.contactModel() ?? null
   }
 
+  /** The reference a contact model was opened over (§34.15). */
+  predictReference(set: string): Array<{ name: string; length: number }> | null {
+    return this.predictor?.referenceOf(set) ?? null
+  }
+
+  /** A contact model's bin, which is its map's resolution (§34.15). */
+  predictBin(set: string): number | null {
+    return this.predictor?.binOf(set) ?? null
+  }
+
   /** The predict session itself, for the square that draws a predicted map. */
   predictSession(): PredictSession | null {
     return this.predictor?.session() ?? null

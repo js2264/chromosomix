@@ -313,6 +313,16 @@ export class SessionPredict {
     return this.predict.contactModel()
   }
 
+  /** The reference a contact model was opened over, for its map's bins (§34.15). */
+  referenceOf(set: string): Array<{ name: string; length: number }> | null {
+    return this.predict.referenceOf(set)
+  }
+
+  /** A contact model's bin, which is its map's resolution (§34.15). */
+  binOf(set: string): number | null {
+    return this.predict.binOf(set)
+  }
+
   /** The session itself, for the square that reads its predicted windows. */
   session(): PredictSession {
     return this.predict
