@@ -143,6 +143,44 @@ export function rememberMapTab(tab: 'map' | 'lower'): void {
   openTab = tab
 }
 
+/**
+ * Whether two lower-reading presentations derive the same triangle (§5.10).
+ *
+ * The list that decides whether the triangle has to be computed again, pulled
+ * out of {@link LowerReading.sync} so it can be held to in a test — because a
+ * field missing from it is a control that does nothing, silently, and one was.
+ *
+ * **The predicted map was missing.** Pressing its switch reported *nothing
+ * changed*, `MatrixPanel.rederive` returned before deriving anything, and the
+ * only thing that moved was the switch's own label: the triangle went on
+ * showing the reading it already had, which is the map again, so both halves
+ * looked identical because they were (§34.14b). The *model* matters as well as
+ * the switch — a second contact model is a different picture under the same
+ * `on`.
+ */
+export function samePresentation(
+  held: LowerPresentation | undefined,
+  next: LowerPresentation | undefined,
+): boolean {
+  return (
+    (held?.on === true) === (next?.on === true) &&
+    held?.scores.current === next?.scores.current &&
+    held?.derive.normalise === next?.derive.normalise &&
+    (held?.derive.expected === true) === (next?.derive.expected === true) &&
+    (held?.derive.smooth ?? '0') === (next?.derive.smooth ?? '0') &&
+    (held?.derive.correlate === true) === (next?.derive.correlate === true) &&
+    (held?.derive.baseline === true) === (next?.derive.baseline === true) &&
+    (held?.derive.alongArms === true) === (next?.derive.alongArms === true) &&
+    armsKey(held?.derive.arms) === armsKey(next?.derive.arms) &&
+    held?.read?.balance === next?.read?.balance &&
+    held?.read?.value === next?.read?.value &&
+    (held?.predicted?.on === true) === (next?.predicted?.on === true) &&
+    (held?.predicted?.on === true || next?.predicted?.on === true
+      ? held?.predicted?.set === next?.predicted?.set
+      : true)
+  )
+}
+
 /** What the predicted-map switch says it does. */
 const PREDICTED_HINT =
   'Draw what a sequence model predicts this square should look like below the diagonal, against the ' +
@@ -510,18 +548,7 @@ export class LowerReading {
    *   O/E, the despeckle and the read. A change of colours alone is a repaint.
    */
   sync(next: LowerPresentation | undefined, held: LowerPresentation | undefined): boolean {
-    const same =
-      (held?.on === true) === (next?.on === true) &&
-      held?.scores.current === next?.scores.current &&
-      held?.derive.normalise === next?.derive.normalise &&
-      (held?.derive.expected === true) === (next?.derive.expected === true) &&
-      (held?.derive.smooth ?? '0') === (next?.derive.smooth ?? '0') &&
-      (held?.derive.correlate === true) === (next?.derive.correlate === true) &&
-      (held?.derive.baseline === true) === (next?.derive.baseline === true) &&
-      (held?.derive.alongArms === true) === (next?.derive.alongArms === true) &&
-      armsKey(held?.derive.arms) === armsKey(next?.derive.arms) &&
-      held?.read?.balance === next?.read?.balance &&
-      held?.read?.value === next?.read?.value
+    const same = samePresentation(held, next)
     if (next !== undefined) {
       this.transform = next.scale.transform
       this.colormap = next.scale.colormap

@@ -20,6 +20,7 @@ import {
   type Axis,
 } from '../../src/predict/contacts'
 import { outputOf, weightAt, windowCount } from '../../src/predict/grid'
+import { samePresentation, type LowerPresentation } from '@/ui/LowerReading'
 
 /** Orca's own geometry: 1 Mb in, 250 bins of 4,000 out. */
 const ORCA = { input: 1_000_000, output: 1_000_000, offset: 0, bin: 4_000 }
@@ -262,5 +263,45 @@ describe('what the note says about this view', () => {
   it('still says what is coming where the rest is being computed', () => {
     const said = contactNote({ filled: 50, blank: 50, beyond: 0 }, orca, 10)
     expect(said).toBe('50% predicted · the rest is still being computed')
+  })
+})
+
+describe('the lower reading knows the predicted switch moved', () => {
+  // The defect this guards: `LowerReading.sync` compares every field of the
+  // lower presentation to decide whether the triangle must be derived again,
+  // and `predicted` was missing from the list. Pressing the switch therefore
+  // reported *nothing changed*, `rederive` returned before deriving anything,
+  // and the only thing that moved was the switch's own label — so the triangle
+  // went on showing the reading it already had, which is the map again. Both
+  // halves then looked identical, because they were.
+  const base = {
+    on: true,
+    set: false,
+    scores: { choices: [], current: 'counts', onChange: () => {} },
+    derive: {},
+    scale: { transform: 'log10', colormap: 'default' },
+    onToggle: () => {},
+  } as unknown as LowerPresentation
+  const withPredicted = (on: boolean, set = 'orca') =>
+    ({
+      ...base,
+      predicted: { on, set, model: 'Orca', onToggle: () => {} },
+    }) as unknown as LowerPresentation
+
+  it('is not the same presentation when the switch is pressed', () => {
+    expect(samePresentation(withPredicted(false), withPredicted(true))).toBe(false)
+  })
+
+  it('is not the same presentation when a second model takes the triangle', () => {
+    expect(samePresentation(withPredicted(true, 'orca'), withPredicted(true, 'other'))).toBe(false)
+  })
+
+  it('is the same presentation when nothing about the prediction moved', () => {
+    expect(samePresentation(withPredicted(true), withPredicted(true))).toBe(true)
+  })
+
+  it('is not the same when the prediction is offered where it was not', () => {
+    expect(samePresentation(base, withPredicted(false))).toBe(true)
+    expect(samePresentation(base, withPredicted(true))).toBe(false)
   })
 })

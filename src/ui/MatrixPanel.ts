@@ -6873,6 +6873,27 @@ export class MatrixPanel {
   }
 
   /**
+   * Where the predicted triangle's values come from, set after the fact (§34.14b).
+   *
+   * **A panel outlives the moment it was built in, and this is the one option
+   * that arrives later than all the others.** A reader opens a map and *then*
+   * runs a model over it — always, in that order, because you have to be
+   * looking at something to want a prediction under it — so every panel is
+   * constructed when `lowerPresentation` still offers no predicted map and
+   * `predictedSquare` is therefore absent. The switch arrives afterwards with
+   * the lower reading, which `rederive` does refresh; the callback it asks did
+   * not, so the triangle could be switched on, say it was on, and quietly draw
+   * the map's own reading instead. Both halves then looked identical, which is
+   * exactly what they were.
+   *
+   * Refreshed on every `rederive` from the session, which is what runs when a
+   * model finishes and when the switch is pressed.
+   */
+  setPredictedSquare(predictedSquare: MatrixPanelOptions['predictedSquare']): void {
+    this.options.predictedSquare = predictedSquare
+  }
+
+  /**
    * Re-run the derivation over the block in hand and swap the values in.
    *
    * {@link rederive}'s tail, split out because it has a second caller that

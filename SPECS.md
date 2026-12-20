@@ -21080,3 +21080,22 @@ a reach is a fact about the checkpoint, and what a reader needs is a fact about 
 them. Below a band of twelve cells it adds the count and the width that would show it — *That is 7
 cells of 146 here: zoom to about 1 Mb to see it* — and above it the reach alone, which is already
 legible.
+
+**Two reasons it could not have worked.** Driving §34.14 found that the switch had never done
+anything, for two omissions of the same kind — a thing that arrives *after* the panel was built.
+
+`LowerReading.sync` compares every field of the lower presentation to decide whether the triangle
+must be derived again, and `predicted` was not in the list: pressing the switch returned *same*,
+`MatrixPanel.rederive` took its early exit, and the only thing that moved was the switch's own
+label. The list is now `samePresentation`, a named function with a test on it, because a field
+missing from an equality list is a control that does nothing, silently.
+
+And `predictedSquare` — the callback the triangle asks for its values — was read once, from
+`lowerProps`, when the panel was constructed. A reader opens a map and *then* runs a model over it,
+always, because you have to be looking at something to want a prediction under it; so every panel
+was built when `lowerPresentation` still offered no predicted map, and the callback was absent
+exactly when it was finally wanted. `relower` refreshed the switch and not the thing the switch
+asks. It is now set by `setPredictedSquare` on every re-derive.
+
+Together they made a control that reported itself on, drew the map's own reading, and said nothing
+— which is the worst of the three ways to be wrong.

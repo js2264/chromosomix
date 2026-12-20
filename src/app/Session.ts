@@ -8009,6 +8009,11 @@ export class Session {
     // offers the baseline along its arms or takes it away (§8.15), and the
     // derivation below is of whichever score the state resolves to *now*.
     this.current?.panel?.offerScores(scoreChoices(this.scoreProps(state)), this.scoreOf(state).id)
+    // **And where the predicted triangle's values come from** (§34.14b). This
+    // is the path a model finishing takes and the path the switch takes, and
+    // the panel was built before either: without this the switch arrives and
+    // the thing it asks does not.
+    this.current?.panel?.setPredictedSquare?.(this.lowerProps(state).predictedSquare)
     this.current?.panel?.rederive(
       this.derivePresentation(state),
       undefined,
@@ -10442,7 +10447,12 @@ export class Session {
     view.panel.setCircle(this.circleFor(state))
     // A map kept across a navigation was built with the lower reading of the
     // state it was built for (§5.10); this is the one it is shown under.
-    if (reused) view.panel.relower(this.lowerPresentation(state) ?? null)
+    if (reused) {
+      // **With the square's source**, not the switch alone (§34.14b): the panel
+      // was built before any model was run, so it has no `predictedSquare` to ask.
+      view.panel.setPredictedSquare(this.lowerProps(state).predictedSquare)
+      view.panel.relower(this.lowerPresentation(state) ?? null)
+    }
     this.showContent(view.el, {
       sideEl: view.sideEl,
       panel: view.panel,

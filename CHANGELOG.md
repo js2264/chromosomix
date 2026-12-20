@@ -201,6 +201,16 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   cells wide, which looks exactly like the triangle above it and is a very good way to go looking for
   a bug that is not there. The note now reads: *predicted within 504 kb of the diagonal — as far as
   one window reaches. That is 7 cells of 146 here: zoom to about 1 Mb to see it.*
+- **Fixed: the predicted triangle's switch did nothing (§34.14b).** Two omissions, both of the same
+  kind — a thing that arrives *after* the panel was built. `LowerReading.sync` compares every field
+  of the lower reading to decide whether the triangle must be derived again, and the predicted map
+  was missing from the list, so pressing the switch reported *nothing changed* and the derivation
+  returned before running: the only thing that moved was the switch's own label. And `predictedSquare`,
+  the callback the triangle asks for its values, was set once at construction — but a map is open
+  *before* a model is run over it, always, so it was never there when it was finally wanted. Together
+  the predicted map could be switched on, say it was on, and quietly go on drawing the map's own
+  reading, which is why both halves of the square looked identical. The equality list is now a named
+  function with a test on it, and the callback is refreshed on every re-derive.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫
