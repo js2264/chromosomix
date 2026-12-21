@@ -28,6 +28,8 @@ import type {
 } from '../types'
 import type { SeqPart } from '../../genome/sequenceEdit'
 import type { BinVector } from './binVector'
+import type { Attribution } from '../../predict/attribution'
+import type { PredictedRow, PredictedSetSpec, PredictedWindow } from './predicted'
 import type { AnalysisFraming, Params, TaskResult } from '../../analysis/types'
 import type { TaskInputs } from '../../analysis/worker/protocol'
 import type { S3Credential } from '../../s3/sigv4'
@@ -212,6 +214,12 @@ export interface AnnotationResultMap {
   drop: null
   cancel: null
   reads: ReadWindow
+  'predict-set': null
+  'predict-row': null
+  'predict-windows': { windows: number; bytes: number }
+  'predict-attribution': null
+  'predict-drop': null
+  residues: Array<Uint8Array | null>
   edit: null
   find: FindResult
 }
@@ -244,6 +252,23 @@ export type AnnotationRequest =
       kind: 'sample'
       entry: string
       regions: Region[]
+      /**
+       * The stretches the reader can actually see, where {@link regions} is
+       * wider than them.
+       *
+       * Every sample is fetched with half a view of margin on each side
+       * (`FETCH_PAD`), so a pan of up to half a screen costs no read — which
+       * is right for a file, where the margin is bytes already on their way,
+       * and wrong for a lane whose values are *computed*: a 50 % margin is
+       * 50 % more of a GPU's time, spent on a stretch nobody has looked at.
+       * A predicted lane therefore works to this and draws whatever it holds
+       * of the wider span (§34.4), and the browse cap it is judged against
+       * means the number of bases it says it means.
+       *
+       * Absent where the caller did not pad — an exact read for a figure —
+       * and then {@link regions} is already what is on screen.
+       */
+      view?: Region[]
       /** Drives the file's own zoom-level choice; `basesPerSpan` in bbi's terms. */
       basesPerPixel: number
       /**
@@ -335,6 +360,26 @@ export type AnnotationRequest =
     }
   | { id: number; kind: 'drop'; entry: string }
   /**
+   * A set of predicted windows, and the rows that read it (§34.4).
+   *
+   * Four requests rather than one, because they happen at four different times:
+   * a set is declared when a model is first run against a reference, a row when
+   * a track of it is put on the card, windows whenever the page has computed or
+   * found some, and a set is dropped with its last row. A row is a `drop` like
+   * any other entry.
+   */
+  | { id: number; kind: 'predict-set'; spec: PredictedSetSpec }
+  | { id: number; kind: 'predict-row'; entry: string; row: PredictedRow }
+  | { id: number; kind: 'predict-windows'; set: string; windows: PredictedWindow[] }
+  | { id: number; kind: 'predict-attribution'; set: string; attribution: Attribution | null }
+  | { id: number; kind: 'predict-drop'; set: string }
+  /**
+   * The residues of a few windows of a loaded reference, whole: what a sequence
+   * model reads (§34.3). `bases`' budget is a frame's, and a model window is
+   * 16 kb that must all arrive; `null` for a region the reference cannot answer.
+   */
+  | { id: number; kind: 'residues'; entry: string; regions: Region[] }
+  /**
    * A reference's bases as the reader has edited them (§8.8): every touched
    * sequence's parts, under the axis's names, and the key they are known by —
    * `''`, with no parts, for none. From here on the residues, their GC, a find
@@ -402,6 +447,9 @@ export type AnnotationResponse =
   // called `load` — that is already a *request* kind here, and one word for two
   // unrelated messages in one protocol is how a switch ends up in the wrong arm.
   | { type: 'busy'; fraction: number }
+  // Unsolicited too: windows of a predicted set that a lane needed and the set
+  // does not hold (§34.4). No id; the page decides whether to compute them.
+  | { type: 'wants'; set: string; contig: string; windows: number[] }
 
 /**
  * The two BBI magic numbers, little-endian as written.

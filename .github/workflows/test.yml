@@ -215,7 +215,17 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: widgets/r
-          extra-packages: any::rcmdcheck, bioc::BiocCheck
+          # **BH is pinned, and not by choice.** `BiocParallel` 1.46.0 vendors
+          # its own patched copy of Boost.Interprocess — `boost_patch_1_87/` —
+          # whose `segment_manager.hpp` calls `pr.construct_n(ptr, num)`, while
+          # Boost from 1.88 on declares `construct_n(void*, SegmentManager*,
+          # std::size_t)`. Against a newer BH the two disagree about the
+          # arity of one call and the package will not compile, which is why
+          # this job was red while `widgets-windows` — which installs binaries
+          # and compiles nothing — was green. 1.87.0-1 is the version the
+          # vendored patch was written against. Drop the pin when a
+          # BiocParallel release carries a patch for the newer Boost.
+          extra-packages: any::rcmdcheck, bioc::BiocCheck, BH@1.87.0-1
           needs: check
       - name: The R widget's check and tests
         uses: r-lib/actions/check-r-package@v2

@@ -1,0 +1,59 @@
+{
+ "format": "gcp-onnx/1",
+ "experiment": {
+  "name": "Enformer \u00b7 K562 \u00b7 5 tracks",
+  "source": "EleutherAI/enformer-official-rough (CC-BY-4.0), human head sliced to K562",
+  "architecture": "Enformer (Avsec et al. 2021): conv tower and transformer; 128 bp bins"
+ },
+ "tracks": [
+  "DNASE_K562",
+  "CAGE_K562",
+  "H3K4ME3_K562",
+  "CTCF_K562",
+  "POLR2A_K562"
+ ],
+ "descriptions": {
+  "DNASE_K562": "Enformer prediction of DNASE:K562 (ENCFF413AHU)",
+  "CAGE_K562": "Enformer prediction of CAGE:chronic myelogenous leukemia cell line:K562 (CNhs11250)",
+  "H3K4ME3_K562": "Enformer prediction of CHIP:H3K4me3:K562 (ENCFF814IYI)",
+  "CTCF_K562": "Enformer prediction of CHIP:CTCF:K562 (ENCFF405AYC)",
+  "POLR2A_K562": "Enformer prediction of CHIP:POLR2A:K562 (ENCFF547IOW)"
+ },
+ "groups": {
+  "accessibility": [
+   "DNASE_K562"
+  ],
+  "transcription initiation": [
+   "CAGE_K562"
+  ],
+  "chromatin and factors": [
+   "H3K4ME3_K562",
+   "CTCF_K562",
+   "POLR2A_K562"
+  ]
+ },
+ "input": {
+  "name": "sequence",
+  "layout": "batch,length,4",
+  "length": 196608,
+  "alphabet": "ACGT",
+  "unknown": "zeros",
+  "max_n_fraction": 0.05
+ },
+ "output": {
+  "length": 114688,
+  "offset": 40960,
+  "bin": 128,
+  "space": "cpm",
+  "names": {
+   "coverage": [
+    "DNASE_K562",
+    "CAGE_K562",
+    "H3K4ME3_K562",
+    "CTCF_K562",
+    "POLR2A_K562"
+   ]
+  }
+ },
+ "params": 251221292
+}

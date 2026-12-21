@@ -579,6 +579,42 @@ export function rangeToUnits(
   return null
 }
 
+/**
+ * The locus a unit interval covers **when it lies within one sequence**, and
+ * `null` when it spans more than one or reaches past the assembly.
+ *
+ * {@link unitsToRange} answers for any interval by naming the sequence under
+ * its midpoint and clipping to it, which is right for a label — a view across a
+ * junction is *mostly* on one sequence and that is what to call it — and wrong
+ * for anything that then treats the answer as the region the reader is looking
+ * at. Predicting is the case that found it (§34.7): over a whole genome the
+ * midpoint of S288c's 12.16 Mb falls in chromosome X, so *the window on screen*
+ * resolved to all 745 kb of chromosome X and a run quietly predicted it.
+ *
+ * So: a second question, asked where the answer has to be a real window rather
+ * than a name for the view.
+ */
+export function unitsWithinOneContig(assembly: Assembly, units: [number, number]): LocusRange | null {
+  const [from, to] = units
+  if (!(to > from)) return null
+  let at = 0
+  for (const contig of assembly.contigs) {
+    const end = at + contig.length
+    if (from >= at && to <= end) {
+      return {
+        contig: contig.name,
+        start: Math.max(0, Math.round(from - at)),
+        end: Math.min(contig.length, Math.round(to - at)),
+      }
+    }
+    // Past this one's end and not inside it: either it straddles the junction
+    // or it is further along. Either way this is not the sequence.
+    if (to <= end) return null
+    at = end
+  }
+  return null
+}
+
 /** The locus a genome-wide unit interval covers, clipped to one sequence. */
 export function unitsToRange(assembly: Assembly, units: [number, number]): LocusRange | null {
   let at = 0

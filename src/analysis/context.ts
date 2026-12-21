@@ -26,11 +26,14 @@ import type {
   ContextContig,
   ContextGenome,
   Params,
+  PredictContext,
 } from './types'
 
 /** The parts of an open file this needs, named so nothing imports `Session`. */
 export interface ContextInput {
   uri: string
+  /** What the session knows about sequence models (§34.7), where it knows anything. */
+  predict?: PredictContext
   /** See {@link AnalysisContext.memoryKey}. */
   memoryKey?: string
   layout: LayoutKind
@@ -156,6 +159,7 @@ export function buildAnalysisContext(input: ContextInput): AnalysisContext {
     framing: input.framing,
     blockLoaded: input.blockLoaded,
     blockBytes: input.blockBytes,
+    ...(input.predict === undefined ? {} : { predict: input.predict }),
     ...(input.resolutions === undefined || input.resolutions.length === 0
       ? {}
       : { resolutions: [...input.resolutions] }),

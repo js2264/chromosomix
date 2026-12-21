@@ -77,6 +77,7 @@ export const KEY_ORDER = [
   'lower',
   'score2',
   'oe2',
+  'pred2',
   'smooth2',
   'transform2',
   'colormap2',
@@ -120,6 +121,7 @@ const OPTIONAL_KEYS = [
   'lower',
   'score2',
   'oe2',
+  'pred2',
   'smooth2',
   'transform2',
   'colormap2',
@@ -374,6 +376,8 @@ export function parseViewState(hash: string): ViewState | null {
   if (score2 !== undefined && score2 !== '') state.score2 = score2
   const oe2 = raw.get('oe2')
   if (oe2 !== undefined) state.oe2 = oe2 === '1' || oe2 === 'true'
+  const pred2 = raw.get('pred2')
+  if (pred2 !== undefined) state.pred2 = pred2 === '1' || pred2 === 'true'
   const smooth2 = raw.get('smooth2')
   if (smooth2 !== undefined && smooth2 !== '' && parseSmooth(smooth2) !== null) state.smooth2 = smooth2
   const transform2 = raw.get('transform2')
@@ -594,6 +598,7 @@ export const LOWER_KEYS = [
   'lower',
   'score2',
   'oe2',
+  'pred2',
   'smooth2',
   'transform2',
   'colormap2',
@@ -611,6 +616,7 @@ export const LOWER_READING_KEYS = [
   'lower',
   'score2',
   'oe2',
+  'pred2',
   'smooth2',
   'transform2',
   'colormap2',

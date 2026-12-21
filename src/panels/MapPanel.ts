@@ -174,6 +174,13 @@ export interface MapPanelProps {
   uri: string
   source: SourceSpec
   /**
+   * A reader for this cell's address, where the session has one of its own
+   * (§34.19): a predicted map or a 3D model's distances, served from the page
+   * rather than from a file. `undefined`, or `null` from it, and the cell makes
+   * the file reader it always made.
+   */
+  clientFor?(uri: string): ReaderClient | null
+  /**
    * What this panel may spend on one block, now.
    *
    * A function, not a number: the share shrinks as maps are added and the panel
@@ -439,7 +446,7 @@ export class MapPanel {
   private panel: MatrixPanel | null = null
   /** The deck's reserved lane room, held until there is a panel to give it to. */
   private laneFloor: Record<LaneEdge, number> = { top: 0, right: 0, bottom: 0, left: 0 }
-  private readonly client = new ReaderClient()
+  private readonly client: ReaderClient
   private readonly body = el('div', { class: 'deck-body' })
   private readonly note = el('p', { class: 'deck-note' })
   /** Kept apart from {@link note}: one is about the read, the other the lock. */
@@ -782,6 +789,12 @@ export class MapPanel {
   private sequencesAsked: string | null = null
 
   constructor(private readonly props: MapPanelProps) {
+    // **A computed map is a map** (§34.19). A cell of the deck reads through a
+    // client like every other, so the only thing a model's square needed to sit
+    // in one was for the client to be *asked for* rather than assumed. `null`
+    // from the session — an ordinary file, or a computed address with nothing
+    // behind it — and this is the file reader it always was.
+    this.client = props.clientFor?.(props.uri) ?? new ReaderClient()
     // The *file's* name only, until a reader says otherwise. The entry beside it
     // is the picker below, and a heading that printed `rep1.mcool::1000` and
     // then offered `::1000` again would be saying the same thing twice, once as

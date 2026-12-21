@@ -687,3 +687,177 @@ describe('a column beside a map', () => {
     expect(written('bottom', column({ start: -100, end: 30 }))).toEqual(['175 features in view'])
   })
 })
+
+/**
+ * The same stub, with a tape in it: what was written, what was filled and what
+ * was stroked, so a mark that is *drawn* can be asserted as well as a box that
+ * is handed back.
+ */
+function recordingContext(): {
+  ctx: CanvasRenderingContext2D
+  texts: string[]
+  strokes: Array<{ colour: string; width: number }>
+  fills: string[]
+  paths: number
+} {
+  const texts: string[] = []
+  const strokes: Array<{ colour: string; width: number }> = []
+  const fills: string[] = []
+  const state = { fillStyle: '', strokeStyle: '', lineWidth: 1, paths: 0 }
+  const noop = (): void => {}
+  const ctx = {
+    save: noop,
+    restore: noop,
+    translate: noop,
+    rotate: noop,
+    strokeText: noop,
+    moveTo: noop,
+    lineTo: noop,
+    beginPath: () => void state.paths++,
+    stroke: () => strokes.push({ colour: state.strokeStyle, width: state.lineWidth }),
+    fillRect: () => fills.push(state.fillStyle),
+    strokeRect: () => strokes.push({ colour: state.strokeStyle, width: state.lineWidth }),
+    fillText: (text: string) => void texts.push(text),
+    measureText: (text: string) => ({ width: text.length * CHAR }) as TextMetrics,
+    font: '',
+    globalAlpha: 1,
+    lineJoin: 'round',
+    lineCap: 'round',
+    textAlign: 'left',
+    textBaseline: 'middle',
+    get fillStyle() {
+      return state.fillStyle
+    },
+    set fillStyle(value: string) {
+      state.fillStyle = value
+    },
+    get strokeStyle() {
+      return state.strokeStyle
+    },
+    set strokeStyle(value: string) {
+      state.strokeStyle = value
+    },
+    get lineWidth() {
+      return state.lineWidth
+    },
+    set lineWidth(value: number) {
+      state.lineWidth = value
+    },
+  } as unknown as CanvasRenderingContext2D
+  return {
+    ctx,
+    texts,
+    strokes,
+    fills,
+    get paths() {
+      return state.paths
+    },
+  }
+}
+
+function drawn(
+  made: 'computed' | 'predicted' | undefined,
+  overrides: Partial<Parameters<typeof drawLaneLabel>[2]> = {},
+): ReturnType<typeof recordingContext> & { boxes: ReturnType<typeof drawLaneLabel> } {
+  const tape = recordingContext()
+  const boxes = drawLaneLabel(tape.ctx, frameOf('bottom', 60), {
+    names: [{ id: 'a', text: 'cov', colour: '#f00', ...(made === undefined ? {} : { made }) }],
+    detail: { kind: 'limits', min: 0, max: 100 },
+    labelAt: 'near',
+    column: null,
+    style: STYLE,
+    palette: PALETTE,
+    ...overrides,
+  })
+  return { ...tape, boxes }
+}
+
+/**
+ * The marks a lane wears when its values were not read from a file (§18.5,
+ * §34.8).
+ *
+ * A track computed here, and a track a model predicted, look exactly like a
+ * loaded bigWig once they are drawn — which is fine on screen, where the card
+ * beside them says what they are, and not fine in the PNG the reader publishes,
+ * where the card is not. The Tracks card has marked them with a `*` all along;
+ * what is held here is that the lane does too, and that a model's track says so
+ * twice more, since a prediction among measurements is the mistake that costs
+ * most.
+ */
+describe('what a lane says about where its values came from', () => {
+  it('leaves a loaded track unmarked', () => {
+    const { texts, boxes } = drawn(undefined)
+    expect(texts).toContain('cov')
+    expect(texts).not.toContain(' *')
+    // Nothing drawn at the far end either.
+    expect(boxes.names).toHaveLength(1)
+  })
+
+  it('marks a computed track with the card’s own `*`', () => {
+    const { texts } = drawn('computed')
+    expect(texts).toContain('cov')
+    expect(texts).toContain(' *')
+  })
+
+  it('marks a predicted track the same way', () => {
+    expect(drawn('predicted').texts).toContain(' *')
+  })
+
+  it('keeps the mark out of the name, so a rename opens on the name', () => {
+    const marked = drawn('computed')
+    const plain = drawn(undefined)
+    expect(marked.boxes.names[0].text).toBe('cov')
+    // The caret covers the name and not the glyph after it.
+    expect(marked.boxes.names[0].along).toBe(plain.boxes.names[0].along)
+  })
+
+  it('asks the column for the room the mark needs', () => {
+    expect(drawn('computed').boxes.wanted).toBeGreaterThan(drawn(undefined).boxes.wanted)
+  })
+
+  it('fills a loaded track’s chip and rings a predicted one', () => {
+    // A loaded track's chip is a block of its colour.
+    expect(drawn(undefined).fills).toContain('#f00')
+    // A predicted track's is the colour as a ring over the halo, so a run of
+    // them reads as a band down the edge of a stack.
+    const predicted = drawn('predicted')
+    expect(predicted.fills).not.toContain('#f00')
+    expect(predicted.strokes.some((stroke) => stroke.colour === '#f00')).toBe(true)
+  })
+
+  it('draws the model’s glyph at the far end, and only for a prediction', () => {
+    // One stroked path for the wave; the chips are rectangles.
+    expect(drawn('predicted').paths).toBe(1)
+    expect(drawn('computed').paths).toBe(0)
+    expect(drawn(undefined).paths).toBe(0)
+  })
+
+  it('draws it whatever the lane has written under its name', () => {
+    // The block returns early once it has written the detail, and there are
+    // four ways out of it — a range, a note, a progress bar and nothing at
+    // all. The glyph was once drawn after all four, which meant a predicted
+    // lane showing `predicting — 3 tiles to go` never wore it, and that is
+    // the lane most in need of it.
+    for (const detail of [
+      { kind: 'limits', min: 0, max: 100 } as const,
+      { kind: 'text', text: 'predicting — 3 tiles to go' } as const,
+      { kind: 'progress', text: 'fetching…', done: 1, total: 4 } as const,
+      null,
+    ]) {
+      expect(drawn('predicted', { detail }).paths, JSON.stringify(detail)).toBe(1)
+    }
+  })
+
+  it('gives the glyph up on a lane too short to hold it clear of its edges', () => {
+    const tape = recordingContext()
+    drawLaneLabel(tape.ctx, frameOf('bottom', 10), {
+      names: [{ id: 'a', text: 'cov', colour: '#f00', made: 'predicted' }],
+      detail: null,
+      labelAt: 'near',
+      column: null,
+      style: STYLE,
+      palette: PALETTE,
+    })
+    expect(tape.paths).toBe(0)
+  })
+})

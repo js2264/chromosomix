@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { defineConfig, type Plugin } from 'vite'
+import { defaultClientConditions, defineConfig, type Plugin } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 
 import { cspMeta } from './scripts/csp.mjs'
 import { BOOT_GUARD, pageScripts, precacheUrls, withBootGuard } from './scripts/sw-manifest.mjs'
 import { thirdPartyCollector, thirdPartyNotices } from './scripts/third-party-notices.mjs'
 import { llms } from './scripts/llms.mjs'
+import { EXTERN_WASM_CONDITION } from './scripts/predict-runtime.mjs'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version?: string
@@ -167,6 +168,9 @@ export default defineConfig({
     __APP_COMMIT__: JSON.stringify(COMMIT),
     __APP_COMMIT_DATE__: JSON.stringify(git(['log', '-1', '--format=%cs'])),
     __APP_TARGET__: JSON.stringify('web'),
+    // Whether this build has a model runtime at all (§34.5): every target but
+    // the single file does.
+    __PREDICT__: 'true',
     // Empty means "the bucket `ui/examples.ts` names". Both targets ship it
     // empty now that the demos are on S3 rather than in `public/`, so the two
     // builds read the identical URLs and there is no per-target base left to
@@ -194,9 +198,21 @@ export default defineConfig({
   // site's alone, written from this source by every build of it and served by
   // the dev server, beside the `robots.txt` and `sitemap.xml` its `public/`
   // carries (`scripts/llms.mjs`).
-  plugins: [serviceWorker(process.env.BASE_PATH ?? '/'), gzippedAsIs(), cspMeta(), thirdPartyNotices(), llms()],
+  plugins: [
+    serviceWorker(process.env.BASE_PATH ?? '/'),
+    gzippedAsIs(),
+    cspMeta(),
+    thirdPartyNotices(),
+    llms(),
+  ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    // The model runtime, resolved to the build that names no WebAssembly of its
+    // own: this build reads one published copy from the bucket rather than
+    // emitting 28.7 MB into every archived commit (§34.5,
+    // scripts/predict-runtime.mjs). The desktop and single-file builds, which
+    // carry their own copy, leave this condition off.
+    conditions: [EXTERN_WASM_CONDITION, ...defaultClientConditions],
   },
   optimizeDeps: {
     exclude: ['h5wasm'],

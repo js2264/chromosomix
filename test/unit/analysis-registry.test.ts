@@ -72,13 +72,19 @@ function context(overrides: Partial<AnalysisContext> = {}): AnalysisContext {
 
 describe('the analysis registry', () => {
   it('has a runner for every task it offers, in that task’s own venue', () => {
-    // Two maps, because there are two venues (`analysis/job.ts`): a task runs
-    // where its inputs already are. Checking only one of them is how a task
-    // ends up offered by the panel and unrunnable when clicked — which is the
-    // exact mistake this test caught the day the annotations venue arrived.
-    const missing = TASKS.filter((task) =>
-      task.venue === 'annotations' ? TRACK_RUNNERS[task.id] === undefined : RUNNERS[task.id] === undefined,
-    ).map((task) => task.id)
+    // Two maps, because two of the three venues have one (`analysis/job.ts`): a
+    // task runs where its inputs already are. Checking only one of them is how
+    // a task ends up offered by the panel and unrunnable when clicked — which
+    // is the exact mistake this test caught the day the annotations venue
+    // arrived. The **predict** venue has no map: it runs on the page, which
+    // owns the GPU session and the window cache (§34.5), so the host supplies
+    // the runner and `runner.ts` refuses by name where it has none.
+    const missing = TASKS.filter((task) => {
+      if (task.venue === 'predict') return false
+      return task.venue === 'annotations'
+        ? TRACK_RUNNERS[task.id] === undefined
+        : RUNNERS[task.id] === undefined
+    }).map((task) => task.id)
     expect(missing).toEqual([])
   })
 
@@ -403,7 +409,9 @@ describe('the cards', () => {
   it('come out in the order the panel draws them', () => {
     const order: string[] = []
     for (const task of TASKS) if (!order.includes(task.group)) order.push(task.group)
-    expect(order).toEqual(['2d', '3d', '1d', 'metagenome'])
+    // `predict` last: neither a dimension nor a kind of file, but where the
+    // numbers come from — and the newest card (§34.20).
+    expect(order).toEqual(['2d', '3d', '1d', 'metagenome', 'predict'])
   })
 
   it('reads the 2D card outward from the axis', () => {
@@ -468,5 +476,63 @@ describe('the cards', () => {
     // A MAG is a bin of an assembly, not a dimension: *split-MAG detection*
     // belongs beside *MAG purity* rather than beside *compartments*.
     expect(idsIn('metagenome')).toEqual(['magqc', 'magnetwork', 'magpurity', 'magsplit'])
+  })
+})
+
+describe('the Predictions card', () => {
+  // §34.20: one task branched on the checkpoint, so a reader learned the shape
+  // of the answer *after* choosing the model, from a form offering a tracks
+  // list a contact model has no use for. Two tasks put the choice first.
+  it('holds one task per model, and the custom one last', () => {
+    expect(TASKS.filter((held) => held.group === 'predict').map((held) => held.id)).toEqual([
+      'predict-gcp',
+      'predict-bpnet',
+      'predict-chrombpnet',
+      'predict-borzoi',
+      'predict-enformer',
+      'predict-spliceai',
+      'predict-yorzoi',
+      'predict-orca',
+      'predict-custom',
+    ])
+  })
+
+  it('names the model in the title, so the list can be read without opening a form', () => {
+    const titles = TASKS.filter((held) => held.group === 'predict').map((held) => held.title)
+    expect(titles).toContain('Orca · contact map')
+    expect(titles).toContain('SpliceAI · splice sites')
+    expect(titles).toContain('Custom weights')
+  })
+
+  it('asks nothing about which checkpoint where a model is published once', () => {
+    // A select with one option is a question whose answer was never in doubt.
+    const orca = TASKS.find((held) => held.id === 'predict-orca')
+    expect((orca?.params ?? []).map((param) => param.key)).not.toContain('checkpoint')
+    // …and asks where there are three readings of one model.
+    const chrom = TASKS.find((held) => held.id === 'predict-chrombpnet')
+    expect((chrom?.params ?? []).map((param) => param.key)).toContain('checkpoint')
+  })
+
+  it('offers attention only on the models that publish it', () => {
+    const reads = (id: string) =>
+      (TASKS.find((held) => held.id === id)?.params ?? []).map((param) => param.key).includes('reads')
+    expect(reads('predict-borzoi')).toBe(true)
+    expect(reads('predict-yorzoi')).toBe(true)
+    expect(reads('predict-enformer')).toBe(false)
+    expect(reads('predict-orca')).toBe(false)
+  })
+
+  it('gives a contact model no tracks list, units or attribution', () => {
+    const keys = (TASKS.find((held) => held.id === 'predict-orca')?.params ?? []).map((param) => param.key)
+    expect(keys).not.toContain('tracks')
+    expect(keys).not.toContain('units')
+    expect(keys).not.toContain('attribution')
+  })
+
+  it('takes a file on the custom task, and no catalogue', () => {
+    const keys = (TASKS.find((held) => held.id === 'predict-custom')?.params ?? []).map((param) => param.key)
+    expect(keys).toContain('weights')
+    expect(keys).not.toContain('catalogue')
+    expect(keys).not.toContain('checkpoint')
   })
 })

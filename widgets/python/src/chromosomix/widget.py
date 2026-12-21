@@ -46,7 +46,7 @@ from .viewer import TAKES_FILES, release_of, resolve_viewer, takes_files
 KEY_ORDER = (
     'uri', 'uri2', 'maps', 'view', 'genome', 'genome2', 'genomes', 'region', 'region2', 'focus',
     'regions', 'cells', 'contacts', 'locus', 'ideogram', 'level', 'resolution', 'transform', 'colormap',
-    'vmin', 'vmax', 'balance', 'score', 'oe', 'arms', 'smooth', 'op', 'flip', 'lower', 'score2', 'oe2',
+    'vmin', 'vmax', 'balance', 'score', 'oe', 'arms', 'smooth', 'op', 'flip', 'lower', 'score2', 'oe2', 'pred2',
     'smooth2', 'transform2', 'colormap2', 'vmin2', 'vmax2', 'circle', 'sections', 'lines', 'split', 'top',
 )
 

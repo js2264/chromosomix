@@ -81,6 +81,19 @@ export interface LowerPresentation {
    * rather than the upper's numbers under the lower's name.
    */
   read: { balance: boolean; value?: string } | null
+  /**
+   * A **predicted** contact map for the triangle, where one has been made
+   * (§34.14).
+   *
+   * Absent or `null` where no contact model is open, which is every session
+   * that has not run one — the control is then not offered rather than offered
+   * and dead, and no caller written before this field has to say so. On, the
+   * triangle holds what the model says this square should look like instead of
+   * a second reading of the file's own numbers — the two are exclusive because
+   * there is one triangle, and the prediction wins because asking for it is
+   * the more specific request.
+   */
+  predicted?: { on: boolean; set: string; model: string; onToggle(on: boolean): void } | null
 }
 
 /** What the reading needs of the panel it is half of. */
@@ -130,6 +143,50 @@ export function rememberMapTab(tab: 'map' | 'lower'): void {
   openTab = tab
 }
 
+/**
+ * Whether two lower-reading presentations derive the same triangle (§5.10).
+ *
+ * The list that decides whether the triangle has to be computed again, pulled
+ * out of {@link LowerReading.sync} so it can be held to in a test — because a
+ * field missing from it is a control that does nothing, silently, and one was.
+ *
+ * **The predicted map was missing.** Pressing its switch reported *nothing
+ * changed*, `MatrixPanel.rederive` returned before deriving anything, and the
+ * only thing that moved was the switch's own label: the triangle went on
+ * showing the reading it already had, which is the map again, so both halves
+ * looked identical because they were (§34.14b). The *model* matters as well as
+ * the switch — a second contact model is a different picture under the same
+ * `on`.
+ */
+export function samePresentation(
+  held: LowerPresentation | undefined,
+  next: LowerPresentation | undefined,
+): boolean {
+  return (
+    (held?.on === true) === (next?.on === true) &&
+    held?.scores.current === next?.scores.current &&
+    held?.derive.normalise === next?.derive.normalise &&
+    (held?.derive.expected === true) === (next?.derive.expected === true) &&
+    (held?.derive.smooth ?? '0') === (next?.derive.smooth ?? '0') &&
+    (held?.derive.correlate === true) === (next?.derive.correlate === true) &&
+    (held?.derive.baseline === true) === (next?.derive.baseline === true) &&
+    (held?.derive.alongArms === true) === (next?.derive.alongArms === true) &&
+    armsKey(held?.derive.arms) === armsKey(next?.derive.arms) &&
+    held?.read?.balance === next?.read?.balance &&
+    held?.read?.value === next?.read?.value &&
+    (held?.predicted?.on === true) === (next?.predicted?.on === true) &&
+    (held?.predicted?.on === true || next?.predicted?.on === true
+      ? held?.predicted?.set === next?.predicted?.set
+      : true)
+  )
+}
+
+/** What the predicted-map switch says it does. */
+const PREDICTED_HINT =
+  'Draw what a sequence model predicts this square should look like below the diagonal, against the ' +
+  'file’s own numbers above it. Both are log fold over the distance expected, so they are the same ' +
+  'quantity. Run Predicted coverage with a contact model to make one.'
+
 export class LowerReading {
   /** The second tab's contents: the switch and, while it is on, the fields. */
   readonly pane: HTMLElement
@@ -152,6 +209,8 @@ export class LowerReading {
 
   private readonly host: LowerHost
   private readonly switchButton: HTMLButtonElement
+  private readonly predictedButton: HTMLButtonElement
+  private readonly predictedField: HTMLElement
   private readonly fields: HTMLElement
   /** What switching on does, while it is off: the empty tab's one line. */
   private readonly offNote: HTMLElement
@@ -188,6 +247,7 @@ export class LowerReading {
     this.manualVmax = scale?.vmax
 
     const labelId = `lower-switch-${Math.random().toString(36).slice(2, 8)}`
+    const predictedLabelId = `lower-predicted-${Math.random().toString(36).slice(2, 8)}`
     this.switchButton = el('button', {
       class: 'btn btn-toggle',
       type: 'button',
@@ -200,6 +260,24 @@ export class LowerReading {
       if (held === undefined) return
       held.onToggle(!held.on, this.host.seed())
     })
+
+    this.predictedButton = el('button', {
+      class: 'btn btn-toggle',
+      type: 'button',
+      text: 'on',
+      title: PREDICTED_HINT,
+    })
+    this.predictedButton.setAttribute('aria-labelledby', predictedLabelId)
+    this.predictedButton.addEventListener('click', () => {
+      const held = this.host.options.lower?.predicted
+      if (held !== null && held !== undefined) held.onToggle(!held.on)
+    })
+    this.predictedField = el(
+      'div',
+      { class: 'field', title: PREDICTED_HINT },
+      el('span', { class: 'field-label', id: predictedLabelId, text: 'predicted map' }),
+      this.predictedButton,
+    )
 
     this.scoreSelect = el('select', { class: 'select' })
     this.scoreSelect.addEventListener('change', () => {
@@ -299,6 +377,7 @@ export class LowerReading {
         el('span', { class: 'field-label', id: labelId, text: 'own reading' }),
         this.switchButton,
       ),
+      this.predictedField,
       this.offNote,
       this.fields,
     )
@@ -335,6 +414,38 @@ export class LowerReading {
     const { mine } = this.derivation.derive(block, undefined)
     this.derived = mine
     this.neutral = mine.neutral
+    return this.syncDivergingScale()
+  }
+
+  /**
+   * Take a predicted map as this triangle's values (§34.14).
+   *
+   * Not derived, taken: the numbers are already log fold over the distance
+   * expected, which is what a derivation would have been asked to compute. The
+   * scale is synced as it is for a derived reading, so a diverging field gets
+   * the diverging ramp and a symmetric range, which is exactly right for a log
+   * fold about zero.
+   *
+   * @returns whether the scale was handed over or back, as {@link derive} does.
+   */
+  adoptPredicted(block: MatrixResult, values: Float32Array): boolean {
+    let min = Number.POSITIVE_INFINITY
+    let max = Number.NEGATIVE_INFINITY
+    for (const value of values) {
+      if (!Number.isFinite(value)) continue
+      if (value < min) min = value
+      if (value > max) max = value
+    }
+    this.derived = {
+      values,
+      extent: min <= max ? { min, max } : { min: 0, max: 0 },
+      // A log fold is centred on no change, and the renderer colours a
+      // diverging field from its neutral outwards.
+      neutral: 0,
+      nrows: block.nrows,
+      ncols: block.ncols,
+    } as unknown as NonNullable<typeof this.derived>
+    this.neutral = 0
     return this.syncDivergingScale()
   }
 
@@ -437,18 +548,7 @@ export class LowerReading {
    *   O/E, the despeckle and the read. A change of colours alone is a repaint.
    */
   sync(next: LowerPresentation | undefined, held: LowerPresentation | undefined): boolean {
-    const same =
-      (held?.on === true) === (next?.on === true) &&
-      held?.scores.current === next?.scores.current &&
-      held?.derive.normalise === next?.derive.normalise &&
-      (held?.derive.expected === true) === (next?.derive.expected === true) &&
-      (held?.derive.smooth ?? '0') === (next?.derive.smooth ?? '0') &&
-      (held?.derive.correlate === true) === (next?.derive.correlate === true) &&
-      (held?.derive.baseline === true) === (next?.derive.baseline === true) &&
-      (held?.derive.alongArms === true) === (next?.derive.alongArms === true) &&
-      armsKey(held?.derive.arms) === armsKey(next?.derive.arms) &&
-      held?.read?.balance === next?.read?.balance &&
-      held?.read?.value === next?.read?.value
+    const same = samePresentation(held, next)
     if (next !== undefined) {
       this.transform = next.scale.transform
       this.colormap = next.scale.colormap
@@ -464,8 +564,18 @@ export class LowerReading {
     const held = this.presentation
     const on = held?.on === true
     this.switchButton.setAttribute('aria-pressed', String(on))
-    this.fields.classList.toggle('hidden', !on)
-    this.offNote.classList.toggle('hidden', on)
+    // The prediction takes the triangle over, so the reading's own fields are
+    // put away while it is on: they would be five controls over a picture they
+    // do not touch.
+    const predicted = held?.predicted ?? null
+    const showingPrediction = predicted !== null && predicted.on
+    this.predictedField.classList.toggle('hidden', predicted === null)
+    this.predictedButton.setAttribute('aria-pressed', String(showingPrediction))
+    this.predictedButton.textContent = showingPrediction ? 'on' : 'off'
+    this.predictedField.title =
+      predicted === null ? PREDICTED_HINT : `${PREDICTED_HINT} Here: ${predicted.model}.`
+    this.fields.classList.toggle('hidden', !on || showingPrediction)
+    this.offNote.classList.toggle('hidden', on || showingPrediction)
     if (held !== undefined) {
       const ids = held.scores.choices.map((choice) => choice.id).join('\n')
       if (this.scoreSelect.dataset['ids'] !== ids) {

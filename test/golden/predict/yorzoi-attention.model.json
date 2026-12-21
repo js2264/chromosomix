@@ -1,0 +1,42 @@
+{
+ "format": "gcp-onnx/1",
+ "experiment": {
+  "name": "Yorzoi \u00b7 attention \u00b7 yeast",
+  "source": "tom-ellis-lab/yorzoi, the attention of its 8 transformer layers",
+  "architecture": "Borzoi, retrained for S. cerevisiae; 10 bp bins"
+ },
+ "tracks": [
+  "ATTENTION"
+ ],
+ "descriptions": {
+  "ATTENTION": "Mean attention over 8 layers x 4 heads, 32 bp cells"
+ },
+ "groups": {
+  "attention": [
+   "ATTENTION"
+  ]
+ },
+ "input": {
+  "name": "sequence",
+  "layout": "batch,length,4",
+  "length": 4992,
+  "alphabet": "ACGT",
+  "unknown": "zeros",
+  "max_n_fraction": 0.05
+ },
+ "output": {
+  "kind": "matrix",
+  "length": 4992,
+  "offset": 0,
+  "bin": 32,
+  "cells": 156,
+  "space": "attention",
+  "symmetric": false,
+  "names": {
+   "attention": [
+    "ATTENTION"
+   ]
+  }
+ },
+ "params": 19273520
+}

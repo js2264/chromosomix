@@ -146,6 +146,46 @@ export interface AnnotationCardProps {
    * the row says where to run it instead of offering a button.
    */
   onRecompute?(entry: AnnotationEntry): void
+  /**
+   * Which card this is: the Tracks card, or the **Predicted** card (§34.8).
+   *
+   * One class for both, because a predicted row is a lane in every sense a
+   * loaded one is — the same colour, name, height, style, scale, flip, edges,
+   * order, groups and batch — and two classes would be two copies of all of it
+   * kept in step by hand, which is the argument the Tracks card already makes
+   * for holding lanes and overlays together.
+   *
+   * What differs is the chrome: the Predicted card has no drop zone, because a
+   * predicted row comes from a model and a task rather than from a file, and it
+   * says which model made its rows.
+   */
+  variant?: 'tracks' | 'predicted'
+  /**
+   * The Predicted card's lines under its title: **one per model** its rows
+   * came from (§34.4).
+   *
+   * A list rather than one string, because several models may be open at once
+   * and each names a checkpoint, its tracks, its parameters and the provider
+   * it runs on — four of those joined into a sentence is a paragraph nobody
+   * finishes, and four short lines is a legend.
+   */
+  notes?(): string[]
+  /**
+   * The **maps** a model has made, which the Predicted card lists above its
+   * lanes (§34.20).
+   *
+   * A contact model answers with a square and makes no lane, so under §34.8's
+   * rule — a predicted row belongs to the Predicted card and to no other — its
+   * answer had no row anywhere and a reader who ran one found the card empty.
+   * These are not annotation entries and never will be: a map is a map (§34.19)
+   * and lives in the deck. What belongs here is the *record* that this model
+   * made one, with the eye that brings its cell back.
+   */
+  predictedMaps?(): ReadonlyArray<{ id: string; label: string; note?: string; shown: boolean }>
+  /** Show or hide a predicted map's cell, from its row's eye. */
+  onToggleMap?(id: string): void
+  /** Put a predicted map away, from its row's ×. */
+  onCloseMap?(id: string): void
 }
 
 /**
@@ -157,7 +197,7 @@ export interface AnnotationCardProps {
  * controls here: the height, the style, the scale, the flip, the edges.
  */
 function isLaneRow(entry: AnnotationEntry): boolean {
-  return entry.card === 'linear' || entry.card === 'synthetic'
+  return entry.card === 'linear' || entry.card === 'synthetic' || entry.card === 'predicted'
 }
 
 export class AnnotationCard {
@@ -251,13 +291,19 @@ export class AnnotationCard {
     // them asked the reader to know, before dropping, an answer the application
     // works out from the bytes a moment later, and which said "wrong rectangle"
     // when they guessed. One zone, and the card around it takes a file too.
-    const load = loadZone(props.loader)
+    const predicted = props.variant === 'predicted'
+    // No drop zone on the Predicted card: nothing is dropped on it. A file
+    // dropped there is a track to load, which is the other card's offer.
+    const load = predicted ? null : loadZone(props.loader)
     this.el = el(
       'section',
       { class: 'card annotation-card' },
-      cardTitle('Tracks', 'chart-area'),
+      // `chart-spline`, a line rather than the filled area of the loaded tracks:
+      // the two cards hold the same kind of thing, and one of them is drawn.
+      cardTitle(predicted ? 'Predicted' : 'Tracks', predicted ? 'chart-spline' : 'chart-area'),
       this.mapOnlyNote,
-      ...load.nodes,
+      ...(predicted ? [this.modelNotes] : []),
+      ...(load?.nodes ?? []),
       ...(props.demo === undefined
         ? []
         : [
@@ -268,7 +314,7 @@ export class AnnotationCard {
           ]),
       this.list,
     )
-    this.cardDrops(this.el, load.zone)
+    if (load !== null) this.cardDrops(this.el, load.zone)
 
     // Focus leaving the list is what releases a deferred rebuild. Deferred to a
     // task, because at `focusout` time the *new* focus owner is not set yet, so
@@ -455,6 +501,18 @@ export class AnnotationCard {
     )
   }
 
+  /**
+   * Draw the card again, from outside.
+   *
+   * The card watches the annotation store and redraws itself when it changes,
+   * which is every row it has — except a predicted **map** (§34.20), which is
+   * a cell of the deck and in no store. The deck calls this when one is made
+   * or put away; everything else still comes through the store.
+   */
+  refresh(): void {
+    this.render()
+  }
+
   private render(): void {
     if (this.holdsFocus()) {
       this.pending = true
@@ -463,6 +521,15 @@ export class AnnotationCard {
     this.pending = false
 
     const entries = this.trackRows()
+    if (this.props.variant === 'predicted') {
+      // Which models made these rows, said once above them rather than on each
+      // — one line each, in the order they were opened.
+      const said = this.props.notes?.() ?? []
+      this.modelNotes.replaceChildren(
+        ...said.map((text) => el('p', { class: 'hint ann-model-note', text })),
+      )
+      this.modelNotes.classList.toggle('hidden', said.length === 0)
+    }
     this.pills = this.pillColumnsNow()
     this.pillsDrawn = pillsSaid(this.pills)
     // Rows that have gone take their tick with them, or a batch would act on
@@ -481,6 +548,9 @@ export class AnnotationCard {
     const batch = this.batchBar(entries)
     this.list.replaceChildren(
       ...(batch === null ? [] : [batch]),
+      // **Above the lanes**, because a square is the whole answer where a
+      // contact model made it and there are no lanes under it at all (§34.20).
+      ...(this.props.variant === 'predicted' ? (this.props.predictedMaps?.() ?? []).map((map) => this.mapRow(map)) : []),
       ...entries.map((entry, index) => this.row(entry, index, entries.length)),
     )
 
@@ -1099,12 +1169,53 @@ export class AnnotationCard {
    * of the map that is already open — and it has a card of its own, which is
    * where the drop-down that adds one lives.
    */
+  /** The Predicted card's line: which model its rows came from. */
+  private readonly modelNotes = el('div', { class: 'ann-model-notes' })
+
+  /**
+   * One predicted **map** on the Predicted card (§34.20).
+   *
+   * Deliberately not the lane row: a map has no height, no scale, no flip and
+   * no colour ramp of this card's kind, and offering five controls that do
+   * nothing would be worse than four that do. What it has is a name, a line
+   * saying what made it, an eye that brings its cell back or puts it away, and
+   * an ×. The grip is on the Contact maps card, where every map's is (§16.9),
+   * because that is the card dragging is about.
+   */
+  private mapRow(map: { id: string; label: string; note?: string; shown: boolean }): HTMLElement {
+    const row = el('div', { class: `ann-row ann-ready ann-map-row${map.shown ? ' is-shown' : ''}` })
+    row.appendChild(
+      el(
+        'div',
+        { class: 'ann-head' },
+        el('span', { class: 'ann-map-mark', text: '◩', title: 'A map this model predicted' }),
+        el('span', { class: 'ann-name ann-name-static', text: map.label, title: map.label }),
+        iconButton(
+          map.shown ? 'eye' : 'eye-off',
+          map.shown ? 'Put this map away' : 'Show this map in a cell',
+          () => this.props.onToggleMap?.(map.id),
+          { size: 14 },
+        ),
+        iconButton('x', 'Remove this map', () => this.props.onCloseMap?.(map.id), { class: 'btn-close', size: 14 }),
+      ),
+    )
+    if (map.note !== undefined) row.appendChild(el('p', { class: 'ann-note', text: map.note }))
+    return row
+  }
+
   private trackRows(): AnnotationEntry[] {
+    // Each card lists its own rows: a predicted row belongs to the Predicted
+    // card (§34.8) and to no other, and the Tracks card lists everything else
+    // that is a file's.
+    if (this.props.variant === 'predicted') {
+      return this.props.store.entries.filter((entry) => entry.card === 'predicted')
+    }
     // …and a structure is a row of the Structures card (§25), whatever road it
     // came by — loaded, or computed by *Model from the map*: it is never a lane
     // and has nothing this card's controls do.
     return this.props.store.entries.filter(
-      (entry) => entry.source.kind !== 'metadata' && entry.kind !== 'structure',
+      (entry) =>
+        entry.source.kind !== 'metadata' && entry.kind !== 'structure' && entry.card !== 'predicted',
     )
   }
 

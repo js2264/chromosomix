@@ -130,12 +130,20 @@ export type AnnotationKind =
  * and says what only a synthetic row has: a `*` after its name, what made it,
  * its exports and its framing, and Recompute where it came back detached.
  *
+ * `predicted` is the newest and the one that is still filling in (§34.8): a row
+ * whose values a model computes from the reference, window by window, as the
+ * reader browses. It is a lane in every sense `synthetic` is — the same
+ * controls, the same renderer, the same exports — and has a card of its own
+ * because what a reader does with the set is pick which of a model's tracks to
+ * look at, which is a question about the model rather than about the files
+ * loaded beside it.
+ *
  * There was a fourth, `viewpoint`, for the virtual 4C lane that shift-drag used
  * to create: a reading of the picture rather than a file, belonging to no card,
  * remembered nowhere. The 4C *task* answers the same question from the file, so
  * the lane and its card are gone and the gesture is a 1D zoom (§18.9).
  */
-export type AnnotationCard = 'linear' | 'overlay' | 'synthetic' | 'metadata' | 'structure'
+export type AnnotationCard = 'linear' | 'overlay' | 'synthetic' | 'metadata' | 'structure' | 'predicted'
 
 /**
  * Where the bytes come from. The same two-case split as the reader's
@@ -866,6 +874,32 @@ export interface TrackSampleSet {
    * the lane can name what it draws and the settings card can offer the rest.
    */
   mods?: { code: string; codes: string[] }
+  /**
+   * The letters an **attribution** lane draws, with the scores they belong to
+   * (§34.13).
+   *
+   * Only a predicted lane scored by mutagenesis has one. The values of such a
+   * lane are already in {@link regions} — it is an ordinary track lane, and it
+   * autoscales and exports as one — and this is what turns those bars into a
+   * sequence logo: the residue under each, as the model read it. Carried here
+   * rather than read from the reference at draw time because the scores are of
+   * the sequence the run was given, which an edit since can have changed.
+   */
+  logo?: { contig: string; start: number; bases: Uint8Array; scores: Float32Array }
+  /**
+   * Stretches whose values are **being computed right now** (§34.4).
+   *
+   * Only a predicted lane has any: its values are not read from anywhere but
+   * made a tile at a time on the reader's own machine, which takes long enough
+   * to watch. Blank lane, blank lane and blank lane mean three different
+   * things there — *no signal here*, *this tile is in the model now*, *this
+   * one is not going to be made until you zoom in* — and only the middle one
+   * is worth waiting at. Returned as the spans themselves rather than a count,
+   * because what the reader wants to know is *where*.
+   *
+   * Absent for every other kind, which answers in one go or not at all.
+   */
+  pending?: Region[]
 }
 
 // ---------------------------------------------------------------------------

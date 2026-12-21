@@ -1,0 +1,63 @@
+{
+ "format": "gcp-onnx/1",
+ "experiment": {
+  "name": "Borzoi \u00b7 K562 \u00b7 6 tracks",
+  "source": "Calico seqnn-share borzoi f0 (model0_best.h5), human head sliced to K562",
+  "architecture": "Borzoi (Linder et al.): conv tower, transformer, U-net; 32 bp bins"
+ },
+ "tracks": [
+  "CAGE_K562_PLUS",
+  "CAGE_K562_MINUS",
+  "DNASE_K562",
+  "DNASE_K562_2",
+  "RNA_K562_PLUS",
+  "RNA_K562_MINUS"
+ ],
+ "descriptions": {
+  "CAGE_K562_PLUS": "Borzoi prediction of CAGE:chronic myelogenous leukemia cell line:K562 (CNhs11250+)",
+  "CAGE_K562_MINUS": "Borzoi prediction of CAGE:chronic myelogenous leukemia cell line:K562 (CNhs11250-)",
+  "DNASE_K562": "Borzoi prediction of DNASE:K562 (ENCFF413AHU)",
+  "DNASE_K562_2": "Borzoi prediction of DNASE:K562 (ENCFF971AHO)",
+  "RNA_K562_PLUS": "Borzoi prediction of RNA:K562 (ENCFF980ZHM+)",
+  "RNA_K562_MINUS": "Borzoi prediction of RNA:K562 (ENCFF980ZHM-)"
+ },
+ "groups": {
+  "accessibility": [
+   "DNASE_K562",
+   "DNASE_K562_2"
+  ],
+  "transcription initiation": [
+   "CAGE_K562_PLUS",
+   "CAGE_K562_MINUS"
+  ],
+  "transcription": [
+   "RNA_K562_PLUS",
+   "RNA_K562_MINUS"
+  ]
+ },
+ "input": {
+  "name": "sequence",
+  "layout": "batch,length,4",
+  "length": 524288,
+  "alphabet": "ACGT",
+  "unknown": "zeros",
+  "max_n_fraction": 0.05
+ },
+ "output": {
+  "length": 196608,
+  "offset": 163840,
+  "bin": 32,
+  "space": "cpm",
+  "names": {
+   "output_0": [
+    "CAGE_K562_PLUS",
+    "CAGE_K562_MINUS",
+    "DNASE_K562",
+    "DNASE_K562_2",
+    "RNA_K562_PLUS",
+    "RNA_K562_MINUS"
+   ]
+  }
+ },
+ "params": 185900000
+}

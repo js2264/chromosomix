@@ -46,6 +46,7 @@ import { CachedRemoteFile } from './cachedFile'
 import { applyAccess } from '../../sources/access'
 
 import { transfersFor } from '../../worker/protocol'
+import { PredictedSet, type PredictedRow } from './predicted'
 import { yieldToEventLoop } from '../../async'
 import { LOAD_REPORT_MS, startBusyProbe } from '../../perf/busy'
 import { looksLikeChromSizes, parseChromSizes, type Contig } from '../../genome/assembly'
@@ -448,6 +449,23 @@ const sequences = new Map<string, Sequences>()
 const vectors = new Map<string, BinVector>()
 
 /**
+ * Predicted sets, by id, and the rows that read them (§34.4, `predicted.ts`).
+ *
+ * The sixth store, and the only one that grows after it is opened: a set gains
+ * windows while it is on screen. A row is an entry like any other, dropped with
+ * `drop`; a set outlives its rows only until the page drops it too.
+ */
+const predictedSets = new Map<string, PredictedSet>()
+const predictedRows = new Map<string, PredictedRow>()
+
+/** Tell the page which windows of a set a lane needed and it does not hold. */
+function postWants(set: string, contig: string, windows: number[]): void {
+  if (windows.length === 0) return
+  const response: AnnotationResponse = { type: 'wants', set, contig, windows }
+  ;(self as unknown as Worker).postMessage(response)
+}
+
+/**
  * A reference's bases as the reader has edited them (§8.8), by the entry it
  * edits: the parts of every sequence a step touched, and — for a reference held
  * whole — each edited sequence built once and kept, so a pan, a GC window and
@@ -817,10 +835,34 @@ async function dispatch(request: AnnotationRequest): Promise<unknown> {
         request.reads,
         request.id,
         request.exact === true,
+        request.view,
       )
     case 'register':
       vectors.set(request.entry, request.vector)
       return null
+    case 'predict-set':
+      predictedSets.set(request.spec.set, new PredictedSet(request.spec))
+      return null
+    case 'predict-row':
+      predictedRows.set(request.entry, request.row)
+      return null
+    case 'predict-windows': {
+      const set = predictedSets.get(request.set)
+      if (set === undefined) throw new Error('This prediction is no longer open. Run the task again.')
+      set.add(request.windows)
+      return set.stats()
+    }
+    case 'predict-attribution': {
+      const set = predictedSets.get(request.set)
+      if (set === undefined) throw new Error('This prediction is no longer open. Run the task again.')
+      set.setAttribution(request.attribution)
+      return null
+    }
+    case 'predict-drop':
+      predictedSets.delete(request.set)
+      return null
+    case 'residues':
+      return residues(request.entry, request.regions, reporter(request.id))
     case 'run':
       return runTask(request)
     case 'bases':
@@ -861,6 +903,7 @@ async function dispatch(request: AnnotationRequest): Promise<unknown> {
       sequences.delete(request.entry)
       edits.delete(request.entry)
       vectors.delete(request.entry)
+      predictedRows.delete(request.entry)
       signals.delete(request.entry)
       // A BAI for a human WGS file is single-digit megabytes and the handle
       // behind it is a live filehandle; neither should outlive the *last* row
@@ -941,7 +984,7 @@ async function runTask(
     // reader has edited it in the browser (§8.8) — the file is what its
     // provenance and its command line can name.
     sample: (entry, regions, basesPerPixel) =>
-      sample(entry, regions, basesPerPixel, undefined, request.id, false, false),
+      sample(entry, regions, basesPerPixel, undefined, request.id, false, undefined, false),
     lengthOf: (contig) => request.inputs.contigLengths?.[contig],
     // The second capability this venue exists for, beside `sample`, and the
     // reason a motif search is a task here rather than a request of its own
@@ -2499,6 +2542,39 @@ async function bases(entry: string, regions: Region[], report: Report, original 
 }
 
 /**
+ * The residues of whole windows, for a sequence model (§34.3).
+ *
+ * `bases` without its budget: that one answers a frame of drawable letters and
+ * may stop short, while a model window is 16 kb that must all arrive or not be
+ * read at all. A region the reference cannot answer — a name it lacks — is
+ * `null`, and the page counts that window a gap.
+ */
+async function residues(entry: string, regions: Region[], report: Report): Promise<Array<Uint8Array | null>> {
+  const store = sequences.get(entry)
+  if (store === undefined) {
+    throw new Error('This sequence is no longer open. Drop the file again.')
+  }
+  const out: Array<Uint8Array | null> = []
+  for (const region of regions) {
+    const start = Math.max(0, Math.floor(region.start))
+    const end = Math.ceil(region.end)
+    if (!(end > start)) {
+      out.push(new Uint8Array(0))
+      continue
+    }
+    if (isRanged(store)) {
+      const window = await residuesOf(store, region.contig, start, end, report)
+      // `slice`, as in `bases`: the slab behind `window` is the store's cache.
+      out.push(window === undefined ? null : window.slice())
+      continue
+    }
+    const seq = basesOf(store, region.contig)
+    out.push(seq === undefined ? null : seq.slice(start, Math.min(seq.length, end)))
+  }
+  return out
+}
+
+/**
  * How many residues of a reference read by range a find reads at a time: the
  * motif search's piece (`analysis/tasks/motif.ts`), for its reason — a read,
  * a scan, and nothing kept.
@@ -2847,6 +2923,8 @@ async function sample(
   id: number,
   /** Answer at the data's own resolution; see {@link AnnotationRequest}. */
   exact = false,
+  /** What the reader can see, where `regions` carries a margin besides. */
+  view?: Region[],
   /** A reference's GC through the reader's edit of it (§8.8): a lane's, never a task's. */
   throughEdit = true,
 ): Promise<TrackSampleSet> {
@@ -2875,6 +2953,25 @@ async function sample(
   // is precisely what stops a synthetic track needing a renderer of its own.
   const vector = vectors.get(entry)
   if (vector !== undefined) return binVectorSamples(vector, regions, basesPerPixel, exact)
+
+  // A predicted row reads one track of its set (§34.4). It is the one lane that
+  // asks for more than it has: what a view needs and the set lacks is posted to
+  // the page, which computes it and bumps the row's revision.
+  const predictedRow = predictedRows.get(entry)
+  if (predictedRow !== undefined) {
+    const set = predictedSets.get(predictedRow.set)
+    if (set === undefined) throw new Error('This prediction is no longer open. Run the task again.')
+    return set.sample(
+      predictedRow,
+      regions,
+      basesPerPixel,
+      exact,
+      exact ? null : postWants,
+      // What to work to: the margin is drawn from what is held and is not
+      // computed for its own sake (§34.4, `protocol.ts`'s `view`).
+      view,
+    )
+  }
 
   const track = tracks.get(entry)
   if (track === undefined) {

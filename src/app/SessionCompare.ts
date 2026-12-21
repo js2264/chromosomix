@@ -151,7 +151,18 @@ export class SessionCompare {
     if (early === null) this.early?.client.terminate()
     this.early = null
     const window = early?.window ?? windowOf(this.session.store.state, uri)
-    const client = early?.client ?? new ReaderClient()
+    // **A computed map is a map** (§34.19). `predicted:` and `structure:` have
+    // readers of their own, so the only thing standing between them and the
+    // lower triangle was this line making a *file* reader. A fresh client, not
+    // the cached one the main view reads through: this seam terminates what it
+    // is given when the second map is replaced.
+    // **At the primary's resolution** (§34.19). A computed map has no bin size
+    // of its own — it is a function of position, evaluated wherever it is asked
+    // — so it is opened at the size the map it is going beside uses, and the
+    // gate below passes on the truth rather than on an exception.
+    const computed =
+      early === null ? this.session.computedClientFor(uri, this.session.file?.info.binsize ?? undefined) : null
+    const client = early?.client ?? computed ?? new ReaderClient()
     try {
       const info = await (early?.opened ??
         client.request<'open'>({ kind: 'open', uri, source: planned(source, uri, window) }))

@@ -79,7 +79,11 @@ function lower(over: Partial<LowerPresentation> = {}, derive: Partial<DerivePres
   return { presentation, told }
 }
 
-function map(presentation?: LowerPresentation, turned = false): MatrixPanel {
+function map(
+  presentation?: LowerPresentation,
+  turned = false,
+  predictedSquare?: (data: MatrixResult) => { values: Float32Array; note: string | undefined } | null,
+): MatrixPanel {
   const panel = new MatrixPanel({
     binsize: 1000,
     detachedControls: true,
@@ -89,6 +93,7 @@ function map(presentation?: LowerPresentation, turned = false): MatrixPanel {
     initial: { transform: 'log1p', colormap: 'default', defaults: { transform: 'log1p', colormap: 'default' } },
     ...(turned ? { turn: { on: true } } : {}),
     ...(presentation === undefined ? {} : { lower: presentation }),
+    ...(predictedSquare === undefined ? {} : { predictedSquare }),
   })
   built.push(panel)
   document.body.append(panel.el, panel.controlsEl)
@@ -245,5 +250,84 @@ describe('the picture with a lower reading', () => {
     const drawnCells = Array.from(diagonal).filter((v) => !Number.isNaN(v))
     expect(drawnCells.length).toBeGreaterThan(0)
     expect(drawnCells.every((v) => Math.abs(v - 1) < 1e-5)).toBe(true)
+  })
+})
+
+/**
+ * A predicted contact map below the diagonal (SPECS §34.14).
+ *
+ * The triangle already takes a reading of its own; this is a third thing to
+ * put in it, and the two tests that matter are that it is only offered where
+ * a model has made one, and that when it is on it is what is drawn — not a
+ * derivation of it, which for a log fold would be a ratio of a ratio.
+ */
+describe('a predicted map under the diagonal', () => {
+  it('offers no switch where no contact model has been run', () => {
+    const { presentation } = lower()
+    const panel = map(presentation)
+    const field = [...panel.controlsEl.querySelectorAll('.map-lower .field')].find(
+      (n) => n.querySelector('.field-label')?.textContent === 'predicted map',
+    )
+    // Hidden rather than absent, as this pane hides its other conditional
+    // parts — but hidden, which is the thing: a switch for a picture that
+    // cannot exist is worse than no switch.
+    expect(field?.classList.contains('hidden')).toBe(true)
+  })
+
+  it('offers it, named, once one is open', () => {
+    const { presentation } = lower({
+      predicted: { on: false, set: 'orca', model: 'Orca · H1-ESC', onToggle: () => {} },
+    })
+    const panel = map(presentation)
+    const field = [...panel.controlsEl.querySelectorAll('.map-lower .field')].find((n) =>
+      n.querySelector('.field-label')?.textContent === 'predicted map',
+    )
+    expect(field).toBeDefined()
+    expect(field?.classList.contains('hidden')).toBe(false)
+    expect(field?.getAttribute('title')).toContain('Orca · H1-ESC')
+    expect(field?.querySelector('button')?.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('asks to be switched on, and says so once', () => {
+    const asked: boolean[] = []
+    const { presentation } = lower({
+      predicted: { on: false, set: 'orca', model: 'Orca', onToggle: (want) => asked.push(want) },
+    })
+    const panel = map(presentation)
+    const button = [...panel.controlsEl.querySelectorAll('.map-lower .field')]
+      .find((n) => n.querySelector('.field-label')?.textContent === 'predicted map')
+      ?.querySelector('button')
+    button?.click()
+    expect(asked).toEqual([true])
+  })
+
+  it('puts the reading’s own fields away while it is on', () => {
+    // Five controls over a picture they do not touch would be five controls
+    // that look broken.
+    const { presentation } = lower({
+      predicted: { on: true, set: 'orca', model: 'Orca', onToggle: () => {} },
+    })
+    const panel = map(presentation)
+    expect(panel.controlsEl.querySelector('.map-lower-fields')?.classList.contains('hidden')).toBe(true)
+  })
+
+  it('draws the prediction itself below the diagonal, not a derivation of it', () => {
+    const data = block()
+    const predicted = new Float32Array(data.nrows * data.ncols).fill(1.5)
+    const { presentation } = lower({
+      on: false,
+      predicted: { on: true, set: 'orca', model: 'Orca', onToggle: () => {} },
+    })
+    const got = handed()
+    const panel = map(presentation, false, () => ({ values: predicted, note: undefined }))
+    panel.setData(data, 'chr')
+    // Below the diagonal the drawn values are the prediction's own number.
+    const drawn = got.matrix?.values
+    expect(drawn).toBeDefined()
+    if (drawn === undefined) return
+    const n = data.nrows
+    expect(drawn[(n - 1) * n + 0]).toBeCloseTo(1.5, 5)
+    // And above it the file's, untouched.
+    expect(drawn[0 * n + (n - 1)]).toBeCloseTo(data.values[0 * n + (n - 1)]!, 5)
   })
 })

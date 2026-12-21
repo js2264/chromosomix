@@ -21,6 +21,7 @@ import { devFeature } from '../state/devFeatures'
 import { isCancellation, type Cancellable, type ReaderClient } from '../worker/client'
 import type { DeepValidation, StatsResult } from '../worker/protocol'
 import { el, fmt } from './dom'
+import { graphics, type GraphicsReport } from '../perf/graphics'
 import { deviceBytes, UsageMeter } from '../perf/usage'
 import { subscribeReadout } from './readout'
 
@@ -77,6 +78,9 @@ export class StatusBar {
   private readonly memoryDetail: HTMLElement
   private readonly memoryItem: HTMLElement
   private readonly cpuValue: HTMLElement
+  private readonly gpuValue: HTMLElement
+  private readonly gpuDetail: HTMLElement
+  private readonly gpuItem: HTMLElement
   private readonly cpuDetail: HTMLElement
   private readonly usageTimer: ReturnType<typeof setInterval>
 
@@ -120,6 +124,9 @@ export class StatusBar {
     this.memoryItem = item('memory', this.memoryValue, this.memoryDetail, 'status-usage')
     this.cpuValue = el('span', { class: 'status-value', text: '—' })
     this.cpuDetail = pop('status-cpu-pop')
+    this.gpuValue = el('span', { class: 'status-value', text: '…' })
+    this.gpuDetail = pop('status-gpu-pop')
+    this.gpuItem = item('gpu', this.gpuValue, this.gpuDetail, 'status-usage')
 
     this.el = el(
       'footer',
@@ -136,6 +143,7 @@ export class StatusBar {
       this.validationItem,
       this.memoryItem,
       item('cpu', this.cpuValue, this.cpuDetail, 'status-usage'),
+      this.gpuItem,
     )
 
     // Once a second: the CPU reading is a three-second average, so faster would
@@ -152,6 +160,48 @@ export class StatusBar {
       this.renderUsage()
     }, USAGE_TICK_MS)
     this.renderUsage()
+    // Asked once and never again: an adapter does not appear under a live page
+    // (`perf/graphics.ts`). Not awaited — the bar is built on the critical path
+    // of the first view, and this fills itself in a frame or two later.
+    void graphics().then((report) => {
+      this.renderGraphics(report)
+    })
+  }
+
+  /**
+   * The graphics hardware, written once (§26.9).
+   *
+   * The shortest true name on the bar and everything else in the panel, as
+   * every item here is written: what a reader glances at this for is *is there
+   * a GPU at all*, and the three states answer that before the panel is opened
+   * — a name, `none` where the browser refused one, and `no WebGPU` where there
+   * is none to refuse.
+   */
+  private renderGraphics(report: GraphicsReport): void {
+    this.gpuValue.textContent =
+      report.state === 'adapter' ? (report.short ?? 'GPU') : report.state === 'refused' ? 'none' : 'no WebGPU'
+    const rows = [
+      ...(report.vendor === undefined ? [] : keyValue('vendor', report.vendor)),
+      ...(report.architecture === undefined ? [] : keyValue('architecture', report.architecture)),
+      ...(report.device === undefined ? [] : keyValue('device', report.device)),
+      ...(report.description === undefined ? [] : keyValue('reported as', report.description)),
+      // The working limit, which is the one that decides whether a model's
+      // largest tensor fits: a buffer may be allocated and still be too big to
+      // bind to a shader.
+      ...(report.maxStorageBytes === undefined
+        ? []
+        : keyValue('largest buffer a shader can read', fmt.bytes(report.maxStorageBytes))),
+      ...(report.maxBufferBytes === undefined
+        ? []
+        : keyValue('largest buffer it will allocate', fmt.bytes(report.maxBufferBytes))),
+      ...(report.state === 'adapter'
+        ? keyValue('half-precision shaders', report.halfPrecision === true ? 'yes' : 'no')
+        : []),
+    ]
+    this.gpuDetail.replaceChildren(
+      ...(rows.length === 0 ? [] : [el('div', { class: 'kv' }, ...rows)]),
+      el('p', { class: 'hint', text: GPU_NOTE[report.state] }),
+    )
   }
 
   /** Release the readout subscription and stop measuring. */
@@ -473,6 +523,31 @@ const MEMORY_NOTE: Record<'tab' | 'heap', string> = {
  * Worth spelling out: it is a floor, not an estimate that could be high. Nothing
  * it reports is work that did not happen.
  */
+/**
+ * What the GPU item is saying, in each of its three states (§26.9).
+ *
+ * A browser that will not give a page an adapter is the case worth spelling
+ * out, because it is the one a reader can sometimes do something about and the
+ * one that looks like a fault: the hardware is there, and the page cannot have
+ * it. What this page would *use* it for is deliberately not listed — the one
+ * thing that does is behind a switch (§29), and an item on a bar every reader
+ * sees must not name a feature most of them have not got.
+ */
+const GPU_NOTE: Record<'adapter' | 'refused' | 'absent', string> = {
+  adapter:
+    'The graphics adapter this page may compute on, as the browser describes it. Nothing is ' +
+    'drawn with it — every picture here is made on a 2D canvas — and nothing runs on it unless ' +
+    'something asks; this is what would be available if something did.',
+  refused:
+    'This browser has WebGPU and gave this page no adapter. A driver on the browser’s block ' +
+    'list, a machine with no GPU the browser will use, a battery-saving setting, or a remote or ' +
+    'headless session are the usual reasons. Anything that would have used it runs on the ' +
+    'processor instead, which is correct and slower.',
+  absent:
+    'This browser has no WebGPU, so a page cannot ask it for an adapter at all. Anything that ' +
+    'would have used one runs on the processor instead, which is correct and slower.',
+}
+
 const CPU_NOTE =
   'No browser reports a tab’s CPU. This is measured from the inside instead: every thread in ' +
   'the tab times its own event loop, and what you see is the share of the last three seconds ' +

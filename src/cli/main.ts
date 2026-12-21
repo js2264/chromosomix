@@ -94,6 +94,7 @@ import { yieldToEventLoop } from '../async'
 import { chosenEntries } from '../analysis/runner'
 import { RUNNERS } from '../analysis/run/index'
 import { TRACK_RUNNERS } from '../analysis/run/tracks'
+import { runPredicted } from './predicted'
 import { TASKS, taskById } from '../analysis/registry'
 import { ENTRY_KINDS, OUTPUT_FILES, taskCatalogue } from '../analysis/catalogue'
 import { abortError, runnerParams } from '../analysis/job'
@@ -765,6 +766,13 @@ function refusalOf(spec: ParamSpec, value: ParamValue | undefined): string | nul
   const shown = typeof value === 'string' ? `the text “${value}”` : JSON.stringify(value)
   switch (spec.kind) {
     case 'choice': {
+      // A choice whose options are fetched rather than written down — the
+      // checkpoints a catalogue lists (§34.6) — has nothing here to check
+      // against: `spec.options` is the empty list this build knows, and the
+      // real one is a property of an address nobody has read yet. The task
+      // refuses an id its catalogue does not list, by name and with the ones
+      // it does, which is the sentence this one would have tried to write.
+      if (spec.from !== undefined) return null
       const values = spec.options.map((option) => option.value)
       if (typeof value === 'string' && values.includes(value)) return null
       const named = typeof value === 'string' ? `“${value}”` : shown
@@ -932,6 +940,11 @@ function coerce(param: AnalysisTask['params'][number], values: string[]): Params
   if (
     kind === 'multi' ||
     kind === 'sequences' ||
+    // A checklist is a list of names with boxes beside them in the form
+    // (§34.6), and the same list typed out at a shell: `--tracks ATAC,MNASE`.
+    // Here by kind rather than by `default`, which it has none of for the
+    // reason `defaultParams` gives — unanswered is every one.
+    kind === 'checklist' ||
     multiple ||
     Array.isArray((param as { default?: unknown }).default)
   ) {
@@ -1785,11 +1798,25 @@ async function runTracksOnly(
     lengthOf: (contig) => lengths[contig],
     residues: (entry) => readerFor(options.sequences, entry),
   }
-  const runner = TRACK_RUNNERS[task.id]
-  if (runner === undefined) {
-    throw new Error(`no analysis runner is registered for the task ${task.id}`)
-  }
-  const outputs = await runner(job)
+  // The predict venue runs here rather than in either worker map (§34.9): what
+  // it needs is a model runtime, which in Node is chosen rather than given, and
+  // the residues this process has already parsed.
+  const outputs =
+    task.venue === 'predict'
+      ? await runPredicted(
+          task,
+          job,
+          { sequences: options.sequences, circular: options.circular, quiet: options.quiet },
+          lengths,
+          (text) => notes.push(text),
+        )
+      : await (async () => {
+          const runner = TRACK_RUNNERS[task.id]
+          if (runner === undefined) {
+            throw new Error(`no analysis runner is registered for the task ${task.id}`)
+          }
+          return runner(job)
+        })()
   if (!options.quiet) process.stderr.write('\r')
   // No map, so no grid of its own: the one profile that can come out of this —
   // base composition's, on bins it picked (§18.8) — is written over these
@@ -2704,9 +2731,18 @@ async function runCommand(args: Args, downloads: Downloads): Promise<number> {
   if (args.positional.length === 0) {
     // No map, which is the 1D browser's own case (§5.8) and only makes sense
     // for a task that reads none: a track task over whatever the loaded files
-    // declare as the assembly. Everything else needs a file to open.
-    if (task.venue !== 'annotations' || (tracks.size === 0 && sequences.size === 0)) {
-      process.stderr.write(`${task.id} needs at least one file.\n`)
+    // declare as the assembly. Everything else needs a file to open. A predict
+    // task reads a reference and nothing else (§34.9), so it belongs here too
+    // — and it is the one venue that cannot fall back on tracks alone, since
+    // what it reads is residues.
+    const mapless = task.venue === 'annotations' || task.venue === 'predict'
+    const loaded = task.venue === 'predict' ? sequences.size > 0 : tracks.size > 0 || sequences.size > 0
+    if (!mapless || !loaded) {
+      process.stderr.write(
+        task.venue === 'predict' && sequences.size === 0
+          ? `${task.id} reads a reference. Name one with --sequence <ref.fa>.\n`
+          : `${task.id} needs at least one file.\n`,
+      )
       return 2
     }
     try {

@@ -25,6 +25,7 @@
  * step round their stand-ins.
  */
 
+import { isComputedUri } from '../worker/computed'
 import { el } from '../ui/dom'
 import { begin } from '../perf/rendered'
 import {
@@ -552,6 +553,14 @@ export class SessionRouter {
    * lives.
    */
   private async sourceFor(uri: string): Promise<SourceSpec | null> {
+    // A predicted map has no bytes to find (§34.15). It still needs a source,
+    // because the open takes one — so it is given one that names itself and is
+    // never read: the model's own client answers the open without looking at
+    // it. Returning `null` instead would put the reader on the file picker,
+    // asking them to find a file that does not exist and never will.
+    // A model's map (§34.17) is the same: nothing was read, so there is nothing
+    // to find.
+    if (isComputedUri(uri)) return { kind: 'remote', url: uri }
     const remote = inferSource(uri)
     if (remote !== null) return remote
     this.resolving = uri

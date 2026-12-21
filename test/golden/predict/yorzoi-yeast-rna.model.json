@@ -1,0 +1,63 @@
+{
+ "format": "gcp-onnx/1",
+ "experiment": {
+  "name": "Yorzoi \u00b7 yeast RNA-seq \u00b7 6 tracks",
+  "source": "tom-ellis-lab/yorzoi on Hugging Face (Apache-2.0), head sliced to three experiments",
+  "architecture": "Borzoi, retrained for S. cerevisiae; 10 bp bins"
+ },
+ "tracks": [
+  "RNA_SRR21628668_PLUS",
+  "RNA_SRR21628668_MINUS",
+  "RNA_JS274_PLUS",
+  "RNA_JS274_MINUS",
+  "RNA_JS571_PLUS",
+  "RNA_JS571_MINUS"
+ ],
+ "descriptions": {
+  "RNA_SRR21628668_PLUS": "Predicted RNA-seq coverage in yeast, Illumina RNA-seq, 5\u2032 to 3\u2032 (SRR21628668)",
+  "RNA_SRR21628668_MINUS": "Predicted RNA-seq coverage in yeast, Illumina RNA-seq, 3\u2032 to 5\u2032 (SRR21628668)",
+  "RNA_JS274_PLUS": "Predicted RNA-seq coverage in yeast, Nanopore RNA-seq, SCRAMBLE strain, 5\u2032 to 3\u2032 (JS274)",
+  "RNA_JS274_MINUS": "Predicted RNA-seq coverage in yeast, Nanopore RNA-seq, SCRAMBLE strain, 3\u2032 to 5\u2032 (JS274)",
+  "RNA_JS571_PLUS": "Predicted RNA-seq coverage in yeast, Nanopore RNA-seq, SCRAMBLE strain, 5\u2032 to 3\u2032 (JS571)",
+  "RNA_JS571_MINUS": "Predicted RNA-seq coverage in yeast, Nanopore RNA-seq, SCRAMBLE strain, 3\u2032 to 5\u2032 (JS571)"
+ },
+ "groups": {
+  "SRR21628668": [
+   "RNA_SRR21628668_PLUS",
+   "RNA_SRR21628668_MINUS"
+  ],
+  "JS274": [
+   "RNA_JS274_PLUS",
+   "RNA_JS274_MINUS"
+  ],
+  "JS571": [
+   "RNA_JS571_PLUS",
+   "RNA_JS571_MINUS"
+  ]
+ },
+ "input": {
+  "name": "sequence",
+  "layout": "batch,length,4",
+  "length": 4992,
+  "alphabet": "ACGT",
+  "unknown": "zeros",
+  "max_n_fraction": 0.05
+ },
+ "output": {
+  "length": 3000,
+  "offset": 996,
+  "bin": 10,
+  "space": "cpm",
+  "names": {
+   "coverage": [
+    "RNA_SRR21628668_PLUS",
+    "RNA_SRR21628668_MINUS",
+    "RNA_JS274_PLUS",
+    "RNA_JS274_MINUS",
+    "RNA_JS571_PLUS",
+    "RNA_JS571_MINUS"
+   ]
+  }
+ },
+ "params": 19273520
+}

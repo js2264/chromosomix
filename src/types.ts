@@ -678,6 +678,17 @@ export interface ViewState {
   score2?: string
   /** The lower reading's O/E, as {@link oe} is the upper's. */
   oe2?: boolean
+  /**
+   * Whether the lower triangle holds a **predicted** contact map (§34.14).
+   *
+   * On, the triangle is what a sequence model says this square should look
+   * like rather than a second reading of the file's own numbers; the two are
+   * exclusive because there is one triangle. Only ever on where a contact
+   * model has been opened and run — a link carrying it into a session with no
+   * such model finds the triangle the mirror it has always been, which is the
+   * same thing that happens to a score the file does not have.
+   */
+  pred2?: boolean
   /** The lower reading's despeckle, as {@link smooth} is the upper's. */
   smooth2?: string
   /**

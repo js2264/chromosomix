@@ -75,7 +75,12 @@ export default defineConfig({
   publicDir: false,
   // The site's policy too. A copy on somebody else's server is the copy whose
   // headers we cannot know, which is the case a meta is for (`scripts/csp.mjs`).
-  plugins: [stripPwaTags(), shellIcon('chromosomix-package-shell-icon'), cspMeta(), thirdPartyNotices()],
+  plugins: [
+    stripPwaTags(),
+    shellIcon('chromosomix-package-shell-icon'),
+    cspMeta(),
+    thirdPartyNotices(),
+  ],
   build: {
     ...base.build,
     emptyOutDir: true,

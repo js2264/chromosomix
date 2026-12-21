@@ -42,7 +42,7 @@ import { laidOutByScaffolds, scaffoldLayout, scaffoldsChange, scaffoldsLaidOutWo
 import { curatedAgp, curatedSequences, fastaObjects, sequenceGenomeTable, type CuratedSequences } from '../curate/layoutExports'
 import type { CurateLayouts } from '../curate/ui/CurateStage'
 import { fastaOfObjects } from '../edit/lifted'
-import { PRODUCER } from '../version'
+import { HAS_PREDICT, PRODUCER } from '../version'
 import { sequenceSets } from '../edit/dotplotLines'
 import { assignmentOf, curatedIdOf, mirrorIntoCuration } from '../curate/genomeEdits'
 import { EditedAssembly, editFingerprint, type ReferenceEdit } from '../genome/edit'
@@ -160,6 +160,18 @@ import {
 } from '../state/readerOrder'
 import { circleResolverFrom } from './circleIndex'
 import type { LowerPresentation } from '../ui/LowerReading'
+import { PredictedSquare } from '../ui/PredictedSquare'
+import { PREDICTED_SCHEME, PredictedMapWorker } from '../predict/mapReader'
+import {
+  STRUCTURE_SCHEME,
+  StructureMapWorker,
+  parseStructureUri,
+  structureSpecFor,
+  structureUri,
+  type StructureReading,
+} from '../structure/mapReader'
+import { AbsentMapWorker } from '../worker/computed'
+import type { MatrixResult } from '../worker/protocol'
 import { rereading, type LowerRead } from '../ui/compare'
 import { binsForLength } from '../analysis/context'
 import { isCancellation, ReaderClient, type Cancellable } from '../worker/client'
@@ -1938,12 +1950,227 @@ export class Session {
 
   private warming = false
 
-  private clientOf(): ReaderClient {
+  private clientOf(uri?: string): ReaderClient {
+    // **A predicted map is read by a client of its own** (§34.15). Everything
+    // downstream — the open, the contigs table, every block, the ladder, the
+    // export — goes through one object, so serving a model through a second
+    // client is the whole of what it takes to make the map view draw a
+    // prediction with no file behind it. The view cannot tell, because there
+    // is nothing to tell: it asks for blocks and gets blocks.
+    const where = uri ?? this.store.state?.uri ?? ''
+    if (where.startsWith(PREDICTED_SCHEME)) {
+      return (
+        this.predictedClientFor(where) ??
+        this.absentClientFor(
+          where,
+          `No contact model is open here for ${where.slice(PREDICTED_SCHEME.length)}. A predicted map is ` +
+            'computed from a checkpoint this tab is holding, so run Predicted coverage with that checkpoint ' +
+            'again, then open its map.',
+        )
+      )
+    }
+    // **And a 3D model's map is read by one of its own** (§34.17). The same
+    // seam, a different producer: beads instead of forward passes, and no
+    // await anywhere in it, because the model was in memory before the map was
+    // opened.
+    if (where.startsWith(STRUCTURE_SCHEME)) {
+      return (
+        this.structureClientFor(where) ??
+        this.absentClientFor(
+          where,
+          'No 3D model is loaded here under that row. A model’s map is computed from the beads this tab is ' +
+            'holding, so load the structure again and press browse on its row.',
+        )
+      )
+    }
     if (this.reader === null) {
       this.reader = new ReaderClient()
       this.reader.onNotice = (done, total, note) => this.notice(done, total, note)
     }
     return this.reader
+  }
+
+  /**
+   * The client that serves `predicted:<set>`, built the first time it is asked
+   * for and kept while that model is open.
+   *
+   * `null` where the set names no open contact model — a link carrying a
+   * predicted map into a session that has not run one, which is the ordinary
+   * way to arrive at a stale address. The open then fails by the usual path
+   * and says so, rather than drawing an empty square.
+   */
+  private predictedClientFor(uri: string): ReaderClient | null {
+    const set = uri.slice(PREDICTED_SCHEME.length)
+    const held = this.predictedReaders.get(set)
+    if (held !== undefined) return held
+    const client = this.computedClientFor(uri)
+    if (client === null) return null
+    this.predictedReaders.set(set, client)
+    return client
+  }
+
+  /**
+   * The predicted maps this session holds, for the Predicted card (§34.20).
+   *
+   * Read from the deck rather than kept: a cell is where a computed map lives
+   * (§34.19), so the deck is the truth about which exist and which are shown,
+   * and a second list beside it would be a second truth to keep in step.
+   */
+  predictedMapRows(): Array<{ id: string; label: string; note?: string; shown: boolean }> {
+    const rows: Array<{ id: string; label: string; note?: string; shown: boolean }> = []
+    const seen = new Set<string>()
+    const add = (id: string, uri: string, shown: boolean): void => {
+      if (!uri.startsWith(PREDICTED_SCHEME) || seen.has(uri)) return
+      seen.add(uri)
+      const model = this.analysis.contactModel()
+      rows.push({
+        id,
+        label: model !== null && uri === `${PREDICTED_SCHEME}${model.set}` ? model.title : this.mapLabel(uri),
+        note: 'A contact map this model predicted — no Hi-C behind it.',
+        shown,
+      })
+    }
+    for (const map of this.deck.grid?.companionMaps() ?? []) add(map.id, map.uri, true)
+    for (const held of this.deck.hidden) add(held.id, held.picked.uri, false)
+    return rows
+  }
+
+  /**
+   * Put a computed map in a cell of the deck (§34.19).
+   *
+   * **The door this feature should have had from the start.** §34.14 built the
+   * predicted square as a switch on the lower triangle and §34.15 gave it a
+   * tab of its own, and both were bespoke: a reader who wanted it beside the
+   * measured map, or in a cell, or named, or dragged somewhere else had no way
+   * to say so, because none of what the deck already does for a cooler reached
+   * it. A cell does all of that — the grip, the eye, the rename, the pills, the
+   * close, the reorder (§16.9) — and a computed map is a map, so it goes in
+   * one.
+   *
+   * `false` where there is no deck to put it in, or where the address names
+   * nothing this tab can compute; the caller then says so in its own words.
+   */
+  showComputedMap(uri: string): boolean {
+    if (!this.deck.possible) return false
+    const client = this.computedClientFor(uri)
+    if (client === null) return false
+    // Made only to ask whether it *could* be made: the cell builds its own.
+    client.terminate()
+    this.deck.ensure().showMap({ uri, source: { kind: 'remote', url: uri } })
+    this.syncCompareCard()
+    // The Predicted card watches the annotation store, and a cell is not in it.
+    this.predictedCard?.refresh()
+    return true
+  }
+
+  /**
+   * A **fresh** client for a computed address, or `null` where nothing here can
+   * compute it (§34.19).
+   *
+   * Fresh rather than the cached one, because the two seams that call it own
+   * what they are given: a second map terminates its client when it is replaced
+   * and a deck cell when its cell closes, and terminating the client the main
+   * view is reading through would take the picture with it. The windows behind
+   * it are shared regardless — they live in the engine's cache, not in the
+   * client — so a second client over the same model costs a protocol object and
+   * no arithmetic.
+   *
+   * @internal the compare and deck seams build their own readers.
+   */
+  computedClientFor(uri: string, bin?: number): ReaderClient | null {
+    const worker = this.computedWorkerFor(uri, bin)
+    if (worker === null) return null
+    const client = new ReaderClient(worker as unknown as Worker)
+    client.onNotice = (done, total, note) => this.notice(done, total, note)
+    return client
+  }
+
+  /**
+   * The object that answers the reader's protocol for a computed address.
+   *
+   * **`bin` is the whole trick of putting one beside a measured map** (§34.19).
+   * A cooler's bin size is a fact about its file and two files that disagree
+   * about it cannot share a grid — *"one grid cannot be two resolutions"*, which
+   * is what the comparison gate says and is right to say. A computed map has no
+   * file and therefore no bin size of its own: it is a function of position,
+   * evaluated wherever it is asked. So when it is opened beside something, it
+   * is opened **at that thing's resolution**, the gate passes on the truth
+   * rather than on an exception, and no resampling machinery is needed anywhere
+   * downstream — the resampling is what the producer was always doing.
+   */
+  private computedWorkerFor(uri: string, bin?: number): Pick<Worker, 'postMessage' | 'terminate'> | null {
+    const at = (own: number): number => (bin !== undefined && bin > 0 ? bin : own)
+    if (uri.startsWith(PREDICTED_SCHEME)) {
+      const set = uri.slice(PREDICTED_SCHEME.length)
+      const model = this.analysis.contactModel()
+      if (model === null || model.set !== set) return null
+      const contigs = this.analysis.predictReference(set)
+      const session = this.analysis.predictSession()
+      if (contigs === null || contigs.length === 0 || session === null) return null
+      return new PredictedMapWorker(
+        {
+          set,
+          title: model.title,
+          contigs,
+          bin: at(this.analysis.predictBin(set) ?? 1),
+          symmetric: model.symmetric,
+        },
+        (whichSet, contig, start, end, onProgress) => session.contacts(whichSet, contig, start, end, onProgress),
+        uri,
+      )
+    }
+    if (!uri.startsWith(STRUCTURE_SCHEME)) return null
+    const asked = parseStructureUri(uri)
+    const entry = this.annotations?.store.byId(asked.id)
+    if (entry === undefined || entry.kind !== 'structure' || entry.status !== 'ready') return null
+    const payload = entry.payload
+    if (payload === undefined || payload.kind !== 'features' || payload.data.model === undefined) return null
+    const spec = structureSpecFor({
+      id: asked.id,
+      label: entry.label,
+      set: payload.data,
+      reading: asked.reading,
+      haplotype: asked.haplotype,
+    })
+    if (spec === null) return null
+    return new StructureMapWorker({ ...spec, bin: at(spec.bin) }, payload.data, payload.data.model)
+  }
+
+  /**
+   * The client that serves `structure:<id>[/reading[/hap]]` (§34.17).
+   *
+   * Built the first time the address is asked for and kept per address, so the
+   * two readings of one model are two clients over one set of beads rather than
+   * one client that changes its mind. `null` where the id names no loaded
+   * structure — a link carrying a model's map into a session that has not
+   * loaded the file, which is the ordinary way to arrive at a stale address;
+   * the open then fails by the usual path and says so, rather than drawing an
+   * empty square.
+   */
+  private structureClientFor(uri: string): ReaderClient | null {
+    const held = this.structureReaders.get(uri)
+    if (held !== undefined) return held
+    const client = this.computedClientFor(uri)
+    if (client === null) return null
+    this.structureReaders.set(uri, client)
+    return client
+  }
+
+  /**
+   * The client a computed address gets when nothing here can compute it.
+   *
+   * Kept per address like the real ones, so the refusal is made once and every
+   * question the view asks gets the same sentence. Without this the address
+   * fell through to the reader that reads files, which tried to *fetch*
+   * `structure:a1` and then blamed the host for its CORS headers — a true
+   * sentence about the wrong thing (§34.17).
+   */
+  private absentClientFor(uri: string, message: string): ReaderClient {
+    const held = this.absentReaders.get(uri)
+    if (held !== undefined) return held
+    const client = new ReaderClient(new AbsentMapWorker(message) as unknown as Worker)
+    this.absentReaders.set(uri, client)
+    return client
   }
 
   /**
@@ -2574,7 +2801,7 @@ export class Session {
     this.compare.carry(uri)
     this.opening = uri
     this.noteGrant(uri, source)
-    const client = this.clientOf()
+    const client = this.clientOf(uri)
     // A spinner until the worker has something to say, and a bar and a cancel
     // from the first word onward. Only the three indexless containers ever say
     // anything (§3.7, §3.8, §3.9); every other open resolves before the first
@@ -3565,6 +3792,7 @@ export class Session {
               },
             }),
       }).el,
+      ...this.predictedCardFor(store, loader),
       this.structureCardFor(store, loader),
       this.manualCard.el,
     ])
@@ -5006,6 +5234,59 @@ export class Session {
   }
 
   /**
+   * The **Predicted** card, where the switch is on (§34.8, §29).
+   *
+   * Its own card rather than rows among the loaded tracks, because what a
+   * reader does with a model's tracks is pick which of them to look at — a
+   * question about the model, not about the files beside it — and because a
+   * card can say which model made them. Every row control is the Tracks card's,
+   * since a predicted row is a lane in every other sense.
+   *
+   * Absent entirely while the switch is off: no card, no heading, no sentence
+   * (§29.2). Empty while nothing has been run, with the line that says where to.
+   */
+  private predictedCardFor(store: AnnotationStore, loader: AnnotationLoader): HTMLElement[] {
+    if (!devFeature('predict') || !HAS_PREDICT) return []
+    this.predictedCard?.destroy()
+    const card = new AnnotationCard({
+      store,
+      loader,
+      variant: 'predicted',
+      context: 'browser',
+      notes: () => this.analysis.predictedNotes(),
+      // **The squares, above the lanes** (§34.20). A contact model answers with
+      // a map and makes no lane at all, so without this a reader who ran one
+      // found the Predicted card empty — the answer was in the deck and the
+      // card that is *about* this model said nothing of it.
+      predictedMaps: () => this.predictedMapRows(),
+      onToggleMap: (id) => {
+        this.deck.toggleMap(id)
+        this.predictedCard?.refresh()
+      },
+      onCloseMap: (id) => {
+        if (this.deck.takeHidden(id) !== null) this.syncCompareCard()
+        else this.deck.grid?.closeCell(id)
+        this.predictedCard?.refresh()
+      },
+      ...this.syntheticRowHooks(),
+    })
+    card.setMapOnly(this.mapOnly)
+    this.predictedCard = card
+    return [card.el]
+  }
+
+  /**
+   * The Predicted card, held so the **deck** can repaint it (§34.20).
+   *
+   * Every other row on it is an annotation, and the card redraws itself when
+   * the store changes. A predicted *map* is not an annotation — it is a cell
+   * of the deck — so nothing the card watches moves when one is made, and the
+   * row it should have grown appeared only after some unrelated edit. Held
+   * here, and refreshed where the deck changes.
+   */
+  private predictedCard: AnnotationCard | null = null
+
+  /**
    * What a synthetic row on the Tracks card asks of the analysis workspace
    * (§18.5): its exports, and its task run again.
    *
@@ -5060,6 +5341,18 @@ export class Session {
       // is: a change of resolution replaces the workspace under the same card,
       // and carries its runs across to the new one.
       createdAt: (entry) => this.analysis.workspace?.createdAt(entry.id),
+      // The model as a map of its own (§34.17), from the row the model is on:
+      // the command palette offers the first, and this offers *this one*,
+      // which is the question a reader with three models loaded is asking.
+      // **A cell of the deck first** (§34.19): a model's distances are a map,
+      // so they go where a map goes, with the grip that drags the cell
+      // anywhere — including the lower corner. Only where there is no deck to
+      // put one in does it take the tab instead.
+      onBrowse: (entry, reading) => {
+        const uri = structureUri(entry.id, reading)
+        if (this.showComputedMap(uri)) return
+        this.openStructureMap(structureUri(entry.id), reading)
+      },
     })
     this.structureCard = card
     return card.el
@@ -5477,6 +5770,7 @@ export class Session {
           onPickDropped: (event) => this.pickDropped(event),
           ...this.syntheticRowHooks(),
         }).el,
+        ...this.predictedCardFor(held.store, held.loader),
         this.structureCardFor(held.store, held.loader),
         this.manualCard.el,
       ])
@@ -5768,6 +6062,7 @@ export class Session {
               },
             }),
       }),
+      ...this.predictedCardFor(store, loader),
       this.structureCardFor(store, loader),
       this.manualCard.el,
       this.metadataCard.el,
@@ -7846,6 +8141,11 @@ export class Session {
     // offers the baseline along its arms or takes it away (§8.15), and the
     // derivation below is of whichever score the state resolves to *now*.
     this.current?.panel?.offerScores(scoreChoices(this.scoreProps(state)), this.scoreOf(state).id)
+    // **And where the predicted triangle's values come from** (§34.14b). This
+    // is the path a model finishing takes and the path the switch takes, and
+    // the panel was built before either: without this the switch arrives and
+    // the thing it asks does not.
+    this.current?.panel?.setPredictedSquare?.(this.lowerProps(state).predictedSquare)
     this.current?.panel?.rederive(
       this.derivePresentation(state),
       undefined,
@@ -8279,9 +8579,34 @@ export class Session {
     const set = LOWER_KEYS.some((key) => key !== 'lower' && state[key] !== undefined)
     const fallback = this.scaleOf({ uri: state.uri, view: state.view })
     const arms = this.armsOf(state).arms
+    // The predicted triangle is offered only where a contact model has been
+    // run (§34.14): a switch for a picture that cannot exist is worse than no
+    // switch, and a link carrying `pred2` into a session with no such model
+    // finds the triangle the mirror it has always been.
+    // **Only a map in the same units may share the square** (§34.16). The
+    // triangle's whole justification is that both halves mean the same thing:
+    // an observed O/E above the diagonal and a predicted log fold below it.
+    // Attention is a map, and it goes in a square of its own, but it is not a
+    // contact and offering it here would put two different quantities on one
+    // picture under one reading.
+    const anyModel = this.analysis.contactModel()
+    const contact = anyModel?.space === 'log-over-expected' ? anyModel : null
     return {
       on: state.lower === true,
       set,
+      ...(contact === null
+        ? {}
+        : {
+            predicted: {
+              on: state.pred2 === true,
+              set: contact.set,
+              model: contact.title,
+              onToggle: (want: boolean) => {
+                this.store.patch({ pred2: want ? true : undefined })
+                this.rederive()
+              },
+            },
+          }),
       onToggle: (on, seed) => {
         // Off keeps the reading in the link, so switching it back on finds it
         // as it was left. A first switch-on starts it from the upper's, so the
@@ -8394,13 +8719,179 @@ export class Session {
   }
 
   /** The lower reading and its second read, for a view that offers it. */
-  private lowerProps(state: ViewState): { lower?: LowerPresentation; lowerRead?: LowerRead } {
+  /** The predicted map, held across views so a pan back costs no pass (§34.14). */
+  private square: PredictedSquare | null = null
+
+  /** A client per predicted map, kept while its model is open (§34.15). */
+  private readonly predictedReaders = new Map<string, ReaderClient>()
+
+  /** A client per structure map address, kept while the row is loaded (§34.17). */
+  private readonly structureReaders = new Map<string, ReaderClient>()
+
+  /** A client per computed address with nothing behind it, so it refuses once (§34.17). */
+  private readonly absentReaders = new Map<string, ReaderClient>()
+
+  private lowerProps(state: ViewState): {
+    lower?: LowerPresentation
+    lowerRead?: LowerRead
+    predictedSquare?: (data: MatrixResult) => { values: Float32Array; note: string | undefined } | null
+  } {
     const lower = this.lowerPresentation(state)
     const lowerRead = this.lowerReadOf(state)
     return {
       ...(lower === undefined ? {} : { lower }),
       ...(lowerRead === undefined ? {} : { lowerRead }),
+      ...(lower?.predicted == null ? {} : { predictedSquare: (data) => this.predictedSquareFor(lower.predicted!.set ?? '', data) }),
     }
+  }
+
+  /**
+   * The predicted map a contact model would draw, where one is open (§34.15).
+   *
+   * What the command needs to offer itself: a title to show, and the address
+   * to go to. `null` is every session that has not run a contact model, which
+   * is almost all of them.
+   */
+  predictedMapOffer(): { uri: string; title: string } | null {
+    const model = this.analysis.contactModel()
+    if (model === null) return null
+    const contigs = this.analysis.predictReference(model.set)
+    if (contigs === null || contigs.length === 0) return null
+    return { uri: `${PREDICTED_SCHEME}${model.set}`, title: model.title }
+  }
+
+  /**
+   * Open the predicted map as a map of its own (§34.15).
+   *
+   * Lands on the sequence the reader is already looking at, and on its first
+   * megabase where they are looking at nothing in particular: a whole human
+   * chromosome of predicted square is thousands of forward passes, and the
+   * reader asked to see a prediction, not to start one.
+   */
+  openPredictedMap(): void {
+    const offer = this.predictedMapOffer()
+    if (offer === null) return
+    const here = this.predictWindow()
+    const contigs = this.analysis.predictReference(offer.uri.slice(PREDICTED_SCHEME.length)) ?? []
+    const first = contigs[0]
+    const where =
+      here !== null
+        ? { contig: here.contig, start: here.start, end: here.end }
+        : first === undefined
+          ? null
+          : { contig: first.name, start: 0, end: Math.min(first.length, 1_000_000) }
+    if (where === null) return
+    this.navigate({
+      uri: offer.uri,
+      view: 'region',
+      region: `${where.contig}:${where.start}-${where.end}`,
+    })
+  }
+
+  /**
+   * The 3D models that can be opened as maps (§34.17).
+   *
+   * One entry per loaded structure row and haplotype — a phased file is two
+   * maps, because maternal and paternal are two physical copies and a mean of
+   * their positions is a place neither of them is. Empty in every session that
+   * has loaded no model, which is what greys the command.
+   */
+  structureMapOffers(): Array<{ uri: string; title: string }> {
+    const rows = this.annotations?.store.entries ?? []
+    const out: Array<{ uri: string; title: string }> = []
+    for (const entry of rows) {
+      if (entry.kind !== 'structure' || entry.status !== 'ready') continue
+      const payload = entry.payload
+      if (payload === undefined || payload.kind !== 'features') continue
+      const model = payload.data.model
+      if (model === undefined) continue
+      const haplotypes = model.haplotypes.length > 1 ? model.haplotypes.map((_, at) => at) : [-1]
+      for (const haplotype of haplotypes) {
+        const spec = structureSpecFor({
+          id: entry.id,
+          label: entry.label,
+          set: payload.data,
+          reading: 'contacts',
+          haplotype,
+        })
+        if (spec === null) continue
+        const hap = haplotype < 0 ? '' : ` · ${model.haplotypes[haplotype]}`
+        out.push({ uri: structureUri(entry.id, 'contacts', haplotype), title: `${entry.label}${hap}` })
+      }
+    }
+    return out
+  }
+
+  /**
+   * Open a 3D model as a map of its own (§34.17).
+   *
+   * Lands on the sequence the reader is already looking at where that sequence
+   * is one the model covers, and on the model's first sequence otherwise.
+   * Unlike the predicted map there is nothing to budget: the beads are already
+   * in memory and a whole-genome square of them is arithmetic, so the landing
+   * is not clipped to a megabase.
+   */
+  openStructureMap(uri?: string, reading: StructureReading = 'contacts'): void {
+    const offers = this.structureMapOffers()
+    const chosen = uri ?? offers[0]?.uri
+    if (chosen === undefined) return
+    const asked = parseStructureUri(chosen)
+    const target = structureUri(asked.id, reading, asked.haplotype)
+    const client = this.structureClientFor(target)
+    if (client === null) return
+    const entry = this.annotations?.store.byId(asked.id)
+    const payload = entry?.payload
+    if (payload === undefined || payload.kind !== 'features' || payload.data.model === undefined) return
+    const spec = structureSpecFor({
+      id: asked.id,
+      label: entry?.label ?? '',
+      set: payload.data,
+      reading,
+      haplotype: asked.haplotype,
+    })
+    if (spec === null) return
+    const here = this.store.state?.region?.split(':')[0]?.trim() ?? ''
+    const contig = spec.contigs.find((held) => held.name === here) ?? spec.contigs[0]
+    if (contig === undefined) return
+    this.navigate({ uri: target, view: 'region', region: `${contig.name}:1-${contig.length}` })
+  }
+
+  /**
+   * The predicted map for a block, made if it is not held (§34.14).
+   *
+   * The square is kept across views so a pan back is free, and asking for a
+   * view it has not got starts the forward passes and redraws when they land.
+   * The bin size and the level come from what the map is actually drawing,
+   * because the prediction has to be resampled onto exactly the cells the
+   * upper triangle is on, or `alignable` would refuse the merge — and the two
+   * would be a picture of two different places.
+   */
+  private predictedSquareFor(
+    set: string,
+    data: MatrixResult,
+  ): { values: Float32Array; note: string | undefined } | null {
+    const session = this.analysis.predictSession()
+    if (session === null || set === '') return null
+    this.square ??= new PredictedSquare(
+      () => this.analysis.predictSession(),
+      () => this.rederive(),
+    )
+    // The block's own level and pooling, never assumed: a cell above bin level
+    // *is* a whole contig, and `axisCoordsFor` refuses it — which is the
+    // refusal wanted, since a predicted contact between two chromosomes is a
+    // question this model has never been asked. Saying `bin` here regardless
+    // would have turned that refusal into wrong coordinates.
+    // `binsize` is on the block only for a cross-rung read; otherwise the open
+    // map's, which is the same number.
+    const binsize = data.binsize ?? this.file?.info.binsize ?? 0
+    const answer = this.square.valuesFor({
+      set,
+      data,
+      binsize,
+      level: data.level,
+      fraction: data.binsPerCell ?? 1,
+    })
+    return answer === null ? null : { values: answer.values, note: answer.note }
   }
 
   /**
@@ -10088,7 +10579,12 @@ export class Session {
     view.panel.setCircle(this.circleFor(state))
     // A map kept across a navigation was built with the lower reading of the
     // state it was built for (§5.10); this is the one it is shown under.
-    if (reused) view.panel.relower(this.lowerPresentation(state) ?? null)
+    if (reused) {
+      // **With the square's source**, not the switch alone (§34.14b): the panel
+      // was built before any model was run, so it has no `predictedSquare` to ask.
+      view.panel.setPredictedSquare(this.lowerProps(state).predictedSquare)
+      view.panel.relower(this.lowerPresentation(state) ?? null)
+    }
     this.showContent(view.el, {
       sideEl: view.sideEl,
       panel: view.panel,
@@ -10539,6 +11035,38 @@ export class Session {
   setGeneral(nodes: readonly HTMLElement[]): void {
     this.generalHost.replaceChildren(...nodes)
     this.setAvailability('general', nodes.length > 0)
+  }
+
+  /**
+   * The window a prediction runs over (§34.7): the stretch on screen, where the
+   * view is of one sequence.
+   *
+   * `null` on a whole-genome view or across two sequences, which the task reads
+   * as *nothing in range* rather than as the whole assembly — predicting twelve
+   * megabases because a reader pressed Run on the genome view would be a
+   * half-hour nobody asked for.
+   *
+   * @internal `SessionAnalysis` asks through it.
+   */
+  predictWindow(): { contig: string; start: number; end: number } | null {
+    // `framedWindow`, not `framedRange`: a model computes over the answer, and
+    // the whole genome is not a window (§34.7). Naming the view by the
+    // sequence under its midpoint, which is what the other one does, made
+    // *this window* mean all of chromosome X on a 12.16 Mb view of S288c.
+    const range = this.browser?.framedWindow() ?? null
+    if (range !== null) return { contig: range.contig, start: range.start, end: range.end }
+    // **A map is a window too** (§34.14). The browser's frame is the 1D view's,
+    // and a contact model is run on a square — where there is no browser, the
+    // window is the region the map is drawn over, when that is one sequence of
+    // one file. Without this the form said *the view crosses more than one
+    // sequence* while the map sat squarely on a megabase of chr21, which is the
+    // one place a predicted map was ever going to be asked for.
+    const state = this.store.state
+    if (state === null) return null
+    if (state.view !== 'region' || state.region === undefined || state.region2 !== undefined) return null
+    const assembly = this.assembly ?? (this.file === null ? null : this.assemblyOfFile(this.file))
+    if (assembly === null) return null
+    return minimapRange(state.region, assembly)
   }
 
   /** @internal SessionRouter empties the column through it; the DOM tests call it. */

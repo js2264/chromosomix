@@ -14,6 +14,260 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
 
 ### Added
 
+- **The status bar says what graphics hardware this machine has (§26.9).** A `gpu` item beside
+  `memory` and `cpu`: the adapter's own name — `metal-3`, `rdna3` — or `none` where the browser has
+  WebGPU and would not give this page an adapter, or `no WebGPU` where it has none. Hovering gives
+  the vendor, the architecture, the device as reported, the largest buffer a shader may read and
+  whether half-precision shaders are offered, with a line on what each state means. Asked once per
+  page, by name only: no device is created, no shader compiled, and WebGL's debug-renderer
+  extension — a fingerprinting surface — is never touched.
+- **Tracks a sequence model predicts from the reference, as rows of a Predicted card of their own (a
+  dev feature, §29; §34).** A new 1D task, **Predicted coverage**, reads a checkpoint listed in a
+  catalogue on a bucket — the address is a field, so any catalogue will do — lists the model's own
+  tracks from its metadata without fetching the weights, and runs it over this window or whole
+  sequences, on the machine's GPU where there is one and in WebAssembly otherwise. Each ticked track
+  becomes a row of a new **Predicted** card beside the Tracks card, headed by the model, drawn,
+  scaled, grouped, exported and printed as every track lane is, in CPM or arcsinh. **Browsing past
+  what the run covered fills the rows in by itself**, a window at a time, from the same Cache Storage
+  the run writes to, keyed by the model and the reference, so a chromosome predicted yesterday draws
+  at once; a view too wide to fill in says so instead of starting an hour of arithmetic, and whole
+  chromosomes draw from each window's summary. The model runs in a worker of its own, and its
+  accelerator is checked against WebAssembly on the first window and dropped for the session if they
+  disagree — onnxruntime-web's WebGPU provider silently miscompiles the activation this model is
+  built from, which the app detects in the graph and works around. The sequence never leaves the
+  page: a model is a file, read where it lives, and nothing is computed on a server. `chromosomix
+  predicted` does the same from a shell and writes a bigWig per track, through `onnxruntime-node`
+  where it is installed — an optional peer — and `onnxruntime-web` otherwise. Not in the
+  single-file build, which cannot fetch a model (§34.5). A lane says which of three states it is in
+  — `predicting — 12 tiles to go`, `41 of 401 tiles · too wide to fill in`, or nothing once the
+  view is whole — and *this window* is refused over a whole genome, across a junction, or wider
+  than a view fills in by itself, rather than resolving to whichever sequence the view's midpoint
+  happened to land in. A predicted lane also says so **on the lane**: the Tracks card's `*` after
+  its name — which every computed lane now wears, the card having drawn it alone until now — a
+  hollow colour chip instead of a filled one, and the model's wave at the lane's far end. All three
+  are drawn on the canvas, so an exported PNG or PDF says which tracks a model made and which came
+  from a file. Each tile the model is working on is drawn as a soft bar on the baseline, breathing,
+  a run of them rippling along the lane — so a blank stretch that is *being made* can be told from
+  one that is empty and one that is too wide to fill, which is the whole difficulty of a lane that
+  computes what it draws. **Run** is never greyed out for being at too wide a view: the rows are
+  made and fill in as you browse, and *whole sequences* is there to predict it all at once. The
+  browse cap is counted against the view rather than against the half-a-view margin every sample
+  is fetched with, so a cap stated as 86.4 kb no longer turns a lane off at about 43 kb. A
+  predicted row **exports**, as bigWig, bedGraph or TSV: the stretches the model has been run over
+  and no others — a stretch nobody predicted is absent rather than written as zero — read from the
+  window cache rather than from the lane, so a run over whole sequences writes all of it and not
+  the part still in memory. It says how much it wrote, and a row with nothing predicted yet says
+  so instead of writing an empty file. Those buttons used to do nothing at all, silently.
+  **Several models are open at once** — up to four, each with its own rows, grid, queue and worker —
+  so two models' answers for the same stretch sit beside each other instead of one replacing the
+  other; the Predicted card carries a line per model, and a fifth closes the least recently run and
+  says which went. A model also states the **layout of its input** (`batch,4,length` or
+  `batch,length,4`), so a model written channels-last — as Keras writes one — is encoded straight
+  into the shape it asks for with no transpose per window; absent, it is channels-first as before.
+  Two of ENCODE's **BPNet** models are published beside the yeast checkpoint to show the format is
+  not one model's: JUN in A549 and ZNF561 in HEK293, converted from TensorFlow with the
+  recombination their model card documents put inside the ONNX graph, each held to the graph it came
+  from at r = 1.0000000000 per strand. **ChromBPNet for ATAC-seq in K562** is published too — one
+  unstranded track, its five cross-validation folds in one graph with their logits and log-counts
+  averaged before the recombination, which is what ENCODE's own predicted-signal track is: it
+  reproduces that track at r = 0.99999999, where any single fold's per-window totals scatter between
+  0.87× and 1.28×. Its bias-corrected head is a second checkpoint, so the two can be open together.
+  **A model may answer in bins rather than per base** (`output.bin`): a window then carries one value
+  per bin, the lane draws each flat across its own bases, and the fade is rounded to whole bins so
+  every window's bins fall on one grid. The cross-fade stays per base, so where two windows overlap
+  their steps are averaged into a ramp instead of meeting as a cliff. Absent, a bin is one base, so
+  every model written before this reads exactly as it did. This is what a 32 bp model like Borzoi
+  needs; §34.10b records what else it would need, measured — and what happened when it was tried:
+  Borzoi's fold 0 is converted and published with its head sliced to six K562 tracks, matching the
+  Keras model it came from at r = 1.0000000000 and the measured ENCODE DNase it predicts at
+  r = 0.957, and published with its weights in half precision — 439 MB rather than 878, at
+  r = 0.999996 or better per track. It has yet to run in a browser all the same: one pass needs
+  about 2.8 GB of activations whatever the weights weigh, against the 2 GB a 32-bit heap offers, so
+  it wants a GPU that can hold them. **A model the processor cannot run is no longer refused on that
+  account**: the check that the GPU agrees with the processor needs to run the model on the
+  processor, and a model too large for that used to fail to open — denying the reader the one
+  runtime that could run it, to guard against a fault neither runtime had been shown to have. Now
+  the accelerator is kept, and the card says the check was not made. **SpliceAI** is published too —
+  the probability that each base is a splice acceptor or donor, the five models the `spliceai`
+  package ships averaged after their softmax as its own command line does. At 14 MB it is the
+  smallest checkpoint here; it matches the Keras ensemble at r = 1.0000000000, and over COL6A2 it
+  scores all 40 annotated exon boundaries above 0.5. Its window is chosen rather than inherited —
+  the network is fully convolutional, so 20 kb in and 10 kb out is a decision, not a constraint.
+  **A model is now kept between opens**, under its digest, beside the windows it makes: the form had
+  been promising *downloaded once and kept* while nothing consulted a cache, so going back and
+  forward and running again fetched the whole file a second time.
+  Two more architectures join them, at opposite ends of the range (§34.10d). **Yorzoi** is Borzoi
+  retrained for yeast — 19.3 M parameters, 4,992 bases in and 3,000 out in 10 bp bins, six tracks
+  from three experiments on both strands, and the only model here whose window is short enough for
+  every yeast chromosome. **Enformer** is the widest: 196,608 bases in and 114,688 out in 128 bp
+  bins, so one window holds a gene together with its enhancers, and its DNase track predicts the same
+  ENCODE file Borzoi's does, which lets two architectures be read against one ground truth. Both
+  match the model they were converted from at r = 1.0000000000 on every track. Enformer's bin is the
+  first that is wider than the fade, so windows overlap by one bin rather than a hundred bases, and
+  **a fade now has a floor of one bin** — a model binned coarser than 200 bases used to round to no
+  overlap at all, which is the seam the fade exists to remove. Its weights stay float32, and that was
+  measured: half precision clamps a batch-norm variance of 2.87 × 10⁶ to float16's ceiling and the
+  predictions collapse, and the casts the conversion inserts make the graph peak higher rather than
+  lower (4,243 MB against 3,781 MB).
+  Finally, a predicted lane can now say **why** as well as how much (§34.13). Tick **attribution**
+  and the run scores every base of the view by changing it to each of the three bases it is not and
+  re-reading the model, then draws a **sequence logo** under each lane: the reference letters, each
+  as tall as the difference it makes, up where the base holds the predicted signal up and down where
+  the model would predict more without it. In-silico mutagenesis rather than a gradient, because
+  onnxruntime's inference build has no autograd — there is no backward pass to be had from a `.onnx`
+  file in a browser — and because it works on every checkpoint already published, other people's
+  included. One run scores every ticked track, so six logos cost what one costs. At most 150 bases,
+  which is 450 windows through the model and about what a screen can letter; wider is refused with
+  the number rather than quietly scored in part. The region is fixed when the run starts and does not
+  follow the view, because the score is a sum over it. Held to the biology: over the loudest AP-1
+  site in a 1.2 Mb slice of chr21, ENCODE's BPNet for JUN — never told what AP-1 binds — puts six of
+  its seven top-scoring bases on the seven of TGACTCA on the plus strand, and none on the minus.
+  And a model may now answer with a **contact map** rather than with tracks (`output.kind` of
+  `matrix`, §34.14). **Orca**'s 1 Mb module is published: 1,000,000 bases in, a 250 × 250 symmetric
+  square out in 4,000 bp bins, predicting micro-C in H1-ESC as log fold over the distance-expected
+  background — which is the same quantity the viewer's own O/E reading computes, so a prediction and
+  a measurement can be read against each other in one square, the observed above the diagonal and
+  the predicted below. 19 MB, 4.79 M parameters and 826 MB of peak memory a pass, a quarter of
+  Borzoi's. Held to the PyTorch model at r = 1.0000000000 and to the symmetry a contact map must
+  obey: read from the other strand it reproduces itself flipped on both axes at r = 0.981. Its
+  windows are tiled as §34.3 tiles a track's, anchored to the sequence, but fading over a quarter of
+  the window at each end rather than a hundred bases — a pair against a window's edge has no context
+  beyond it, where a base merely has a seam — so windows step by half a megabase and **every pair
+  within 504 kb of each other is predicted and no pair further apart is**, which is the 1 Mb model's
+  own reach and is said in words rather than left as a blank to puzzle over.
+  And a predicted map can now be opened as **a map of its own, with no file behind it** (§34.15):
+  a reference, a checkpoint, and a square that nothing was measured to make. *The predicted map* in
+  the command palette opens `predicted:<model>` — an ordinary map view, with navigation, the
+  resolution ladder, O/E, the colour scale, tracks beside it, the PDF it exports and the 2D tasks,
+  because the model is served through the same client a cooler is. The reference is cut into bins of
+  the model's own width, and what a prediction has not got it says: no balancing weights (the values
+  are already a ratio to the distance expected), no resolutions to step between, no stored pixels,
+  no contacts between two sequences, and 0 B of source. On chr21 at 4 kb a 1 Mb square is two
+  forward passes and took 1 minute 9 seconds in a browser on WebAssembly, weights and all.
+  Finally, a model can answer with its own **attention** (§34.16): where it routes information,
+  rather than what it predicts. A fourth space, `attention`, on the `matrix` kind that already
+  existed — so the grid, the fill and the map reader all work on it unchanged. Two checkpoints are
+  published, Yorzoi's (156 × 156 at 32 bp) and Borzoi's last transformer layer (512 × 512 at 1 kb
+  over half a megabase), both exposed by surgery on the published files: a transformer's attention
+  is already in the graph, it is simply not an output. Dropping the coverage head lets everything
+  after the transformer be pruned, so the attention model is *smaller* than the model it came from —
+  348 MB against 439. Held to the one invariant that settles it: a row of attention sums to 1.0000,
+  or to 0.1250 where it has been pooled 8×, which reducing over the wrong axis breaks at once.
+  Drawn as a **square** and not a mirrored triangle, because attention is row-normalised and what
+  *i* draws from *j* is not what *j* draws from *i* — and never offered for the predicted-map
+  triangle, which is for two readings of the same quantity.
+- **A 3D model can be browsed as a map of its own (§34.17).** *Model versus map* (§25.6) already
+  drew a structure's distances as a figure — a few hundred cells, at one window, beside a contact
+  map that had to be open. Now the same squares are a map: at every window, with the navigation, the
+  ladder, the readout, the deck, the tracks beside it and the PDF every other map gets, and with no
+  contact map open anywhere. **browse · contacts · distances** beside each row of the Structures
+  card, and *A 3D model as a map* in the command palette. `contacts` is `1/d³`, the reading that
+  runs the same way round as a contact map so the colour scale, the log, O/E and P(s) all mean what
+  they usually mean; `distances` is the distances themselves, in the file's own units, where near is
+  **small**. A phased model is two maps, one per haplotype, because maternal and paternal are two
+  physical copies. Unlike a predicted map it answers **between two chromosomes**: a 3D model places
+  every bead in one space, so it is the only thing here that can fill a whole-genome square from a
+  model rather than from counts, and two territories not touching is a claim you can now look at.
+  The bin table is the model's own reach, bead by bead, and not an assembly's lengths; a bin no bead
+  landed in is blank rather than interpolated; a cell covering several bins is the mean of `1/d³`
+  over the pairs it covers, never `1/d³` of the mean, which would flatten the near diagonal. Nothing
+  is read and nothing is fetched — the model becomes four arrays when the map opens, so a pan is
+  arithmetic and the file panel says **0 B**. The file-shaped half of §34.15's reader is now shared
+  by both: a bin table, an `open`, a region string, the axis runs and the refusals, with one
+  callback for the numbers. And opening a `structure:` or `predicted:` address with nothing behind
+  it — after a reload, which restores neither — now says what is missing, instead of blaming the
+  host's CORS headers for a file that never existed.
+- **Opening a model says what it is doing, and the slow part is paid once (§34.18).** The progress bar
+  filled to 100 % and then nothing visibly happened for a long time — longest for Enformer, 989 MB of
+  fp32. Three things were happening and none of them said so: the bytes being hashed, onnxruntime
+  reading the graph, and the agreement check of §34.5, which opens the model a *second* time on
+  WebAssembly and runs a window through each provider so a GPU that miscompiles an activation cannot
+  quietly draw wrong tracks. None of them can be given a percentage, so each is now named while it
+  runs — *reading the graph*, *checking this machine's GPU against its processor* — and timed, with
+  the run's notes ending in where the wait went: **Opened in 79 s: 5 s reading the graph, 74 s
+  checking the GPU against the processor.** That is measured, on the 60 MB yeast model in a browser
+  with a software adapter, and the split is the surprise: the check is 93 % of the wait after the bar
+  fills. So it is now paid **once per model rather than once per open** — the verdict is kept for the
+  life of the page, keyed by the model's bytes, and a reader who runs a second model and comes back
+  to the first, or goes back and forward and runs again, does not pay it twice. A model dropped to
+  the processor is reopened on the processor by name, so skipping the check can never promote a GPU
+  back; and the verdict is kept in memory only, never stored, because a stored one would outlive a
+  driver update and the failure it would then cause is the silent one the check exists to prevent.
+- **The predicted map says how much of the view it covers (§34.14).** `contactNote` had always
+  worked out that a window model reaches only so far either side of the diagonal, and nothing read
+  it: the sentence was computed and dropped. It now sits under the lower triangle's key, and it says
+  the band in cells of the picture in front of you rather than only in the model's kilobases —
+  because on chr9:85–121.5 Mb drawn 146 cells across at 250 kb, Orca's 504 kb reach is a band a few
+  cells wide, which looks exactly like the triangle above it and is a very good way to go looking for
+  a bug that is not there. The note now reads: *predicted within 504 kb of the diagonal — as far as
+  one window reaches. That is 7 cells of 146 here: zoom to about 1 Mb to see it.*
+- **Fixed: the predicted triangle's switch did nothing (§34.14b).** Two omissions, both of the same
+  kind — a thing that arrives *after* the panel was built. `LowerReading.sync` compares every field
+  of the lower reading to decide whether the triangle must be derived again, and the predicted map
+  was missing from the list, so pressing the switch reported *nothing changed* and the derivation
+  returned before running: the only thing that moved was the switch's own label. And `predictedSquare`,
+  the callback the triangle asks for its values, was set once at construction — but a map is open
+  *before* a model is run over it, always, so it was never there when it was finally wanted. Together
+  the predicted map could be switched on, say it was on, and quietly go on drawing the map's own
+  reading, which is why both halves of the square looked identical. The equality list is now a named
+  function with a test on it, and the callback is refreshed on every re-derive.
+- **A predicted map, and a 3D model's distances, are maps like any other (§34.19).** §18.5 settled
+  this once for tracks — *a synthetic track is a track* — and the contact side never got the matching
+  sentence. A contact model finishing now opens its square as **a map of its own, in a cell beside
+  the one it was run against**, and a structure's **browse** does the same: with the grip, the eye,
+  the rename, the pills, the close and the reordering §16.9 gives every cooler, so it can be dragged
+  anywhere, including the lower corner. What stood in the way was three places that built a file
+  reader directly instead of asking the session for one. And the resolution problem dissolves rather
+  than being worked around: the comparison gate refuses two files that disagree about bin size —
+  rightly, *one grid cannot be two resolutions* — but a computed map has no file and no bin size of
+  its own, so it is opened at the resolution of the map it goes beside, and the gate passes on the
+  truth.
+- **Fixed: a computed map in a deck cell read through a file reader (§34.19).** The cell was given
+  the prop that supplies its reader and never used it, so a predicted square opened in a cell asked
+  the network for `predicted:…` and reported a DNS or TLS problem for an address that was never going
+  to be fetched.
+- **Fixed: the R widget's CI.** `BiocParallel` 1.46.0 vendors a patched Boost.Interprocess whose
+  `segment_manager.hpp` calls `construct_n` with two arguments, while Boost from 1.88 on declares it
+  with three — so the package would not compile against the current `BH`, which is why the Linux job
+  was red while the Windows one, which installs binaries and compiles nothing, was green. `BH` is
+  pinned to 1.87.0-1, the version the vendored patch was written against, with a note to drop the pin
+  when BiocParallel carries a patch for newer Boost.
+- **A bare `.onnx` is described from the shapes its graph declares (§34.22).** *Custom weights* used
+  to refuse a file that carried no description of its own. It now reads the graph instead: the axis
+  of length 4 is the alphabet, which gives the window and the layout; a square output is a contact
+  map; and of a coverage output's two axes the smaller is the tracks. What no shape can imply — the
+  bin, the track names, the units, the name — is asked for under **If the file does not say**, every
+  field optional with its default stated. The output is taken as *centred* on the input, which is the
+  only convention under which two lengths place an answer on the genome, and the note says the offset
+  it assumed so a model that is not centred shows up as wrong rather than as a mystery. Checked
+  against the published BPNet with its description deleted: from `['batch', 2114, 4]` in and
+  `['batch', 2, 1000]` out it recovers 2,114 bases, channels-last, 1,000 values at offset 557 —
+  exactly what the deleted block said.
+- **One task per model on the Predictions card, and one for your own weights (§34.21).** Two generic
+  tasks over a dropdown of thirteen checkpoints made you look up what each one was before you could
+  choose. Now the list says it: **Yeast chromatin · 29 tracks**, **BPNet · one factor**,
+  **ChromBPNet · accessibility**, **Borzoi · K562**, **Enformer · K562**, **SpliceAI · splice
+  sites**, **Yorzoi · yeast RNA**, **Orca · contact map** — each naming its model, saying what it
+  predicts and for which organism, and asking only what is left to decide. Per architecture rather
+  than per checkpoint: ChromBPNet's three readings and BPNet's two factors are a choice *within* a
+  model, and where a model is published once the form asks nothing about which. Attention is a
+  control rather than a task — Borzoi and Yorzoi offer *what it predicts* against *where it looks*,
+  the same weights answering a different question. And **Custom weights** takes an `.onnx`, dropped
+  or at an address, reading its description out of the file's own tail by range request, so a
+  gigabyte of weights costs a few kilobytes to describe. An `.onnx` carrying no description is
+  refused by name rather than drawn under invented track labels.
+- **A Predictions card, with the tracks and the map as two tasks (§34.20).** One task branched on the
+  checkpoint, so you learned the shape of the answer *after* choosing the model — from a form
+  offering a tracks list a contact model has no use for and a units control that means nothing to a
+  log fold. Now **Predicted tracks** and **Predicted contact map**, each asking only what its own
+  answer needs and each listing only the models it can use, from a new optional `kind` in a catalogue
+  entry; a catalogue that does not say lists its models under both and the run refuses a mismatch by
+  name. They sit on a card of their own — `predict` is not a fifth dimension beside 1D, 2D and 3D, it
+  is *where the numbers come from*, and it answers in both shapes. And a predicted **map** now has a
+  row on the Predicted card, above the lanes, with the eye that brings its cell back: a contact model
+  makes no lane, so that card used to be empty for the one model whose answer it is named after.
+  A predicted map also draws in the **45° turned view** over the sequence, like any cooler — that
+  needed no code at all, which is what §34.19 was for.
 - **A reference's letters can be edited in the 1D browser (§8.8).** With no map open, a drag across a
   sequence lane's letters, or a click between two of them, is editing them: a base typed (A, C, G, T or
   N) replaces the selection or goes in at the caret instead of running the A, C, G or T shortcut, ⌫

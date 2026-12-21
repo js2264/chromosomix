@@ -386,6 +386,10 @@ export class SessionDeck {
         this.session.store.state?.view === 'browser' && this.session.assembly !== null
           ? this.session.assembly.name
           : this.session.mapLabel(this.session.file?.uri ?? ''),
+      // **A computed map is a map** (§34.19): a cell of a predicted square or a
+      // model's distances reads through the session's own client rather than
+      // through a file reader that has no file to open.
+      clientFor: (uri) => this.session.computedClientFor(uri, this.session.file?.info.binsize ?? undefined),
       mapLabel: (uri) => this.session.mapLabel(uri),
       onRenameMap: (uri, name) => this.session.renameMap(uri, name),
       onRenameLead: (name) => {

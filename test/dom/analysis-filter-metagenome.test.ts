@@ -122,14 +122,15 @@ const type = (box: HTMLInputElement, text: string): void => {
 describe('the meta pill', () => {
   it('is the fourth, after the dimensions, where the file has genomes', () => {
     const { el } = panel()
-    expect(pills(el)).toEqual(['1D', '2D', '3D', 'meta'])
+    // …and `pred` after it, where the predict dev feature is on (§34.20).
+    expect(pills(el).slice(0, 4)).toEqual(['1D', '2D', '3D', 'meta'])
     expect(cards(el)).toContain('Metagenome')
   })
 
   it('keeps the Metagenome card alone, with the dimensions beside it when they are pressed too', () => {
     const { el, box } = panel()
     press(el, 'metagenome')
-    expect(pills(el)).toEqual(['1D', '2D', '3D', 'meta*'])
+    expect(pills(el).slice(0, 4)).toEqual(['1D', '2D', '3D', 'meta*'])
     expect(cards(el)).toEqual(['Metagenome'])
     expect(shown(el)).toEqual(
       expect.arrayContaining(['MAG contact QC', 'Inter-MAG network', 'MAG purity and contamination', 'Split-MAG detection']),

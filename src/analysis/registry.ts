@@ -25,6 +25,7 @@
 import { CHROMOSIGHT_TASK } from "./tasks/chromosight";
 import { HICCUPS_TASK } from "./tasks/hiccups";
 import { devFeature } from '../state/devFeatures';
+import { HAS_PREDICT } from '../version';
 import { CELL_QC_TASK } from "./tasks/cellqc";
 import { HICREP_TASK } from "./tasks/hicrep";
 import { CIS_TRANS_TASK } from "./tasks/cistrans";
@@ -49,6 +50,7 @@ import { PAIRS_QC_TASK } from "./tasks/pairsqc";
 import { MAP_REPORT_TASK } from "./tasks/mapreport";
 import { PEAKS_TASK } from "./tasks/peaks";
 import { COMPOSITION_TASK } from "./tasks/composition";
+import { PREDICT_CUSTOM_TASK, PREDICT_MODEL_TASKS } from "./tasks/predicted";
 import { DOTPLOT_TASK } from "./tasks/dotplot";
 import { GROUP_SIGNAL_TASK } from "./tasks/groupsignal";
 import { ORITER_TASK } from "./tasks/oriter";
@@ -145,6 +147,8 @@ export const TASKS: readonly AnalysisTask[] = [
   // origin and terminus that skew and the sites around it place — which the 2D
   // tasks that read the chromosome's arms then take as their reference point.
   COMPOSITION_TASK,
+  // Beside the composition, which also reads the reference and nothing else:
+  // this one hands those residues to a model and gets coverage back (§34).
   ORITER_TASK,
   METAPLOT_TASK,
   TRACK_CORRELATION_TASK,
@@ -162,6 +166,13 @@ export const TASKS: readonly AnalysisTask[] = [
   MAG_NETWORK_TASK,
   MAG_PURITY_TASK,
   MAG_SPLIT_TASK,
+
+  // **Predictions, last** (§34.20): neither a dimension nor a kind of file but
+  // a *source* of numbers, and the newest one. The tracks first and the map
+  // after, in the order a reader meets them — most published checkpoints
+  // answer with coverage, and a contact model is the special case.
+  ...PREDICT_MODEL_TASKS,
+  PREDICT_CUSTOM_TASK,
 ];
 
 /**
@@ -199,6 +210,10 @@ export function runnableTasks(context: AnalysisContext): AnalysisTask[] {
  * to keep off the screen.
  */
 function shown(task: AnalysisTask): boolean {
+  // A task whose venue is `predict` needs a model runtime, which the single
+  // file does not carry (§34.5): absent there, as a dev feature that is off is
+  // absent, rather than offered and refusing.
+  if (task.venue === 'predict' && !HAS_PREDICT) return false;
   return task.dev === undefined || devFeature(task.dev);
 }
 
@@ -214,5 +229,6 @@ export const TASK_GROUP_LABELS: Record<TaskGroup, string> = {
   "3d": "3D tasks",
   "1d": "1D tasks",
   metagenome: "Metagenome",
+  predict: "Predictions",
 };
 

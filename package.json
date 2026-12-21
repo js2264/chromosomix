@@ -109,17 +109,27 @@
     "hic-straw": "^2.1.4",
     "jsdom": "^30.0.1",
     "lucide-static": "^1.28.0",
+    "onnxruntime-web": "1.31.1",
     "simple-icons": "^16.27.1",
     "three": "0.186.0",
     "typescript": "^5.7.0",
     "vite": "^6.0.0",
     "vitest": "^3.2.7"
   },
+  "peerDependencies": {
+    "onnxruntime-node": "^1.23.0"
+  },
+  "peerDependenciesMeta": {
+    "onnxruntime-node": {
+      "optional": true
+    }
+  },
   "allowScripts": {
     "esbuild@0.25.12": true
   },
   "comments": {
     "dependencies": "What `npm install -g chromosomix` installs, so only what a file in the package imports when it runs: the three the CLI's bundle leaves external (vite.cli.config.ts), and nothing else. Everything a bundle compiles in is a devDependency, `echarts` and `three` among them — `dist/` already carries both, and the command line loads neither. Declared here they were 90 MB of the 116 MB an install of the package put on disk (SPECS §22.2).",
+    "peerDependencies": "One entry, and it is optional: `onnxruntime-node`, the native runtime `chromosomix predicted` uses where it is installed (SPECS \u00a734.9). It is not a dependency because it unpacks to ~300 MB of provider shared libraries, and `npm install -g chromosomix` must not put that on a machine that only ever opens a cooler; it is not a devDependency because nothing here builds against it \u2014 the import is a bare specifier through a variable, so no bundle resolves it. Optional peer is the one declaration that says both halves: npm does not install it, and if you do install it, it has to be a version whose `InferenceSession` this code can call. The WebAssembly fallback is `onnxruntime-web`, a devDependency for the viewer's sake and therefore present in a checkout but not in a global install; a machine with neither gets a refusal that names both installs rather than a stack trace.",
     "three": "The one library that draws in three dimensions (§25), and a devDependency for the reason `dependencies` gives. Everything else on screen is a `CanvasRenderingContext2D`, hand-written down to the PDF, and the argument for that was never *no dependencies* but *not for this arithmetic*: an eighty-line PDF writer beats a library that does the same sums. A lit tube of ten thousand beads under an orbiting camera, with instanced spheres, fat lines, sorted transparency and raycast picking, is not that arithmetic, and three.js is the smallest library that has all five. It draws the structure cell of a deck and nothing else: the map, the tracks and every figure export stay on the 2D context. **Pinned exactly**, as `electron` is and for the same reason: three.js breaks something every release, and a floating range would change the renderer under an `npm ci`. Bumping it is a CHANGELOG `Changed` entry. The site build splits it into its own chunk, loaded on the first structure opened; the standalone file inlines it (§19), which is the measured cost recorded there.",
     "@types/three": "The types for the pin above, at the same version, and for no other reason.",
     "g3djs": "A devDependency, and the oracle `test/unit/g3d-binary-oracle.test.ts` reads the fixtures with — never a runtime dependency, on `hic-straw`'s argument exactly: every read in this app goes through a source that counts its requests, caches its chunks and signs them where a bucket needs it, and a parser that fetches for itself sits outside all three. The binary `.g3d` reader is written here (`src/annotations/g3dBinary.ts`); what a second implementation buys is the one thing a round trip against our own writer cannot, which is a reading of the container that this repository did not make. Installed with `--ignore-scripts`, because a transitive dependency of it still calls `node-waf`, which has not existed for a decade; nothing that runs in the oracle needs the script.",

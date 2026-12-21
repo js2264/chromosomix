@@ -554,6 +554,16 @@ export interface MatrixPanelOptions {
    */
   lower?: LowerPresentation
   /**
+   * The predicted contact map for a block, where one has been made (§34.14).
+   *
+   * A function rather than values, because the prediction is made by forward
+   * passes that a draw cannot wait for: this is asked on every derive, answers
+   * with what is held, and starts what is not. The panel learns nothing about
+   * models from it — it gets `nrows × ncols` floats at the block's own extents,
+   * exactly as a second file's read would arrive.
+   */
+  predictedSquare?: (data: MatrixResult) => { values: Float32Array; note: string | undefined } | null
+  /**
    * Values computed here rather than read (`render/derive.ts`).
    *
    * The normalisation arrives through {@link MatrixPanelOptions.scores}, because
@@ -5688,13 +5698,30 @@ export class MatrixPanel {
     const lowerSource = compared ? undefined : second
     let lowerValues: Float32Array | null = null
     let lowerMoved = false
-    if (!compared && this.lowerReading.inForce(lowerSource)) {
+    // A predicted map takes the triangle over (§34.14): it is the more
+    // specific request, and there is one triangle. Its values are already the
+    // quantity an O/E reading computes, so they are *not* put through the
+    // lower reading's derivation — deriving an O/E of an O/E would be a ratio
+    // of a ratio, and the scale beneath it would be of nothing nameable.
+    const wantsPredicted = !compared && this.options.lower?.predicted?.on === true
+    const predicted = wantsPredicted ? (this.options.predictedSquare?.(data) ?? null) : null
+    if (predicted !== null) {
+      lowerValues = predicted.values
+      lowerMoved = this.lowerReading.adoptPredicted(data, predicted.values)
+      // **And what it covers goes under the key** (§34.14). `contactNote` has
+      // always said how far the model reaches; nothing read it, so a reader
+      // looking at thirty megabases — where a 504 kb reach is two cells of a
+      // hundred and forty-six — saw a triangle that looked exactly like the
+      // one above it and was told nothing at all.
+      this.predictedNote = predicted.note ?? null
+    } else if (!compared && this.lowerReading.inForce(lowerSource)) {
       const block = this.lowerReading.operand(data, lowerSource)
       if (block === data || alignable(data, block)) {
         lowerMoved = this.lowerReading.derive(block)
         lowerValues = this.lowerReading.derived?.values ?? null
       }
     }
+    if (predicted === null) this.predictedNote = null
     if (lowerValues === null) this.lowerReading.clear()
     this.lowerBlock =
       lowerValues !== null && lowerSource !== undefined && this.options.lower?.read != null ? lowerSource : null
@@ -6170,6 +6197,14 @@ export class MatrixPanel {
     return keyWords(base, this.units, this.derived?.smoothing ?? null)
   }
 
+  /** What the predicted square covers of this view, for under the lower key (§34.14). */
+  private predictedNote: string | null = null
+
+  /** That note in the shape a key takes one, or nothing to add. */
+  private predictedWords(): { note?: string } {
+    return this.predictedNote === null ? {} : { note: this.predictedNote }
+  }
+
   private keyFor(scale: ColorScale, prefix = this.lowerSquare === null ? '' : this.upperMark()): KeyContent {
     const title = keyTitle([this.keyWords()], scale.transform, prefix)
     return { ...keyContent(scale, title, (value) => trimNumber(value, 3)), ...this.keyNote() }
@@ -6243,7 +6278,7 @@ export class MatrixPanel {
         ctx,
         right,
         box.y + box.height + 4,
-        this.lowerReading.keyFor(lowerPainted, this.secondMark(), {}),
+        this.lowerReading.keyFor(lowerPainted, this.secondMark(), this.predictedWords()),
         style,
       )
     }
@@ -6838,6 +6873,27 @@ export class MatrixPanel {
   }
 
   /**
+   * Where the predicted triangle's values come from, set after the fact (§34.14b).
+   *
+   * **A panel outlives the moment it was built in, and this is the one option
+   * that arrives later than all the others.** A reader opens a map and *then*
+   * runs a model over it — always, in that order, because you have to be
+   * looking at something to want a prediction under it — so every panel is
+   * constructed when `lowerPresentation` still offers no predicted map and
+   * `predictedSquare` is therefore absent. The switch arrives afterwards with
+   * the lower reading, which `rederive` does refresh; the callback it asks did
+   * not, so the triangle could be switched on, say it was on, and quietly draw
+   * the map's own reading instead. Both halves then looked identical, which is
+   * exactly what they were.
+   *
+   * Refreshed on every `rederive` from the session, which is what runs when a
+   * model finishes and when the switch is pressed.
+   */
+  setPredictedSquare(predictedSquare: MatrixPanelOptions['predictedSquare']): void {
+    this.options.predictedSquare = predictedSquare
+  }
+
+  /**
    * Re-run the derivation over the block in hand and swap the values in.
    *
    * {@link rederive}'s tail, split out because it has a second caller that
@@ -7411,7 +7467,7 @@ export class MatrixPanel {
       if (lowerEffective !== null) {
         if (!sameColorScale(lowerEffective, this.lowerPainted)) {
           this.lowerPainted = { ...lowerEffective }
-          this.keyLower.set(this.lowerReading.keyFor(lowerEffective, this.secondMark(), {}))
+          this.keyLower.set(this.lowerReading.keyFor(lowerEffective, this.secondMark(), this.predictedWords()))
           this.placeKey()
         }
         this.lowerReading.showBounds(lowerEffective)

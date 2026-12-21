@@ -21,6 +21,7 @@
 import ReaderWorker from './reader.worker.ts?worker&inline'
 import AnnotationsWorker from '../annotations/worker/annotations.worker.ts?worker&inline'
 import AnalysisWorker from '../analysis/worker/analysis.worker.ts?worker&inline'
+import PredictWorker from '../predict/predict.worker.ts?worker&inline'
 
 export function spawnReaderWorker(): Worker {
   return new ReaderWorker()
@@ -32,4 +33,8 @@ export function spawnAnnotationsWorker(): Worker {
 
 export function spawnAnalysisWorker(): Worker {
   return new AnalysisWorker()
+}
+
+export function spawnPredictWorker(): Worker {
+  return new PredictWorker()
 }

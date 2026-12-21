@@ -19,6 +19,7 @@
  * browser and which has no analogue on a map.
  */
 
+import { madeOf } from './synthetic'
 import { attributeSettingsFor, type AttributeSettings } from '../annotations/attributeSettings'
 import { sortedBy } from '../annotations/attributeVerbs'
 import { openAttributeMenu } from './attributeMenu'
@@ -101,6 +102,7 @@ import {
   parseLocus,
   rangeToUnits,
   unitsToRange,
+  unitsWithinOneContig,
   type Assembly,
   type LocusRange,
 } from '../genome/assembly'
@@ -190,6 +192,7 @@ import { VERSION } from '../version'
 import type { MapId } from '../annotations/placement'
 import { setHoverPlace } from './hoverLocus'
 import { Scale } from '../render/scale'
+import { drawLogo, logoScale } from '../render/logo'
 import { basesAreDrawable, baseAt, drawSequence } from '../render/sequence'
 import {
   FRAME_ROW,
@@ -205,6 +208,7 @@ import {
   ceilingFactor,
   drawLogRules,
   drawLogWords,
+  drawPending,
   drawTrack,
   drawTrackScaling,
   formatScaledLimit,
@@ -720,6 +724,8 @@ interface Lane {
     junctions?: FeatureSet | null
     /** A BAM's depth drawn as a fraction modified: the code it is of (§8.13). */
     modCode?: string
+    /** An attribution lane's letters, drawn over its bars as a logo (§34.13). */
+    logo?: { contig: string; start: number; bases: Uint8Array; scores: Float32Array }
   }>
   /**
    * Residues to draw, for a FASTA zoomed in far enough to show them.
@@ -923,6 +929,10 @@ export class BrowserView {
   private gripping: string | null = null
   /** Whether track text is drawn at all — the shared `text` plot option. */
   private text = true
+  /** Whether the frame being painted is the live one; an export is still. */
+  private liveFrame = true
+  /** Whether a lane drew a placeholder last frame, so the next one is asked for. */
+  private breathing = false
   /** Whether the shaded areas are drawn — the shared `fills` plot option. */
   private fills = true
   /** Whether each track's line is drawn in ink — the shared `outline` option. */
@@ -1734,6 +1744,20 @@ export class BrowserView {
    */
   framedRange(): LocusRange | null {
     return this.currentRange()
+  }
+
+  /**
+   * The stretch on screen **only where it is one** — `null` over the whole
+   * genome, or across a junction.
+   *
+   * {@link framedRange} names the view by the sequence under its midpoint and
+   * clips to it (`unitsToRange`), which is what a label and a deck's lock want.
+   * A caller that is going to *compute over* the answer wants the other
+   * question, and asking the first one got chromosome X predicted whole from a
+   * whole-genome view (§34.7, `unitsWithinOneContig`).
+   */
+  framedWindow(): LocusRange | null {
+    return unitsWithinOneContig(this.view, this.scale.domain as [number, number])
   }
 
   /**
@@ -3308,12 +3332,32 @@ export class BrowserView {
   // Drawing
   // -------------------------------------------------------------------------
 
+  /**
+   * The clock the tiles in flight breathe to, or `null` where the frame must
+   * be still (§34.4).
+   *
+   * Reading `performance.now()` here rather than once per frame costs nothing
+   * and keeps the two lane surfaces from having to agree on a frame clock;
+   * what matters is only that it moves.
+   */
+  private animating(): number | null {
+    if (!this.liveFrame) return null
+    this.breathing = true
+    return performance.now()
+  }
+
   private schedule(): void {
     if (this.frameHandle !== 0 || this.disposed) return
     this.surface?.wait('paint', true)
     this.frameHandle = requestAnimationFrame(() => {
       this.frameHandle = 0
+      this.breathing = false
       this.draw()
+      // A tile is still in the model: ask for another frame, so the
+      // placeholders over it keep moving (§34.4). Only while there is one — a
+      // lane with nothing in flight draws on demand as it always has, and this
+      // app measures the processor it is costing on its own status bar.
+      if (this.breathing && !this.disposed) this.schedule()
       // A Tab out of a lane's box, now that the boxes are the ones on screen.
       const tabbing = this.tabbing
       if (tabbing !== null) {
@@ -3473,6 +3517,12 @@ export class BrowserView {
     height: number,
     chrome = true,
   ): void {
+    // Whether anything on this frame may move. A figure is one still picture,
+    // so the placeholders over the tiles a model is working on (§34.4) are
+    // drawn at rest in it rather than caught mid-breath — and a PDF, which has
+    // no frames at all, would otherwise record whatever phase the clock
+    // happened to be at.
+    this.liveFrame = chrome
     // Read once for the whole frame: every lane asks the same question, and the
     // export asks it too so that what is saved is what was on screen. `draw`
     // has already done this for its own pass; the export enters here directly,
@@ -4236,7 +4286,7 @@ export class BrowserView {
       // **Ribbons tile, they do not overlay** — the same rule, from the same
       // module, read here for the same reason the heatmap one is.
       const nested = nestsAsRibbons(lane.profiles.map(({ entry: member }) => member))
-      for (const [at, { entry: member, profile, junctions }] of lane.profiles.entries()) {
+      for (const [at, { entry: member, profile, junctions, logo }] of lane.profiles.entries()) {
         const laneFrame = bands?.[at] ?? frame
         const extent = extentFor(member, profile.extent, groups)
         const limits = resolveLimits(member.style.limits, extent, scaleOf(member.style), unitOf(member.style))
@@ -4270,6 +4320,35 @@ export class BrowserView {
           drawTrack(ctx, laneFrame, profile, paint)
         }
         else drawTrackScaling(ctx, laneFrame, profile, paint, scaledTo(limits, dragged))
+        // An attribution lane is this lane, lettered (§34.13): the bars are the
+        // scores and the glyphs over them are the bases those scores are of,
+        // each stretched to its own. Only where there is room for a letter —
+        // the same threshold the sequence lane steps at, so the two change
+        // together — and only where the reader has text on at all.
+        if (logo !== undefined && this.text) {
+          const { zero, unit } = logoScale(laneFrame.thickness, limits)
+          drawLogo(
+            ctx,
+            laneFrame,
+            laneAxis,
+            [{ contig: logo.contig, start: logo.start, end: logo.start + logo.bases.length, bases: logo.bases }],
+            logo,
+            zero,
+            unit,
+            { font: scaleFont(BASE_FONT), opacity: member.style.opacity },
+          )
+        }
+        // …and, over the blank it leaves, the tiles a model is working on
+        // right now (§34.4). After the data, so a tile that has landed is
+        // never drawn over by a placeholder for its neighbour.
+        if (profile.pending !== undefined) {
+          drawPending(ctx, laneFrame, profile.pending, {
+            colour: member.style.colour,
+            opacity: member.style.opacity,
+            flip: member.style.flip,
+          }, this.animating())
+        }
+
         // A BAM's depth with its reads' introns over it: the sashimi plot
         // (§8.23), on the same frame and the same flip as the curve.
         const reads = readsOf(member.style)
@@ -4747,6 +4826,7 @@ export class BrowserView {
           id: entry.id,
           text: entry.label,
           colour: entry.style.colour,
+          ...(madeOf(entry) === undefined ? {} : { made: madeOf(entry) }),
         })),
         // The range is the lane's and is written once, on the first band.
         detail: index === 0 ? detail : null,
@@ -5032,6 +5112,7 @@ export class BrowserView {
         profile: profileOf(lane.frame, axis, samples, scaleOf(member.style)),
         ...(member.kind === 'alignments' ? { junctions: junctionsOfSamples(samples) } : {}),
         ...(samples?.mods === undefined ? {} : { modCode: samples.mods.code }),
+        ...(samples?.logo === undefined ? {} : { logo: samples.logo }),
       })
       lane.pending = this.cache.pendingOf(member.id, sampling?.scope ?? 'browser') ?? lane.pending
     }
@@ -7261,7 +7342,12 @@ export class BrowserView {
             }
           : null
       const boxes = drawLaneLabel(ctx, strip, {
-        names: entries.map((entry) => ({ id: entry.id, text: laneLabelOf(entry), colour: entry.style.colour })),
+        names: entries.map((entry) => ({
+          id: entry.id,
+          text: laneLabelOf(entry),
+          colour: entry.style.colour,
+          ...(madeOf(entry) === undefined ? {} : { made: madeOf(entry) }),
+        })),
         detail,
         labelAt: 'near',
         column: null,
