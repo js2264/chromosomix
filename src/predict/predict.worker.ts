@@ -114,6 +114,19 @@ async function open(request: Extract<PredictRequest, { kind: 'open' }>): Promise
   })
 }
 
+/**
+ * What a graph declares, for a file that describes itself no other way (§34.22).
+ *
+ * Opened and closed again, leaving whatever session was already here alone: a
+ * reader describing a dropped `.onnx` may have another model running, and the
+ * cost of finding out what their file is should not be the loss of what they
+ * were doing.
+ */
+async function shapes(request: Extract<PredictRequest, { kind: 'shapes' }>): Promise<void> {
+  const payload = await ModelSession.shapesOf(new Uint8Array(request.bytes))
+  post({ type: 'result', id: request.id, payload })
+}
+
 async function run(request: Extract<PredictRequest, { kind: 'run' }>): Promise<void> {
   const held = session
   if (held === null) throw new Error('No model is open in this session.')
@@ -265,6 +278,9 @@ self.onmessage = async (event: MessageEvent<PredictRequest>) => {
     switch (request.kind) {
       case 'open':
         await open(request)
+        break
+      case 'shapes':
+        await shapes(request)
         break
       case 'run':
         await run(request)

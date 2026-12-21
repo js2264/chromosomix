@@ -232,6 +232,17 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   was red while the Windows one, which installs binaries and compiles nothing, was green. `BH` is
   pinned to 1.87.0-1, the version the vendored patch was written against, with a note to drop the pin
   when BiocParallel carries a patch for newer Boost.
+- **A bare `.onnx` is described from the shapes its graph declares (§34.22).** *Custom weights* used
+  to refuse a file that carried no description of its own. It now reads the graph instead: the axis
+  of length 4 is the alphabet, which gives the window and the layout; a square output is a contact
+  map; and of a coverage output's two axes the smaller is the tracks. What no shape can imply — the
+  bin, the track names, the units, the name — is asked for under **If the file does not say**, every
+  field optional with its default stated. The output is taken as *centred* on the input, which is the
+  only convention under which two lengths place an answer on the genome, and the note says the offset
+  it assumed so a model that is not centred shows up as wrong rather than as a mystery. Checked
+  against the published BPNet with its description deleted: from `['batch', 2114, 4]` in and
+  `['batch', 2, 1000]` out it recovers 2,114 bases, channels-last, 1,000 values at offset 557 —
+  exactly what the deleted block said.
 - **One task per model on the Predictions card, and one for your own weights (§34.21).** Two generic
   tasks over a dropdown of thirteen checkpoints made you look up what each one was before you could
   choose. Now the list says it: **Yeast chromatin · 29 tracks**, **BPNet · one factor**,

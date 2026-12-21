@@ -140,8 +140,17 @@ function estimate(context: Parameters<AnalysisTask['estimate']>[0], params: Para
   if (sequence === undefined) {
     return { ...free, refusal: 'Load a reference — a FASTA or a .2bit — for the model to read.' }
   }
-  if (typeof params.checkpoint !== 'string' || params.checkpoint === '') {
-    return { ...free, refusal: 'Choose a model to predict with.' }
+  // **Described, not chosen** (§34.21, §34.22). This used to refuse while
+  // `params.checkpoint` was empty, which was the right gate for one task with
+  // a dropdown and the wrong one for nine that each name their own model —
+  // under those, nothing ever writes that answer and every form would have
+  // been greyed for ever. What the run actually needs is a model that has
+  // *described itself*, which is exactly what having tracks means: a published
+  // checkpoint describes itself from its catalogue, a dropped `.onnx` from the
+  // shapes its graph declares, and until either has landed the form says what
+  // it is waiting for in its own words.
+  if ((context.predict?.tracks.length ?? 0) === 0) {
+    return { ...free, refusal: context.predict?.note ?? 'Choose a model to predict with.' }
   }
   if (Array.isArray(params.tracks) && params.tracks.length === 0) {
     return { ...free, refusal: 'Tick at least one track to make.' }
@@ -508,10 +517,54 @@ export const PREDICT_CUSTOM_TASK: AnalysisTask = {
       prompt: 'Drop an .onnx here, or click to choose',
       placeholder: 'https://example.org/model.onnx',
       hint:
-        'An ONNX written by one of this repository’s recipes, which carries its own description — ' +
-        'the tracks, the geometry and the units — in the file.',
+        'Any ONNX: one of this repository’s recipes writes its own description into the file, and ' +
+        'anything else is read for the shapes its graph declares.',
     },
     ...PARAMS.filter((param) => param.key !== 'catalogue' && param.key !== 'checkpoint'),
+    // **What a graph cannot say, asked for — and every one of it optional**
+    // (§34.22). A file that carries its own description ignores all of these.
+    // A bare one is read for its tensor shapes, which give the window, the
+    // layout, the number of values and the number of tracks; what is left is
+    // what no shape implies, and each of these says what it will be if left
+    // alone.
+    {
+      kind: 'number',
+      key: 'bin',
+      label: 'bases a value covers',
+      section: 'If the file does not say',
+      hint: 'The one number a graph cannot imply — a thousand values over two thousand bases is a thousand bases for one model and a thousand bins for another — and empty means one base.',
+      default: 0,
+      min: 0,
+      max: 1_000_000,
+      integer: true,
+    },
+    {
+      kind: 'text',
+      key: 'tracknames',
+      label: 'track names',
+      section: 'If the file does not say',
+      hint: 'Comma-separated, in output order, and empty numbers them — a lane has to be called something.',
+    },
+    {
+      kind: 'choice',
+      key: 'space',
+      label: 'values are',
+      section: 'If the file does not say',
+      default: 'cpm',
+      options: [
+        { value: 'cpm', label: 'coverage (CPM)', hint: 'What most published models answer in.' },
+        { value: 'arcsinh', label: 'arcsinh of coverage', hint: 'The scale a model trained on arcsinh computes in.' },
+        { value: 'log-over-expected', label: 'log fold over expected', hint: 'A contact map’s space (§34.14).' },
+      ],
+      hint: 'Nothing in a graph says what its numbers mean; this does.',
+    },
+    {
+      kind: 'text',
+      key: 'modelname',
+      label: 'call it',
+      section: 'If the file does not say',
+      hint: 'What the Predicted card calls this model, which is “Custom weights” where this is empty.',
+    },
   ],
   // Either shape: what the file says it is decides, and this is the one task
   // that cannot know before it is given one.

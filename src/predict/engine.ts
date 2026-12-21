@@ -27,7 +27,7 @@ import { WindowCache, listWindows, referenceKey } from './cache'
 import { oneHot, unknownFraction, windowCount, windowResidues, type Grid } from './grid'
 import { coverageSpace } from './model'
 import type { PredictModel, PredictUnits } from './model'
-import type { AttributeResult, OpenResult, PredictRequest, PredictResponse, RunResult } from './protocol'
+import type { AttributeResult, OpenResult, PredictRequest, PredictResponse, RunResult, ShapesResult } from './protocol'
 import { digest, fetchModel, type Provider } from './runtime'
 import { rememberVerdict, verdictFor } from './verdicts'
 import { spawnPredictWorker } from '../worker/spawn'
@@ -414,6 +414,33 @@ export class PredictEngine {
       })()
     }
     return this.opening
+  }
+
+  /**
+   * The tensor shapes a graph declares (§34.22), for an `.onnx` that carries
+   * no description of its own.
+   *
+   * Static, because it is asked *before* there is a model to make an engine
+   * about: the whole point is to find out what the file is. One worker, one
+   * open on the processor, closed again.
+   */
+  static async shapesOf(bytes: Uint8Array): Promise<ShapesResult> {
+    const worker = spawnPredictWorker()
+    try {
+      return await new Promise<ShapesResult>((resolve, reject) => {
+        worker.onmessage = (event: MessageEvent<PredictResponse>) => {
+          const response = event.data
+          if (response.type === 'progress') return
+          if (response.type === 'error') reject(new Error(response.message))
+          else resolve(response.payload as ShapesResult)
+        }
+        worker.onerror = (event) => reject(new Error(`the model worker failed: ${event.message}`))
+        const buffer = bytes.slice().buffer
+        worker.postMessage({ id: 1, kind: 'shapes', bytes: buffer }, [buffer])
+      })
+    } finally {
+      worker.terminate()
+    }
   }
 
   /** Force a provider: for a reader who asks, and for the tests. */

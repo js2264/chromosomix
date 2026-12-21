@@ -34,6 +34,8 @@ import { describeFrom, extentWindows, readCatalogue, readModelDescription, track
 import { PREDICTED_SCHEME } from '../predict/mapReader'
 import { CUSTOM_TASK_ID, PREDICT_MODELS, checkpointOf } from '../analysis/tasks/predicted'
 import { isAddress } from '../analysis/types'
+import { PredictEngine } from '../predict/engine'
+import { inferModel, type InferOverrides } from '../predict/infer'
 
 /** What this needs of the session, named so nothing imports `Session`. */
 export interface PredictSessionHost {
@@ -104,6 +106,8 @@ export class SessionPredict {
     const address = typeof params.catalogue === 'string' && params.catalogue.trim() !== ''
       ? params.catalogue.trim()
       : DEFAULT_CATALOGUE
+    // **The custom task's context comes from the file, not a catalogue** (§34.22).
+    if (taskId === CUSTOM_TASK_ID) return this.customContext(params)
     const held = this.catalogues.get(address)
     const checkpoints = (held?.checkpoints ?? []).map((checkpoint) => ({
       value: checkpoint.id,
@@ -174,6 +178,34 @@ export class SessionPredict {
    * checkpoint is read once; a refusal is kept too, so a catalogue that is not
    * there is reported rather than asked for again on every keystroke.
    */
+  /**
+   * What the *Custom weights* form knows about the file it was given (§34.22).
+   *
+   * The same shape every other form gets — a tracks list, a note, the tile and
+   * the window — read from the description worked out of the file rather than
+   * from a catalogue. The note is what carries the refusal where there is one,
+   * and the inference's own sentences where there is not.
+   */
+  private customContext(params: Params): PredictContext {
+    const answer = this.custom(params, CUSTOM_TASK_ID)
+    const base = { catalogue: '', checkpoints: [], window: this.host.window() }
+    if (typeof answer === 'string') return { ...base, tracks: [], note: answer }
+    const { model } = answer
+    return {
+      ...base,
+      tracks: model.tracks.map((track) => ({ value: track, label: track })),
+      ...(answer.notes !== undefined && answer.notes.length > 0 ? { note: answer.notes[0] } : {}),
+      tile: gridOf({
+        input: model.input.length,
+        output: model.output.length,
+        offset: model.output.offset,
+        bin: model.output.bin,
+        kind: model.output.kind,
+      }).tile,
+      kind: model.output.kind,
+    }
+  }
+
   /** Which checkpoint a form is about: the task's own, or what the form chose (§34.21). */
   private wanted(params: Params, taskId?: string): string {
     const spec = PREDICT_MODELS.find((held) => held.id === taskId)
@@ -182,6 +214,13 @@ export class SessionPredict {
   }
 
   follow(params: Params, taskId?: string): void {
+    // **Custom weights has no catalogue to read** (§34.22): what it has is a
+    // file, and asking `custom` starts the read that describes it. The answer
+    // is thrown away here — the form picks it up from `context` once it lands.
+    if (taskId === CUSTOM_TASK_ID) {
+      this.custom(params, CUSTOM_TASK_ID)
+      return
+    }
     const address = typeof params.catalogue === 'string' && params.catalogue.trim() !== ''
       ? params.catalogue.trim()
       : DEFAULT_CATALOGUE
@@ -232,7 +271,10 @@ export class SessionPredict {
    * bytes that never left the machine. Kept per file so a second run of the
    * same drop does not describe it again.
    */
-  private custom(params: Params, taskId: string): { checkpoint: Checkpoint; model: PredictModel } | string {
+  private custom(
+    params: Params,
+    taskId: string,
+  ): { checkpoint: Checkpoint; model: PredictModel; notes?: string[] } | string {
     const given = this.host.heldWeights?.(taskId) ?? null
     const typed = typeof params.weights === 'string' ? params.weights.trim() : ''
     const address = given?.address ?? (isAddress(typed) ? typed : '')
@@ -240,12 +282,16 @@ export class SessionPredict {
     if (address === '' && file === undefined) {
       return 'Drop an .onnx on the weights box, or give its address, for this to predict with.'
     }
-    const key = file !== undefined ? `file:${file.name}:${file.size}` : `url:${address}`
+    // **The answers are part of the key.** A reader who gives the bin after
+    // seeing the first guess has changed what the model *is*, and a cache that
+    // kept the first reading would show them their own correction ignored.
+    const asked = JSON.stringify(this.overridesOf(params))
+    const key = (file !== undefined ? `file:${file.name}:${file.size}` : `url:${address}`) + `:${asked}`
     const held = this.customModels.get(key)
     if (held === undefined) {
       if (!this.reading.has(key)) {
         this.reading.add(key)
-        void this.describeCustom(key, file, address).finally(() => {
+        void this.describeCustom(key, file, address, this.overridesOf(params)).finally(() => {
           this.reading.delete(key)
           this.host.changed()
         })
@@ -253,11 +299,16 @@ export class SessionPredict {
       return 'Reading the weights’ description…'
     }
     if (typeof held.model === 'string') return held.model
-    return { checkpoint: held.checkpoint, model: held.model }
+    return { checkpoint: held.checkpoint, model: held.model, notes: held.notes }
   }
 
   /** Read a custom file or address far enough to describe it. */
-  private async describeCustom(key: string, file: File | undefined, address: string): Promise<void> {
+  private async describeCustom(
+    key: string,
+    file: File | undefined,
+    address: string,
+    overrides: InferOverrides,
+  ): Promise<void> {
     const url = file !== undefined ? URL.createObjectURL(file) : address
     const size =
       file !== undefined
@@ -274,9 +325,34 @@ export class SessionPredict {
             if (!response.ok) throw new Error(`HTTP ${response.status}`)
             return new Uint8Array(await response.arrayBuffer())
           }
-    const model = await describeFrom(read, size)
+    let model = await describeFrom(read, size)
+    let notes: string[] = []
+    // **A file that says nothing is read for its shapes** (§34.22). The
+    // description is only missing, not unknowable: a graph declares its
+    // tensors, and those give the window, the layout, how many values come
+    // back and over how many tracks. What they cannot give is what the tracks
+    // *are* — so the form's own answers finish the job, and the run says which
+    // parts were worked out rather than read.
+    if (typeof model === 'string' && model.startsWith('This .onnx carries no description')) {
+      const bytes =
+        file !== undefined
+          ? new Uint8Array(await file.arrayBuffer())
+          : await fetch(address).then(async (r) => new Uint8Array(await r.arrayBuffer()))
+      try {
+        const shapes = await PredictEngine.shapesOf(bytes)
+        const inferred = inferModel(shapes, overrides)
+        if (typeof inferred === 'string') model = inferred
+        else {
+          model = inferred.model
+          notes = inferred.notes
+        }
+      } catch (error) {
+        model = `The weights could not be opened: ${error instanceof Error ? error.message : String(error)}`
+      }
+    }
     const name = file !== undefined ? file.name : (address.split('/').pop() ?? address)
     this.customModels.set(key, {
+      notes,
       model,
       checkpoint: {
         id: key,
@@ -291,11 +367,29 @@ export class SessionPredict {
   /** Custom weights described in this session, by the file or address they came from. */
   private readonly customModels = new Map<
     string,
-    { checkpoint: Checkpoint; model: PredictModel | string }
+    { checkpoint: Checkpoint; model: PredictModel | string; notes: string[] }
   >()
 
+  /** What the *Custom weights* form filled in, for a file that says nothing (§34.22). */
+  private overridesOf(params: Params): InferOverrides {
+    const names = typeof params.tracknames === 'string' ? params.tracknames : ''
+    const asked = names.split(',').map((name) => name.trim()).filter((name) => name !== '')
+    const bin = Number(params.bin)
+    const space = params.space
+    const name = typeof params.modelname === 'string' ? params.modelname.trim() : ''
+    return {
+      ...(Number.isFinite(bin) && bin > 0 ? { bin } : {}),
+      ...(asked.length > 0 ? { tracks: asked } : {}),
+      ...(space === 'arcsinh' || space === 'cpm' || space === 'log-over-expected' ? { space } : {}),
+      ...(name === '' ? {} : { name }),
+    }
+  }
+
   /** The checkpoint and model the form's answers name, or why they cannot be used. */
-  private chosen(params: Params, taskId?: string): { checkpoint: Checkpoint; model: PredictModel } | string {
+  private chosen(
+    params: Params,
+    taskId?: string,
+  ): { checkpoint: Checkpoint; model: PredictModel; notes?: string[] } | string {
     const address = typeof params.catalogue === 'string' && params.catalogue.trim() !== ''
       ? params.catalogue.trim()
       : DEFAULT_CATALOGUE
@@ -342,7 +436,10 @@ export class SessionPredict {
     // does not, so the refusal is here, by name, naming the task that *can*
     // run it — rather than running the wrong half of a branch and handing
     // back lanes a square has none of.
-    const notes: string[] = []
+    // **What was worked out rather than read, said in the run** (§34.22). A
+    // lane drawn from a guessed description looks exactly like one drawn from
+    // a file; these are the sentences that tell the two apart.
+    const notes: string[] = [...(chosen.notes ?? [])]
     const opened = await this.predict.start(
       chosen.checkpoint,
       chosen.model,

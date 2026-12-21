@@ -85,7 +85,33 @@ export interface CancelRequest {
   target: number
 }
 
-export type PredictRequest = OpenRequest | RunRequest | AttributeRequest | CloseRequest | CancelRequest
+/**
+ * What shapes a graph declares, without running it (§34.22).
+ *
+ * For an `.onnx` that carries no description of its own: the session is opened
+ * on the processor, its declared input and output tensors are read, and it is
+ * closed again. One load of the weights to find out what they are — the price
+ * of a file that does not say — and the run opens it properly afterwards.
+ */
+export interface ShapesRequest {
+  id: number
+  kind: 'shapes'
+  bytes: ArrayBuffer
+}
+
+/** What `shapes` answers: the graph's own declared tensors. */
+export interface ShapesResult {
+  inputs: Array<{ name: string; dims: Array<number | string> }>
+  outputs: Array<{ name: string; dims: Array<number | string> }>
+}
+
+export type PredictRequest =
+  | OpenRequest
+  | RunRequest
+  | AttributeRequest
+  | CloseRequest
+  | CancelRequest
+  | ShapesRequest
 
 /** What `open` answers: how the model will run, and what it disagreed by. */
 export interface OpenResult {
@@ -127,7 +153,7 @@ export interface AttributeResult {
 }
 
 export type PredictResponse =
-  | { type: 'result'; id: number; payload: OpenResult | RunResult | AttributeResult | null }
+  | { type: 'result'; id: number; payload: OpenResult | RunResult | AttributeResult | ShapesResult | null }
   | { type: 'error'; id: number; message: string; cancelled?: boolean }
   | {
       type: 'progress'

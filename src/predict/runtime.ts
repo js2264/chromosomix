@@ -285,6 +285,40 @@ export class ModelSession {
    * so. The answer is the largest difference relative to the WebAssembly
    * output's own range, so a caller can refuse a provider by one number.
    */
+  /**
+   * The tensor shapes a graph declares, from a session opened and closed again
+   * (§34.22).
+   *
+   * On the processor whatever the machine has: the point is to read a header,
+   * not to run anything, and a GPU session costs shader compilation and an
+   * upload of every weight for an answer that is in the graph either way.
+   *
+   * A free dimension comes back as the name the graph gave it — `batch`,
+   * `sequence_length` — which is a fact worth keeping: a reader whose model
+   * declares nothing fixed should be told that, not shown a zero.
+   */
+  static async shapesOf(bytes: Uint8Array): Promise<{
+    inputs: Array<{ name: string; dims: Array<number | string> }>
+    outputs: Array<{ name: string; dims: Array<number | string> }>
+  }> {
+    const opened = await ModelSession.open(bytes, 'wasm')
+    try {
+      const read = (
+        held: ReadonlyArray<{ name: string; isTensor: boolean; shape?: ReadonlyArray<number | string> }>,
+      ): Array<{ name: string; dims: Array<number | string> }> =>
+        held
+          .filter((value) => value.isTensor)
+          .map((value) => ({ name: value.name, dims: [...(value.shape ?? [])] }))
+      const session = opened.session
+      return {
+        inputs: read(session.inputMetadata as never),
+        outputs: read(session.outputMetadata as never),
+      }
+    } finally {
+      await opened.close()
+    }
+  }
+
   static async disagreement(
     bytes: Uint8Array,
     session: ModelSession,

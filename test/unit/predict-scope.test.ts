@@ -84,7 +84,15 @@ function context(window: { contig: string; start: number; end: number } | null):
   return {
     entries: [{ kind: 'sequence', id: 'ref' }],
     contigs: assembly.contigs,
-    predict: { catalogue: '', checkpoints: [], tracks: [], window, tile: 1800 },
+    // §34.21: the gate is *described*, not *chosen* — a task names its own
+    // model now, so what says one is ready is that it has tracks.
+    predict: {
+      catalogue: '',
+      checkpoints: [],
+      tracks: [{ value: 'ATAC', label: 'ATAC' }],
+      window,
+      tile: 1800,
+    },
     framing: null,
   } as unknown as AnalysisContext
 }
@@ -112,9 +120,16 @@ describe('a window-scoped run', () => {
   })
 
   it('still refuses what it genuinely cannot do', () => {
-    // A model and a track are needed whatever the view is.
-    const noModel = PREDICTED_TASK.estimate(context(null), { ...params, checkpoint: '' })
-    expect(noModel.refusal).toMatch(/model/i)
+    // A described model and a ticked track are needed whatever the view is.
+    // §34.21 moved the first gate: a task names its own model now, so what
+    // says one is ready is that it has *described itself* — which is what
+    // having tracks means — rather than that a dropdown was touched.
+    const bare = context(null) as unknown as { predict: { tracks: unknown[]; note?: string } }
+    const noModel = PREDICTED_TASK.estimate(
+      { ...bare, predict: { ...bare.predict, tracks: [], note: 'Reading the catalogue…' } } as never,
+      params,
+    )
+    expect(noModel.refusal).toBe('Reading the catalogue…')
     const noTracks = PREDICTED_TASK.estimate(context(null), { ...params, tracks: [] })
     expect(noTracks.refusal).toMatch(/track/i)
   })

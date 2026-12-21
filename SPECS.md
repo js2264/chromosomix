@@ -21240,3 +21240,52 @@ invented label is not.
 **The catalogue address stays on every form.** A task names the checkpoint ids
 it is about; where those live, and whether a reader keeps their own copies of
 them, remains theirs to say.
+
+### 34.22 A model described from the shapes its graph declares
+
+§34.21 refused a bare `.onnx` by name, on the grounds that a lane called
+`track 3` in units nobody chose is a picture that cannot be read. Right about
+the labels, wrong to stop there. **A graph declares its tensor shapes**, and
+the shapes say most of the geometry: which axis the four bases go on, how long
+a window the model reads, how many values come back and over how many tracks.
+So the half that can be worked out is worked out, the half that cannot is
+asked for, and every question is optional with a stated default behind it.
+
+**What the shapes give.** The input's axis of length 4 is the alphabet and the
+other is the sequence, which settles the window and the layout (§34.2). An
+output with the same fixed length on its last two axes is a square whatever its
+rank — `[1, N, N]` and `[1, 1, N, N]` alike — and anything else is coverage,
+of whose two non-batch axes the **smaller is the tracks**: a model answering
+less than once per track is not a coverage model.
+
+**The one assumption, named out loud.** The output is taken to be **centred**
+on the input: `offset = (input − cells × bin) / 2`. That is true of every model
+here, and it is the only convention under which a reader who knows nothing but
+two lengths can place an answer on the genome. A model whose output is *not*
+centred is drawn shifted, and the note says the offset it assumed — so the
+reader sees that it is wrong rather than wondering why a peak moved.
+
+**The one number no shape implies** is the bin: a thousand values over two
+thousand bases is a thousand bases for one model and a thousand bins for
+another. One is the default, and it says so.
+
+**And every guess says it is one.** A lane drawn from an inferred description
+looks exactly like a lane drawn from a file, so the run's notes carry what was
+read from the graph, what was assumed, and which of the reader's answers made a
+guess unnecessary — and each sentence disappears as its question is answered.
+
+**Checked against a real checkpoint with its description deleted.** BPNet's
+published ONNX, with `metadata_props` stripped, declares `['batch', 2114, 4]`
+in and `['batch', 2, 1000]` out. From those alone the inference recovers 2,114
+bases, channels-last, 1,000 values at **offset 557** — which is exactly what
+the deleted block said. Driven in the app: the form lists `track 1` and
+`track 2`, the run takes 4.8 s, and two lanes fill in.
+
+**One gate moved, and it was load-bearing.** The estimate used to refuse while
+`params.checkpoint` was empty. That was right for one task with a dropdown and
+wrong for nine that each name their own model — under those, nothing ever
+writes that answer, so every form would have been greyed for ever and the Run
+button never enabled. What a run actually needs is a model that has **described
+itself**, which is what having tracks means: a published checkpoint describes
+itself from its catalogue, a dropped `.onnx` from its graph, and until either
+lands the form says what it is waiting for in its own words.
