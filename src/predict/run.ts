@@ -98,9 +98,42 @@ export async function readModelDescription(checkpoint: Checkpoint): Promise<Pred
       if (!head.ok) return `The model could not be read (HTTP ${head.status}).`
       size = Number(head.headers.get('content-length') ?? 0)
     }
-    if (!(size > 0)) return 'The model’s size is not known, so its description cannot be found.'
+  } catch (error) {
+    return `The model could not be read: ${error instanceof Error ? error.message : String(error)}`
+  }
+  return describeFrom(read, size ?? 0)
+}
+
+/**
+ * A model's description from whatever can read its bytes (§34.21).
+ *
+ * Split out of {@link readModelDescription} for the one case that has no URL:
+ * an `.onnx` a reader **dropped**, whose tail is read from the `File` itself.
+ * The arithmetic is the same either way — the description lives in the
+ * metadata block at the end of the file, so a gigabyte of weights costs a few
+ * kilobytes to describe (`predict/onnx.ts`).
+ */
+export async function describeFrom(
+  read: (start: number, end: number) => Promise<Uint8Array>,
+  size: number,
+): Promise<PredictModel | string> {
+  if (!(size > 0)) return 'The model’s size is not known, so its description cannot be found.'
+  try {
     const metadata = await metadataByRange(read, size)
-    return describeModel(metadata.get(METADATA_KEY))
+    const block = metadata.get(METADATA_KEY)
+    if (block === undefined) {
+      // **Named rather than guessed at.** A bare ONNX declares tensor shapes,
+      // so the geometry could be inferred — but not what the channels *are*,
+      // nor the space they are in, and a lane called `track 3` in units nobody
+      // chose is a picture that cannot be read (§34.21).
+      return (
+        'This .onnx carries no description. A model needs one — the tracks it answers with, the ' +
+        'window it reads, the bins it answers in and their units — stored under the `gcp` key of ' +
+        'its metadata, which this repository’s export recipes write. Without it there is nothing ' +
+        'to label a lane with.'
+      )
+    }
+    return describeModel(block)
   } catch (error) {
     return `The model could not be read: ${error instanceof Error ? error.message : String(error)}`
   }

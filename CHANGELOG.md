@@ -232,6 +232,19 @@ it can be ahead of the newest entry here. Its exact build is in **About → vers
   was red while the Windows one, which installs binaries and compiles nothing, was green. `BH` is
   pinned to 1.87.0-1, the version the vendored patch was written against, with a note to drop the pin
   when BiocParallel carries a patch for newer Boost.
+- **One task per model on the Predictions card, and one for your own weights (§34.21).** Two generic
+  tasks over a dropdown of thirteen checkpoints made you look up what each one was before you could
+  choose. Now the list says it: **Yeast chromatin · 29 tracks**, **BPNet · one factor**,
+  **ChromBPNet · accessibility**, **Borzoi · K562**, **Enformer · K562**, **SpliceAI · splice
+  sites**, **Yorzoi · yeast RNA**, **Orca · contact map** — each naming its model, saying what it
+  predicts and for which organism, and asking only what is left to decide. Per architecture rather
+  than per checkpoint: ChromBPNet's three readings and BPNet's two factors are a choice *within* a
+  model, and where a model is published once the form asks nothing about which. Attention is a
+  control rather than a task — Borzoi and Yorzoi offer *what it predicts* against *where it looks*,
+  the same weights answering a different question. And **Custom weights** takes an `.onnx`, dropped
+  or at an address, reading its description out of the file's own tail by range request, so a
+  gigabyte of weights costs a few kilobytes to describe. An `.onnx` carrying no description is
+  refused by name rather than drawn under invented track labels.
 - **A Predictions card, with the tracks and the map as two tasks (§34.20).** One task branched on the
   checkpoint, so you learned the shape of the answer *after* choosing the model — from a form
   offering a tracks list a contact model has no use for and a units control that means nothing to a

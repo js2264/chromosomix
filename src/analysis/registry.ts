@@ -50,7 +50,7 @@ import { PAIRS_QC_TASK } from "./tasks/pairsqc";
 import { MAP_REPORT_TASK } from "./tasks/mapreport";
 import { PEAKS_TASK } from "./tasks/peaks";
 import { COMPOSITION_TASK } from "./tasks/composition";
-import { PREDICTED_MAP_TASK, PREDICTED_TASK } from "./tasks/predicted";
+import { PREDICT_CUSTOM_TASK, PREDICT_MODEL_TASKS } from "./tasks/predicted";
 import { DOTPLOT_TASK } from "./tasks/dotplot";
 import { GROUP_SIGNAL_TASK } from "./tasks/groupsignal";
 import { ORITER_TASK } from "./tasks/oriter";
@@ -171,8 +171,8 @@ export const TASKS: readonly AnalysisTask[] = [
   // a *source* of numbers, and the newest one. The tracks first and the map
   // after, in the order a reader meets them — most published checkpoints
   // answer with coverage, and a contact model is the special case.
-  PREDICTED_TASK,
-  PREDICTED_MAP_TASK,
+  ...PREDICT_MODEL_TASKS,
+  PREDICT_CUSTOM_TASK,
 ];
 
 /**

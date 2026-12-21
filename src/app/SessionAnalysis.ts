@@ -257,6 +257,16 @@ export class SessionAnalysis {
         // §34.19: a predicted square lands in a cell of the deck like any
         // other map, rather than only under a switch of its own.
         showComputedMap: (uri) => this.session.showComputedMap(uri),
+        // The `.onnx` a reader dropped on *Custom weights* (§34.21). The
+        // runner holds the `File` beside the form — a parameter set is posted,
+        // stored and printed, and a `File` survives only the first of those —
+        // so this is where it is fetched from rather than from the params.
+        heldWeights: (taskId) => {
+          const held = this.workspace?.heldFile(taskId, 'weights')
+          if (held === undefined) return null
+          if (held.source.kind === 'local') return { file: held.source.file }
+          return { address: held.source.url }
+        },
       })
     }
     return this.predictor
@@ -277,8 +287,11 @@ export class SessionAnalysis {
     // every edit (`AnalysisDrawer.onParams`), which is what makes the catalogue
     // follow the address as it is typed.
     const params = { ...defaultParams(task.params), ...(recallParams(memoryKey ?? uri, task.id) ?? {}) }
-    predictor.follow(params)
-    return { predict: predictor.context(params) }
+    // The task's id as well as its answers: a per-model task names its own
+    // checkpoint, so the catalogue is read for *that* model rather than for
+    // whatever a dropdown last held (§34.21).
+    predictor.follow(params, task.id)
+    return { predict: predictor.context(params, task.id) }
   }
 
   /** The Predicted card's lines, one per open model, for the column. */

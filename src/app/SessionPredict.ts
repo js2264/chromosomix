@@ -30,8 +30,10 @@ import type { Checkpoint } from '../predict/catalogue'
 import { DEFAULT_CATALOGUE, checkpointLine } from '../predict/catalogue'
 import type { PredictModel } from '../predict/model'
 import { PredictSession } from '../predict/session'
-import { extentWindows, readCatalogue, readModelDescription, tracksFor } from '../predict/run'
+import { describeFrom, extentWindows, readCatalogue, readModelDescription, tracksFor } from '../predict/run'
 import { PREDICTED_SCHEME } from '../predict/mapReader'
+import { CUSTOM_TASK_ID, PREDICT_MODELS, checkpointOf } from '../analysis/tasks/predicted'
+import { isAddress } from '../analysis/types'
 
 /** What this needs of the session, named so nothing imports `Session`. */
 export interface PredictSessionHost {
@@ -50,6 +52,11 @@ export interface PredictSessionHost {
    * was a deck to put it in. Absent where the host has none.
    */
   showComputedMap?(uri: string): boolean
+  /**
+   * The `.onnx` a reader dropped on *Custom weights* (§34.21), where the
+   * runner is holding one — a `File`, or the address they typed.
+   */
+  heldWeights?(taskId: string): { file?: File; address?: string } | null
 }
 
 /** A catalogue read, kept for as long as the session is. */
@@ -93,7 +100,7 @@ export class SessionPredict {
    * list arrives — so a form that opened before the catalogue did fills in
    * rather than staying empty.
    */
-  context(params: Params): PredictContext {
+  context(params: Params, taskId?: string): PredictContext {
     const address = typeof params.catalogue === 'string' && params.catalogue.trim() !== ''
       ? params.catalogue.trim()
       : DEFAULT_CATALOGUE
@@ -107,7 +114,7 @@ export class SessionPredict {
       // run refuses a mismatch by name.
       ...(checkpoint.kind === undefined ? {} : { kind: checkpoint.kind }),
     }))
-    const chosen = typeof params.checkpoint === 'string' ? params.checkpoint : ''
+    const chosen = this.wanted(params, taskId)
     const model = this.models.get(`${address}\u0000${chosen}`)
     // The estimate is about the checkpoint the form has chosen, which may be
     // open already or may not be open at all (§34.7).
@@ -167,7 +174,14 @@ export class SessionPredict {
    * checkpoint is read once; a refusal is kept too, so a catalogue that is not
    * there is reported rather than asked for again on every keystroke.
    */
-  follow(params: Params): void {
+  /** Which checkpoint a form is about: the task's own, or what the form chose (§34.21). */
+  private wanted(params: Params, taskId?: string): string {
+    const spec = PREDICT_MODELS.find((held) => held.id === taskId)
+    if (spec !== undefined) return checkpointOf(params, spec)
+    return typeof params.checkpoint === 'string' ? params.checkpoint : ''
+  }
+
+  follow(params: Params, taskId?: string): void {
     const address = typeof params.catalogue === 'string' && params.catalogue.trim() !== ''
       ? params.catalogue.trim()
       : DEFAULT_CATALOGUE
@@ -193,7 +207,7 @@ export class SessionPredict {
         })
       return
     }
-    const chosen = typeof params.checkpoint === 'string' ? params.checkpoint : ''
+    const chosen = this.wanted(params, taskId)
     if (chosen === '') return
     const key = `${address}\u0000${chosen}`
     if (this.models.has(key) || this.reading.has(key)) return
@@ -210,12 +224,88 @@ export class SessionPredict {
       })
   }
 
+  /**
+   * The weights a reader gave *Custom weights*, described (§34.21).
+   *
+   * A local file becomes an object URL, which `fetchModel` reads whole and the
+   * description reads the tail of — the same two reads an address gets, over
+   * bytes that never left the machine. Kept per file so a second run of the
+   * same drop does not describe it again.
+   */
+  private custom(params: Params, taskId: string): { checkpoint: Checkpoint; model: PredictModel } | string {
+    const given = this.host.heldWeights?.(taskId) ?? null
+    const typed = typeof params.weights === 'string' ? params.weights.trim() : ''
+    const address = given?.address ?? (isAddress(typed) ? typed : '')
+    const file = given?.file
+    if (address === '' && file === undefined) {
+      return 'Drop an .onnx on the weights box, or give its address, for this to predict with.'
+    }
+    const key = file !== undefined ? `file:${file.name}:${file.size}` : `url:${address}`
+    const held = this.customModels.get(key)
+    if (held === undefined) {
+      if (!this.reading.has(key)) {
+        this.reading.add(key)
+        void this.describeCustom(key, file, address).finally(() => {
+          this.reading.delete(key)
+          this.host.changed()
+        })
+      }
+      return 'Reading the weights’ description…'
+    }
+    if (typeof held.model === 'string') return held.model
+    return { checkpoint: held.checkpoint, model: held.model }
+  }
+
+  /** Read a custom file or address far enough to describe it. */
+  private async describeCustom(key: string, file: File | undefined, address: string): Promise<void> {
+    const url = file !== undefined ? URL.createObjectURL(file) : address
+    const size =
+      file !== undefined
+        ? file.size
+        : await fetch(address, { method: 'HEAD' })
+            .then((head) => (head.ok ? Number(head.headers.get('content-length') ?? 0) : 0))
+            .catch(() => 0)
+    const read =
+      file !== undefined
+        ? async (start: number, end: number): Promise<Uint8Array> =>
+            new Uint8Array(await file.slice(start, end).arrayBuffer())
+        : async (start: number, end: number): Promise<Uint8Array> => {
+            const response = await fetch(address, { headers: { range: `bytes=${start}-${end - 1}` } })
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            return new Uint8Array(await response.arrayBuffer())
+          }
+    const model = await describeFrom(read, size)
+    const name = file !== undefined ? file.name : (address.split('/').pop() ?? address)
+    this.customModels.set(key, {
+      model,
+      checkpoint: {
+        id: key,
+        title: name === '' ? 'Custom weights' : name,
+        model: url,
+        catalogue: '',
+        ...(size > 0 ? { bytes: size } : {}),
+      },
+    })
+  }
+
+  /** Custom weights described in this session, by the file or address they came from. */
+  private readonly customModels = new Map<
+    string,
+    { checkpoint: Checkpoint; model: PredictModel | string }
+  >()
+
   /** The checkpoint and model the form's answers name, or why they cannot be used. */
-  private chosen(params: Params): { checkpoint: Checkpoint; model: PredictModel } | string {
+  private chosen(params: Params, taskId?: string): { checkpoint: Checkpoint; model: PredictModel } | string {
     const address = typeof params.catalogue === 'string' && params.catalogue.trim() !== ''
       ? params.catalogue.trim()
       : DEFAULT_CATALOGUE
-    const id = typeof params.checkpoint === 'string' ? params.checkpoint : ''
+    // **The task names the model** (§34.21). A per-model task knows which
+    // checkpoints it is about, so the form only asks where one is published
+    // more than once — and a form that asks nothing still runs the right
+    // weights, which is the whole point of a task per model.
+    if (taskId === CUSTOM_TASK_ID) return this.custom(params, CUSTOM_TASK_ID)
+    const spec = PREDICT_MODELS.find((held) => held.id === taskId)
+    const id = spec !== undefined ? checkpointOf(params, spec) : typeof params.checkpoint === 'string' ? params.checkpoint : ''
     if (id === '') return 'Choose a model to predict with.'
     const checkpoint = this.catalogues.get(address)?.checkpoints.find((entry) => entry.id === id)
     if (checkpoint === undefined) return `The catalogue at ${address} does not list ${id}.`
@@ -239,7 +329,7 @@ export class SessionPredict {
     framing: AnalysisFraming,
   ): Promise<TaskResult> {
     const started = performance.now()
-    const chosen = this.chosen(params)
+    const chosen = this.chosen(params, task.id)
     if (typeof chosen === 'string') throw new Error(chosen)
     const sequence = this.host.sequence()
     if (sequence === null) throw new Error('Load a reference — a FASTA or a .2bit — for the model to read.')
@@ -252,17 +342,6 @@ export class SessionPredict {
     // does not, so the refusal is here, by name, naming the task that *can*
     // run it — rather than running the wrong half of a branch and handing
     // back lanes a square has none of.
-    const wants = task.id === 'predictedmap' ? 'matrix' : 'coverage'
-    const gives = chosen.model.output.kind ?? 'coverage'
-    if (gives !== wants) {
-      throw new Error(
-        gives === 'matrix'
-          ? `${chosen.checkpoint.title} answers with a contact map, not tracks. Run it from ` +
-            '**Predicted contact map**, on the same card.'
-          : `${chosen.checkpoint.title} answers with tracks, not a contact map. Run it from ` +
-            '**Predicted tracks**, on the same card.',
-      )
-    }
     const notes: string[] = []
     const opened = await this.predict.start(
       chosen.checkpoint,

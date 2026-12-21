@@ -290,6 +290,18 @@ export class AnalysisWorkspace {
   /** Goes in the shell's drawer slot. */
   readonly drawerEl: HTMLElement
 
+  /**
+   * The `File` a task's `file` parameter is holding, where it has one.
+   *
+   * The runner keeps it beside the form (`AnalysisRunner.holdFile`), because a
+   * parameter set is posted, stored and printed and a `File` survives only the
+   * first of those. Read here by the one venue that runs on the page and needs
+   * the bytes rather than the name: *Custom weights* (§34.21).
+   */
+  heldFile(taskId: string, key: string): ReturnType<AnalysisRunner['heldFile']> {
+    return this.runner.heldFile(taskId, key)
+  }
+
   private readonly runner: AnalysisRunner
   private readonly panel: AnalysisPanelCard
   private readonly drawer: AnalysisDrawer

@@ -19,7 +19,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { openingWords } from '@/predict/session'
 import { rememberVerdict, resetVerdicts, verdictFor } from '@/predict/verdicts'
-import { TASKS } from '@/analysis/registry'
+import { PREDICT_MODELS, PREDICT_MODEL_TASKS, checkpointOf } from '@/analysis/tasks/predicted'
 
 describe('what opening the model cost', () => {
   it('says nothing about a model that opened quickly', () => {
@@ -113,42 +113,50 @@ describe('the check, paid once per model', () => {
   })
 })
 
-describe('the shape a predicted task asks for', () => {
-  // §34.20: one task branched on the checkpoint, so a reader learned what they
-  // would get *after* choosing. Two tasks put the choice first, and each lists
-  // only the models it can use — where the catalogue says what they are.
-  const offered = (kind: 'coverage' | 'matrix') => {
-    const task = TASKS.find((held) => held.id === (kind === 'matrix' ? 'predictedmap' : 'predicted'))
-    const param = (task?.params ?? []).find((held) => held.key === 'checkpoint')
-    const held = param !== undefined && 'from' in param ? param.from : undefined
-    // `from` may be a literal name or a provider; these tasks use a provider.
-    const from = typeof held === 'function' ? (held as (context: unknown) => ReadonlyArray<{ value: string }>) : null
-    const context = {
-      predict: {
-        checkpoints: [
-          { value: 'orca', label: 'Orca', kind: 'matrix' },
-          { value: 'gcp', label: 'Yeast 29', kind: 'coverage' },
-          { value: 'old', label: 'An older catalogue' },
-        ],
-      },
-    }
-    return (from?.(context) ?? []).map((entry) => entry.value)
-  }
+describe('one task per model', () => {
+  // §34.21: a reader does not come to this card wanting *a square*, they come
+  // wanting Orca. The task names the model; the form asks only what is left.
+  const task = (id: string) => PREDICT_MODEL_TASKS.find((held) => held.id === id)
 
-  it('offers a contact model only to the map task', () => {
-    expect(offered('matrix')).toContain('orca')
-    expect(offered('coverage')).not.toContain('orca')
+  it('names the checkpoints each model is published under', () => {
+    const chrom = PREDICT_MODELS.find((held) => held.id === 'predict-chrombpnet')
+    expect(chrom?.checkpoints).toHaveLength(3)
+    const orca = PREDICT_MODELS.find((held) => held.id === 'predict-orca')
+    expect(orca?.checkpoints).toEqual(['orca-h1esc-1m'])
   })
 
-  it('offers a coverage model only to the tracks task', () => {
-    expect(offered('coverage')).toContain('gcp')
-    expect(offered('matrix')).not.toContain('gcp')
+  it('resolves the checkpoint without the form saying, where there is one', () => {
+    const orca = PREDICT_MODELS.find((held) => held.id === 'predict-orca')
+    expect(orca !== undefined && checkpointOf({}, orca)).toBe('orca-h1esc-1m')
   })
 
-  it('offers a model of unstated shape to both, rather than hiding it', () => {
-    // An index published before the Predictions card says nothing about kind.
-    // Listing it and refusing by name beats hiding it on a guess.
-    expect(offered('coverage')).toContain('old')
-    expect(offered('matrix')).toContain('old')
+  it('takes the form’s answer where a model is published several times', () => {
+    const chrom = PREDICT_MODELS.find((held) => held.id === 'predict-chrombpnet')
+    if (chrom === undefined) throw new Error('no chrombpnet')
+    expect(checkpointOf({ checkpoint: 'chrombpnet-atac-k562-ENCSR868FGK-fold0' }, chrom)).toBe(
+      'chrombpnet-atac-k562-ENCSR868FGK-fold0',
+    )
+    // …and falls back to the first rather than to nothing, where the stored
+    // answer names a checkpoint this model is not about.
+    expect(checkpointOf({ checkpoint: 'orca-h1esc-1m' }, chrom)).toBe('chrombpnet-atac-k562-ENCSR868FGK')
+  })
+
+  it('switches to the attention checkpoint when the form asks for it', () => {
+    const borzoi = PREDICT_MODELS.find((held) => held.id === 'predict-borzoi')
+    if (borzoi === undefined) throw new Error('no borzoi')
+    expect(checkpointOf({}, borzoi)).toBe('borzoi-k562-f0')
+    expect(checkpointOf({ reads: 'attention' }, borzoi)).toBe('borzoi-attention')
+  })
+
+  it('leaves a model with no attention checkpoint on its own weights', () => {
+    const enformer = PREDICT_MODELS.find((held) => held.id === 'predict-enformer')
+    if (enformer === undefined) throw new Error('no enformer')
+    expect(checkpointOf({ reads: 'attention' }, enformer)).toBe('enformer-k562')
+  })
+
+  it('can answer with either shape where attention is offered', () => {
+    expect(task('predict-borzoi')?.outputs).toEqual(['profile', 'matrix'])
+    expect(task('predict-enformer')?.outputs).toEqual(['profile'])
+    expect(task('predict-orca')?.outputs).toEqual(['matrix'])
   })
 })

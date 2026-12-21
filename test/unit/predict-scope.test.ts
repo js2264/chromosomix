@@ -18,7 +18,10 @@ import { describe, expect, it } from 'vitest'
 
 import { unitsToRange, unitsWithinOneContig } from '../../src/genome/assembly'
 import type { Assembly } from '../../src/genome/assembly'
-import { PREDICTED_TASK } from '../../src/analysis/tasks/predicted'
+import { PREDICT_MODEL_TASKS } from '../../src/analysis/tasks/predicted'
+
+// §34.21: the estimate is shared by every model's task, so the first serves.
+const PREDICTED_TASK = PREDICT_MODEL_TASKS[0]
 import { VIEW_CAP } from '../../src/predict/grid'
 import type { AnalysisContext } from '../../src/analysis/types'
 

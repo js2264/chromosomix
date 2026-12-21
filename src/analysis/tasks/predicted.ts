@@ -241,33 +241,53 @@ function estimate(context: Parameters<AnalysisTask['estimate']>[0], params: Para
 }
 
 /**
- * The models a task will offer, by what they answer with (§34.20).
+ * **One task per model** (§34.21).
  *
- * A catalogue that says keeps each task to the models it can use. One that
- * does not — every index published before the Predictions card existed — lists
- * every model under both, and the run refuses a mismatch by name once the
- * model has described itself. Hiding a model a reader can see in the
- * catalogue, on a guess, would be worse than listing it and saying no.
+ * §34.20 split *Predicted coverage* in two, by the shape of the answer. That
+ * was the right cut and the wrong depth: a reader does not come to this card
+ * wanting *a square*, they come wanting **Orca**, or **SpliceAI**, or the
+ * lab's own yeast model — and a dropdown of thirteen checkpoints under two
+ * generic rows made them look up what each one was before they could choose.
+ * A task per architecture says it in the list: the title names the model, the
+ * blurb says what it predicts and for which organism, and the form asks only
+ * what is left to decide.
+ *
+ * Per **architecture**, not per checkpoint. ChromBPNet publishes three
+ * readings of one model and BPNet two factors; those are a choice *within* the
+ * model, not three models. Borzoi and Yorzoi each publish a coverage
+ * checkpoint and an attention one, which is a choice of what to read *out* of
+ * the same network — so it is a control on the task, not a task of its own.
+ *
+ * The catalogue address stays on every form. A task names the checkpoint ids
+ * it is about; where they are, and whether a reader keeps their own copies, is
+ * theirs to say.
  */
-function checkpointsOf(kind: 'coverage' | 'matrix') {
-  return (context: AnalysisContext) =>
-    (context.predict?.checkpoints ?? []).filter((entry) => entry.kind === undefined || entry.kind === kind)
+interface ModelSpec {
+  id: string
+  title: string
+  blurb: string
+  keywords: readonly string[]
+  /**
+   * The catalogue ids this model is published under, in the order the form
+   * offers them. One is the common case and shows no control at all.
+   */
+  checkpoints: readonly string[]
+  /** What those answer with. */
+  kind: 'coverage' | 'matrix'
+  /**
+   * The same network read as attention instead (§34.16), where it publishes
+   * one. A choice on the form rather than a task of its own: it is the same
+   * weights answering a different question.
+   */
+  attention?: string
 }
 
-/** The parameters of one of the two tasks: the shared list, narrowed to its kind. */
-function paramsFor(kind: 'coverage' | 'matrix'): readonly ParamSpec[] {
-  return PARAMS.flatMap((param) => {
-    if (param.key === 'checkpoint' && param.kind === 'choice') {
-      return [{ ...param, from: checkpointsOf(kind) }]
-    }
-    // A contact model has one output and no choice of tracks, and nothing to
-    // attribute: a square has no lane to put a logo under. Both controls are
-    // left out rather than shown with one answer in them.
-    if (kind === 'matrix' && (param.key === 'tracks' || param.key === 'attribution' || param.key === 'units')) {
-      return []
-    }
-    return [param]
-  })
+/** The entries of a loaded catalogue this model is about, in the order it names them. */
+function checkpointsFor(ids: readonly string[]) {
+  return (context: AnalysisContext) => {
+    const held = context.predict?.checkpoints ?? []
+    return ids.flatMap((id) => held.filter((entry) => entry.value === id))
+  }
 }
 
 const SEQUENCE_NEEDED = 'Load a FASTA or a .2bit for the model to read.'
@@ -275,51 +295,226 @@ const SEQUENCE_NEEDED = 'Load a FASTA or a .2bit for the model to read.'
 const availability = (context: AnalysisContext) =>
   context.entries.some((entry) => entry.kind === 'sequence') ? READY : waitingFor(SEQUENCE_NEEDED)
 
-/**
- * **Two tasks, not one that branches** (§34.20).
- *
- * There was one task, *Predicted coverage*, and what it produced depended on
- * which checkpoint you picked: tracks from a coverage model, a square from a
- * contact model. A reader therefore discovered the shape of the answer *after*
- * choosing, from a form that offered them a tracks list a contact model has no
- * use for and a units control that means nothing to a log fold. Splitting it
- * puts the choice first, where it belongs, and lets each form ask only what
- * its own answer needs.
- *
- * The id of the coverage task is unchanged. Stored results, provenance and
- * saved workspaces key on it (§18.4), and a rename that silently orphaned a
- * reader's runs would be a worse bargain than a title that no longer matches
- * its id.
- */
-export const PREDICTED_TASK: AnalysisTask = {
-  id: 'predicted',
-  title: 'Predicted tracks',
-  blurb: 'Coverage a sequence model predicts from the reference, as tracks.',
-  keywords: ['predict', 'model', 'neural', 'ATAC', 'MNase', 'ChIP', 'deep learning', 'coverage'],
-  group: 'predict',
-  // Neither venue: the model runs in a worker of its own, which the page owns
-  // because it owns the GPU session and the window cache (§34.5).
-  venue: 'predict',
-  dev: 'predict',
-  version: 1,
-  availability,
-  params: paramsFor('coverage'),
-  outputs: ['profile'],
-  estimate,
+/** Whether this form is asking for attention, which is a square whatever the model usually gives. */
+export function readsAttention(params: Params): boolean {
+  return params.reads === 'attention'
 }
 
-/** The same machinery, asked for a square (§34.14, §34.20). */
-export const PREDICTED_MAP_TASK: AnalysisTask = {
-  id: 'predictedmap',
-  title: 'Predicted contact map',
-  blurb: 'A contact map a sequence model predicts from the reference, with no Hi-C behind it.',
-  keywords: ['predict', 'model', 'neural', 'Orca', 'contact map', 'deep learning', 'attention'],
+/** The checkpoint id a per-model form names, or `''` where the form has not said. */
+export function checkpointOf(params: Params, spec: { checkpoints: readonly string[]; attention?: string }): string {
+  if (readsAttention(params) && spec.attention !== undefined) return spec.attention
+  const chosen = typeof params.checkpoint === 'string' ? params.checkpoint : ''
+  if (chosen !== '' && spec.checkpoints.includes(chosen)) return chosen
+  return spec.checkpoints[0] ?? ''
+}
+
+/** The parameters of one model's task: the shared list, narrowed to what it can decide. */
+function paramsFor(spec: ModelSpec): readonly ParamSpec[] {
+  const square = (params: Params): boolean => spec.kind === 'matrix' || readsAttention(params)
+  const out: ParamSpec[] = []
+  for (const param of PARAMS) {
+    if (param.key === 'checkpoint') {
+      // No control where the model is published once: a select with one option
+      // is a question whose answer was never in doubt. The default still
+      // carries the id, which is what the run reads.
+      if (spec.checkpoints.length < 2) continue
+      if (param.kind !== 'choice') continue
+      out.push({
+        ...param,
+        label: 'published as',
+        hint: 'Which published reading of this model to predict with.',
+        default: spec.checkpoints[0],
+        from: checkpointsFor(spec.checkpoints),
+        when: (params: Params) => !readsAttention(params),
+      })
+      continue
+    }
+    // Attention is a square: the tracks list, the units and the attribution
+    // mean nothing for it, so they go while it is chosen rather than sitting
+    // there doing nothing (§34.16).
+    if (param.key === 'tracks' || param.key === 'units' || param.key === 'attribution') {
+      if (spec.kind === 'matrix') continue
+      const held = param.when
+      out.push({
+        ...param,
+        when: (params: Params) => !square(params) && (held === undefined || held(params)),
+      } as ParamSpec)
+      continue
+    }
+    out.push(param)
+    // …and the attention switch sits right after the model it reads from.
+    if (param.key === 'catalogue' && spec.attention !== undefined) {
+      out.push({
+        kind: 'choice',
+        key: 'reads',
+        label: 'reads',
+        default: 'coverage',
+        options: [
+          { value: 'coverage', label: 'what it predicts', hint: 'The tracks this model was trained to give.' },
+          {
+            value: 'attention',
+            label: 'where it looks',
+            hint: 'Its transformer’s attention, as a square — routing rather than prediction (§34.16).',
+          },
+        ],
+        hint: 'The same weights answer two questions; this picks which one.',
+      })
+    }
+  }
+  return out
+}
+
+/** One model's task. */
+function modelTask(spec: ModelSpec): AnalysisTask {
+  return {
+    id: spec.id,
+    title: spec.title,
+    blurb: spec.blurb,
+    keywords: ['predict', 'model', 'neural', 'deep learning', ...spec.keywords],
+    group: 'predict',
+    // Neither venue: the model runs in a worker of its own, which the page owns
+    // because it owns the GPU session and the window cache (§34.5).
+    venue: 'predict',
+    dev: 'predict',
+    version: 1,
+    availability,
+    params: paramsFor(spec),
+    outputs: spec.kind === 'matrix' || spec.attention !== undefined
+      ? spec.kind === 'matrix'
+        ? ['matrix']
+        : ['profile', 'matrix']
+      : ['profile'],
+    estimate,
+  }
+}
+
+/** Which checkpoints each task is about, read by the runner as well as the form. */
+export const PREDICT_MODELS: readonly ModelSpec[] = [
+  {
+    id: 'predict-gcp',
+    title: 'Yeast chromatin, 29 tracks',
+    blurb: 'The lab’s U-net: 29 chromatin tracks of S. cerevisiae, at single-base resolution.',
+    keywords: ['yeast', 'ATAC', 'MNase', 'ChIP', 'histone', 'GCP'],
+    checkpoints: ['gcp-29-tracks-2026-09-07'],
+    kind: 'coverage',
+  },
+  {
+    id: 'predict-bpnet',
+    title: 'BPNet · one factor',
+    blurb: 'Base-resolution ChIP-seq of one transcription factor, predicted on both strands.',
+    keywords: ['BPNet', 'ChIP', 'JUN', 'ZNF561', 'transcription factor', 'ENCODE'],
+    checkpoints: ['bpnet-jun-a549-ENCSR604CKQ', 'bpnet-znf561-hek293-ENCSR125ULS'],
+    kind: 'coverage',
+  },
+  {
+    id: 'predict-chrombpnet',
+    title: 'ChromBPNet · accessibility',
+    blurb: 'Base-resolution ATAC-seq in K562, with or without the Tn5 bias taken out.',
+    keywords: ['ChromBPNet', 'ATAC', 'accessibility', 'K562', 'Tn5', 'ENCODE'],
+    checkpoints: [
+      'chrombpnet-atac-k562-ENCSR868FGK',
+      'chrombpnet-atac-k562-ENCSR868FGK-corrected',
+      'chrombpnet-atac-k562-ENCSR868FGK-fold0',
+    ],
+    kind: 'coverage',
+  },
+  {
+    id: 'predict-borzoi',
+    title: 'Borzoi · K562',
+    blurb: 'Half a megabase of context into DNase, CAGE and RNA, in 32 bp bins.',
+    keywords: ['Borzoi', 'DNase', 'CAGE', 'RNA', 'K562', 'attention', 'Calico'],
+    checkpoints: ['borzoi-k562-f0'],
+    kind: 'coverage',
+    attention: 'borzoi-attention',
+  },
+  {
+    id: 'predict-enformer',
+    title: 'Enformer · K562',
+    blurb: 'DNase, CAGE, H3K4me3, CTCF and Pol II in 128 bp bins, from 197 kb of context.',
+    keywords: ['Enformer', 'DNase', 'CAGE', 'CTCF', 'POLR2A', 'K562', 'DeepMind'],
+    checkpoints: ['enformer-k562'],
+    kind: 'coverage',
+  },
+  {
+    id: 'predict-spliceai',
+    title: 'SpliceAI · splice sites',
+    blurb: 'The chance each base is a splice acceptor or a donor, from 10 kb of context.',
+    keywords: ['SpliceAI', 'splice', 'acceptor', 'donor', 'exon', 'Illumina'],
+    checkpoints: ['spliceai-10k'],
+    kind: 'coverage',
+  },
+  {
+    id: 'predict-yorzoi',
+    title: 'Yorzoi · yeast RNA',
+    blurb: 'Borzoi retrained for S. cerevisiae: RNA-seq of three experiments, in 10 bp bins.',
+    keywords: ['Yorzoi', 'RNA', 'yeast', 'SCRAMBLE', 'Nanopore', 'attention'],
+    checkpoints: ['yorzoi-yeast-rna'],
+    kind: 'coverage',
+    attention: 'yorzoi-attention',
+  },
+  {
+    id: 'predict-orca',
+    title: 'Orca · contact map',
+    blurb: 'A megabase of sequence into a Micro-C contact map of H1-ESC, with no Hi-C behind it.',
+    keywords: ['Orca', 'contact map', 'Hi-C', 'Micro-C', 'H1-ESC', '3D'],
+    checkpoints: ['orca-h1esc-1m'],
+    kind: 'matrix',
+  },
+]
+
+export const PREDICT_MODEL_TASKS: readonly AnalysisTask[] = PREDICT_MODELS.map(modelTask)
+
+/**
+ * **Anything else, from a file** (§34.21).
+ *
+ * The eight tasks above name models this repository has converted and
+ * published. This one names none: it takes an `.onnx` — dropped, or at an
+ * address — and predicts with whatever is in it.
+ *
+ * **What it can work out, and what it cannot.** A checkpoint written by any of
+ * the published recipes carries its description in the model's own
+ * `metadata_props`, under the key `gcp`: the input length, the output length
+ * and offset, the bin, the layout, the space, and the name of every track.
+ * `predict/onnx.ts` reads that block out of the file's **tail by range
+ * request**, so a gigabyte of weights costs a few kilobytes to describe and
+ * nothing at all until the reader presses run.
+ *
+ * A bare `.onnx` from somewhere else carries no such block. Its graph declares
+ * tensor shapes, so the geometry can be guessed — but not what the channels
+ * *are*, nor what space they are in, and a lane labelled `track 3` in units
+ * nobody chose is a picture that cannot be read. So such a file is refused by
+ * name, saying which block is missing and that `gcp-export` writes it, rather
+ * than drawn under invented labels.
+ */
+/** The id of {@link PREDICT_CUSTOM_TASK}, read by the runner as well (§34.21). */
+export const CUSTOM_TASK_ID = 'predict-custom'
+
+export const PREDICT_CUSTOM_TASK: AnalysisTask = {
+  id: CUSTOM_TASK_ID,
+  title: 'Custom weights',
+  blurb: 'Predict with your own .onnx — dropped here, or at an address — rather than a published one.',
+  keywords: ['predict', 'model', 'neural', 'deep learning', 'onnx', 'custom', 'weights', 'own'],
   group: 'predict',
   venue: 'predict',
   dev: 'predict',
   version: 1,
   availability,
-  params: paramsFor('matrix'),
-  outputs: ['matrix'],
+  params: [
+    {
+      kind: 'file',
+      key: 'weights',
+      label: 'weights',
+      accept: ['.onnx'],
+      prompt: 'Drop an .onnx here, or click to choose',
+      placeholder: 'https://example.org/model.onnx',
+      hint:
+        'An ONNX written by one of this repository’s recipes, which carries its own description — ' +
+        'the tracks, the geometry and the units — in the file.',
+    },
+    ...PARAMS.filter((param) => param.key !== 'catalogue' && param.key !== 'checkpoint'),
+  ],
+  // Either shape: what the file says it is decides, and this is the one task
+  // that cannot know before it is given one.
+  outputs: ['profile', 'matrix'],
   estimate,
 }

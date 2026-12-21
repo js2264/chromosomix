@@ -21196,3 +21196,47 @@ annotation store changes — which is every row it has except a predicted
 **map**, since a map is a cell of the deck and in no store, so the row it
 should have grown appeared only after some unrelated edit. The deck now
 repaints the card where it changes one.
+
+### 34.21 One task per model, and one for your own
+
+§34.20 split the predict task in two, by the shape of the answer. That was the
+right cut at the wrong depth. A reader does not come to this card wanting *a
+square* — they come wanting **Orca**, or **SpliceAI**, or the lab's own yeast
+model — and a dropdown of thirteen checkpoints under two generic rows made them
+look up what each one was before they could choose. The list is the place to
+say it: a task per model, whose title names the model, whose blurb says what it
+predicts and for which organism, and whose form asks only what is left to
+decide.
+
+**Per architecture, not per checkpoint.** ChromBPNet publishes three readings
+of one model and BPNet two factors; those are a choice *within* a model, not
+three models and two. Where a model is published once, the form asks nothing
+at all about which — a select with one option is a question whose answer was
+never in doubt — and the task carries the id the run uses. Eight models:
+the yeast U-net, BPNet, ChromBPNet, Borzoi, Enformer, SpliceAI, Yorzoi, Orca.
+
+**Attention is a control, not a task** (§34.16). Borzoi and Yorzoi each publish
+a coverage checkpoint and an attention one; those are the same weights
+answering a different question, so the form offers *what it predicts* against
+*where it looks*, and the tracks list, the units and the attribution switch go
+while the second is chosen — a square has no lane to put a logo under.
+
+**And one task for weights that are nobody's but yours.** *Custom weights*
+takes an `.onnx`, dropped or at an address, and predicts with it. The
+description comes out of the file: every recipe here writes the geometry, the
+space, the layout and the track names under the `gcp` key of the model's
+`metadata_props`, and `predict/onnx.ts` reads that block **from the file's tail
+by range request** — so a gigabyte of weights costs a few kilobytes to
+describe, and a dropped file is read with `File.slice` over bytes that never
+leave the machine.
+
+A bare `.onnx` from elsewhere is **refused by name**. Its graph declares tensor
+shapes, so the geometry could be guessed — but not what the channels *are*, nor
+the space they are in, and a lane called `track 3` in units nobody chose is a
+picture that cannot be read. The refusal says which block is missing and that
+the export recipes write it, which is a sentence a reader can act on; an
+invented label is not.
+
+**The catalogue address stays on every form.** A task names the checkpoint ids
+it is about; where those live, and whether a reader keeps their own copies of
+them, remains theirs to say.

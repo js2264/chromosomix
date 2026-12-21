@@ -483,25 +483,56 @@ describe('the Predictions card', () => {
   // §34.20: one task branched on the checkpoint, so a reader learned the shape
   // of the answer *after* choosing the model, from a form offering a tracks
   // list a contact model has no use for. Two tasks put the choice first.
-  it('holds the two shapes a sequence model answers in', () => {
+  it('holds one task per model, and the custom one last', () => {
     expect(TASKS.filter((held) => held.group === 'predict').map((held) => held.id)).toEqual([
-      'predicted',
-      'predictedmap',
+      'predict-gcp',
+      'predict-bpnet',
+      'predict-chrombpnet',
+      'predict-borzoi',
+      'predict-enformer',
+      'predict-spliceai',
+      'predict-yorzoi',
+      'predict-orca',
+      'predict-custom',
     ])
   })
 
-  it('keeps the coverage task id, because runs are stored under it', () => {
-    const task = TASKS.find((held) => held.id === 'predicted')
-    expect(task?.title).toBe('Predicted tracks')
-    expect(task?.group).toBe('predict')
+  it('names the model in the title, so the list can be read without opening a form', () => {
+    const titles = TASKS.filter((held) => held.group === 'predict').map((held) => held.title)
+    expect(titles).toContain('Orca · contact map')
+    expect(titles).toContain('SpliceAI · splice sites')
+    expect(titles).toContain('Custom weights')
   })
 
-  it('does not offer a contact model a tracks list or units', () => {
-    const map = TASKS.find((held) => held.id === 'predictedmap')
-    const keys = (map?.params ?? []).map((param) => param.key)
-    expect(keys).toContain('checkpoint')
+  it('asks nothing about which checkpoint where a model is published once', () => {
+    // A select with one option is a question whose answer was never in doubt.
+    const orca = TASKS.find((held) => held.id === 'predict-orca')
+    expect((orca?.params ?? []).map((param) => param.key)).not.toContain('checkpoint')
+    // …and asks where there are three readings of one model.
+    const chrom = TASKS.find((held) => held.id === 'predict-chrombpnet')
+    expect((chrom?.params ?? []).map((param) => param.key)).toContain('checkpoint')
+  })
+
+  it('offers attention only on the models that publish it', () => {
+    const reads = (id: string) =>
+      (TASKS.find((held) => held.id === id)?.params ?? []).map((param) => param.key).includes('reads')
+    expect(reads('predict-borzoi')).toBe(true)
+    expect(reads('predict-yorzoi')).toBe(true)
+    expect(reads('predict-enformer')).toBe(false)
+    expect(reads('predict-orca')).toBe(false)
+  })
+
+  it('gives a contact model no tracks list, units or attribution', () => {
+    const keys = (TASKS.find((held) => held.id === 'predict-orca')?.params ?? []).map((param) => param.key)
     expect(keys).not.toContain('tracks')
     expect(keys).not.toContain('units')
     expect(keys).not.toContain('attribution')
+  })
+
+  it('takes a file on the custom task, and no catalogue', () => {
+    const keys = (TASKS.find((held) => held.id === 'predict-custom')?.params ?? []).map((param) => param.key)
+    expect(keys).toContain('weights')
+    expect(keys).not.toContain('catalogue')
+    expect(keys).not.toContain('checkpoint')
   })
 })

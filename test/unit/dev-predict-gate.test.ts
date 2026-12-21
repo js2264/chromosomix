@@ -25,7 +25,11 @@ import { buildAnalysisContext } from '@/analysis/context'
 import { TASKS, runnableTasks, tasksFor } from '@/analysis/registry'
 import { TRACK_RUNNERS } from '@/analysis/run/tracks'
 import { RUNNERS } from '@/analysis/run/index'
-import { PREDICTED_TASK } from '@/analysis/tasks/predicted'
+import { PREDICT_MODEL_TASKS } from '@/analysis/tasks/predicted'
+
+// §34.21: one task per model. Any of them answers for the gate, which is
+// about the venue and the dev flag they all share.
+const PREDICTED_TASK = PREDICT_MODEL_TASKS[0]
 import { DEV_FEATURES, devFeature, resetDevFeatures } from '@/state/devFeatures'
 import type { AnalysisContext } from '@/analysis/types'
 
@@ -62,28 +66,28 @@ describe('predicting tracks', () => {
     expect(Object.keys(DEV_FEATURES)).toContain('predict')
     expect(DEV_FEATURES.predict).toMatch(/\S/)
     expect(PREDICTED_TASK.dev).toBe('predict')
-    expect(TASKS.map((task) => task.id)).toContain('predicted')
+    expect(TASKS.map((task) => task.id)).toContain('predict-gcp')
   })
 
   it('offers nothing with the switch off — not a row, not a greyed one', () => {
     resetDevFeatures(false)
     expect(devFeature('predict')).toBe(false)
-    expect(tasksFor(context()).map((task) => task.id)).not.toContain('predicted')
-    expect(runnableTasks(context()).map((task) => task.id)).not.toContain('predicted')
-    expect(taskCatalogue().map((task) => task.id)).not.toContain('predicted')
+    expect(tasksFor(context()).map((task) => task.id)).not.toContain('predict-gcp')
+    expect(runnableTasks(context()).map((task) => task.id)).not.toContain('predict-gcp')
+    expect(taskCatalogue().map((task) => task.id)).not.toContain('predict-gcp')
   })
 
   it('offers it again when the page has asked for it', () => {
     resetDevFeatures(true)
     expect(devFeature('predict')).toBe(true)
-    expect(tasksFor(context()).map((task) => task.id)).toContain('predicted')
-    expect(taskCatalogue({ dev: true }).map((task) => task.id)).toContain('predicted')
+    expect(tasksFor(context()).map((task) => task.id)).toContain('predict-gcp')
+    expect(taskCatalogue({ dev: true }).map((task) => task.id)).toContain('predict-gcp')
   })
 
   it('runs in a venue of its own, so neither worker map claims it (§34.7)', () => {
     expect(PREDICTED_TASK.venue).toBe('predict')
-    expect(Object.keys(TRACK_RUNNERS)).not.toContain('predicted')
-    expect(Object.keys(RUNNERS)).not.toContain('predicted')
+    expect(Object.keys(TRACK_RUNNERS)).not.toContain('predict-gcp')
+    expect(Object.keys(RUNNERS)).not.toContain('predict-gcp')
   })
 
   it('is compiled out of the single file, which can fetch no model (§34.5)', () => {
